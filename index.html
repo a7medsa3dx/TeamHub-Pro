@@ -11784,7 +11784,8 @@ async function stDeductions() {
   if (attendanceResult.error || reportResult.error) { sec.innerHTML = sqlWarn; return; }
   await loadEmployees();
   const historyResult = await safe(db.from('employee_deductions')
-    .select('id,employee_id,report_date,amount,reason,deduction_type,minutes,created_at')
+    .select('id,employee_id,report_date,amount,reason,deduction_type,minutes,created_at,status')
+    .eq('status', 'active')
     .order('created_at', { ascending: false }).limit(20), 'تحميل سجل الخصومات');
   if (historyResult.error) { sec.innerHTML = '<div class="empty">تعذر تحميل سجل الخصومات.</div>'; return; }
   const a = attendanceResult.data || {}, r = reportResult.data || {};
