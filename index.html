@@ -11694,7 +11694,7 @@ const EMPLOYEE_TASK_CONTROLS = [
 function taskDefault(employee, key) {
   if (['daily_reports_required','reports_visible_to_manager','report_deductions_enabled','sales_target_enabled','goal_progress_enabled'].includes(key)) return true;
   if (key === 'offsite_mission_enabled') return false;
-  if (key === 'attendance_deductions_enabled') return false;
+  if (key === 'attendance_deductions_enabled') return true;
   if (key === 'commission_rate') return null;
   return true;
 }
@@ -12203,6 +12203,35 @@ Emp.refreshToday = async function () {
     box.innerHTML = '';
     box.classList.add('hide-me');
   }
+  await Emp.loadDeductionNotifications();
+};
+Emp.loadDeductionNotifications = async function () {
+  const host = $('employeeDeductionNotifications');
+  if (!host || !me() || isPreview()) return;
+  const result = await safe(db.from('employee_deduction_notifications')
+    .select('id,title,message,created_at,seen_at')
+    .eq('employee_id', me()).order('created_at', { ascending: false }).limit(12), 'تحميل إشعارات الخصومات');
+  if (result.error) {
+    host.style.display = 'none';
+    console.warn('deduction notifications', result.error);
+    return;
+  }
+  const rows = result.data || [];
+  if (!rows.length) { host.style.display = 'none'; host.innerHTML = ''; return; }
+  host.style.display = 'block';
+  host.innerHTML = '<h3 style="margin:0 0 10px">إشعارات الخصومات</h3><div class="stack" style="gap:8px">' +
+    rows.map(row => '<article class="alert-item" style="border-inline-start:4px solid ' + (row.seen_at ? 'var(--line)' : '#d97706') + ';padding:10px"><div class="row" style="align-items:center;gap:8px"><b class="sp">' + esc(row.title || 'تم تسجيل خصم') + '</b>' +
+      (!row.seen_at ? '<span class="badge">جديد</span>' : '') + '</div><div style="margin-top:5px">' + esc(row.message || '') + '</div><small class="muted">' + esc(fmtDT(row.created_at)) + '</small>' +
+      (!row.seen_at ? '<div style="margin-top:8px"><button type="button" class="mini" data-deduction-seen="' + esc(row.id) + '">تمت القراءة</button></div>' : '') + '</article>').join('') +
+    '</div>';
+  host.querySelectorAll('[data-deduction-seen]').forEach(button => {
+    button.onclick = async () => {
+      button.disabled = true;
+      const saved = await db.rpc('mark_employee_deduction_notification_seen', { p_notification_id: button.dataset.deductionSeen });
+      if (saved.error) { button.disabled = false; toast('تعذر تحديث الإشعار: ' + saved.error.message, 'error'); return; }
+      await Emp.loadDeductionNotifications();
+    };
+  });
 };
 Emp.pendingDot = async function () {
   if (!me()) return;
