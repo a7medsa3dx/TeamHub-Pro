@@ -2345,6 +2345,208 @@ body[data-mode="employee"]:not([data-preview="1"]) #empNav{display:grid}
 }
 @media(max-width:380px){.admin-grid{grid-template-columns:1fr}.emp-hero{gap:8px}.emp-hero .date{font-size:10px}}
 @media(hover:none){.admin-card:hover{transform:none}}
+
+/* ===== EL-LITHY responsive + theme polish: customer and report workflows ===== */
+#reportsSection,#dailyReportControlsSection,#customersSection{
+  --workflow-card:#fff;
+  --workflow-soft:#f5f8fb;
+  --workflow-line:#dce6ed;
+  --workflow-ink:#183247;
+  --workflow-muted:#657b8b;
+  color:var(--workflow-ink);
+  min-width:0;
+  max-width:100%;
+}
+body[data-theme="dark"] #reportsSection,
+body[data-theme="dark"] #dailyReportControlsSection,
+body[data-theme="dark"] #customersSection{
+  --workflow-card:#172635;
+  --workflow-soft:#1d3040;
+  --workflow-line:#3a5062;
+  --workflow-ink:#f1f6fa;
+  --workflow-muted:#bdcbd5;
+  color:var(--workflow-ink)!important;
+}
+#reportsSection .card,#reportsSection .panel,
+#dailyReportControlsSection .card,#dailyReportControlsSection .panel,
+#customersSection .card,#customersSection .panel,
+#employeeDashboardSection .cust-card,
+#employeeDashboardSection .report-card,
+#employeeDashboardSection .daily-report-card{
+  min-width:0;
+  max-width:100%;
+  border-color:var(--workflow-line,var(--line))!important;
+}
+#reportsSection h2,#reportsSection h3,#reportsSection h4,
+#dailyReportControlsSection h2,#dailyReportControlsSection h3,#dailyReportControlsSection h4,
+#customersSection h2,#customersSection h3,#customersSection h4{
+  overflow-wrap:anywhere;
+  line-height:1.5;
+}
+#reportsSection label,#dailyReportControlsSection label,#customersSection label,
+#employeeDashboardSection label{
+  line-height:1.65;
+  overflow-wrap:anywhere;
+}
+#reportsSection input:not([type=checkbox]):not([type=radio]),
+#reportsSection select,#reportsSection textarea,
+#dailyReportControlsSection input:not([type=checkbox]):not([type=radio]),
+#dailyReportControlsSection select,#dailyReportControlsSection textarea,
+#customersSection input:not([type=checkbox]):not([type=radio]),
+#customersSection select,#customersSection textarea,
+#employeeDashboardSection input:not([type=checkbox]):not([type=radio]),
+#employeeDashboardSection select,#employeeDashboardSection textarea{
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  min-height:44px;
+  font-size:16px;
+  line-height:1.5;
+  border-radius:11px;
+}
+#reportsSection textarea,#dailyReportControlsSection textarea,
+#customersSection textarea,#employeeDashboardSection textarea{
+  min-height:88px;
+  resize:vertical;
+}
+#reportsSection button,#dailyReportControlsSection button,
+#customersSection button,#employeeDashboardSection button{
+  max-width:100%;
+  min-width:0;
+  min-height:42px;
+  line-height:1.5;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+#reportsSection .tbl-wrap,#reportsSection .table-wrap,
+#dailyReportControlsSection .tbl-wrap,#dailyReportControlsSection .table-wrap,
+#customersSection .tbl-wrap,#customersSection .table-wrap,
+#employeeDashboardSection .tbl-wrap,#employeeDashboardSection .table-wrap{
+  width:100%;
+  max-width:100%;
+  overflow-x:auto!important;
+  overscroll-behavior-inline:contain;
+  -webkit-overflow-scrolling:touch;
+}
+#reportsSection table,#dailyReportControlsSection table,
+#customersSection table,#employeeDashboardSection table{
+  max-width:100%;
+  border-collapse:separate;
+  border-spacing:0;
+}
+body[data-theme="dark"] #reportsSection .card,
+body[data-theme="dark"] #reportsSection .panel,
+body[data-theme="dark"] #dailyReportControlsSection .card,
+body[data-theme="dark"] #dailyReportControlsSection .panel,
+body[data-theme="dark"] #customersSection .card,
+body[data-theme="dark"] #customersSection .panel,
+body[data-theme="dark"] #employeeDashboardSection .cust-card,
+body[data-theme="dark"] #employeeDashboardSection .report-card,
+body[data-theme="dark"] #employeeDashboardSection .daily-report-card{
+  background:var(--card)!important;
+  color:var(--ink)!important;
+  border-color:var(--line)!important;
+}
+body[data-theme="dark"] #reportsSection p,
+body[data-theme="dark"] #dailyReportControlsSection p,
+body[data-theme="dark"] #customersSection p,
+body[data-theme="dark"] #employeeDashboardSection .muted{
+  color:var(--muted);
+}
+body[data-theme="dark"] #reportsSection th,
+body[data-theme="dark"] #dailyReportControlsSection th,
+body[data-theme="dark"] #customersSection th,
+body[data-theme="dark"] #employeeDashboardSection th{
+  background:#203747!important;
+  color:#e7eef5!important;
+  border-color:var(--line)!important;
+}
+body[data-theme="dark"] #reportsSection td,
+body[data-theme="dark"] #dailyReportControlsSection td,
+body[data-theme="dark"] #customersSection td,
+body[data-theme="dark"] #employeeDashboardSection td{
+  background:var(--card)!important;
+  color:var(--ink)!important;
+  border-color:var(--line)!important;
+}
+body[data-theme="dark"] #reportsSection input:not([type=checkbox]):not([type=radio]),
+body[data-theme="dark"] #reportsSection select,
+body[data-theme="dark"] #reportsSection textarea,
+body[data-theme="dark"] #dailyReportControlsSection input:not([type=checkbox]):not([type=radio]),
+body[data-theme="dark"] #dailyReportControlsSection select,
+body[data-theme="dark"] #dailyReportControlsSection textarea,
+body[data-theme="dark"] #customersSection input:not([type=checkbox]):not([type=radio]),
+body[data-theme="dark"] #customersSection select,
+body[data-theme="dark"] #customersSection textarea,
+body[data-theme="dark"] #employeeDashboardSection input:not([type=checkbox]):not([type=radio]),
+body[data-theme="dark"] #employeeDashboardSection select,
+body[data-theme="dark"] #employeeDashboardSection textarea{
+  background:#142331!important;
+  color:#f1f6fa!important;
+  border-color:#435767!important;
+  color-scheme:dark;
+}
+body[data-theme="dark"] #reportsSection input::placeholder,
+body[data-theme="dark"] #reportsSection textarea::placeholder,
+body[data-theme="dark"] #dailyReportControlsSection input::placeholder,
+body[data-theme="dark"] #dailyReportControlsSection textarea::placeholder,
+body[data-theme="dark"] #customersSection input::placeholder,
+body[data-theme="dark"] #customersSection textarea::placeholder,
+body[data-theme="dark"] #employeeDashboardSection input::placeholder,
+body[data-theme="dark"] #employeeDashboardSection textarea::placeholder{
+  color:#9fb0bd!important;
+  opacity:1;
+}
+@media(max-width:760px){
+  #reportsSection,#dailyReportControlsSection,#customersSection{
+    width:100%;
+    padding-inline:0;
+  }
+  #reportsSection .form-grid,#dailyReportControlsSection .form-grid,
+  #customersSection .form-grid,#employeeDashboardSection .form-grid{
+    grid-template-columns:minmax(0,1fr)!important;
+  }
+  #reportsSection .span-2,#reportsSection .span-3,
+  #dailyReportControlsSection .span-2,#dailyReportControlsSection .span-3,
+  #customersSection .span-2,#customersSection .span-3,
+  #employeeDashboardSection .span-2,#employeeDashboardSection .span-3{
+    grid-column:1/-1!important;
+  }
+  #reportsSection .tbl-wrap table,#reportsSection .table-wrap table,
+  #dailyReportControlsSection .tbl-wrap table,#dailyReportControlsSection .table-wrap table,
+  #customersSection .tbl-wrap table,#customersSection .table-wrap table,
+  #employeeDashboardSection .tbl-wrap table,#employeeDashboardSection .table-wrap table{
+    min-width:600px;
+  }
+  #reportsSection .card,#dailyReportControlsSection .card,
+  #customersSection .card,#employeeDashboardSection .cust-card{
+    border-radius:14px!important;
+  }
+  #reportsSection .page-head,#dailyReportControlsSection .page-head,
+  #customersSection .page-head{
+    flex-wrap:wrap;
+    gap:10px;
+  }
+}
+@media(max-width:420px){
+  #reportsSection,#dailyReportControlsSection,#customersSection{
+    font-size:14px;
+  }
+  #reportsSection h2,#dailyReportControlsSection h2,#customersSection h2{
+    font-size:clamp(19px,5.5vw,23px)!important;
+  }
+  #reportsSection button,#dailyReportControlsSection button,
+  #customersSection button,#employeeDashboardSection button{
+    padding-inline:10px;
+  }
+}
+@supports(padding:max(0px)){
+  #employeeDashboardSection{
+    padding-bottom:max(calc(90px + env(safe-area-inset-bottom)),100px);
+  }
+}
+/* ===== end responsive + theme polish ===== */
+
 </style>
 </head>
 <body data-mode="auth">
