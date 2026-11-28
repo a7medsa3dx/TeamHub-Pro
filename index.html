@@ -9127,7 +9127,7 @@ async function loadEmployeeSalesDashboard(profile) {
 
     const targetCard = $("employeeTargetCard");
 
-    if (!window.EL.employeeTaskEnabled(profile.id, "sales_target_enabled", profile.employee_code !== "EMP002")) {
+    if (!window.EL.employeeTaskEnabled(profile.id, "sales_target_enabled", true)) {
       targetCard.style.display = "none";
     } else {
       targetCard.style.display = "block";
@@ -9250,7 +9250,7 @@ $("employeeSalesMessage").textContent =
 
 if (
   !employeePreviewMode &&
-  window.EL.employeeTaskEnabled(profile.id, "goal_progress_enabled", profile.employee_code !== "EMP002")
+  window.EL.employeeTaskEnabled(profile.id, "goal_progress_enabled", true)
 ) {
 
   const target = Number(sales.target_amount || 0);
@@ -10217,7 +10217,7 @@ async function loadTypes() {
   A.types = t.data || [];
 }
 const STAFF_ORDER=['أحمد طارق','أحمد حجازي','شادن','چومانه','يسرا'];
-const isReportExcluded = employee => !!employee && !employeeTaskEnabled(employee.id, 'reports_visible_to_manager', employee.employee_code !== 'EMP002');
+const isReportExcluded = employee => !!employee && !employeeTaskEnabled(employee.id, 'reports_visible_to_manager', true);
 const filterReportEmployees = rows => (rows || []).filter(employee => !isReportExcluded(employee));
 const excludedReportEmployeeIds = () => (A.employees || []).filter(isReportExcluded).map(employee => employee.id);
 const sortStaff=rows=>(rows||[]).slice().sort((a,b)=>{const ia=STAFF_ORDER.indexOf(a.full_name),ib=STAFF_ORDER.indexOf(b.full_name);return (ia<0?999:ia)-(ib<0?999:ib)||String(a.employee_code||'').localeCompare(String(b.employee_code||''));});
@@ -10423,8 +10423,8 @@ async function afterLogin() {
         if (window.Emp) {
           Emp.buildNav();
           const reportPanel = document.querySelector('.emp-tab[data-tab="report"]');
-          if (reportPanel) reportPanel.style.display = employeeTaskEnabled(A.profile.id, 'daily_reports_required', A.profile.employee_code !== 'EMP002') ? '' : 'none';
-          if (!employeeTaskEnabled(A.profile.id, 'daily_reports_required', A.profile.employee_code !== 'EMP002') && A.empTab === 'report') Emp.tab('today', true);
+          if (reportPanel) reportPanel.style.display = employeeTaskEnabled(A.profile.id, 'daily_reports_required', A.true) ? '' : 'none';
+          if (!employeeTaskEnabled(A.profile.id, 'daily_reports_required', A.true) && A.empTab === 'report') Emp.tab('today', true);
           const customerBox = $('empCustomersBox');
           if (customerBox) { customerBox.dataset.ready = '0'; if (A.empTab === 'customers') await Emp.renderCustomers(); }
           if (typeof loadEmployeeSalesDashboard === 'function') await loadEmployeeSalesDashboard(A.profile);
@@ -10577,7 +10577,7 @@ Owner.renderHome = async function () {
     (c.company_target ? '<span class="pill p-gray">هدف الشركة: ' + num(c.company_target) + '</span>' : '') + '</div><div class="stack" style="gap:14px">';
   if (!sales.length) html += '<div class="empty">لا توجد مبيعات هذا الشهر.</div>';
   sales.slice(0, 8).forEach(r => {
-    const p = r.achievement_percentage == null || !employeeTaskEnabled(r.employee_id, 'sales_target_enabled', r.employee_code !== 'EMP002') ? null : Number(r.achievement_percentage);
+    const p = r.achievement_percentage == null || !employeeTaskEnabled(r.employee_id, 'sales_target_enabled', true) ? null : Number(r.achievement_percentage);
     html += '<div><div class="row" style="gap:8px;font-size:13px;margin-bottom:6px"><b class="sp">' + esc(r.full_name) + '</b><span class="muted">' + num(r.total_sales) + (p == null ? '' : ' · ' + p.toFixed(1) + '%') + '</span></div>' +
       '<div class="bar"><i style="width:' + Math.min(100, p == null ? 0 : p) + '%;background:' + (p != null && p >= 100 ? 'var(--green)' : 'var(--blue)') + '"></i></div></div>';
   });
@@ -11692,8 +11692,7 @@ const EMPLOYEE_TASK_CONTROLS = [
   { key: 'sales_history_visible', group: 'المبيعات والأهداف', label: 'إظهار سجل المبيعات للموظف', hint: 'إخفاء سجل المبيعات من واجهة الموظف دون حذف أي عملية.' }
 ];
 function taskDefault(employee, key) {
-  const isHegazy = employee?.employee_code === 'EMP002';
-  if (['daily_reports_required','reports_visible_to_manager','report_deductions_enabled','sales_target_enabled','goal_progress_enabled'].includes(key)) return !isHegazy;
+  if (['daily_reports_required','reports_visible_to_manager','report_deductions_enabled','sales_target_enabled','goal_progress_enabled'].includes(key)) return true;
   if (key === 'offsite_mission_enabled') return false;
   if (key === 'attendance_deductions_enabled') return false;
   if (key === 'commission_rate') return null;
@@ -12089,7 +12088,7 @@ const TABS = [['today', 'clock'], ['report', 'doc'], ['sales', 'trend'], ['custo
 
 Emp.buildNav = function () {
   const nav = $('empNav'); if (!nav) return;
-  const excluded = !employeeTaskEnabled(A.profile?.id, 'daily_reports_required', A.profile?.employee_code !== 'EMP002');
+  const excluded = !employeeTaskEnabled(A.profile?.id, 'daily_reports_required', true);
   const reportPanel = document.querySelector('.emp-tab[data-tab="report"]');
   if (reportPanel) reportPanel.style.display = excluded ? 'none' : '';
   const visibleTabs = TABS.filter(t => !excluded || t[0] !== 'report');
@@ -12112,7 +12111,7 @@ Emp.paintHero = function () {
 Emp.onShow = function () {
   Emp.paintHero();
   const reportPanel = document.querySelector('.emp-tab[data-tab="report"]');
-  if (reportPanel) reportPanel.style.display = (!isPreview() && !employeeTaskEnabled(A.profile?.id, 'daily_reports_required', A.profile?.employee_code !== 'EMP002')) ? 'none' : '';
+  if (reportPanel) reportPanel.style.display = (!isPreview() && !employeeTaskEnabled(A.profile?.id, 'daily_reports_required', true)) ? 'none' : '';
   if (isPreview()) {
     // معاينة المدير: كل الأقسام القديمة ظاهرة، وأقسام النظام الجديد مخفية
     qa('.emp-tab').forEach(t => t.classList.add('on'));
@@ -12151,7 +12150,7 @@ Emp.checkForgottenCheckout = async function(){
 };
 
 Emp.tab = function (name, silent) {
-  if (name === 'report' && !employeeTaskEnabled(A.profile?.id, 'daily_reports_required', A.profile?.employee_code !== 'EMP002')) name = 'today';
+  if (name === 'report' && !employeeTaskEnabled(A.profile?.id, 'daily_reports_required', true)) name = 'today';
   A.empTab = name;
   qa('.emp-tab').forEach(t => t.classList.toggle('on', t.dataset.tab === name));
   qa('#empNav [data-etab]').forEach(b => b.classList.toggle('on', b.dataset.etab === name));
@@ -12168,11 +12167,11 @@ Emp.renderOwnProfileControls = async function(){
   let panel=$('empOwnProfileControls'); if(!panel){panel=document.createElement('div');panel.id='empOwnProfileControls';panel.className='card';panel.style.marginBottom='14px';tab.prepend(panel);}
   panel.innerHTML='<h3 style="margin-top:0">المظهر</h3><p class="muted small">اختار شكل التطبيق المفضل لديك.</p><div class="field"><label for="employeeThemeChoice">وضع العرض</label><select id="employeeThemeChoice"><option value="light">عادي</option><option value="dark">داكن</option><option value="system">حسب نظام الهاتف</option></select></div><div style="height:16px"></div><h3 style="margin-top:0">صورتي الشخصية</h3><p class="muted small">ارفع صورة تظهر بجوار اسمك على أجهزتك.</p><input id="empAvatarFile" type="file" accept="image/*"><div id="empAvatarPreview" style="margin-top:10px"></div><div class="row"><button type="button" class="btn sp" id="empAvatarSave">حفظ الصورة</button><button type="button" class="btn sec" id="empAvatarReset">استعادة الصورة الافتراضية</button></div>';
   const readonlyTasks = [
-    ['التقرير اليومي','daily_reports_required',A.profile?.employee_code!=='EMP002'],
-    ['ظهور التقارير للإدارة','reports_visible_to_manager',A.profile?.employee_code!=='EMP002'],
-    ['خصومات التقارير','report_deductions_enabled',A.profile?.employee_code!=='EMP002'],
-    ['الأهداف ونسبة التحقيق','sales_target_enabled',A.profile?.employee_code!=='EMP002'],
-    ['مراحل وتنبيهات الهدف','goal_progress_enabled',A.profile?.employee_code!=='EMP002'],
+    ['التقرير اليومي','daily_reports_required',true],
+    ['ظهور التقارير للإدارة','reports_visible_to_manager',true],
+    ['خصومات التقارير','report_deductions_enabled',true],
+    ['الأهداف ونسبة التحقيق','sales_target_enabled',true],
+    ['مراحل وتنبيهات الهدف','goal_progress_enabled',true],
     ['الحضور والانصراف','attendance_enabled',true],
     ['المأمورية الخارجية','offsite_mission_enabled',false],
     ['تسجيل العملاء','customer_registration_enabled',true],
@@ -12383,7 +12382,7 @@ function createReportWithThemCards(host, initialCount, employeeId, reportDate, o
 // ---------------------------------------------------------------------
 Emp.renderReport = async function () {
   const box = $('empReportBox'); if (!box) return;
-  if (!employeeTaskEnabled(A.profile?.id, 'daily_reports_required', A.profile?.employee_code !== 'EMP002')) { box.innerHTML = ''; return; }
+  if (!employeeTaskEnabled(A.profile?.id, 'daily_reports_required', true)) { box.innerHTML = ''; return; }
   const today = cairoToday(), date = Emp.repDate || today;
   const list = await safe(db.from('daily_reports').select('*').eq('employee_id', me()).order('report_date', { ascending: false }).limit(8));
   if (list.error) { box.innerHTML = '<div class="empty">النظام الجديد غير مفعّل بعد. تواصل مع المدير.</div>'; return; }
