@@ -9136,6 +9136,7 @@ const renderSaleCard = (sale, index) => {
   const item = document.createElement("article");
   const isPlus = sale.sale_type === "plus";
   const offerType = isPlus ? "Plus" : "Triple Zero";
+  item.className = "sale-history-item " + (isPlus ? "sale-plus" : "sale-triple");
   item.style.cssText = "padding:12px;margin-bottom:8px;background:#fff;border:1px solid #e3ebf0;border-radius:11px;border-right:4px solid " + (isPlus ? "#2476b8" : "#20a675");
   const top = document.createElement("div");
   top.style.cssText = "display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap";
@@ -13770,8 +13771,41 @@ body[data-theme="dark"] #monthlyReportSection .monthly-report-results th{backgro
  #salesManagementSection #salesMonth{width:105px!important}
  #monthlyReportSection .monthly-report-controls{padding:13px!important}
  #monthlyReportSection .monthly-report-filters{grid-template-columns:1fr;gap:8px}
- #monthlyReportSection .monthly-report-actions .btn{flex:1 1 100%}
- #monthlyReportSection .monthly-report-results .stat{padding:11px!important}
+ #monthlyReportSection .monthly-report-actions .btn{flex:1 1 100
+/* Employee sales history: readable in dark mode without changing light mode */
+body[data-theme="dark"] #employeeDashboardSection #employeeSalesHistory{
+  background:#172A3A!important;
+  border-color:#3A5062!important;
+  color:#F1F6FA!important;
+}
+body[data-theme="dark"] #employeeDashboardSection #employeeSalesHistory h3{
+  color:#F5F8FC!important;
+}
+body[data-theme="dark"] #employeeDashboardSection #employeeSalesHistory #employeeSalesAllList{
+  color:#D5E0E8!important;
+}
+body[data-theme="dark"] #employeeDashboardSection #employeeSalesHistory .sale-history-item{
+  background:#203648!important;
+  border-color:#3A566B!important;
+  color:#EAF1F6!important;
+  box-shadow:0 3px 10px rgba(0,0,0,.14);
+}
+body[data-theme="dark"] #employeeDashboardSection #employeeSalesHistory .sale-history-item.sale-plus{
+  border-right-color:#69B8FF!important;
+}
+body[data-theme="dark"] #employeeDashboardSection #employeeSalesHistory .sale-history-item.sale-triple{
+  border-right-color:#55D6A5!important;
+}
+body[data-theme="dark"] #employeeDashboardSection #employeeSalesHistory .sale-history-item.sale-plus strong,
+body[data-theme="dark"] #employeeDashboardSection #employeeSalesHistory .sale-history-item.sale-plus b{
+  color:#82C5FF!important;
+}
+body[data-theme="dark"] #employeeDashboardSection #employeeSalesHistory .sale-history-item.sale-triple strong,
+body[data-theme="dark"] #employeeDashboardSection #employeeSalesHistory .sale-history-item.sale-triple b{
+  color:#65DDB2!important;
+}
+body[data-theme="dark"] #employeeDashboardSection #employeeSalesHistory .sale-history-item p{
+  color:#C1CFD9!important;
 }
 </style>
 
