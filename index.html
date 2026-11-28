@@ -6846,7 +6846,7 @@ if (profile.role === "owner") {
   $("staffJobTitle").textContent = profile.job_title || "غير محدد";
   showSection("employeeDashboardSection");
   const offsiteButton = $("offsiteCheckInButton");
-  if (offsiteButton) offsiteButton.style.display = ["EMP001","EMP002"].includes(String(profile.employee_code || "").toUpperCase()) ? "block" : "none";
+  if (offsiteButton) offsiteButton.style.display = window.EL.employeeTaskEnabled(profile.id, "offsite_mission_enabled", ["EMP001","EMP002"].includes(String(profile.employee_code || "").toUpperCase())) ? "block" : "none";
   $("attendanceStatus").textContent = "";
   $("attendanceLocationStatus").textContent = "";
 
@@ -8671,7 +8671,7 @@ companyTargetSaveButton.onclick = async () => {
 
 // استبعاد أحمد حجازي وفق النظام السابق
 const eligibleEmployees = (employees || []).filter(
-  employee => employee.employee_code !== "EMP002"
+  employee => window.EL.employeeTaskEnabled(employee.employee_id || employee.id, "sales_target_enabled", employee.employee_code !== "EMP002")
 );
 
 // الاحتفاظ بالموظف المختار عند تحديث البيانات
@@ -8910,7 +8910,6 @@ targetSaveButton.onclick = async () => {
     }
 
 const employeeTargetsTotal = (eligibleEmployees || [])
-  .filter(employee => employee.employee_code !== "EMP002")
   .reduce((sum, employee) => sum + Number(employee.target_amount || 0), 0);
 
 const companyTarget = Number(company?.company_target || 0);
@@ -9090,7 +9089,7 @@ async function loadEmployeeSalesDashboard(profile) {
 
     const targetCard = $("employeeTargetCard");
 
-    if (profile.employee_code === "EMP002") {
+    if (!window.EL.employeeTaskEnabled(profile.id, "sales_target_enabled", profile.employee_code !== "EMP002")) {
       targetCard.style.display = "none";
     } else {
       targetCard.style.display = "block";
@@ -9211,7 +9210,7 @@ $("employeeSalesMessage").textContent =
 
 if (
   !employeePreviewMode &&
-  profile.employee_code !== "EMP002"
+  window.EL.employeeTaskEnabled(profile.id, "goal_progress_enabled", profile.employee_code !== "EMP002")
 ) {
 
   const target = Number(sales.target_amount || 0);
@@ -10162,11 +10161,14 @@ async function loadSettings() {
   const c = await safe(db.from('ad_campaigns').select('*').eq('status', 'open').maybeSingle());
   A.campaign = c.data || null;
   if (A.isOwner) {
+    await loadEmployeeTaskSettings();
     const cs = await safe(db.from('custom_sections').select('*').order('sort_order').order('created_at'));
     A.customSections = cs.data || [];
     const cf = await safe(db.from('custom_fields').select('*').order('sort_order'));
     A.customFields = {};
     (cf.data || []).forEach(f => { (A.customFields[f.section_id] = A.customFields[f.section_id] || []).push(f); });
+  } else if (A.profile?.id) {
+    await loadEmployeeTaskSettings(A.profile.id);
   }
   applyLabels();
 }
@@ -10175,16 +10177,32 @@ async function loadTypes() {
   A.types = t.data || [];
 }
 const STAFF_ORDER=['أحمد طارق','أحمد حجازي','شادن','چومانه','يسرا'];
-const REPORT_EXCLUDED_CODE = 'EMP002';
-const isReportExcluded = employee => !!employee && employee.employee_code === REPORT_EXCLUDED_CODE;
+const isReportExcluded = employee => !!employee && !employeeTaskEnabled(employee.id, 'reports_visible_to_manager', employee.employee_code !== 'EMP002');
 const filterReportEmployees = rows => (rows || []).filter(employee => !isReportExcluded(employee));
-const excludedReportEmployeeId = () => (A.employees || []).find(isReportExcluded)?.id || null;
+const excludedReportEmployeeIds = () => (A.employees || []).filter(isReportExcluded).map(employee => employee.id);
 const sortStaff=rows=>(rows||[]).slice().sort((a,b)=>{const ia=STAFF_ORDER.indexOf(a.full_name),ib=STAFF_ORDER.indexOf(b.full_name);return (ia<0?999:ia)-(ib<0?999:ib)||String(a.employee_code||'').localeCompare(String(b.employee_code||''));});
 async function loadEmployees() {
   const r = await safe(db.from('profiles').select('id,full_name,employee_code,job_title,active').eq('role', 'employee').order('employee_code'));
   A.employees = sortStaff(r.data || []);
   return A.employees;
 }
+async function loadEmployeeTaskSettings(employeeId) {
+  let query = db.from('employee_task_settings')
+    .select('employee_id,setting_key,setting_value,effective_from,note,updated_at')
+    .lte('effective_from', cairoToday())
+    .order('effective_from', { ascending: false })
+    .order('updated_at', { ascending: false });
+  if (employeeId) query = query.eq('employee_id', employeeId);
+  const result = await safe(query, 'تحميل صلاحيات مهام الموظفين');
+  if (result.error) throw result.error;
+  A.employeeTaskSettings = result.data || [];
+  return A.employeeTaskSettings;
+}
+function employeeTaskValue(employeeId, key, fallback) {
+  const row = (A.employeeTaskSettings || []).find(x => x.employee_id === employeeId && x.setting_key === key);
+  return !row || row.setting_value === null ? fallback : row.setting_value;
+}
+const employeeTaskEnabled = (employeeId, key, fallback = true) => employeeTaskValue(employeeId, key, fallback) === true;
 const empName = id => { const e = A.employees.find(x => x.id === id); return e ? e.full_name : '—'; };
 async function campaignStatsWithoutExcludedEmployee(campaigns) {
   const items = (campaigns || []).map(c => Object.assign({}, c));
@@ -10195,8 +10213,8 @@ async function campaignStatsWithoutExcludedEmployee(campaigns) {
   let rq = db.from('daily_reports')
     .select('campaign_id,employee_id,report_date,total_messages,interested,no_reply,not_interested,with_them')
     .in('campaign_id', campaignIds);
-  const excludedId = excludedReportEmployeeId();
-  if (excludedId) rq = rq.neq('employee_id', excludedId);
+  const excludedIds = excludedReportEmployeeIds();
+  if (excludedIds.length) rq = rq.not('employee_id', 'in', '(' + excludedIds.join(',') + ')');
   const rr = await rq;
   if (rr.error) throw rr.error;
   const reportRows = rr.data || [];
@@ -10358,7 +10376,7 @@ const bell = $('mgrBell'); if (bell) bell.addEventListener('click', () => { cons
 const topLogout = $('mgrLogoutTop'); if (topLogout) topLogout.addEventListener('click', () => $('logoutButton').click());
 
 window.EL = { A, $, q, qa, esc, num, money, cairoToday, toEn, fmtDate, fmtTime, fmtDT, EGY, IC, ICON_NAMES, COLORS, icon, LABELS, lab, applyLabels,
-  errMsg, toast, guard, safe, modal, csv, typeName, typeOptions, appChip, pageHead, sqlWarn, loadSettings, loadTypes, loadEmployees, sortStaff, empName, filterReportEmployees, excludedReportEmployeeId, campaignStatsWithoutExcludedEmployee,
+  errMsg, toast, guard, safe, modal, csv, typeName, typeOptions, appChip, pageHead, sqlWarn, loadSettings, loadTypes, loadEmployees, loadEmployeeTaskSettings, employeeTaskValue, employeeTaskEnabled, sortStaff, empName, filterReportEmployees, excludedReportEmployeeIds, campaignStatsWithoutExcludedEmployee,
   buildSidebar, paintActive, navItems, BUILTIN, afterLogin };
 })();
 
@@ -10368,7 +10386,7 @@ window.EL = { A, $, q, qa, esc, num, money, cairoToday, toEn, fmtDate, fmtTime, 
 (function () {
 'use strict';
 const { A, $, q, qa, esc, num, money, cairoToday, toEn, fmtDate, fmtTime, fmtDT, EGY, ICON_NAMES, COLORS, icon, lab, errMsg, toast, guard, safe, modal, csv,
-  typeName, typeOptions, appChip, pageHead, sqlWarn, loadTypes, loadEmployees, sortStaff, empName, filterReportEmployees, excludedReportEmployeeId, campaignStatsWithoutExcludedEmployee, buildSidebar, paintActive, navItems, LABELS, applyLabels, BUILTIN } = EL;
+  typeName, typeOptions, appChip, pageHead, sqlWarn, loadTypes, loadEmployees, loadEmployeeTaskSettings, employeeTaskValue, employeeTaskEnabled, sortStaff, empName, filterReportEmployees, excludedReportEmployeeIds, campaignStatsWithoutExcludedEmployee, buildSidebar, paintActive, navItems, LABELS, applyLabels, BUILTIN } = EL;
 const Owner = window.Owner = { cTab: 'inbox', mType: '', mSel: new Set(), mQuery: '', master: [], inbox: [], iSel: new Set() };
 
 const tabsHtml = (tabs, cur, attr) => '<div class="tabs" role="tablist">' + tabs.map(t => '<button type="button" class="tab-btn' + (t[0] === cur ? ' on' : '') + '" ' + attr + '="' + t[0] + '">' + esc(t[1]) + '</button>').join('') + '</div>';
@@ -10479,7 +10497,7 @@ Owner.renderHome = async function () {
     (c.company_target ? '<span class="pill p-gray">هدف الشركة: ' + num(c.company_target) + '</span>' : '') + '</div><div class="stack" style="gap:14px">';
   if (!sales.length) html += '<div class="empty">لا توجد مبيعات هذا الشهر.</div>';
   sales.slice(0, 8).forEach(r => {
-    const p = r.achievement_percentage == null || r.employee_code === 'EMP002' ? null : Number(r.achievement_percentage);
+    const p = r.achievement_percentage == null || !employeeTaskEnabled(r.employee_id, 'sales_target_enabled', r.employee_code !== 'EMP002') ? null : Number(r.achievement_percentage);
     html += '<div><div class="row" style="gap:8px;font-size:13px;margin-bottom:6px"><b class="sp">' + esc(r.full_name) + '</b><span class="muted">' + num(r.total_sales) + (p == null ? '' : ' · ' + p.toFixed(1) + '%') + '</span></div>' +
       '<div class="bar"><i style="width:' + Math.min(100, p == null ? 0 : p) + '%;background:' + (p != null && p >= 100 ? 'var(--green)' : 'var(--blue)') + '"></i></div></div>';
   });
@@ -10698,15 +10716,15 @@ Owner.renderReports = async function (focusReportId) {
 async function loadReports() {
   let qy = db.from('daily_reports').select('*').order('report_date', { ascending: false }).order('created_at', { ascending: false }).limit(800);
   const camp = $('rpCamp').value, emp = $('rpEmp').value, f = $('rpFrom').value, t = $('rpTo').value;
-  const excludedId = excludedReportEmployeeId();
-  if (excludedId) qy = qy.neq('employee_id', excludedId);
+  const excludedIds = excludedReportEmployeeIds();
+  if (excludedIds.length) qy = qy.not('employee_id', 'in', '(' + excludedIds.join(',') + ')');
   if (camp) qy = qy.eq('campaign_id', camp);
   if (emp) qy = qy.eq('employee_id', emp);
   if (f) qy = qy.gte('report_date', f);
   if (t) qy = qy.lte('report_date', t);
   const r = await qy;
   if (r.error) throw r.error;
-  const rows = (r.data || []).filter(x => x.employee_id !== excludedId);
+  const rows = (r.data || []).filter(x => !excludedIds.includes(x.employee_id));
   Owner.rpRows = rows;
   const counts = (x) => [
     ['مهتم', x.interested, 'var(--green-t)'],
@@ -10797,7 +10815,7 @@ function cairoDateTimeInputToISO(value) {
 Owner.renderDailyReportControls = async function () {
   const sec = $('dailyReportControlsSection');
   await loadEmployees();
-  const staff = A.employees.filter(e => e.active && e.employee_code !== 'EMP002');
+  const staff = A.employees.filter(e => e.active);
   const employeeOptions = '<option value="">اختر الموظف</option>' + staff.map(e =>
     '<option value="' + e.id + '">' + esc(e.full_name) + '</option>'
   ).join('');
@@ -10805,7 +10823,7 @@ Owner.renderDailyReportControls = async function () {
   const nextDay = new Date(today + 'T00:00:00Z');
   nextDay.setUTCDate(nextDay.getUTCDate() + 1);
   const tomorrow = nextDay.toISOString().slice(0, 10);
-  sec.innerHTML = pageHead('تأجيل وإعفاء تقارير الإعلانات', 'إدارة مهلة تقرير محدد لكل موظف. أحمد حجازي مستثنى تلقائيًا من النظام.') +
+  sec.innerHTML = pageHead('تأجيل وإعفاء تقارير الإعلانات', 'إدارة مهلة أو إعفاء أي موظف حسب قرارك الإداري.') +
     '<div class="grid g-2" style="align-items:start">' +
       '<div class="card">' +
         '<h3 style="margin-top:0">إجراء إداري جديد</h3>' +
@@ -10837,8 +10855,6 @@ Owner.renderDailyReportControls = async function () {
     const employee = staff.find(x => x.id === employeeId);
     if (!employee) throw new Error('اختر الموظف أولاً.');
     if (!reportDate) throw new Error('اختر تاريخ التقرير.');
-    if (employee.employee_code === 'EMP002') throw new Error('أحمد حجازي مستثنى من هذا النظام.');
-
     if (kind === 'defer') {
       const localDeadline = $('drcDeadlineAt').value;
       if (!localDeadline) throw new Error('حدد تاريخ ووقت الموعد النهائي.');
@@ -11851,9 +11867,7 @@ const me = $('manageEmployeesButton'); if (me) me.addEventListener('click', () =
 // =====================================================================
 (function () {
 'use strict';
-// ثابت محلي داخل نطاق واجهة الموظف؛ التعريف العام موجود في نطاق سكربت آخر.
-const REPORT_EXCLUDED_CODE = 'EMP002';
-const { A, $, q, qa, esc, num, cairoToday, toEn, fmtDate, fmtDT, EGY, icon, lab, toast, guard, safe, modal, typeName, appChip } = EL;
+const { A, $, q, qa, esc, num, cairoToday, toEn, fmtDate, fmtDT, EGY, icon, lab, toast, guard, safe, modal, typeName, appChip, employeeTaskEnabled } = EL;
 const Emp = window.Emp = { repDate: null, loaded: {} };
 const isPreview = () => document.body.dataset.preview === '1';
 const me = () => (A.profile && A.profile.id) || null;
@@ -11863,7 +11877,7 @@ const TABS = [['today', 'clock'], ['report', 'doc'], ['sales', 'trend'], ['custo
 
 Emp.buildNav = function () {
   const nav = $('empNav'); if (!nav) return;
-  const excluded = A.profile?.employee_code === REPORT_EXCLUDED_CODE;
+  const excluded = !employeeTaskEnabled(A.profile?.id, 'daily_reports_required', A.profile?.employee_code !== 'EMP002');
   const reportPanel = document.querySelector('.emp-tab[data-tab="report"]');
   if (reportPanel) reportPanel.style.display = excluded ? 'none' : '';
   const visibleTabs = TABS.filter(t => !excluded || t[0] !== 'report');
@@ -11886,7 +11900,7 @@ Emp.paintHero = function () {
 Emp.onShow = function () {
   Emp.paintHero();
   const reportPanel = document.querySelector('.emp-tab[data-tab="report"]');
-  if (reportPanel) reportPanel.style.display = (!isPreview() && A.profile?.employee_code === REPORT_EXCLUDED_CODE) ? 'none' : '';
+  if (reportPanel) reportPanel.style.display = (!isPreview() && !employeeTaskEnabled(A.profile?.id, 'daily_reports_required', A.profile?.employee_code !== 'EMP002')) ? 'none' : '';
   if (isPreview()) {
     // معاينة المدير: كل الأقسام القديمة ظاهرة، وأقسام النظام الجديد مخفية
     qa('.emp-tab').forEach(t => t.classList.add('on'));
@@ -11925,7 +11939,7 @@ Emp.checkForgottenCheckout = async function(){
 };
 
 Emp.tab = function (name, silent) {
-  if (name === 'report' && A.profile?.employee_code === REPORT_EXCLUDED_CODE) name = 'today';
+  if (name === 'report' && !employeeTaskEnabled(A.profile?.id, 'daily_reports_required', A.profile?.employee_code !== 'EMP002')) name = 'today';
   A.empTab = name;
   qa('.emp-tab').forEach(t => t.classList.toggle('on', t.dataset.tab === name));
   qa('#empNav [data-etab]').forEach(b => b.classList.toggle('on', b.dataset.etab === name));
@@ -12136,7 +12150,7 @@ function createReportWithThemCards(host, initialCount, employeeId, reportDate, o
 // ---------------------------------------------------------------------
 Emp.renderReport = async function () {
   const box = $('empReportBox'); if (!box) return;
-  if (A.profile?.employee_code === REPORT_EXCLUDED_CODE) { box.innerHTML = ''; return; }
+  if (!employeeTaskEnabled(A.profile?.id, 'daily_reports_required', A.profile?.employee_code !== 'EMP002')) { box.innerHTML = ''; return; }
   const today = cairoToday(), date = Emp.repDate || today;
   const list = await safe(db.from('daily_reports').select('*').eq('employee_id', me()).order('report_date', { ascending: false }).limit(8));
   if (list.error) { box.innerHTML = '<div class="empty">النظام الجديد غير مفعّل بعد. تواصل مع المدير.</div>'; return; }
