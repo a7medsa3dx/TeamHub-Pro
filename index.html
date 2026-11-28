@@ -4012,7 +4012,7 @@ body[data-mode="employee"]:not([data-preview="1"]) #empNav{display:grid}
   </section>
 
 <div class="emp-hero" id="empHero"><div class="av" id="empAv">م</div><div><small>مرحبًا بك</small><b id="empHeroName">—</b><small id="empHeroTitle"></small></div><div class="date" id="empHeroDate"></div></div>
-<div class="emp-tab on" data-tab="today"><div class="card" id="empTodayBox"></div>  <div class="att-card" style="padding:18px">
+<div class="emp-tab on" data-tab="today"><div class="card" id="empTodayBox"></div><div id="employeeDeductionNotifications" class="card" style="display:none;margin:14px 0;padding:16px"></div><div class="att-card" style="padding:18px">
   <h3>الحضور والانصراف</h3>
 
   <p id="attendanceStatus">جاري تحميل حالة الحضور...</p>
@@ -6856,6 +6856,9 @@ if (profile.role === "owner") {
 
 // استعادة رسائل الحضور والراحة والانصراف
 await loadEmployeeAttendanceSmartMessages(profile);
+await loadEmployeeDeductionNotifications(profile);
+if (employeeDeductionNotificationTimer) clearInterval(employeeDeductionNotificationTimer);
+employeeDeductionNotificationTimer = setInterval(() => loadEmployeeDeductionNotifications(profile), 60000);
 
 // بدء متابعة تحقيق التارجت أثناء العمل
 // تم إيقاف استدعاء دالة المتابعة غير الموجودة مؤقتًا
@@ -7597,6 +7600,31 @@ async function showEmployeeSmartMessage(eventKey) {
   }
 }
     // استعادة رسائل أحداث الحضور غير المعروضة عند دخول الموظف
+let employeeDeductionNotificationTimer = null;
+async function loadEmployeeDeductionNotifications(profile) {
+  const box = $("employeeDeductionNotifications");
+  if (!box || !profile?.id || employeePreviewMode) return;
+  const { data, error } = await db.from("employee_deduction_notifications")
+    .select("id,title,message,created_at,seen_at").eq("employee_id", profile.id)
+    .order("created_at", { ascending: false }).limit(12);
+  if (error) { console.error("Employee deduction notifications:", error); return; }
+  const rows = data || [];
+  if (!rows.length) { box.style.display = "none"; box.innerHTML = ""; return; }
+  box.style.display = "block";
+  box.innerHTML = '<h3 style="margin:0 0 12px">إشعارات الخصومات</h3>' + rows.map(row =>
+    '<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><b>' + esc(row.title || "تم تسجيل خصم") + '</b>' +
+    (!row.seen_at ? '<span class="badge" style="background:#fff1d6;color:#8a5a00">جديد</span>' : '') + '</div><div style="margin:6px 0">' + esc(row.message || "") + '</div><small class="muted">' + esc(fmtDT(row.created_at)) + '</small>' +
+    (!row.seen_at ? '<button type="button" class="btn sec" data-deduction-seen="' + esc(row.id) + '" style="margin-top:8px">تم الاطلاع</button>' : '') + '</div>'
+  ).join("");
+  box.querySelectorAll("[data-deduction-seen]").forEach(button => {
+    button.onclick = async () => {
+      button.disabled = true;
+      const result = await db.from("employee_deduction_notifications").update({ seen_at: new Date().toISOString() }).eq("id", button.dataset.deductionSeen).eq("employee_id", profile.id);
+      if (result.error) { button.disabled = false; showMessage(result.error.message); return; }
+      await loadEmployeeDeductionNotifications(profile);
+    };
+  });
+}
 async function loadEmployeeAttendanceSmartMessages(profile) {
 
   if (employeePreviewMode || !profile?.id) return;
@@ -11629,9 +11657,9 @@ Owner.sTab = 'labels';
 Owner.renderSettings = async function () {
   const sec = $('settingsSection');
   sec.innerHTML = pageHead(lab('nav.settings'), 'تحكم كامل في عناوين التطبيق وترتيب القائمة والإدارات الجديدة. هذه الصفحة للمدير فقط.') +
-    tabsHtml([['tasks', 'إدارة مهام الموظفين'], ['labels', 'العناوين والأسماء'], ['nav', 'القائمة والترتيب'], ['custom', 'الإدارات المخصصة'], ['apps', 'إدارة أنواع التطبيقات'], ['identity', 'الهوية والصور'], ['account', 'الحساب']], Owner.sTab, 'data-stab') + '<div id="stBody"></div>';
+    tabsHtml([['tasks', 'إدارة مهام الموظفين'], ['deductions', 'الخصومات'], ['labels', 'العناوين والأسماء'], ['nav', 'القائمة والترتيب'], ['custom', 'الإدارات المخصصة'], ['apps', 'إدارة أنواع التطبيقات'], ['identity', 'الهوية والصور'], ['account', 'الحساب']], Owner.sTab, 'data-stab') + '<div id="stBody"></div>';
   qa('[data-stab]', sec).forEach(b => b.onclick = () => { Owner.sTab = b.dataset.stab; Owner.renderSettings(); });
-  if (Owner.sTab === 'tasks') stEmployeeTasks(); else if (Owner.sTab === 'labels') stLabels(); else if (Owner.sTab === 'nav') stNav(); else if (Owner.sTab === 'custom') stCustom(); 
+  if (Owner.sTab === 'tasks') stEmployeeTasks(); else if (Owner.sTab === 'deductions') stDeductions(); else if (Owner.sTab === 'labels') stLabels(); else if (Owner.sTab === 'nav') stNav(); else if (Owner.sTab === 'custom') stCustom(); 
 else if (Owner.sTab === 'apps') {
   $('stBody').innerHTML = '<div id="settingsAppTypes"></div>';
   await loadTypes();
@@ -11655,6 +11683,7 @@ const EMPLOYEE_TASK_CONTROLS = [
   { key: 'goal_progress_enabled', group: 'المبيعات والأهداف', label: 'إظهار مراحل وتنبيهات تحقيق الهدف', hint: 'تشغيل أو إيقاف رسائل مراحل تحقيق الهدف.' },
   { key: 'commission_rate', group: 'المبيعات والأهداف', label: 'نسبة عمولة خاصة للموظف', hint: 'اتركها فارغة لاستخدام نظام العمولة الأساسي، أو أدخل نسبة من 0 إلى 100.' , commission: true },
   { key: 'attendance_enabled', group: 'الحضور والانصراف', label: 'السماح بتسجيل الحضور والانصراف', hint: 'يتم التحقق من هذا القرار داخل خدمة الحضور نفسها، وليس من الواجهة فقط.' },
+  { key: 'attendance_deductions_enabled', group: 'الحضور والانصراف', label: 'تطبيق خصومات التأخير على الحضور والانصراف', hint: 'يسمح بتطبيق الخصومات المحددة في تبويب الخصومات على هذا الموظف.' },
   { key: 'offsite_mission_enabled', group: 'الحضور والانصراف', label: 'السماح بتسجيل مأمورية خارج المكتب', hint: 'القرار يُطبق من الخادم، حتى لو حاول الموظف إرسال طلب مباشر.' },
   { key: 'customer_registration_enabled', group: 'العملاء', label: 'السماح بتسجيل عملاء جدد', hint: 'يمنع تسجيل العملاء إذا أوقفته الإدارة.' },
   { key: 'customer_assignment_enabled', group: 'العملاء', label: 'السماح باستلام/إدارة العملاء المسندة', hint: 'يتحكم في صلاحية التعامل مع العملاء المسندين للموظف.' },
@@ -11666,6 +11695,7 @@ function taskDefault(employee, key) {
   const isHegazy = employee?.employee_code === 'EMP002';
   if (['daily_reports_required','reports_visible_to_manager','report_deductions_enabled','sales_target_enabled','goal_progress_enabled'].includes(key)) return !isHegazy;
   if (key === 'offsite_mission_enabled') return ['EMP001','EMP002'].includes(employee?.employee_code);
+  if (key === 'attendance_deductions_enabled') return false;
   if (key === 'commission_rate') return null;
   return true;
 }
@@ -11745,6 +11775,36 @@ async function stEmployeeTasks() {
     ).join('') + '</div>' : '<div class="empty">لا توجد تعديلات مسجلة لهذا الموظف بعد.</div>';
   };
   await paint();
+}
+async function stDeductions() {
+  const sec = $('stBody');
+  const [attendanceResult, reportResult] = await Promise.all([
+    safe(db.from('attendance_deduction_settings').select('*').eq('id', true).maybeSingle(), 'تحميل خصومات الحضور والانصراف'),
+    safe(db.from('daily_report_deduction_settings').select('*').eq('id', true).maybeSingle(), 'تحميل خصومات التقارير')
+  ]);
+  if (attendanceResult.error || reportResult.error) { sec.innerHTML = sqlWarn; return; }
+  const a = attendanceResult.data || {}, r = reportResult.data || {};
+  sec.innerHTML =
+    '<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0">خصومات الحضور والانصراف</h3><p class="muted small">تُطبق الخصومات تلقائيًا عند تسجيل تأخير الحضور أو الانصراف المبكر. ويمكن إيقافها لموظف بعينه من تبويب إدارة مهام الموظفين.</p><div class="form-grid">' +
+    field('خصم التأخير عن الحضور (جنيه)', '<input id="dedLateInAmount" type="number" min="0" step="0.01" value="' + esc(String(a.late_check_in_amount ?? 50)) + '">') +
+    field('خصم الانصراف المبكر (جنيه)', '<input id="dedEarlyOutAmount" type="number" min="0" step="0.01" value="' + esc(String(a.early_check_out_amount ?? 50)) + '">') +
+    '</div><div class="stack" style="gap:10px;margin-top:14px"><label class="row"><input id="dedLateInEnabled" type="checkbox" style="width:20px" ' + (a.late_check_in_enabled ? 'checked' : '') + '> <span>تفعيل خصم التأخير عن الحضور</span></label><label class="row"><input id="dedEarlyOutEnabled" type="checkbox" style="width:20px" ' + (a.early_check_out_enabled ? 'checked' : '') + '> <span>تفعيل خصم الانصراف المبكر</span></label></div></div>' +
+    '<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0">خصومات التقارير اليومية</h3><p class="muted small">يُخصم المبلغ عند انتهاء مهلة التقرير دون إرساله، مع احترام الاستثناءات والتأجيلات وإعدادات كل موظف.</p><div class="form-grid">' +
+    field('قيمة خصم التقرير المتأخر (جنيه)', '<input id="dedLateReportAmount" type="number" min="0" step="0.01" value="' + esc(String(r.deduction_amount ?? 50)) + '">') +
+    '</div><label class="row" style="margin-top:12px"><input id="dedLateReportEnabled" type="checkbox" style="width:20px" ' + (r.enabled ? 'checked' : '') + '> <span>تفعيل خصم التقرير المتأخر</span></label></div>' +
+    '<div class="row"><button class="btn" id="deductionPolicySave">حفظ إعدادات الخصومات</button></div><p class="muted small" style="margin-top:12px">كل خصم يُسجل كسجل مستقل، ويصل للموظف إشعار بالمبلغ والسبب والمدة إن كانت محسوبة. لن تُعاد معالجة الخصومات القديمة.</p>';
+  $('deductionPolicySave').onclick = event => guard(event.currentTarget, async () => {
+    const amounts = ['dedLateInAmount','dedEarlyOutAmount','dedLateReportAmount'].map(id => Number($(id).value));
+    if (amounts.some(v => !Number.isFinite(v) || v < 0)) throw new Error('أدخل مبالغ صحيحة تساوي صفرًا أو أكثر.');
+    const saved = await db.rpc('set_deduction_policy_settings', {
+      p_late_check_in_enabled: $('dedLateInEnabled').checked, p_late_check_in_amount: amounts[0],
+      p_early_check_out_enabled: $('dedEarlyOutEnabled').checked, p_early_check_out_amount: amounts[1],
+      p_late_report_enabled: $('dedLateReportEnabled').checked, p_late_report_amount: amounts[2]
+    });
+    if (saved.error) throw saved.error;
+    toast('تم حفظ مبالغ وقواعد الخصومات بنجاح.', 'ok');
+    await stDeductions();
+  });
 }
 function stLabels() {
   const groups = [['القائمة الجانبية', 'nav.'], ['شريط الموظف', 'emp.'], ['تصنيفات التقرير اليومي', 'cat.'], ['هوية التطبيق', 'brand.']];
