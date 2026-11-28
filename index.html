@@ -12044,8 +12044,24 @@ function createReportWithThemCards(host, initialCount, employeeId, reportDate, o
   async function save(){
     validate();
     const reportId = typeof getReportId === 'function' ? getReportId() : null;
+    const digits = v => {
+      let n=toEn(String(v||'')).replace(/[^0-9]/g,'');
+      if(n.startsWith('0020')) n='0'+n.slice(4);
+      else if(n.startsWith('20')) n='0'+n.slice(2);
+      return n;
+    };
     for(const st of states){
       const d=st.read();
+      const old=(initialRows||[]).find(x=>x.id===st.existingId);
+      const oldApps=(old?.employee_customer_apps||[]).map(a=>String(a.application_type_id)+':'+Number(a.amount)).sort().join('|');
+      const newApps=(d.apps||[]).map(a=>String(a.type)+':'+Number(a.amount)).sort().join('|');
+      const unchanged=old &&
+        digits(old.phone)===digits(d.phone) &&
+        String(old.whatsapp_username||'').replace(/^@/,'').toLowerCase()===String(d.whatsapp_username||'').replace(/^@/,'').toLowerCase() &&
+        !!old.is_foreign===!!d.is_foreign &&
+        String(old.notes||'')===String(d.notes||'') &&
+        oldApps===newApps;
+      if(unchanged) continue;
       const payload={
         employee_id:employeeId,report_date:reportDate,phone:d.phone,phone_raw:d.phone,
         source_kind:'daily_report',source_report_id:reportId,
