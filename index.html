@@ -11782,7 +11782,17 @@ async function stDeductions() {
     safe(db.from('daily_report_deduction_settings').select('*').eq('id', true).maybeSingle(), 'تحميل خصومات التقارير')
   ]);
   if (attendanceResult.error || reportResult.error) { sec.innerHTML = sqlWarn; return; }
+  await loadEmployees();
+  const historyResult = await safe(db.from('employee_deductions')
+    .select('id,employee_id,report_date,amount,reason,deduction_type,minutes,created_at')
+    .order('created_at', { ascending: false }).limit(20), 'تحميل سجل الخصومات');
+  if (historyResult.error) { sec.innerHTML = '<div class="empty">تعذر تحميل سجل الخصومات.</div>'; return; }
   const a = attendanceResult.data || {}, r = reportResult.data || {};
+  const deductionHistoryHtml = (historyResult.data || []).length
+    ? '<div class="stack" style="gap:8px">' + historyResult.data.map(row =>
+      '<div class="alert-item"><div class="row" style="justify-content:space-between;gap:8px"><b>' + esc(empName(row.employee_id)) + '</b><b>' + esc(Number(row.amount).toFixed(2)) + ' جنيه</b></div><div class="small muted">' + esc(row.report_date) + ' · ' + esc(row.deduction_type || 'خصم') + (row.minutes != null ? ' · ' + esc(String(row.minutes)) + ' دقيقة' : '') + '</div><div class="small">' + esc(row.reason || 'خصم إداري') + '</div></div>'
+    ).join('') + '</div>'
+    : '<div class="empty">لا توجد خصومات مسجلة حتى الآن.</div>';
   sec.innerHTML =
     '<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0">خصومات الحضور والانصراف</h3><p class="muted small">تُطبق الخصومات تلقائيًا عند تسجيل تأخير الحضور أو الانصراف المبكر. ويمكن إيقافها لموظف بعينه من تبويب إدارة مهام الموظفين.</p><div class="form-grid">' +
     field('خصم التأخير عن الحضور (جنيه)', '<input id="dedLateInAmount" type="number" min="0" step="0.01" value="' + esc(String(a.late_check_in_amount ?? 50)) + '">') +
@@ -11791,7 +11801,29 @@ async function stDeductions() {
     '<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0">خصومات التقارير اليومية</h3><p class="muted small">يُخصم المبلغ عند انتهاء مهلة التقرير دون إرساله، مع احترام الاستثناءات والتأجيلات وإعدادات كل موظف.</p><div class="form-grid">' +
     field('قيمة خصم التقرير المتأخر (جنيه)', '<input id="dedLateReportAmount" type="number" min="0" step="0.01" value="' + esc(String(r.deduction_amount ?? 50)) + '">') +
     '</div><label class="row" style="margin-top:12px"><input id="dedLateReportEnabled" type="checkbox" style="width:20px" ' + (r.enabled ? 'checked' : '') + '> <span>تفعيل خصم التقرير المتأخر</span></label></div>' +
-    '<div class="row"><button class="btn" id="deductionPolicySave">حفظ إعدادات الخصومات</button></div><p class="muted small" style="margin-top:12px">كل خصم يُسجل كسجل مستقل، ويصل للموظف إشعار بالمبلغ والسبب والمدة إن كانت محسوبة. لن تُعاد معالجة الخصومات القديمة.</p>';
+    '<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0">إضافة خصم يدوي لموظف</h3><p class="muted small">عند الحفظ يُسجل الخصم فورًا ويصل للموظف إشعار بالمبلغ والسبب.</p><div class="form-grid">' +
+    field('الموظف', '<select id="manualDeductionEmployee">' + A.employees.map(x => '<option value="' + x.id + '">' + esc(x.full_name) + '</option>').join('') + '</select>') +
+    field('مبلغ الخصم (جنيه)', '<input id="manualDeductionAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="مثال: 50">') +
+    field('تاريخ الخصم', '<input id="manualDeductionDate" type="date" value="' + cairoToday() + '">') +
+    field('سبب الخصم', '<input id="manualDeductionReason" type="text" maxlength="250" placeholder="مثال: تأخير حضور أو مخالفة تعليمات">', 'span-3') +
+    '</div><div class="row" style="margin-top:12px"><button class="btn" id="manualDeductionSave">تسجيل الخصم وإرسال الإشعار</button></div></div>' +
+    '<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0">آخر الخصومات المسجلة</h3>' + deductionHistoryHtml + '</div>' +
+    '<div class="row"><button class="btn" id="deductionPolicySave">حفظ إعدادات الخصومات</button></div><p class="muted small" style="margin-top:12px">الخصومات التلقائية واليدوية تحفظ كسجلات مستقلة. لا يتم تعديل أو إعادة احتساب الخصومات القديمة عند تغيير المبالغ.</p>';
+  $('manualDeductionSave').onclick = event => guard(event.currentTarget, async () => {
+    const employeeId = $('manualDeductionEmployee').value;
+    const amount = Number($('manualDeductionAmount').value);
+    const reason = $('manualDeductionReason').value.trim();
+    const reportDate = $('manualDeductionDate').value || cairoToday();
+    if (!employeeId) throw new Error('اختر الموظف أولاً.');
+    if (!Number.isFinite(amount) || amount <= 0) throw new Error('أدخل مبلغ خصم أكبر من صفر.');
+    if (reason.length < 3) throw new Error('اكتب سبب الخصم بوضوح.');
+    const result = await db.rpc('admin_add_employee_deduction', {
+      p_employee_id: employeeId, p_amount: amount, p_reason: reason, p_report_date: reportDate
+    });
+    if (result.error) throw result.error;
+    toast('تم تسجيل الخصم وإرسال إشعار للموظف.', 'ok');
+    await stDeductions();
+  });
   $('deductionPolicySave').onclick = event => guard(event.currentTarget, async () => {
     const amounts = ['dedLateInAmount','dedEarlyOutAmount','dedLateReportAmount'].map(id => Number($(id).value));
     if (amounts.some(v => !Number.isFinite(v) || v < 0)) throw new Error('أدخل مبالغ صحيحة تساوي صفرًا أو أكثر.');
