@@ -8709,7 +8709,7 @@ companyTargetSaveButton.onclick = async () => {
 
 // استبعاد أحمد حجازي وفق النظام السابق
 const eligibleEmployees = (employees || []).filter(
-  employee => window.EL.employeeTaskEnabled(employee.employee_id || employee.id, "sales_target_enabled", employee.employee_code !== "EMP002")
+  employee => window.EL.employeeTaskEnabled(employee.employee_id || employee.id, "sales_target_enabled", true)
 );
 
 // الاحتفاظ بالموظف المختار عند تحديث البيانات
