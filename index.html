@@ -10927,7 +10927,7 @@ Owner.renderCustomers = async function () {
 async function inboxTab() {
   const r = await safe(db.from('owner_customer_overview').select('*').order('created_at', { ascending: false }).limit(600));
   if (r.error) { $('cuBody').innerHTML = sqlWarn; return; }
-  const base=await safe(db.from('employee_customers').select('id,whatsapp_username,phone')); const extra=new Map((base.data||[]).map(x=>[x.id,x])); Owner.inbox=(r.data||[]).map(x=>Object.assign({},x,extra.get(x.id)||{})); Owner.iSel = new Set();
+  const base=await safe(db.from('employee_customers').select('id,whatsapp_username,whatsapp_username_normalized,phone')); const extra=new Map((base.data||[]).map(x=>[x.id,x])); Owner.inbox=(r.data||[]).map(x=>Object.assign({},x,extra.get(x.id)||{})); Owner.iSel = new Set();
   $('cuBody').innerHTML = '<div class="card" style="margin-bottom:14px"><div class="form-grid">' +
     field('الموظف', '<select id="ibEmp">' + empOptions('', true) + '</select>') +
     field('الحالة', '<select id="ibStatus"><option value="all">كل السجلات</option><option value="pending">لم تُضف للوحتي</option><option value="foreign">رقم غير مصري</option><option value="dup">مكرر عند موظف آخر</option></select>') +
@@ -10938,7 +10938,8 @@ async function inboxTab() {
 }
 function paintInbox() {
   const emp = $('ibEmp').value, st = $('ibStatus').value, source = $('ibSource').value, qs = toEn($('ibQ').value.trim());
-  let rows = Owner.inbox.filter(x => (!emp || x.employee_id === emp) && (!source || x.source_kind === source) && (!qs || String(x.canonical_phone || x.phone || '').includes(qs) || String(x.whatsapp_username || '').toLowerCase().includes(qs.toLowerCase())));
+  const usernameQuery = qs.replace(/[\u200B\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g,'').replace(/^@+/,'').toLowerCase();
+  let rows = Owner.inbox.filter(x => (!emp || x.employee_id === emp) && (!source || x.source_kind === source) && (!qs || String(x.canonical_phone || x.phone || '').includes(qs) || String(x.whatsapp_username_normalized || '').includes(usernameQuery)));
   if (st === 'pending') rows = rows.filter(x => !x.master_customer_id && !x.in_master); if (st === 'foreign') rows = rows.filter(x => x.is_foreign); if (st === 'dup') rows = rows.filter(x => x.other_employees_count > 0);
   const addable = rows.filter(x => (x.phone || x.whatsapp_username) && !x.in_master);
   if (!(Owner.iDelSel instanceof Set)) Owner.iDelSel = new Set();
@@ -10948,7 +10949,7 @@ function paintInbox() {
   if (!rows.length) html += '<div class="empty">لا توجد سجلات.</div>';
   else html += '<div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:34px"><input type="checkbox" id="ibSelectAll" title="تحديد الكل الظاهر"></th><th>رقم العميل / اسم المستخدم</th><th>الأبلكيشنات</th><th>المصدر</th><th>سجّله</th><th>التاريخ</th><th>الحالة</th><th></th></tr></thead><tbody>' +
     rows.map(x => '<tr class="' + (x.other_employees_count > 0 && !x.in_master ? 'dup' : '') + '"><td>' + ((x.phone || x.whatsapp_username) ? '<input type="checkbox" data-isel="' + x.id + '"' + (Owner.iDelSel.has(x.id) ? ' checked' : '') + '>' : '') + '</td>' +
-      '<td dir="ltr" style="text-align:start !important"><b>' + (x.phone ? esc(x.phone) : (x.whatsapp_username ? '@'+esc(x.whatsapp_username) : '<span class="pill p-amber">رقم غير مصري</span>')) + '</b>' + (x.notes ? '<br><span class="muted small">' + esc(x.notes) + '</span>' : '') + '</td>' +
+      '<td dir="ltr" style="text-align:start !important"><b>' + (x.phone ? esc(x.phone) : (x.whatsapp_username_normalized ? '@'+esc(x.whatsapp_username_normalized) : (x.whatsapp_username ? '@'+esc(x.whatsapp_username) : '<span class="pill p-amber">رقم غير مصري</span>'))) + '</b>' + (x.notes ? '<br><span class="muted small">' + esc(x.notes) + '</span>' : '') + '</td>' +
       '<td><div class="chips">' + ((x.apps || []).map(a => appChip(a.app, a.amount)).join('') || '<span class="muted small">بدون</span>') + '</div></td><td>' + (x.source_kind === 'direct' ? 'تسجيل جديد' : x.source_kind === 'daily_report' ? 'تقرير يومي' : 'سجل قديم') + '</td><td>' + esc(x.employee_name) + '</td><td>' + fmtDate(x.report_date) + '</td>' +
       '<td>' + (x.in_master ? '<span class="pill p-green">في لوحتي</span>' : '') + (x.other_employees_count > 0 ? ' <span class="pill p-amber">مكرر عند ' + x.other_employees_count + ' موظف</span>' : '') + '</td>' +
       '<td><div class="row" style="gap:5px;flex-wrap:wrap">' + (x.in_master && !x.master_customer_id ? '<button class="mini" data-iadd="' + x.id + '">دمج الأبلكيشنات</button>' : !x.in_master ? '<button class="mini pri" data-iadd="' + x.id + '">إضافة للوحة</button>' : '') + '<button class="mini danger" data-idelete="' + x.id + '">حذف الرقم</button></div></td></tr>').join('') + '</tbody></table></div>';
@@ -11043,7 +11044,7 @@ async function masterTab() {
     if (phone.startsWith('0020')) phone = '0' + phone.slice(4);
     else if (phone.startsWith('20') && phone.length === 12) phone = '0' + phone.slice(2);
     const isPhone = /^01[0125][0-9]{8}$/.test(phone) && !/[a-z]/i.test(rawQuery.replace(/^@+/, ''));
-    const username = isPhone ? '' : rawQuery.replace(/^@+/, '').trim().toLowerCase();
+    const username = isPhone ? '' : rawQuery.replace(/[\u200B\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g,'').replace(/^@+/, '').trim().toLowerCase();
     if (!isPhone && !username) throw new Error('اكتب رقم الهاتف أو اسم مستخدم واتساب.');
     const host = $('mtHistoryResult');
     host.innerHTML = '<div class="empty">جارٍ البحث في كل التسجيلات...</div>';
@@ -11123,7 +11124,8 @@ function masterModal(mc) {
     let id = mc && mc.id;
     if (mc) { const r = await db.from('master_customers').update({ phone:phone||null, whatsapp_username:whatsapp||null, name: $('mmName').value.trim() || null, notes: $('mmNotes').value.trim() || null }).eq('id', id); if (r.error) throw r.error; }
     else {
-      const ex = phone ? await db.from('master_customers').select('id').eq('phone', phone).maybeSingle() : await db.from('master_customers').select('id').ilike('whatsapp_username',whatsapp).maybeSingle();
+      const cleanUsername = whatsapp.replace(/[\u200B\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g,'').toLowerCase();
+      const ex = phone ? await db.from('master_customers').select('id').eq('phone', phone).maybeSingle() : await db.from('master_customers').select('id').eq('whatsapp_username_normalized',cleanUsername).maybeSingle();
       if (ex.data) { if (!confirm('الرقم موجود في لوحتك بالفعل. هل تريد دمج الأبلكيشنات الجديدة عليه؟')) return; id = ex.data.id; }
       else { const r = await db.from('master_customers').insert({ phone:phone||null, whatsapp_username:whatsapp||null, name: $('mmName').value.trim() || null, notes: $('mmNotes').value.trim() || null }).select('id').single(); if (r.error) throw r.error; id = r.data.id; }
     }
