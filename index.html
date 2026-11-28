@@ -6847,6 +6847,8 @@ if (profile.role === "owner") {
   showSection("employeeDashboardSection");
   const offsiteButton = $("offsiteCheckInButton");
   if (offsiteButton) offsiteButton.style.display = window.EL.employeeTaskEnabled(profile.id, "offsite_mission_enabled", ["EMP001","EMP002"].includes(String(profile.employee_code || "").toUpperCase())) ? "block" : "none";
+  const attendanceCard = document.querySelector("#employeeDashboardSection .emp-tab[data-tab='today'] .att-card");
+  if (attendanceCard) attendanceCard.style.display = window.EL.employeeTaskEnabled(profile.id, "attendance_enabled", true) ? "" : "none";
   $("attendanceStatus").textContent = "";
   $("attendanceLocationStatus").textContent = "";
 
@@ -9129,6 +9131,8 @@ const { data: history, error: historyError } = await db
   .lt("sale_date", nextMonth)
   .order("created_at", { ascending: false });
 if (historyError) throw historyError;
+const salesHistoryBox = $("employeeSalesHistory");
+if (salesHistoryBox) salesHistoryBox.style.display = window.EL.employeeTaskEnabled(profile.id, "sales_history_visible", true) ? "" : "none";
 const allSalesList = $("employeeSalesAllList");
 allSalesList.replaceChildren();
 const renderSaleCard = (sale, index) => {
@@ -12199,6 +12203,7 @@ function createReportWithThemCards(host, initialCount, employeeId, reportDate, o
   }
   async function save(){
     validate();
+    if (!EL.employeeTaskEnabled(employeeId, 'customer_registration_enabled', true)) return;
     const reportId = typeof getReportId === 'function' ? getReportId() : null;
     const digits = v => {
       let n=toEn(String(v||'')).replace(/[^0-9]/g,'');
@@ -12323,19 +12328,34 @@ Emp.renderReport = async function () {
 // ---------------------------------------------------------------------
 Emp.renderCustomers = async function () {
   const box = $('empCustomersBox'); if (!box) return;
+  const canRegister = employeeTaskEnabled(me(), 'customer_registration_enabled', true);
+  const canReceiveAssignments = employeeTaskEnabled(me(), 'customer_assignment_enabled', true);
   if (!box.dataset.ready) {
     box.dataset.ready = '1';
-    box.innerHTML = '<div class="stack" style="gap:16px"><div class="card" id="empAssignBox"></div><div class="card" id="empAddBox"></div></div>';
-    Emp.buildAddForm();
+    box.innerHTML = '<div class="stack" style="gap:16px">' +
+      (canReceiveAssignments ? '<div class="card" id="empAssignBox"></div>' : '') +
+      (canRegister ? '<div class="card" id="empAddBox"></div>' : '') +
+      '</div>';
+    if (canRegister) Emp.buildAddForm();
+  } else {
+    const addBox = $('empAddBox');
+    const assignBox = $('empAssignBox');
+    if (addBox) addBox.style.display = canRegister ? '' : 'none';
+    if (assignBox) assignBox.style.display = canReceiveAssignments ? '' : 'none';
   }
-  await Emp.loadAssignments();
+  if (!canRegister && !canReceiveAssignments) {
+    box.innerHTML = '<div class="empty">خدمات العملاء غير مفعلة لحسابك بقرار الإدارة.</div>';
+    box.dataset.ready = '0';
+    return;
+  }
+  if (canReceiveAssignments) await Emp.loadAssignments();
 };
 
 // ----- نموذج إضافة عميل -----
 
 Emp.buildAddForm = function () {
   const host = $('empAddBox');
-  if (!host) return;
+  if (!host || !employeeTaskEnabled(me(), 'customer_registration_enabled', true)) return;
 
   host.innerHTML = '<h3 style="margin:0 0 12px;font-size:18px">تسجيل عميل جديد</h3><div class="stack">' +
     '<div class="field"><label for="ecPhone">رقم الهاتف</label><input id="ecPhone" type="tel" inputmode="tel" maxlength="16" autocomplete="tel" placeholder="01XXXXXXXXX أو +2010XXXXXXXX" dir="ltr" style="text-align:start"><span class="hint" id="ecHint"></span></div>' +
@@ -12489,6 +12509,7 @@ Emp.buildAddForm = function () {
 // ----- الأرقام الموزعة من المدير -----
 Emp.loadAssignments = async function () {
   const box = $('empAssignBox'); if (!box) return;
+  if (!employeeTaskEnabled(me(), 'customer_assignment_enabled', true)) { box.classList.add('hide-me'); const dot = $('empCustDot'); if (dot) dot.classList.add('hide-me'); return; }
   const r = await safe(db.from('customer_assignments').select('*').eq('assigned_to', me()).is('result', null).order('assigned_at', { ascending: false }).limit(100));
   if (r.error) { box.classList.add('hide-me'); return; }
   const pending = r.data || [];
