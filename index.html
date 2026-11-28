@@ -12307,7 +12307,6 @@ Emp.buildAddForm = function () {
     if (appRows.length) {
       const savedApps = await db.from('employee_customer_apps').insert(appRows);
       if (savedApps.error) {
-        await db.from('employee_customers').delete().eq('id', id);
         throw savedApps.error;
       }
     }
