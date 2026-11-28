@@ -11577,9 +11577,9 @@ Owner.sTab = 'labels';
 Owner.renderSettings = async function () {
   const sec = $('settingsSection');
   sec.innerHTML = pageHead(lab('nav.settings'), 'تحكم كامل في عناوين التطبيق وترتيب القائمة والإدارات الجديدة. هذه الصفحة للمدير فقط.') +
-    tabsHtml([['labels', 'العناوين والأسماء'], ['nav', 'القائمة والترتيب'], ['custom', 'الإدارات المخصصة'], ['apps', 'إدارة أنواع التطبيقات'], ['identity', 'الهوية والصور'], ['account', 'الحساب']], Owner.sTab, 'data-stab') + '<div id="stBody"></div>';
+    tabsHtml([['tasks', 'إدارة مهام الموظفين'], ['labels', 'العناوين والأسماء'], ['nav', 'القائمة والترتيب'], ['custom', 'الإدارات المخصصة'], ['apps', 'إدارة أنواع التطبيقات'], ['identity', 'الهوية والصور'], ['account', 'الحساب']], Owner.sTab, 'data-stab') + '<div id="stBody"></div>';
   qa('[data-stab]', sec).forEach(b => b.onclick = () => { Owner.sTab = b.dataset.stab; Owner.renderSettings(); });
-  if (Owner.sTab === 'labels') stLabels(); else if (Owner.sTab === 'nav') stNav(); else if (Owner.sTab === 'custom') stCustom(); 
+  if (Owner.sTab === 'tasks') stEmployeeTasks(); else if (Owner.sTab === 'labels') stLabels(); else if (Owner.sTab === 'nav') stNav(); else if (Owner.sTab === 'custom') stCustom(); 
 else if (Owner.sTab === 'apps') {
   $('stBody').innerHTML = '<div id="settingsAppTypes"></div>';
   await loadTypes();
@@ -11594,6 +11594,105 @@ else if (Owner.sTab === 'apps') {
  else if (Owner.sTab === 'identity') stIdentity(); else stAccount();
 };
 async function saveSetting(key, value) { const r = await db.from('app_settings').upsert({ key, value }, { onConflict: 'key' }); if (r.error) throw r.error; }
+
+const EMPLOYEE_TASK_CONTROLS = [
+  { key: 'daily_reports_required', group: 'التقارير اليومية', label: 'إلزام الموظف بإرسال التقرير اليومي', hint: 'عند الإيقاف لن يُطلب منه تقرير ولن يظهر له صندوق التقرير.' },
+  { key: 'reports_visible_to_manager', group: 'التقارير اليومية', label: 'إظهار تقارير الموظف في لوحة المدير', hint: 'تحكم مستقل في ظهور تقاريره ضمن ملخصات وتقارير الإدارة.' },
+  { key: 'report_deductions_enabled', group: 'التقارير اليومية', label: 'تطبيق خصم التأخير على تقارير الموظف', hint: 'عند الإيقاف لن ينشئ النظام خصومات تقارير جديدة لهذا الموظف.' },
+  { key: 'sales_target_enabled', group: 'المبيعات والأهداف', label: 'إدخال الموظف ضمن الأهداف ونسبة التحقيق', hint: 'يشمل هدف الموظف واحتساب مساهمته في تحقيق هدف الشركة.' },
+  { key: 'goal_progress_enabled', group: 'المبيعات والأهداف', label: 'إظهار مراحل وتنبيهات تحقيق الهدف', hint: 'تشغيل أو إيقاف رسائل مراحل تحقيق الهدف.' },
+  { key: 'commission_rate', group: 'المبيعات والأهداف', label: 'نسبة عمولة خاصة للموظف', hint: 'اتركها فارغة لاستخدام نظام العمولة الأساسي، أو أدخل نسبة من 0 إلى 100.' , commission: true },
+  { key: 'attendance_enabled', group: 'الحضور والانصراف', label: 'السماح بتسجيل الحضور والانصراف', hint: 'يتم التحقق من هذا القرار داخل خدمة الحضور نفسها، وليس من الواجهة فقط.' },
+  { key: 'offsite_mission_enabled', group: 'الحضور والانصراف', label: 'السماح بتسجيل مأمورية خارج المكتب', hint: 'القرار يُطبق من الخادم، حتى لو حاول الموظف إرسال طلب مباشر.' },
+  { key: 'customer_registration_enabled', group: 'العملاء', label: 'السماح بتسجيل عملاء جدد', hint: 'يمنع تسجيل العملاء إذا أوقفته الإدارة.' },
+  { key: 'customer_assignment_enabled', group: 'العملاء', label: 'السماح باستلام/إدارة العملاء المسندة', hint: 'يتحكم في صلاحية التعامل مع العملاء المسندين للموظف.' },
+  { key: 'notifications_enabled', group: 'التنبيهات', label: 'تفعيل تنبيهات الموظف', hint: 'التحكم في التنبيهات التي تظهر لهذا الموظف.' },
+  { key: 'sales_history_visible', group: 'المبيعات والأهداف', label: 'إظهار سجل المبيعات للموظف', hint: 'إخفاء سجل المبيعات من واجهة الموظف دون حذف أي عملية.' }
+];
+function taskDefault(employee, key) {
+  const isHegazy = employee?.employee_code === 'EMP002';
+  if (['daily_reports_required','reports_visible_to_manager','report_deductions_enabled','sales_target_enabled','goal_progress_enabled'].includes(key)) return !isHegazy;
+  if (key === 'offsite_mission_enabled') return ['EMP001','EMP002'].includes(employee?.employee_code);
+  if (key === 'commission_rate') return null;
+  return true;
+}
+function taskSettingLabel(key) {
+  return EMPLOYEE_TASK_CONTROLS.find(x => x.key === key)?.label || key;
+}
+async function stEmployeeTasks() {
+  await loadEmployees();
+  const sec = $('stBody');
+  const today = cairoToday();
+  let selectedId = A.employees.find(x => x.active)?.id || A.employees[0]?.id || '';
+  let effectiveDate = today;
+  let note = '';
+  const paint = async () => {
+    const employee = A.employees.find(x => x.id === selectedId);
+    if (!employee) { sec.innerHTML = '<div class="empty">لا يوجد موظفون لإدارة مهامهم.</div>'; return; }
+    const rowsResult = await safe(db.from('employee_task_settings')
+      .select('employee_id,setting_key,setting_value,effective_from,updated_at')
+      .eq('employee_id', selectedId).lte('effective_from', effectiveDate)
+      .order('effective_from', { ascending: false }).order('updated_at', { ascending: false }), 'تحميل إعدادات الموظف');
+    if (rowsResult.error) throw rowsResult.error;
+    const effective = {};
+    (rowsResult.data || []).forEach(row => { if (!(row.setting_key in effective)) effective[row.setting_key] = row.setting_value; });
+    const value = key => Object.prototype.hasOwnProperty.call(effective, key) ? effective[key] : taskDefault(employee, key);
+    const groups = [...new Set(EMPLOYEE_TASK_CONTROLS.map(x => x.group))];
+    sec.innerHTML = '<div class="card" style="margin-bottom:14px"><div class="form-grid">' +
+      field('اختيار الموظف', '<select id="taskEmployee">' + A.employees.map(x => '<option value="' + x.id + '"' + (x.id === selectedId ? ' selected' : '') + '>' + esc(x.full_name) + (x.active ? '' : ' (موقوف)') + '</option>').join('') + '</select>', 'span-2') +
+      field('تاريخ سريان القرارات', '<input id="taskEffectiveDate" type="date" min="' + today + '" value="' + esc(effectiveDate) + '">') +
+      field('ملاحظة إدارية (اختياري)', '<input id="taskNote" type="text" maxlength="300" placeholder="سبب التعديل أو تفاصيله" value="' + esc(note) + '">', 'span-3') +
+      '</div><p class="muted small" style="margin:12px 0 0">كل القرارات التالية محفوظة مركزيًا في قاعدة البيانات. الموظف يستطيع الاطلاع على ما ينطبق عليه فقط، ولا يملك أي صلاحية لتعديلها أو إلغائها.</p></div>' +
+      groups.map(group => '<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0">' + esc(group) + '</h3><div class="stack" style="gap:12px">' +
+        EMPLOYEE_TASK_CONTROLS.filter(x => x.group === group).map(control => {
+          if (control.commission) {
+            return '<div class="row" style="align-items:center;gap:14px;flex-wrap:wrap"><div class="sp"><b>' + esc(control.label) + '</b><div class="small muted">' + esc(control.hint) + '</div></div><div style="width:150px;max-width:45%"><input id="taskCommission" type="number" min="0" max="100" step="0.01" inputmode="decimal" placeholder="النظام الأساسي" value="' + (value(control.key) == null ? '' : esc(String(value(control.key)))) + '" style="width:100%"></div></div>';
+          }
+          return '<label class="row" style="align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)"><input type="checkbox" data-task-key="' + control.key + '"' + (value(control.key) === true ? ' checked' : '') + ' style="width:20px;height:20px;flex:0 0 auto"><span class="sp"><b>' + esc(control.label) + '</b><small class="muted" style="display:block">' + esc(control.hint) + '</small></span><span class="small muted">' + (value(control.key) === true ? 'مفعّل' : 'موقوف') + '</span></label>';
+        }).join('') + '</div></div>').join('') +
+      '<div class="row" style="margin:14px 0"><button class="btn" id="taskSave">حفظ قرارات الموظف</button><button class="btn sec" id="taskRefresh">تحديث السجل</button></div>' +
+      '<div class="card"><h3 style="margin-top:0">سجل التعديلات الإدارية</h3><div id="taskAudit"><div class="empty">جارٍ تحميل السجل...</div></div></div>';
+
+    $('taskEmployee').onchange = () => { selectedId = $('taskEmployee').value; paint(); };
+    $('taskEffectiveDate').onchange = () => { effectiveDate = $('taskEffectiveDate').value || today; paint(); };
+    $('taskNote').oninput = () => { note = $('taskNote').value; };
+    $('taskRefresh').onclick = () => paint();
+    $('taskSave').onclick = event => guard(event.currentTarget, async () => {
+      const date = $('taskEffectiveDate').value;
+      if (!date || date < today) throw new Error('تاريخ السريان يجب أن يكون اليوم أو تاريخًا لاحقًا.');
+      const adminNote = $('taskNote').value.trim() || null;
+      const updates = EMPLOYEE_TASK_CONTROLS.filter(x => !x.commission).map(x => ({
+        key: x.key, value: !!sec.querySelector('[data-task-key="' + x.key + '"]')?.checked
+      }));
+      const commissionRaw = $('taskCommission')?.value.trim() || '';
+      const commissionValue = commissionRaw === '' ? null : Number(commissionRaw);
+      if (commissionValue !== null && (!Number.isFinite(commissionValue) || commissionValue < 0 || commissionValue > 100)) throw new Error('نسبة العمولة يجب أن تكون من 0 إلى 100.');
+      updates.push({ key: 'commission_rate', value: commissionValue });
+      for (const item of updates) {
+        const result = await db.rpc('set_employee_task_setting', {
+          p_employee_id: selectedId,
+          p_setting_key: item.key,
+          p_setting_value: item.value,
+          p_effective_from: date,
+          p_note: adminNote
+        });
+        if (result.error) throw result.error;
+      }
+      await loadEmployeeTaskSettings();
+      note = adminNote || '';
+      toast(date > today ? 'تم حفظ القرارات وستُطبق في تاريخ السريان المحدد.' : 'تم حفظ قرارات الموظف وتطبيقها.', 'ok');
+      await paint();
+    });
+    const audit = await safe(db.from('employee_task_settings_audit')
+      .select('setting_key,old_value,new_value,effective_from,note,changed_at')
+      .eq('employee_id', selectedId).order('changed_at', { ascending: false }).limit(15), 'تحميل سجل تعديلات المهام');
+    if (audit.error) { $('taskAudit').innerHTML = '<div class="empty">تعذر تحميل سجل التعديلات.</div>'; return; }
+    $('taskAudit').innerHTML = (audit.data || []).length ? '<div class="stack" style="gap:8px">' + audit.data.map(row =>
+      '<div class="alert-item"><b>' + esc(taskSettingLabel(row.setting_key)) + '</b><div class="small muted">تاريخ السريان: ' + esc(row.effective_from) + ' · وقت التعديل: ' + esc(fmtDT(row.changed_at)) + '</div><div class="small">القيمة الجديدة: <b>' + esc(row.new_value === null || row.new_value === 'null' ? 'النظام الافتراضي' : typeof row.new_value === 'boolean' ? (row.new_value ? 'مفعّل' : 'موقوف') : String(row.new_value)) + '</b></div>' + (row.note ? '<div class="small muted">' + esc(row.note) + '</div>' : '') + '</div>'
+    ).join('') + '</div>' : '<div class="empty">لا توجد تعديلات مسجلة لهذا الموظف بعد.</div>';
+  };
+  await paint();
+}
 function stLabels() {
   const groups = [['القائمة الجانبية', 'nav.'], ['شريط الموظف', 'emp.'], ['تصنيفات التقرير اليومي', 'cat.'], ['هوية التطبيق', 'brand.']];
   $('stBody').innerHTML = '<div class="stack" style="gap:16px">' + groups.map(g => '<div class="card"><h3>' + g[0] + '</h3><div class="form-grid">' + Object.keys(LABELS).filter(k => k.startsWith(g[1])).map(k => field(LABELS[k], '<input type="text" data-lk="' + k + '" value="' + esc(lab(k)) + '">', 'span-1')).join('') + '</div></div>').join('') +
