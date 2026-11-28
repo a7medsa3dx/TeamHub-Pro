@@ -10370,6 +10370,41 @@ async function afterLogin() {
   } else {
     clearInterval(A.bellTimer);
     Emp.init();
+
+    const syncEmployeeTaskControls = async () => {
+      try {
+        await loadEmployeeTaskSettings(A.profile.id);
+        const offsiteButton = $('offsiteCheckInButton');
+        if (offsiteButton) offsiteButton.style.display = employeeTaskEnabled(A.profile.id, 'offsite_mission_enabled', ['EMP001','EMP002'].includes(A.profile.employee_code)) ? 'block' : 'none';
+        const attendanceCard = document.querySelector("#employeeDashboardSection .emp-tab[data-tab='today'] .att-card");
+        if (attendanceCard) attendanceCard.style.display = employeeTaskEnabled(A.profile.id, 'attendance_enabled', true) ? '' : 'none';
+        const salesHistoryBox = $('employeeSalesHistory');
+        if (salesHistoryBox) salesHistoryBox.style.display = employeeTaskEnabled(A.profile.id, 'sales_history_visible', true) ? '' : 'none';
+        if (window.Emp) {
+          Emp.buildNav();
+          const reportPanel = document.querySelector('.emp-tab[data-tab="report"]');
+          if (reportPanel) reportPanel.style.display = employeeTaskEnabled(A.profile.id, 'daily_reports_required', A.profile.employee_code !== 'EMP002') ? '' : 'none';
+          if (!employeeTaskEnabled(A.profile.id, 'daily_reports_required', A.profile.employee_code !== 'EMP002') && A.empTab === 'report') Emp.tab('today', true);
+          const customerBox = $('empCustomersBox');
+          if (customerBox) { customerBox.dataset.ready = '0'; if (A.empTab === 'customers') await Emp.renderCustomers(); }
+          if (typeof loadEmployeeSalesDashboard === 'function') await loadEmployeeSalesDashboard(A.profile);
+        }
+      } catch (error) {
+        console.warn('Employee task settings refresh failed:', error);
+      }
+    };
+
+    if (A.employeeTaskChannel) db.removeChannel(A.employeeTaskChannel);
+    A.employeeTaskChannel = db.channel('employee-task-settings-' + A.profile.id)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'employee_task_settings',
+        filter: 'employee_id=eq.' + A.profile.id
+      }, syncEmployeeTaskControls)
+      .subscribe();
+    clearInterval(A.employeeTaskRefreshTimer);
+    A.employeeTaskRefreshTimer = setInterval(syncEmployeeTaskControls, 60000);
   }
 }
 
