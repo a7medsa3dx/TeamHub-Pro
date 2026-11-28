@@ -10379,11 +10379,13 @@ async function afterLogin() {
     clearInterval(A.bellTimer);
     Emp.init();
 
+    let employeeTaskSyncInitialized = false;
     const syncEmployeeTaskControls = async () => {
       try {
         const previousSettings = JSON.stringify(A.employeeTaskSettings || []);
         await loadEmployeeTaskSettings(A.profile.id);
-        if (previousSettings === JSON.stringify(A.employeeTaskSettings || [])) return;
+        if (employeeTaskSyncInitialized && previousSettings === JSON.stringify(A.employeeTaskSettings || [])) return;
+        employeeTaskSyncInitialized = true;
         const offsiteButton = $('offsiteCheckInButton');
         if (offsiteButton) offsiteButton.style.display = employeeTaskEnabled(A.profile.id, 'offsite_mission_enabled', ['EMP001','EMP002'].includes(A.profile.employee_code)) ? 'block' : 'none';
         const attendanceCard = document.querySelector("#employeeDashboardSection .emp-tab[data-tab='today'] .att-card");
