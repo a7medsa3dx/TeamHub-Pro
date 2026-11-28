@@ -11022,8 +11022,13 @@ function paintInbox() {
 async function masterTab() {
   const r = await safe(db.from('master_customers').select('*,master_customer_apps(id,amount,application_type_id)').limit(3000));
   if (r.error) { $('cuBody').innerHTML = sqlWarn; return; }
+  const conflictResult = await safe(db.from('customer_identity_conflicts')
+    .select('id,employee_customer_id,normalized_phone,normalized_username,created_at')
+    .is('resolved_at', null).order('created_at', {ascending:false}).limit(50));
+  const identityConflicts = conflictResult.error ? [] : (conflictResult.data || []);
   Owner.master = r.data || []; Owner.mSel = new Set();
   $('cuBody').innerHTML =
+    (identityConflicts.length ? '<div class="card" style="margin-bottom:14px;border:1px solid var(--red-t);background:var(--red-l)"><b style="color:var(--red-t)">مراجعة تعارض هوية العملاء · ' + identityConflicts.length + '</b><p class="small" style="margin:6px 0 8px">لم يتم دمج هذه التسجيلات تلقائياً لأن رقم الهاتف واسم المستخدم يشيران إلى عميلين مختلفين. راجع كل حالة قبل الدمج.</p><div class="stack" style="gap:6px">' + identityConflicts.map(x => '<div class="small" style="padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--card)"><b dir="ltr">' + esc(x.normalized_phone || 'بدون رقم') + '</b> · <span dir="ltr">@' + esc(x.normalized_username || '') + '</span><div class="muted">سجل وارد: ' + esc(x.employee_customer_id) + '</div></div>').join('') + '</div></div>' : '') +
     '<div class="card" style="margin-bottom:14px;border:1px solid var(--line)">' +
       '<h3 style="margin:0 0 8px">بحث ومراجعة سجل العميل</h3>' +
       '<p class="muted small" style="margin:0 0 10px">ابحث برقم الهاتف أو اسم مستخدم واتساب لمعرفة كل مرات التسجيل والموظفين والتواريخ والأبلكيشنات والمبالغ.</p>' +
