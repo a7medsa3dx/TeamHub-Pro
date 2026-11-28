@@ -11654,7 +11654,8 @@ const EMPLOYEE_TASK_CONTROLS = [
   { key: 'offsite_mission_enabled', group: 'الحضور والانصراف', label: 'السماح بتسجيل مأمورية خارج المكتب', hint: 'القرار يُطبق من الخادم، حتى لو حاول الموظف إرسال طلب مباشر.' },
   { key: 'customer_registration_enabled', group: 'العملاء', label: 'السماح بتسجيل عملاء جدد', hint: 'يمنع تسجيل العملاء إذا أوقفته الإدارة.' },
   { key: 'customer_assignment_enabled', group: 'العملاء', label: 'السماح باستلام/إدارة العملاء المسندة', hint: 'يتحكم في صلاحية التعامل مع العملاء المسندين للموظف.' },
-  { key: 'notifications_enabled', group: 'التنبيهات', label: 'تفعيل تنبيهات الموظف', hint: 'التحكم في التنبيهات التي تظهر لهذا الموظف.' },
+  { key: 'notifications_enabled', group: 'التنبيهات', label: 'تفعيل تنبيهات الموظف والرسائل الذكية', hint: 'يتحكم في وصول الرسائل الذكية وعرضها والرد عليها.' },
+  { key: 'leave_requests_enabled', group: 'الإجازات', label: 'السماح للموظف بتقديم طلب إجازة', hint: 'عند الإيقاف لا يستطيع إرسال طلب إجازة جديد، وتظل سجلاته السابقة محفوظة.' },
   { key: 'sales_history_visible', group: 'المبيعات والأهداف', label: 'إظهار سجل المبيعات للموظف', hint: 'إخفاء سجل المبيعات من واجهة الموظف دون حذف أي عملية.' }
 ];
 function taskDefault(employee, key) {
