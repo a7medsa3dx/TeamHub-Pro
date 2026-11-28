@@ -12133,6 +12133,8 @@ Emp.init = async function () {
   Emp.refreshToday();
   Emp.pendingDot();
   Emp.checkForgottenCheckout();
+  clearInterval(A.deductionNotificationTimer);
+  A.deductionNotificationTimer = setInterval(() => Emp.loadDeductionNotifications(), 60000);
   clearInterval(A.checkoutReminderTimer); A.checkoutReminderTimer=setInterval(Emp.checkForgottenCheckout,5*60*1000);
   clearInterval(A.employeeContributionTimer); A.employeeContributionTimer=setInterval(()=>{if(A.empTab==='sales')Emp.renderTeam();},60000);
 };
@@ -12217,6 +12219,14 @@ Emp.loadDeductionNotifications = async function () {
     return;
   }
   const rows = result.data || [];
+  const currentIds = new Set(rows.filter(row => !row.seen_at).map(row => row.id));
+  if (A.deductionNotificationsLoaded) {
+    const previousIds = A.lastDeductionNotificationIds || new Set();
+    const fresh = rows.find(row => !row.seen_at && !previousIds.has(row.id));
+    if (fresh) toast((fresh.message || 'تم تسجيل خصم جديد') + ' — راجع إشعارات الخصومات.', 'warn');
+  }
+  A.deductionNotificationsLoaded = true;
+  A.lastDeductionNotificationIds = currentIds;
   if (!rows.length) { host.style.display = 'none'; host.innerHTML = ''; return; }
   host.style.display = 'block';
   host.innerHTML = '<h3 style="margin:0 0 10px">إشعارات الخصومات</h3><div class="stack" style="gap:8px">' +
