@@ -7310,6 +7310,11 @@ function animateEmployeeSmartMessage(animationType) {
 // عرض الرسالة التالية في قائمة الانتظار
 async function showNextQueuedEmployeeSmartMessage() {
 
+  const employeeId = window.EL?.A?.profile?.id;
+  if (employeeId && !window.EL.employeeTaskEnabled(employeeId, 'notifications_enabled', true)) {
+    employeeSmartMessageQueue.length = 0;
+    return;
+  }
   if (employeeSmartMessageIsShowing) return;
 
   const nextEvent = employeeSmartMessageQueue.shift();
@@ -7322,6 +7327,9 @@ async function showNextQueuedEmployeeSmartMessage() {
 // عرض الرسالة الخاصة بالموظف
 // عرض الرسالة الخاصة بالموظف مع استعادة الرسائل غير المقروءة
 async function showEmployeeSmartMessage(eventKey) {
+
+  const employeeId = window.EL?.A?.profile?.id;
+  if (employeeId && !window.EL.employeeTaskEnabled(employeeId, 'notifications_enabled', true)) return;
 
   // انتظار انتهاء الرسالة الحالية
   if (employeeSmartMessageIsShowing) {
