@@ -11912,7 +11912,7 @@ function normalizeEgyptPhoneInput(raw) {
 }
 
 /* بطاقات عملاء «معاهم» — تستخدم نفس محرر الأبلكيشنات وحقول تسجيل العميل */
-function createReportWithThemCards(host, initialCount, employeeId, reportDate, onChange, initialRows) {
+function createReportWithThemCards(host, initialCount, employeeId, reportDate, onChange, initialRows, getReportId) {
   const countryCodes = [
     ['مصر','+20'],['السعودية','+966'],['الإمارات','+971'],['الكويت','+965'],['قطر','+974'],['البحرين','+973'],['عمان','+968'],['الأردن','+962'],['لبنان','+961'],['العراق','+964'],['فلسطين','+970'],['اليمن','+967'],['ليبيا','+218'],['السودان','+249'],['المغرب','+212'],['الجزائر','+213'],['تونس','+216'],['موريتانيا','+222'],['تركيا','+90'],['الولايات المتحدة','+1'],['كندا','+1'],['المملكة المتحدة','+44'],['ألمانيا','+49'],['فرنسا','+33'],['إيطاليا','+39'],['إسبانيا','+34'],['هولندا','+31'],['بلجيكا','+32'],['سويسرا','+41'],['النمسا','+43'],['السويد','+46'],['النرويج','+47'],['الدنمارك','+45'],['فنلندا','+358'],['أيرلندا','+353'],['اليونان','+30'],['قبرص','+357'],['روسيا','+7'],['أوكرانيا','+380'],['بولندا','+48'],['رومانيا','+40'],['التشيك','+420'],['المجر','+36'],['البرتغال','+351'],['أستراليا','+61'],['نيوزيلندا','+64'],['الصين','+86'],['اليابان','+81'],['كوريا الجنوبية','+82'],['الهند','+91'],['باكستان','+92'],['بنغلاديش','+880'],['سريلانكا','+94'],['نيبال','+977'],['إندونيسيا','+62'],['ماليزيا','+60'],['سنغافورة','+65'],['تايلاند','+66'],['فيتنام','+84'],['الفلبين','+63'],['هونغ كونغ','+852'],['تايوان','+886'],['إيران','+98'],['أفغانستان','+93'],['جنوب أفريقيا','+27'],['نيجيريا','+234'],['غانا','+233'],['كينيا','+254'],['إثيوبيا','+251'],['أوغندا','+256'],['تنزانيا','+255'],['السنغال','+221'],['ساحل العاج','+225'],['الكاميرون','+237'],['الصومال','+252'],['البرازيل','+55'],['الأرجنتين','+54'],['المكسيك','+52'],['تشيلي','+56'],['كولومبيا','+57'],['بيرو','+51'],['فنزويلا','+58'],['أوروغواي','+598'],['باراغواي','+595'],['بوليفيا','+591'],['كوستاريكا','+506'],['بنما','+507'],['جامايكا','+1-876'],['جمهورية الدومينيكان','+1-809'],['آيسلندا','+354'],['لوكسمبورغ','+352'],['مالطا','+356'],['بلغاريا','+359'],['كرواتيا','+385'],['صربيا','+381'],['سلوفاكيا','+421'],['سلوفينيا','+386'],['ليتوانيا','+370'],['لاتفيا','+371'],['إستونيا','+372'],['جورجيا','+995'],['أرمينيا','+374'],['أذربيجان','+994'],['كازاخستان','+7'],['أوزبكستان','+998'],['قرغيزستان','+996'],['طاجيكستان','+992'],['تركمانستان','+993'],['منغوليا','+976'],['كمبوديا','+855'],['لاوس','+856'],['ميانمار','+95'],['المالديف','+960'],['موريشيوس','+230'],['سيشل','+248'],['زيمبابوي','+263'],['زامبيا','+260'],['رواندا','+250'],['الكونغو','+242'],['الكونغو الديمقراطية','+243'],['أنغولا','+244'],['موزمبيق','+258'],['مدغشقر','+261'],['ناميبيا','+264'],['بوتسوانا','+267'],['السلفادور','+503'],['غواتيمالا','+502'],['هندوراس','+504'],['نيكاراغوا','+505'],['الإكوادور','+593'],['غيانا','+592'],['سورينام','+597'],
     ['ألبانيا','+355'],['أندورا','+376'],['البوسنة والهرسك','+387'],['الجبل الأسود','+382'],['مقدونيا الشمالية','+389'],['مولدوفا','+373'],['بيلاروس','+375'],['ليختنشتاين','+423'],['موناكو','+377'],['سان مارينو','+378'],['جزر فارو','+298'],['جرينلاند','+299'],['جبل طارق','+350'],['كوسوفو','+383'],
@@ -12012,21 +12012,25 @@ function createReportWithThemCards(host, initialCount, employeeId, reportDate, o
   }
   async function save(){
     validate();
-    const savedIds=[];
+    const reportId = typeof getReportId === 'function' ? getReportId() : null;
     for(const st of states){
-      const d=st.read(); let found=null;
-      if(d.phone){const q1=await db.from('employee_customers').select('id').eq('employee_id',employeeId).eq('report_date',reportDate).eq('phone',d.phone).maybeSingle();if(q1.error)throw q1.error;found=q1.data;}
-      if(!found&&d.whatsapp_username){let q2=await db.from('employee_customers').select('id').eq('employee_id',employeeId).eq('report_date',reportDate).ilike('whatsapp_username',d.whatsapp_username).maybeSingle();if(q2.error)throw q2.error;found=q2.data;}
-      const payload={employee_id:employeeId,report_date:reportDate,phone:d.phone,whatsapp_username:d.whatsapp_username,is_foreign:d.is_foreign,notes:d.notes};
-      let customerId;
-      if(found){const u=await db.from('employee_customers').update(payload).eq('id',found.id);if(u.error)throw u.error;customerId=found.id;}
-      else{const ins=await db.from('employee_customers').insert(payload).select('id').single();if(ins.error)throw ins.error;customerId=ins.data.id;}
-      savedIds.push(customerId);
-      const del=await db.from('employee_customer_apps').delete().eq('customer_id',customerId);if(del.error)throw del.error;
-      const uniqueApps=[...new Map(d.apps.map(a=>[a.type,a])).values()];if(uniqueApps.length){const insApps=await db.from('employee_customer_apps').upsert(uniqueApps.map(a=>({customer_id:customerId,application_type_id:a.type,amount:a.amount})),{onConflict:'customer_id,application_type_id'});if(insApps.error)throw insApps.error;}
+      const d=st.read();
+      const payload={
+        employee_id:employeeId,report_date:reportDate,phone:d.phone,phone_raw:d.phone,
+        source_kind:'daily_report',source_report_id:reportId,
+        whatsapp_username:d.whatsapp_username,is_foreign:d.is_foreign,notes:d.notes
+      };
+      const ins=await db.from('employee_customers').insert(payload).select('id').single();
+      if(ins.error)throw ins.error;
+      const customerId=ins.data.id;
+      const uniqueApps=[...new Map(d.apps.map(a=>[a.type,a])).values()];
+      if(uniqueApps.length){
+        const insApps=await db.from('employee_customer_apps').insert(
+          uniqueApps.map(a=>({customer_id:customerId,application_type_id:a.type,amount:a.amount}))
+        );
+        if(insApps.error)throw insApps.error;
+      }
     }
-    const stale=(initialRows||[]).filter(r=>r.id&&!savedIds.includes(r.id)).map(r=>r.id);
-    if(stale.length){const d=await db.from('employee_customers').delete().in('id',stale);if(d.error)throw d.error;}
   }
   add=document.createElement('button');
   add.type='button';add.className='btn sec';add.style.cssText='width:100%;margin-top:10px;padding:10px 12px;font-size:13px';
@@ -12086,13 +12090,14 @@ Emp.renderReport = async function () {
   let existingWithThemRows=[];
   if(cur && Number(cur.with_them||0)>0){
     const oldCustomers=await db.from('employee_customers')
-      .select('id,phone,whatsapp_username,is_foreign,notes,employee_customer_apps(application_type_id,amount)')
-      .eq('employee_id',me()).eq('report_date',date).order('created_at');
+      .select('id,phone,whatsapp_username,is_foreign,notes,source_report_id,employee_customer_apps(application_type_id,amount)')
+      .eq('employee_id',me()).eq('report_date',date).eq('source_report_id',cur.id).order('created_at');
     if(oldCustomers.error)throw oldCustomers.error;
     const foundRows=oldCustomers.data||[];
     existingWithThemRows=foundRows;
   }
-  withCards=createReportWithThemCards($('rpWithCustomers'),val('rpWith'),me(),date,()=>{ if(withCards){ $('rpWith').value=String(withCards.states.length); } check(); },existingWithThemRows);
+  let sourceReportId = cur ? cur.id : null;
+  withCards=createReportWithThemCards($('rpWithCustomers'),val('rpWith'),me(),date,()=>{ if(withCards){ $('rpWith').value=String(withCards.states.length); } check(); },existingWithThemRows,()=>sourceReportId);
   ['rpTotal', 'rpInt', 'rpNo', 'rpNot'].forEach(id => $(id).addEventListener('input', e => { e.target.value = toEn(e.target.value).replace(/[^0-9]/g, ''); check(); }));
   $('rpWith').addEventListener('input', e => { e.target.value = toEn(e.target.value).replace(/[^0-9]/g, '').slice(0,3); withCards.sync(val('rpWith')); check(); });
   check();
@@ -12100,8 +12105,11 @@ Emp.renderReport = async function () {
     const body = { total_messages: val('rpTotal'), interested: val('rpInt'), no_reply: val('rpNo'), not_interested: val('rpNot'), with_them: val('rpWith'), notes: $('rpNotes').value.trim() || null };
     if (body.interested + body.no_reply + body.not_interested + body.with_them !== body.total_messages) throw new Error('مجموع الحالات الأربع لازم يساوي إجمالي الرسائل.');
     withCards.validate();
-    const r = cur ? await db.from('daily_reports').update(body).eq('id', cur.id) : await db.from('daily_reports').insert(Object.assign({ employee_id: me(), report_date: today, campaign_title_snapshot: A.campaign ? A.campaign.title : null }, body));
+    const r = cur
+      ? await db.from('daily_reports').update(body).eq('id', cur.id).select('id').single()
+      : await db.from('daily_reports').insert(Object.assign({ employee_id: me(), report_date: today, campaign_title_snapshot: A.campaign ? A.campaign.title : null }, body)).select('id').single();
     if (r.error) throw r.error;
+    sourceReportId = r.data.id;
     await withCards.save();
     toast(cur ? 'تم تحديث التقرير والعملاء المرتبطين به.' : 'تم إرسال التقرير وحفظ بيانات العملاء.', 'ok'); Emp.repDate = null; await Emp.renderReport(); Emp.refreshToday();
   });
@@ -12231,106 +12239,33 @@ Emp.buildAddForm = function () {
     if (!foreign && !localPhone && !whatsapp) throw new Error('اكتب رقم الهاتف أو اسم مستخدم واتساب على الأقل.');
 
     const apps = Emp.ed.get(true);
-    let id = null, merged = false;
+    const ins = await db.from('employee_customers').insert({
+      employee_id: me(),
+      phone: phone || null,
+      phone_raw: phone || null,
+      source_kind: 'direct',
+      whatsapp_username: foreign ? null : (whatsapp || null),
+      is_foreign: foreign,
+      notes: notes || null
+    }).select('id').single();
 
-    if (!foreign && (localPhone || whatsapp)) {
-      let ex = null;
+    if (ins.error) throw ins.error;
+    const id = ins.data.id;
 
-      if (localPhone) {
-        const q1 = await db.from('employee_customers')
-          .select('id,report_date,master_customer_id,notes')
-          .eq('employee_id', me())
-          .eq('phone', localPhone)
-          .maybeSingle();
-
-        if (q1.error) throw q1.error;
-        ex = q1.data;
-      }
-
-      if (!ex && whatsapp) {
-        let q2 = await db.from('employee_customers')
-          .select('id,report_date,master_customer_id,notes')
-          .eq('employee_id', me())
-          .ilike('whatsapp_username', whatsapp)
-          .maybeSingle();
-
-        if (q2.error) throw q2.error;
-        ex = q2.data;
-
-        // التوافق مع العملاء المسجلين سابقًا بدون علامة @
-        if (!ex) {
-          q2 = await db.from('employee_customers')
-            .select('id,report_date,master_customer_id,notes')
-            .eq('employee_id', me())
-            .ilike('whatsapp_username', usernamePart)
-            .maybeSingle();
-
-          if (q2.error) throw q2.error;
-          ex = q2.data;
-        }
-      }
-
-      if (ex) {
-        if (ex.report_date !== cairoToday() || ex.master_customer_id) {
-          throw new Error('هذا العميل مسجل عندك من قبل ولا يمكن تعديله الآن. أبلغ المدير لو في أبلكيشن جديد.');
-        }
-
-        if (!confirm('هذا العميل مسجل عندك اليوم. هل تريد إضافة البيانات والأبلكيشنات الجديدة على نفس العميل؟')) return;
-
-        id = ex.id;
-        merged = true;
-
-        const patch = {};
-        if (whatsapp) patch.whatsapp_username = whatsapp;
-        if (localPhone) patch.phone = localPhone;
-        if (notes) patch.notes = ((ex.notes ? ex.notes + '\n' : '') + notes);
-
-        if (Object.keys(patch).length) {
-          const u = await db.from('employee_customers').update(patch).eq('id', id);
-          if (u.error) throw u.error;
-        }
+    const appRows = apps.map(a => ({
+      customer_id: id,
+      application_type_id: a.type,
+      amount: a.amount
+    }));
+    if (appRows.length) {
+      const savedApps = await db.from('employee_customer_apps').insert(appRows);
+      if (savedApps.error) {
+        await db.from('employee_customers').delete().eq('id', id);
+        throw savedApps.error;
       }
     }
 
-    if (!id) {
-      const ins = await db.from('employee_customers').insert({
-        employee_id: me(),
-        phone: phone || null,
-        whatsapp_username: foreign ? null : (whatsapp || null),
-        is_foreign: foreign,
-        notes: notes || null
-      }).select('id').single();
-
-      if (ins.error) throw ins.error;
-      id = ins.data.id;
-    }
-
-    try {
-      for (const a of apps) {
-        const ex = await db.from('employee_customer_apps')
-          .select('id')
-          .eq('customer_id', id)
-          .eq('application_type_id', a.type)
-          .maybeSingle();
-
-        if (ex.error) throw ex.error;
-
-        const r = ex.data
-          ? await db.from('employee_customer_apps').update({ amount: a.amount }).eq('id', ex.data.id)
-          : await db.from('employee_customer_apps').insert({
-              customer_id: id,
-              application_type_id: a.type,
-              amount: a.amount
-            });
-
-        if (r.error) throw r.error;
-      }
-    } catch (err) {
-      if (!merged) await db.from('employee_customers').delete().eq('id', id);
-      throw err;
-    }
-
-    toast(merged ? 'تم تحديث العميل بالأبلكيشنات الجديدة.' : 'تم تسجيل العميل.', 'ok');
+    toast('تم تسجيل العميل، ويمكنك تسجيل الرقم مرة أخرى بأي أبلكيشن أو مبلغ.', 'ok');
 
     ph.value = '';
     wa.value = '@';
