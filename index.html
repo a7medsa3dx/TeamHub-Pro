@@ -6846,7 +6846,7 @@ if (profile.role === "owner") {
   $("staffJobTitle").textContent = profile.job_title || "غير محدد";
   showSection("employeeDashboardSection");
   const offsiteButton = $("offsiteCheckInButton");
-  if (offsiteButton) offsiteButton.style.display = window.EL.employeeTaskEnabled(profile.id, "offsite_mission_enabled", ["EMP001","EMP002"].includes(String(profile.employee_code || "").toUpperCase())) ? "block" : "none";
+  if (offsiteButton) offsiteButton.style.display = window.EL.employeeTaskEnabled(profile.id, "offsite_mission_enabled", false) ? "block" : "none";
   const attendanceCard = document.querySelector("#employeeDashboardSection .emp-tab[data-tab='today'] .att-card");
   if (attendanceCard) attendanceCard.style.display = window.EL.employeeTaskEnabled(profile.id, "attendance_enabled", true) ? "" : "none";
   $("attendanceStatus").textContent = "";
@@ -10415,7 +10415,7 @@ async function afterLogin() {
         if (employeeTaskSyncInitialized && previousSettings === JSON.stringify(A.employeeTaskSettings || [])) return;
         employeeTaskSyncInitialized = true;
         const offsiteButton = $('offsiteCheckInButton');
-        if (offsiteButton) offsiteButton.style.display = employeeTaskEnabled(A.profile.id, 'offsite_mission_enabled', ['EMP001','EMP002'].includes(A.profile.employee_code)) ? 'block' : 'none';
+        if (offsiteButton) offsiteButton.style.display = employeeTaskEnabled(A.profile.id, 'offsite_mission_enabled', false) ? 'block' : 'none';
         const attendanceCard = document.querySelector("#employeeDashboardSection .emp-tab[data-tab='today'] .att-card");
         if (attendanceCard) attendanceCard.style.display = employeeTaskEnabled(A.profile.id, 'attendance_enabled', true) ? '' : 'none';
         const salesHistoryBox = $('employeeSalesHistory');
@@ -11694,7 +11694,7 @@ const EMPLOYEE_TASK_CONTROLS = [
 function taskDefault(employee, key) {
   const isHegazy = employee?.employee_code === 'EMP002';
   if (['daily_reports_required','reports_visible_to_manager','report_deductions_enabled','sales_target_enabled','goal_progress_enabled'].includes(key)) return !isHegazy;
-  if (key === 'offsite_mission_enabled') return ['EMP001','EMP002'].includes(employee?.employee_code);
+  if (key === 'offsite_mission_enabled') return false;
   if (key === 'attendance_deductions_enabled') return false;
   if (key === 'commission_rate') return null;
   return true;
@@ -12174,7 +12174,7 @@ Emp.renderOwnProfileControls = async function(){
     ['الأهداف ونسبة التحقيق','sales_target_enabled',A.profile?.employee_code!=='EMP002'],
     ['مراحل وتنبيهات الهدف','goal_progress_enabled',A.profile?.employee_code!=='EMP002'],
     ['الحضور والانصراف','attendance_enabled',true],
-    ['المأمورية الخارجية','offsite_mission_enabled',['EMP001','EMP002'].includes(A.profile?.employee_code)],
+    ['المأمورية الخارجية','offsite_mission_enabled',false],
     ['تسجيل العملاء','customer_registration_enabled',true],
     ['متابعة العملاء المسندة','customer_assignment_enabled',true],
     ['التنبيهات والرسائل الذكية','notifications_enabled',true],
