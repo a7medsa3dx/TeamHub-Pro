@@ -10206,7 +10206,8 @@ async function campaignStatsWithoutExcludedEmployee(campaigns) {
     const cr = await db.from('employee_customers')
       .select('employee_id,report_date')
       .in('employee_id', employeeIds)
-      .in('report_date', dates);
+      .in('report_date', dates)
+      .in('source_kind', ['daily_report','legacy']);
     if (cr.error) throw cr.error;
     customers = cr.data || [];
   }
@@ -10738,7 +10739,7 @@ async function renderReportDetail(reportId) {
   if (reportResult.error) { result.innerHTML = sqlWarn; return; }
   const report = reportResult.data;
   if (!report) { result.innerHTML = '<div class="empty">التقرير المطلوب غير موجود أو لم تعد لديك صلاحية عرضه.</div><button class="btn sec" data-back-reports>إغلاق التقرير ×</button>'; return; }
-  const customerResult = await safe(db.from('employee_customers').select('id,phone,whatsapp_username,is_foreign,notes,employee_customer_apps(amount,application_type_id)').eq('employee_id', report.employee_id).eq('report_date', report.report_date).order('created_at'));
+  const customerResult = await safe(db.from('employee_customers').select('id,phone,whatsapp_username,is_foreign,notes,source_kind,employee_customer_apps(amount,application_type_id)').eq('employee_id', report.employee_id).eq('report_date', report.report_date).in('source_kind',['daily_report','legacy']).order('created_at'));
   if (customerResult.error) { result.innerHTML = sqlWarn + '<button class="btn sec" data-back-reports>إغلاق التقرير ×</button>'; return; }
   const customers = customerResult.data || [];
   const statItems = [
@@ -10929,7 +10930,7 @@ async function inboxTab() {
   const base=await safe(db.from('employee_customers').select('id,whatsapp_username,phone')); const extra=new Map((base.data||[]).map(x=>[x.id,x])); Owner.inbox=(r.data||[]).map(x=>Object.assign({},x,extra.get(x.id)||{})); Owner.iSel = new Set();
   $('cuBody').innerHTML = '<div class="card" style="margin-bottom:14px"><div class="form-grid">' +
     field('الموظف', '<select id="ibEmp">' + empOptions('', true) + '</select>') +
-    field('الحالة', '<select id="ibStatus"><option value="pending">لم تُضف للوحتي</option><option value="all">الكل</option><option value="foreign">رقم غير مصري</option><option value="dup">مكرر عند موظف آخر</option></select>') +
+    field('الحالة', '<select id="ibStatus"><option value="all">كل السجلات</option><option value="pending">لم تُضف للوحتي</option><option value="foreign">رقم غير مصري</option><option value="dup">مكرر عند موظف آخر</option></select>') +
     field('مصدر التسجيل', '<select id="ibSource"><option value="">كل المصادر</option><option value="direct">تسجيل عميل جديد</option><option value="daily_report">التقارير اليومية</option><option value="legacy">سجلات قديمة</option></select>') +
     field('بحث بالرقم', '<input id="ibQ" type="text" inputmode="numeric" placeholder="010..." dir="ltr" style="text-align:start">') + '</div></div><div id="ibList"></div>';
   ['ibEmp', 'ibStatus', 'ibSource', 'ibQ'].forEach(id => $(id).addEventListener('input', paintInbox));
