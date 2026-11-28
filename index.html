@@ -12007,26 +12007,24 @@ function createReportWithThemCards(host, initialCount, employeeId, reportDate, o
   });
   function validate(){
     if(states.some(st=>{try{st.read();return false;}catch(_){return true;}}))throw new Error('استكمل بيانات كل العملاء في قسم «معاهم» قبل إرسال التقرير.');
-    const seen=new Set();
-    states.forEach(st=>{const d=st.read(),key=(d.phone||d.whatsapp_username||'').toLowerCase();if(key&&seen.has(key))throw new Error('يوجد عميل مكرر في البطاقات. راجع أرقام الهاتف وواتساب.');if(key)seen.add(key);});
+    // تكرار الرقم مسموح داخل التقرير؛ كل بطاقة تمثل إرسالاً مستقلاً.
   }
   async function save(){
     validate();
-    const savedIds=[];
     for(const st of states){
-      const d=st.read(); let found=null;
-      if(d.phone){const q1=await db.from('employee_customers').select('id').eq('employee_id',employeeId).eq('report_date',reportDate).eq('phone',d.phone).maybeSingle();if(q1.error)throw q1.error;found=q1.data;}
-      if(!found&&d.whatsapp_username){let q2=await db.from('employee_customers').select('id').eq('employee_id',employeeId).eq('report_date',reportDate).ilike('whatsapp_username',d.whatsapp_username).maybeSingle();if(q2.error)throw q2.error;found=q2.data;}
+      const d=st.read();
       const payload={employee_id:employeeId,report_date:reportDate,phone:d.phone,whatsapp_username:d.whatsapp_username,is_foreign:d.is_foreign,notes:d.notes};
-      let customerId;
-      if(found){const u=await db.from('employee_customers').update(payload).eq('id',found.id);if(u.error)throw u.error;customerId=found.id;}
-      else{const ins=await db.from('employee_customers').insert(payload).select('id').single();if(ins.error)throw ins.error;customerId=ins.data.id;}
-      savedIds.push(customerId);
-      const del=await db.from('employee_customer_apps').delete().eq('customer_id',customerId);if(del.error)throw del.error;
-      const uniqueApps=[...new Map(d.apps.map(a=>[a.type,a])).values()];if(uniqueApps.length){const insApps=await db.from('employee_customer_apps').upsert(uniqueApps.map(a=>({customer_id:customerId,application_type_id:a.type,amount:a.amount})),{onConflict:'customer_id,application_type_id'});if(insApps.error)throw insApps.error;}
+      const ins=await db.from('employee_customers').insert(payload).select('id').single();
+      if(ins.error)throw ins.error;
+      const customerId=ins.data.id;
+      const uniqueApps=[...new Map(d.apps.map(a=>[a.type,a])).values()];
+      if(uniqueApps.length){
+        const insApps=await db.from('employee_customer_apps').insert(uniqueApps.map(a=>({customer_id:customerId,application_type_id:a.type,amount:a.amount})));
+        if(insApps.error)throw insApps.error;
+      }
     }
-    const stale=(initialRows||[]).filter(r=>r.id&&!savedIds.includes(r.id)).map(r=>r.id);
-    if(stale.length){const d=await db.from('employee_customers').delete().in('id',stale);if(d.error)throw d.error;}
+    // لا نحذف السجلات السابقة عند إعادة إرسال التقرير أو تعديل بطاقاته؛
+    // سجل الإرسال التاريخي يجب أن يظل محفوظاً بالكامل.
   }
   add=document.createElement('button');
   add.type='button';add.className='btn sec';add.style.cssText='width:100%;margin-top:10px;padding:10px 12px;font-size:13px';
@@ -12231,66 +12229,9 @@ Emp.buildAddForm = function () {
     if (!foreign && !localPhone && !whatsapp) throw new Error('اكتب رقم الهاتف أو اسم مستخدم واتساب على الأقل.');
 
     const apps = Emp.ed.get(true);
+    // كل عملية تسجيل تُحفظ كسجل مستقل؛ تكرار الرقم مسموح للموظف
+    // حتى في نفس اليوم، سواء تغيّر الأبلكيشن أو المبلغ أو لم يتغير.
     let id = null, merged = false;
-
-    if (!foreign && (localPhone || whatsapp)) {
-      let ex = null;
-
-      if (localPhone) {
-        const q1 = await db.from('employee_customers')
-          .select('id,report_date,master_customer_id,notes')
-          .eq('employee_id', me())
-          .eq('phone', localPhone)
-          .maybeSingle();
-
-        if (q1.error) throw q1.error;
-        ex = q1.data;
-      }
-
-      if (!ex && whatsapp) {
-        let q2 = await db.from('employee_customers')
-          .select('id,report_date,master_customer_id,notes')
-          .eq('employee_id', me())
-          .ilike('whatsapp_username', whatsapp)
-          .maybeSingle();
-
-        if (q2.error) throw q2.error;
-        ex = q2.data;
-
-        // التوافق مع العملاء المسجلين سابقًا بدون علامة @
-        if (!ex) {
-          q2 = await db.from('employee_customers')
-            .select('id,report_date,master_customer_id,notes')
-            .eq('employee_id', me())
-            .ilike('whatsapp_username', usernamePart)
-            .maybeSingle();
-
-          if (q2.error) throw q2.error;
-          ex = q2.data;
-        }
-      }
-
-      if (ex) {
-        if (ex.report_date !== cairoToday() || ex.master_customer_id) {
-          throw new Error('هذا العميل مسجل عندك من قبل ولا يمكن تعديله الآن. أبلغ المدير لو في أبلكيشن جديد.');
-        }
-
-        if (!confirm('هذا العميل مسجل عندك اليوم. هل تريد إضافة البيانات والأبلكيشنات الجديدة على نفس العميل؟')) return;
-
-        id = ex.id;
-        merged = true;
-
-        const patch = {};
-        if (whatsapp) patch.whatsapp_username = whatsapp;
-        if (localPhone) patch.phone = localPhone;
-        if (notes) patch.notes = ((ex.notes ? ex.notes + '\n' : '') + notes);
-
-        if (Object.keys(patch).length) {
-          const u = await db.from('employee_customers').update(patch).eq('id', id);
-          if (u.error) throw u.error;
-        }
-      }
-    }
 
     if (!id) {
       const ins = await db.from('employee_customers').insert({
