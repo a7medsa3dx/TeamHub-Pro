@@ -7751,13 +7751,20 @@ async function performAttendanceAction(action, buttonId) {
     const employeeId = employeeProfile.id;
 
     const { data: todayRecord, error: todayRecordError } = await db
-      .from("attendance").select("attendance_type")
+      .from("attendance").select("attendance_type, check_in, break_start, break_end, check_out")
       .eq("employee_id", employeeId).eq("work_date", today).maybeSingle();
     if (todayRecordError) throw todayRecordError;
     const isOffsiteFlow = action === "offsite_check_in" || todayRecord?.attendance_type === "offsite";
+    const actionAlreadyRecorded = !!todayRecord && (
+      (action === "check_in" && !!todayRecord.check_in) ||
+      (action === "offsite_check_in" && !!todayRecord.check_in) ||
+      (action === "break_start" && !!todayRecord.break_start) ||
+      (action === "break_end" && !!todayRecord.break_end) ||
+      (action === "check_out" && !!todayRecord.check_out)
+    );
     let position = null;
 
-    if (!isOffsiteFlow) {
+    if (!isOffsiteFlow && !actionAlreadyRecorded) {
       if (!navigator.geolocation) throw new Error("المتصفح لا يدعم تحديد الموقع.");
       position = await new Promise((resolve, reject) => {
         navigator.geolocation.getCurrentPosition(resolve, error => {
@@ -7768,9 +7775,11 @@ async function performAttendanceAction(action, buttonId) {
       });
     }
 
-    locationStatus.textContent = isOffsiteFlow
-      ? "🧭 تسجيل مأمورية خارج المكتب دون اشتراط GPS المكتب."
-      : "📍 تم تحديد موقعك، جارٍ تسجيل العملية...";
+    locationStatus.textContent = actionAlreadyRecorded
+      ? "تم العثور على تسجيل العملية مسبقًا، جارٍ تأكيد حالتها..."
+      : isOffsiteFlow
+        ? "🧭 تسجيل مأمورية خارج المكتب دون اشتراط GPS المكتب."
+        : "📍 تم تحديد موقعك، جارٍ تسجيل العملية...";
     button.textContent = "⏳ جارٍ التسجيل...";
 
     const { data, error } = await db.functions.invoke("employee-attendance", {
