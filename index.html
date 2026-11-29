@@ -9170,8 +9170,16 @@ async function loadEmployeeSalesDashboard(profile) {
 
     const targetCard = $("employeeTargetCard");
 
-    if (!window.EL.employeeTaskEnabled(profile.id, "sales_target_enabled", true)) {
+    const employeeHasSalesTarget =
+      window.EL.employeeTaskEnabled(profile.id, "sales_target_enabled", true) &&
+      Number(sales.target_amount || 0) > 0;
+
+    if (!employeeHasSalesTarget) {
       targetCard.style.display = "none";
+      $("employeeAchievement").textContent = "—";
+      $("employeeTargetAmount").textContent = "";
+      $("employeeRemainingTarget").textContent = "";
+      $("employeeProgressBar").style.width = "0%";
     } else {
       targetCard.style.display = "block";
 
