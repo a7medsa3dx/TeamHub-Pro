@@ -11233,6 +11233,20 @@ function paintInbox() {
 async function masterTab() {
   const r = await safe(db.from('master_customers').select('*,master_customer_apps(id,amount,application_type_id)').limit(3000));
   if (r.error) { $('cuBody').innerHTML = sqlWarn; return; }
+  const employeeAppsResult = await safe(db.from('master_customer_employee_apps').select('*'));
+  if (employeeAppsResult.error) { $('cuBody').innerHTML = sqlWarn; return; }
+  const byMaster = new Map();
+  (employeeAppsResult.data || []).forEach(a => {
+    if (!byMaster.has(a.master_customer_id)) byMaster.set(a.master_customer_id, []);
+    byMaster.get(a.master_customer_id).push(a);
+  });
+  (r.data || []).forEach(mc => {
+    const all = byMaster.get(mc.id) || [];
+    mc.employee_app_reports = all;
+    mc.last_updated_at = all.reduce((v,a) => !v || new Date(a.customer_updated_at || a.app_updated_at) > new Date(v) ? (a.customer_updated_at || a.app_updated_at) : v, mc.last_updated_at);
+    const latest = all.reduce((v,a) => !v || new Date(a.customer_updated_at || a.app_updated_at) > new Date(v.customer_updated_at || v.app_updated_at) ? a : v, null);
+    if (latest && (!mc.last_updated_by || new Date(latest.customer_updated_at || latest.app_updated_at) >= new Date(mc.last_updated_at || 0))) mc.last_updated_by = latest.employee_id;
+  });
   const conflictResult = await safe(db.from('customer_identity_conflicts')
     .select('id,employee_customer_id,normalized_phone,normalized_username,created_at')
     .is('resolved_at', null).order('created_at', {ascending:false}).limit(50));
@@ -11307,7 +11321,9 @@ function paintMaster() {
   if (!rows.length) html = '<div class="empty">لا يوجد عملاء' + (type ? ' على هذا النوع.' : ' في لوحتك بعد.') + '</div>';
   else html = '<div class="muted small" style="margin-bottom:8px">مرتّب من أعلى مبلغ إلى أقل مبلغ</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:34px"></th><th>رقم العميل</th><th>الأبلكيشن والمبلغ</th><th>ملاحظات</th><th></th></tr></thead><tbody>' +
     rows.map(r => '<tr><td><input type="checkbox" data-msel="' + r.m.id + '"' + (Owner.mSel.has(r.m.id) ? ' checked' : '') + '></td><td dir="ltr" style="text-align:start !important"><b>' + esc(r.m.phone || (r.m.whatsapp_username ? '@'+r.m.whatsapp_username : '—')) + '</b>' + (r.m.name ? '<br><span class="muted small">' + esc(r.m.name) + '</span>' : '') + '</td>' +
-      '<td><div class="chips">' + (r.shown.map(a => appChip(a.name, a.amount)).join('') || '<span class="muted small">بدون أبلكيشن</span>') + '</div></td><td class="small">' + esc(r.m.notes || '') + '</td>' +
+      '<td><div class="chips">' + (r.shown.map(a => appChip(a.name, a.amount)).join('') || '<span class="muted small">بدون أبلكيشن</span>') + '</div>' +
+      ((r.m.employee_app_reports || []).filter(a => !type || a.application_type_id === type).length ? '<div style="margin-top:7px;display:grid;gap:4px">' + Object.values((r.m.employee_app_reports || []).filter(a => !type || a.application_type_id === type).reduce((g,a) => { (g[a.application_type_id] ||= []).push(a); return g; }, {})).map(group => '<div class="small muted"><b>' + esc(typeName(group[0].application_type_id)) + ':</b> ' + group.map(a => esc(a.employee_name || 'موظف') + ' ' + num(a.amount) + ' جنيه').join(' · ') + '</div>').join('') + '</div>' : '') +
+      '</td><td class="small">' + esc(r.m.notes || '') + (r.m.last_updated_at ? '<div class="muted" style="margin-top:5px;font-size:11px">آخر تحديث: ' + new Date(r.m.last_updated_at).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'}) + (r.m.last_updated_by ? ' · ' + esc((r.m.employee_app_reports || []).find(a=>a.employee_id===r.m.last_updated_by)?.employee_name || 'موظف') : '') + '</div>' : '') + '</td>' +
       '<td><div class="row" style="gap:6px;flex-wrap:nowrap"><button class="mini" data-medit="' + r.m.id + '">تعديل</button><button class="mini danger" data-mdel="' + r.m.id + '" aria-label="حذف الرقم">حذف الرقم</button></div></td></tr>').join('') + '</tbody></table></div>';
   $('mtList').innerHTML = html;
   $('mtList').onchange = e => { const c = e.target.closest('[data-msel]'); if (c) c.checked ? Owner.mSel.add(c.dataset.msel) : Owner.mSel.delete(c.dataset.msel); };
@@ -12599,6 +12615,7 @@ Emp.renderCustomers = async function () {
     box.innerHTML = '<div class="stack" style="gap:16px">' +
       (canReceiveAssignments ? '<div class="card" id="empAssignBox"></div>' : '') +
       (canRegister ? '<div class="card" id="empAddBox"></div>' : '') +
+      '<div class="card" id="empOwnCustomersBox"></div>' +
       '</div>';
     if (canRegister) Emp.buildAddForm();
   } else {
@@ -12607,12 +12624,82 @@ Emp.renderCustomers = async function () {
     if (addBox) addBox.style.display = canRegister ? '' : 'none';
     if (assignBox) assignBox.style.display = canReceiveAssignments ? '' : 'none';
   }
-  if (!canRegister && !canReceiveAssignments) {
-    box.innerHTML = '<div class="empty">خدمات العملاء غير مفعلة لحسابك بقرار الإدارة.</div>';
-    box.dataset.ready = '0';
-    return;
-  }
   if (canReceiveAssignments) await Emp.loadAssignments();
+  await Emp.renderOwnCustomerHistory();
+};
+
+Emp.renderOwnCustomerHistory = async function () {
+  const host = $('empOwnCustomersBox'); if (!host) return;
+  host.innerHTML = '<h3 style="margin:0 0 10px;font-size:17px">سجل العملاء المسجلين بواسطتي</h3><div class="empty">جارٍ تحميل سجلك...</div>';
+  const r = await db.from('employee_customers')
+    .select('id,phone,phone_raw,whatsapp_username,is_foreign,notes,report_date,created_at,updated_at,employee_customer_apps(id,application_type_id,amount,updated_at)')
+    .eq('employee_id', me()).order('updated_at', {ascending:false}).limit(300);
+  if (r.error) { host.innerHTML = '<h3>سجل العملاء المسجلين بواسطتي</h3><div class="notice">' + esc(r.error.message || 'تعذر تحميل السجل') + '</div>'; return; }
+  const rows = r.data || [];
+  host.innerHTML = '<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:17px">سجل العملاء المسجلين بواسطتي</h3><span class="pill">' + rows.length + ' عميل</span></div>' +
+    (rows.length ? '<div class="stack" style="gap:9px;margin-top:12px">' + rows.map(c =>
+      '<div class="card" style="padding:12px;border:1px solid var(--line)"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b dir="auto">' + esc(c.phone || c.whatsapp_username || 'عميل بدون رقم') + '</b><button type="button" class="mini pri" data-own-edit="' + c.id + '">تعديل بياناتي</button></div>' +
+      '<div class="small muted" style="margin-top:5px">تاريخ التسجيل: ' + fmtDate(c.report_date) + ' · آخر تعديل: ' + new Date(c.updated_at || c.created_at).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'}) + '</div>' +
+      (c.whatsapp_username ? '<div class="small muted" dir="ltr" style="text-align:start;margin-top:4px">' + esc(c.whatsapp_username) + '</div>' : '') +
+      '<div class="chips" style="margin-top:8px">' + (c.employee_customer_apps||[]).map(a=>appChip(typeName(a.application_type_id),a.amount)).join('') + '</div>' +
+      (c.notes ? '<div class="small muted" style="margin-top:6px">' + esc(c.notes) + '</div>' : '') + '</div>'
+    ).join('') + '</div>' : '<div class="empty" style="margin-top:10px">لسه مفيش عملاء مسجلين في حسابك.</div>');
+  host.onclick = e => {
+    const b = e.target.closest('[data-own-edit]');
+    if (b) guard(b, async () => {
+      const found = rows.find(x => x.id === b.dataset.ownEdit);
+      if (!found) throw new Error('التسجيل غير موجود في سجلك.');
+      Emp.editOwnCustomer(found);
+    });
+  };
+};
+
+Emp.editOwnCustomer = function (customer) {
+  const existingApps = (customer.employee_customer_apps || []).map(a => ({id:a.id,type:a.application_type_id,amount:a.amount}));
+  const m = modal('<h3>تعديل بيانات العميل</h3><div class="stack">' +
+    field('رقم الهاتف', '<input id="ownPhone" type="text" dir="ltr" style="text-align:start" value="' + esc(customer.phone_raw || customer.phone || '') + '">') +
+    field('اسم مستخدم واتساب', '<input id="ownWhatsApp" type="text" dir="ltr" style="text-align:start" value="' + esc(customer.whatsapp_username || '@') + '">') +
+    '<label class="row" style="gap:8px"><input id="ownForeign" type="checkbox" style="width:18px;height:18px"' + (customer.is_foreign ? ' checked' : '') + '> رقم غير مصري</label>' +
+    '<div class="field"><label>الأبلكيشنات والمبالغ</label><div id="ownApps"></div></div>' +
+    field('ملاحظات', '<textarea id="ownNotes">' + esc(customer.notes || '') + '</textarea>') +
+    '<div class="row"><button class="btn sp" id="ownSave">حفظ التعديلات</button><button class="btn sec" id="ownCancel">إلغاء</button></div></div>');
+  const ed = appEditor($('ownApps'), existingApps, false);
+  $('ownCancel').onclick = () => m.close();
+  $('ownSave').onclick = e => guard(e.currentTarget, async () => {
+    const phone = $('ownPhone').value.trim();
+    const waPart = $('ownWhatsApp').value.trim().replace(/^@+/, '');
+    const foreign = $('ownForeign').checked;
+    const apps = ed.get(false);
+    if (foreign && !phone) throw new Error('اكتب رقم العميل الدولي.');
+    if (!foreign && !phone && !waPart) throw new Error('اكتب رقم الهاتف أو اسم مستخدم واتساب على الأقل.');
+    if (!foreign && phone && !EGY.test(phone)) throw new Error('رقم الهاتف المصري غير صحيح.');
+    const upd = await db.from('employee_customers').update({
+      phone: foreign ? phone : (phone || null),
+      phone_raw: phone || null,
+      whatsapp_username: foreign ? null : (waPart ? '@' + waPart : null),
+      is_foreign: foreign,
+      notes: $('ownNotes').value.trim() || null
+    }).eq('id', customer.id).eq('employee_id', me()).select('id').maybeSingle();
+    if (upd.error) throw upd.error;
+    if (!upd.data) throw new Error('لم يتم تعديل السجل. تأكد أن العميل تابع لحسابك.');
+    const keepIds = apps.filter(a=>a.id).map(a=>a.id);
+    for (const old of existingApps) if (!keepIds.includes(old.id)) {
+      const del = await db.from('employee_customer_apps').delete().eq('id',old.id).eq('customer_id',customer.id);
+      if (del.error) throw del.error;
+    }
+    for (const a of apps) {
+      const payload = {application_type_id:a.type,amount:a.amount};
+      const saved = a.id
+        ? await db.from('employee_customer_apps').update(payload).eq('id',a.id).eq('customer_id',customer.id).select('id').maybeSingle()
+        : await db.from('employee_customer_apps').insert({customer_id:customer.id,application_type_id:a.type,amount:a.amount}).select('id').single();
+      if (saved.error) throw saved.error;
+      if (a.id && !saved.data) throw new Error('تعذر تحديث أحد مبالغ الأبلكيشن.');
+    }
+    m.close();
+    toast('تم تحديث بيانات العميل ومبالغ أبلكيشناتك فقط.', 'ok');
+    await Emp.renderOwnCustomerHistory();
+    if (typeof Emp.refreshToday === 'function') Emp.refreshToday();
+  });
 };
 
 // ----- نموذج إضافة عميل -----
