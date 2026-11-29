@@ -12860,6 +12860,7 @@ Emp.buildAddForm = function () {
     Emp.ed = EL.appEditor($('ecApps'), [], true);
     paint();
     Emp.refreshToday();
+    if (typeof Emp.renderOwnCustomerHistory === 'function') await Emp.renderOwnCustomerHistory();
   });
 };
 
