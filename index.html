@@ -11244,6 +11244,15 @@ async function masterTab() {
     const linked = byMaster.get(mc.id) || [];
     mc.employee_registration_count = new Set(linked.map(x => x.employee_customer_id)).size;
     mc.employee_app_reports = linked.filter(x => x.application_type_id);
+    // Include employee-reported app types even when no owner-entered master app exists.
+    // The amount shown for each employee comes only from the per-employee view.
+    const knownTypes = new Set((mc.master_customer_apps || []).map(a => a.application_type_id));
+    const employeeTypes = [...new Set(mc.employee_app_reports.map(a => a.application_type_id))];
+    employeeTypes.forEach(type => {
+      if (!knownTypes.has(type)) {
+        mc.master_customer_apps.push({ id: 'employee-app-' + mc.id + '-' + type, application_type_id: type, amount: 0 });
+      }
+    });
   });
   const editorIds = [...new Set((r.data || []).map(mc => mc.last_updated_by).filter(Boolean))];
   const editorProfiles = editorIds.length ? await safe(db.from('profiles').select('id,full_name').in('id', editorIds)) : {data:[],error:null};
