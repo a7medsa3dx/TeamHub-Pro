@@ -6852,17 +6852,21 @@ if (profile.role === "owner") {
   $("attendanceStatus").textContent = "";
   $("attendanceLocationStatus").textContent = "";
 
- await loadEmployeeSalesDashboard(profile);
-
-// استعادة رسائل الحضور والراحة والانصراف
-await loadEmployeeAttendanceSmartMessages(profile);
-await loadEmployeeDeductionNotifications(profile);
-if (employeeDeductionNotificationTimer) clearInterval(employeeDeductionNotificationTimer);
-employeeDeductionNotificationTimer = setInterval(() => loadEmployeeDeductionNotifications(profile), 60000);
-
-// بدء متابعة تحقيق التارجت أثناء العمل
-// تم إيقاف استدعاء دالة المتابعة غير الموجودة مؤقتًا
-await loadEmployeeEmploymentTerms(profile);
+ // The dashboard is visible: load secondary panels concurrently without blocking login.
+ const backgroundLoads = [
+   ['sales dashboard', () => loadEmployeeSalesDashboard(profile)],
+   ['attendance messages', () => loadEmployeeAttendanceSmartMessages(profile)],
+   ['deduction notifications', () => loadEmployeeDeductionNotifications(profile)],
+   ['employment terms', () => loadEmployeeEmploymentTerms(profile)]
+ ];
+ Promise.allSettled(backgroundLoads.map(async ([label, load]) => {
+   try { await load(); }
+   catch (error) { console.warn('Employee background load failed: ' + label, error); }
+ }));
+ if (employeeDeductionNotificationTimer) clearInterval(employeeDeductionNotificationTimer);
+ employeeDeductionNotificationTimer = setInterval(() => {
+   loadEmployeeDeductionNotifications(profile).catch(error => console.warn('Deduction notification refresh', error));
+ }, 60000);
 }
       
 showMessage("تم تسجيل الدخول بنجاح.");
@@ -10225,23 +10229,36 @@ const sqlWarn = '<div class="empty">لم يتم تشغيل سكربت SQL الج
 
 // ---------------- تحميل الإعدادات العامة ----------------
 async function loadSettings() {
-  const s = await safe(db.from('app_settings').select('key,value'));
-  if (s.data) s.data.forEach(r => {
+  // Independent requests are fetched together to reduce login and dashboard latency.
+  const requests = [
+    safe(db.from('app_settings').select('key,value')),
+    safe(db.from('application_types').select('*').order('sort_order').order('name')),
+    safe(db.from('ad_campaigns').select('*').eq('status', 'open').maybeSingle())
+  ];
+  if (A.isOwner) {
+    requests.push(
+      safe(db.from('employee_task_settings').select('employee_id,setting_key,setting_value,effective_from,note,updated_at').lte('effective_from', cairoToday()).order('effective_from', { ascending: false }).order('updated_at', { ascending: false })),
+      safe(db.from('custom_sections').select('*').order('sort_order').order('created_at')),
+      safe(db.from('custom_fields').select('*').order('sort_order'))
+    );
+  } else if (A.profile?.id) {
+    requests.push(safe(db.from('employee_task_settings').select('employee_id,setting_key,setting_value,effective_from,note,updated_at').eq('employee_id', A.profile.id).lte('effective_from', cairoToday()).order('effective_from', { ascending: false }).order('updated_at', { ascending: false })));
+  }
+  const results = await Promise.all(requests);
+  const settings = results[0], types = results[1], campaign = results[2];
+  if (settings.data) settings.data.forEach(r => {
     if (r.key === 'labels') A.labels = r.value || {};
     if (r.key === 'nav') A.nav = Object.assign({ order: [], hidden: [] }, r.value || {});
   });
-  await loadTypes();
-  const c = await safe(db.from('ad_campaigns').select('*').eq('status', 'open').maybeSingle());
-  A.campaign = c.data || null;
+  A.types = types.data || [];
+  A.campaign = campaign.data || null;
   if (A.isOwner) {
-    await loadEmployeeTaskSettings();
-    const cs = await safe(db.from('custom_sections').select('*').order('sort_order').order('created_at'));
-    A.customSections = cs.data || [];
-    const cf = await safe(db.from('custom_fields').select('*').order('sort_order'));
+    A.employeeTaskSettings = results[3].data || [];
+    A.customSections = results[4].data || [];
     A.customFields = {};
-    (cf.data || []).forEach(f => { (A.customFields[f.section_id] = A.customFields[f.section_id] || []).push(f); });
+    (results[5].data || []).forEach(f => { (A.customFields[f.section_id] = A.customFields[f.section_id] || []).push(f); });
   } else if (A.profile?.id) {
-    await loadEmployeeTaskSettings(A.profile.id);
+    A.employeeTaskSettings = results[3].data || [];
   }
   applyLabels();
 }
@@ -10424,20 +10441,26 @@ window.showDashboard = async function () {
 async function afterLogin() {
   const u = await db.auth.getUser();
   if (!u.data || !u.data.user) return;
-  const p = await db.from('profiles').select('id,full_name,employee_code,role,job_title,avatar_url,active').eq('id', u.data.user.id).maybeSingle();
-  if (p.error || !p.data) {
-    console.error('afterLogin profile load error:', p.error);
-    throw new Error('تعذر تحميل بيانات الحساب. تحقق من اتصال الإنترنت ثم أعد المحاولة.');
+  // Reuse the profile already fetched by showDashboard to avoid a duplicate request.
+  let profile = A.profile?.id === u.data.user.id ? A.profile : null;
+  if (!profile) {
+    const p = await db.from('profiles').select('id,full_name,employee_code,role,job_title,avatar_url,active').eq('id', u.data.user.id).maybeSingle();
+    if (p.error || !p.data) {
+      console.error('afterLogin profile load error:', p.error);
+      throw new Error('تعذر تحميل بيانات الحساب. تحقق من اتصال الإنترنت ثم أعد المحاولة.');
+    }
+    profile = p.data;
   }
-  if (p.data.role === 'employee' && p.data.active !== true) {
+  if (profile.role === 'employee' && profile.active !== true) {
     await db.auth.signOut();
     throw new Error('هذا الحساب غير نشط. يرجى مراجعة الإدارة.');
   }
-  A.profile = p.data; A.isOwner = p.data.role === 'owner';
-  await window.ELTheme.loadForUser(u.data.user);
+  A.profile = profile; A.isOwner = profile.role === 'owner';
+  Promise.resolve(window.ELTheme.loadForUser(u.data.user)).catch(e => console.warn('Theme load failed:', e));
   A.sqlOk = true;
-  await loadSettings();
+  const settingsLoad = loadSettings();
   if (A.isOwner) {
+    await settingsLoad;
     await loadEmployees();
     buildSidebar();
     document.body.dataset.mode = 'manager';
@@ -10449,10 +10472,10 @@ async function afterLogin() {
     Emp.init();
 
     let employeeTaskSyncInitialized = false;
-    const syncEmployeeTaskControls = async () => {
+    const syncEmployeeTaskControls = async (refreshSettings = true) => {
       try {
         const previousSettings = JSON.stringify(A.employeeTaskSettings || []);
-        await loadEmployeeTaskSettings(A.profile.id);
+        if (refreshSettings) await loadEmployeeTaskSettings(A.profile.id);
         if (employeeTaskSyncInitialized && previousSettings === JSON.stringify(A.employeeTaskSettings || [])) return;
         employeeTaskSyncInitialized = true;
         const offsiteButton = $('offsiteCheckInButton');
@@ -10468,7 +10491,7 @@ async function afterLogin() {
           if (!employeeTaskEnabled(A.profile.id, 'daily_reports_required', A.true) && A.empTab === 'report') Emp.tab('today', true);
           const customerBox = $('empCustomersBox');
           if (customerBox) { customerBox.dataset.ready = '0'; if (A.empTab === 'customers') await Emp.renderCustomers(); }
-          if (typeof loadEmployeeSalesDashboard === 'function') await loadEmployeeSalesDashboard(A.profile);
+          // Sales is fetched once by the background dashboard loader.
         }
       } catch (error) {
         console.warn('Employee task settings refresh failed:', error);
@@ -10484,7 +10507,9 @@ async function afterLogin() {
         filter: 'employee_id=eq.' + A.profile.id
       }, syncEmployeeTaskControls)
       .subscribe();
-    await syncEmployeeTaskControls();
+    // Apply cached/default permissions immediately, then hydrate the actual settings asynchronously.
+    await syncEmployeeTaskControls(false);
+    settingsLoad.then(() => syncEmployeeTaskControls(false)).catch(error => console.warn('Employee settings load failed:', error));
     clearInterval(A.employeeTaskRefreshTimer);
     A.employeeTaskRefreshTimer = setInterval(syncEmployeeTaskControls, 60000);
   }
