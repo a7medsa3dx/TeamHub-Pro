@@ -2346,6 +2346,29 @@ body[data-mode="employee"]:not([data-preview="1"]) #empNav{display:grid}
 @media(max-width:380px){.admin-grid{grid-template-columns:1fr}.emp-hero{gap:8px}.emp-hero .date{font-size:10px}}
 @media(hover:none){.admin-card:hover{transform:none}}
 </style>
+
+<style id="el-lithy-cross-device-refresh">
+/* Unified in-app refresh: suppress browser-level overscroll reload on touch devices */
+html,body,body main.container,#mgrContent,#employeeDashboardSection{
+  overscroll-behavior-y:none;
+}
+.el-refresh-button{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-height:42px;width:auto!important;margin:0!important;padding:9px 14px!important;
+  border:1px solid #cbd8e1!important;border-radius:12px!important;
+  background:#fff!important;color:#173b55!important;font:700 13px Arial,sans-serif!important;
+  white-space:nowrap;cursor:pointer;box-shadow:0 2px 8px rgba(16,43,63,.06);
+}
+.el-refresh-button:active{transform:translateY(1px)}
+.el-refresh-button:disabled{opacity:.65;cursor:wait}
+#mgrTopbar .el-refresh-button{flex:0 0 auto}
+.el-refresh-row{display:flex;justify-content:flex-end;align-items:center;margin:0 0 14px}
+body[data-theme="dark"] .el-refresh-button{background:#203648!important;color:#eef5f9!important;border-color:#40596a!important}
+@media(max-width:600px){
+  #mgrTopbar .el-refresh-button{min-height:40px;padding:8px 10px!important;font-size:12px!important}
+  .el-refresh-row{margin-bottom:12px}
+}
+</style>
 </head>
 <body data-mode="auth">
   <aside id="mgrSidebar" aria-label="القائمة الرئيسية"></aside>
@@ -2390,6 +2413,7 @@ body[data-mode="employee"]:not([data-preview="1"]) #empNav{display:grid}
 
   
 <header id="mgrTopbar"><button type="button" class="icon-btn" id="mgrMenuBtn" aria-label="القائمة"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><h2 id="mgrTitle"></h2>
+<button type="button" class="el-refresh-button" id="mgrRefreshBtn" aria-label="تحديث بيانات الشاشة الحالية" title="تحديث البيانات">↻ تحديث</button>
 <button type="button" class="icon-btn" id="mgrBell" aria-label="التنبيهات"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z"/><path d="M10 21h4"/></svg><span class="dot hide-me" id="bellDot"></span></button>
 </header>
 <div id="mgrContent">
@@ -4012,6 +4036,7 @@ body[data-mode="employee"]:not([data-preview="1"]) #empNav{display:grid}
   </section>
 
 <div class="emp-hero" id="empHero"><div class="av" id="empAv">م</div><div><small>مرحبًا بك</small><b id="empHeroName">—</b><small id="empHeroTitle"></small></div><div class="date" id="empHeroDate"></div></div>
+<div class="el-refresh-row"><button type="button" class="el-refresh-button" id="empRefreshBtn" aria-label="تحديث بيانات الشاشة الحالية">↻ تحديث البيانات</button></div>
 <div class="emp-tab on" data-tab="today"><div class="card" id="empTodayBox"></div><div id="employeeDeductionNotifications" class="card" style="display:none;margin:14px 0;padding:16px"></div><div class="att-card" style="padding:18px">
   <h3>الحضور والانصراف</h3>
 
@@ -13031,8 +13056,14 @@ Emp.loadAssignments = async function () {
 
   async function refreshCurrentView() {
     if (refreshing) return;
-    if (!window.EL || !window.EL.A || !window.EL.A.profile) return;
+    if (!window.EL || !window.EL.A || !window.EL.A.profile) {
+      showIndicator('سجّل الدخول أولاً لتحديث البيانات', true);
+      setTimeout(() => showIndicator('', false), 1600);
+      return;
+    }
     refreshing = true;
+    const refreshButtons = Array.from(document.querySelectorAll('.el-refresh-button'));
+    refreshButtons.forEach(button => { button.disabled = true; button.textContent = 'جارٍ التحديث…'; });
     showIndicator('جارٍ تحديث البيانات...', true);
     const y = window.scrollY;
     try {
@@ -13071,10 +13102,19 @@ Emp.loadAssignments = async function () {
       console.error('[EL-LITHY] Pull refresh failed:', e);
       showIndicator('تعذر التحديث، تحقق من الإنترنت', true);
     } finally {
+      refreshButtons.forEach(button => {
+        button.disabled = false;
+        button.textContent = button.id === 'mgrRefreshBtn' ? '↻ تحديث' : '↻ تحديث البيانات';
+      });
       setTimeout(() => showIndicator('', false), 1400);
       refreshing = false;
     }
   }
+
+  window.ELRefreshCurrentView = refreshCurrentView;
+  document.querySelectorAll('.el-refresh-button').forEach(button => {
+    button.addEventListener('click', () => refreshCurrentView());
+  });
 
   document.addEventListener('touchstart', e => {
     if (e.touches.length !== 1 || refreshing) { tracking = false; return; }
