@@ -6820,12 +6820,18 @@ async function loadEmployeeEmploymentTerms(profile) {
 
       const { data: profile, error } = await db
         .from("profiles")
-        .select("id, full_name, employee_code, role, job_title")
+        .select("id, full_name, employee_code, role, job_title, avatar_url, active")
         .eq("id", userData.user.id)
         .single();
 
       if (error || !profile) {
         throw new Error("لم يتم العثور على بيانات الموظف.");
+      }
+      // Share the verified identity with the post-login initializer.
+      if (window.EL?.A) {
+        window.EL.A.profile = profile;
+        window.EL.A.authUser = userData.user;
+        window.EL.A.isOwner = profile.role === "owner";
       }
 
     $("employeeName").textContent = profile.full_name;
@@ -10439,12 +10445,13 @@ window.showDashboard = async function () {
   try { await afterLogin(); } catch (e) { console.error('afterLogin', e); }
 };
 async function afterLogin() {
-  const u = await db.auth.getUser();
-  if (!u.data || !u.data.user) return;
-  // Reuse the profile already fetched by showDashboard to avoid a duplicate request.
-  let profile = A.profile?.id === u.data.user.id ? A.profile : null;
+  const authUser = A.authUser || (await db.auth.getUser()).data?.user;
+  if (!authUser) return;
+  A.authUser = authUser;
+  // Reuse the verified identity and profile fetched by showDashboard.
+  let profile = A.profile?.id === authUser.id ? A.profile : null;
   if (!profile) {
-    const p = await db.from('profiles').select('id,full_name,employee_code,role,job_title,avatar_url,active').eq('id', u.data.user.id).maybeSingle();
+    const p = await db.from('profiles').select('id,full_name,employee_code,role,job_title,avatar_url,active').eq('id', authUser.id).maybeSingle();
     if (p.error || !p.data) {
       console.error('afterLogin profile load error:', p.error);
       throw new Error('تعذر تحميل بيانات الحساب. تحقق من اتصال الإنترنت ثم أعد المحاولة.');
@@ -10456,7 +10463,7 @@ async function afterLogin() {
     throw new Error('هذا الحساب غير نشط. يرجى مراجعة الإدارة.');
   }
   A.profile = profile; A.isOwner = profile.role === 'owner';
-  Promise.resolve(window.ELTheme.loadForUser(u.data.user)).catch(e => console.warn('Theme load failed:', e));
+  Promise.resolve(window.ELTheme.loadForUser(authUser)).catch(e => console.warn('Theme load failed:', e));
   A.sqlOk = true;
   const settingsLoad = loadSettings();
   if (A.isOwner) {
