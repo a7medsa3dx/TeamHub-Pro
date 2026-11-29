@@ -10472,12 +10472,14 @@ async function afterLogin() {
     Emp.init();
 
     let employeeTaskSyncInitialized = false;
+    let appliedEmployeeTaskSettings = null;
     const syncEmployeeTaskControls = async (refreshSettings = true) => {
       try {
-        const previousSettings = JSON.stringify(A.employeeTaskSettings || []);
         if (refreshSettings) await loadEmployeeTaskSettings(A.profile.id);
-        if (employeeTaskSyncInitialized && previousSettings === JSON.stringify(A.employeeTaskSettings || [])) return;
+        const currentSettings = JSON.stringify(A.employeeTaskSettings || []);
+        if (employeeTaskSyncInitialized && appliedEmployeeTaskSettings === currentSettings) return;
         employeeTaskSyncInitialized = true;
+        appliedEmployeeTaskSettings = currentSettings;
         const offsiteButton = $('offsiteCheckInButton');
         if (offsiteButton) offsiteButton.style.display = employeeTaskEnabled(A.profile.id, 'offsite_mission_enabled', false) ? 'block' : 'none';
         const attendanceCard = document.querySelector("#employeeDashboardSection .emp-tab[data-tab='today'] .att-card");
