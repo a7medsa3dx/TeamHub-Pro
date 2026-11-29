@@ -12299,7 +12299,16 @@ Emp.init = async function () {
   Emp.loaded = {};
   Emp.buildNav();
   Emp.paintHero();
-  Emp.tab('today', true);
+  // استعادة آخر لوحة للموظف بعد تحديث الصفحة، خصوصاً تحديث المتصفح على Android.
+  let savedTab = 'today';
+  try {
+    const saved = sessionStorage.getItem('el_employee_tab_' + (A.profile?.id || ''));
+    if (saved && TABS.some(t => t[0] === saved) &&
+        !(saved === 'report' && !employeeTaskEnabled(A.profile?.id, 'daily_reports_required', true))) {
+      savedTab = saved;
+    }
+  } catch (e) { console.warn('Employee tab restore unavailable:', e); }
+  Emp.tab(savedTab, true);
   Emp.refreshToday();
   Emp.pendingDot();
   Emp.checkForgottenCheckout();
@@ -12324,6 +12333,9 @@ Emp.checkForgottenCheckout = async function(){
 Emp.tab = function (name, silent) {
   if (name === 'report' && !employeeTaskEnabled(A.profile?.id, 'daily_reports_required', true)) name = 'today';
   A.empTab = name;
+  try {
+    if (me()) sessionStorage.setItem('el_employee_tab_' + me(), name);
+  } catch (e) { console.warn('Employee tab save unavailable:', e); }
   qa('.emp-tab').forEach(t => t.classList.toggle('on', t.dataset.tab === name));
   qa('#empNav [data-etab]').forEach(b => b.classList.toggle('on', b.dataset.etab === name));
   if (!silent) window.scrollTo({ top: 0, behavior: 'smooth' });
