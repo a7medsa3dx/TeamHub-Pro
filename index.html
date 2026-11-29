@@ -12677,7 +12677,7 @@ Emp.renderOwnCustomerHistory = async function () {
   host.innerHTML = '<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:17px">سجل العملاء المسجلين بواسطتي</h3><span class="pill">' + rows.length + ' عميل</span></div>' +
     (rows.length ? '<div class="stack" style="gap:9px;margin-top:12px">' + rows.map(c =>
       '<div class="card" style="padding:12px;border:1px solid var(--line)"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b dir="auto">' + esc(c.phone || c.phone_raw || c.whatsapp_username || 'عميل بدون رقم') + '</b><button type="button" class="mini pri" data-own-edit="' + c.id + '">تعديل بياناتي</button></div>' +
-      '<div class="small muted" style="margin-top:5px">تاريخ التسجيل: ' + fmtDate(c.report_date) + ' · آخر تعديل: ' + new Date(c.updated_at || c.created_at).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'}) + '</div>' +
+      '<div class="small muted" style="margin-top:5px">تاريخ التسجيل: ' + fmtDate(c.report_date) + ' · آخر تعديل: ' + new Date(Math.max(new Date(c.updated_at || c.created_at).getTime(), ...(c.employee_customer_apps || []).map(a => new Date(a.updated_at || c.created_at).getTime()))).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'}) + '</div>' +
       (c.whatsapp_username ? '<div class="small muted" dir="ltr" style="text-align:start;margin-top:4px">' + esc(c.whatsapp_username) + '</div>' : '') +
       '<div class="chips" style="margin-top:8px">' + (c.employee_customer_apps||[]).map(a=>appChip(typeName(a.application_type_id),a.amount)).join('') + '</div>' +
       (c.notes ? '<div class="small muted" style="margin-top:6px">' + esc(c.notes) + '</div>' : '') + '</div>'
