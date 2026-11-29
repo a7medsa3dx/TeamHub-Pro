@@ -7721,10 +7721,34 @@ async function performAttendanceAction(action, buttonId) {
     const today = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit"
     }).format(new Date());
-    const employeeId = window.EL?.A?.profile?.id;
-    if (!employeeId) {
-      throw new Error("تعذر تحديد حساب الموظف. سجّل الخروج ثم ادخل مرة أخرى.");
+    // استعادة هوية الموظف من جلسة Supabase عند غياب الملف الشخصي من الذاكرة.
+    const { data: authResult, error: authLookupError } = await db.auth.getUser();
+    const authUser = authResult?.user;
+    if (authLookupError || !authUser?.id) {
+      throw new Error("انتهت جلسة الدخول أو تعذر التحقق منها. حدّث الصفحة وحاول مرة أخرى.");
     }
+
+    let employeeProfile = window.EL?.A?.profile;
+    if (!employeeProfile?.id || employeeProfile.id !== authUser.id || employeeProfile.role !== "employee") {
+      const { data: loadedProfile, error: profileLookupError } = await db
+        .from("profiles")
+        .select("id, full_name, employee_code, role, job_title, active")
+        .eq("id", authUser.id)
+        .maybeSingle();
+
+      if (profileLookupError) {
+        console.error("Attendance profile recovery error:", profileLookupError);
+        throw new Error("تعذر تحميل بيانات حسابك الآن. تأكد من اتصال الإنترنت ثم أعد المحاولة دون تسجيل الخروج.");
+      }
+      if (!loadedProfile || loadedProfile.role !== "employee" || loadedProfile.active !== true) {
+        throw new Error("لم نتمكن من التحقق من حساب الموظف أو أن الحساب غير نشط. تواصل مع الإدارة.");
+      }
+
+      employeeProfile = loadedProfile;
+      if (window.EL?.A) window.EL.A.profile = loadedProfile;
+    }
+
+    const employeeId = employeeProfile.id;
 
     const { data: todayRecord, error: todayRecordError } = await db
       .from("attendance").select("attendance_type")
@@ -10391,8 +10415,16 @@ window.showDashboard = async function () {
 async function afterLogin() {
   const u = await db.auth.getUser();
   if (!u.data || !u.data.user) return;
-  const p = await db.from('profiles').select('id,full_name,employee_code,role,job_title,avatar_url').eq('id', u.data.user.id).single();
-  A.profile = p.data; A.isOwner = !!p.data && p.data.role === 'owner';
+  const p = await db.from('profiles').select('id,full_name,employee_code,role,job_title,avatar_url,active').eq('id', u.data.user.id).maybeSingle();
+  if (p.error || !p.data) {
+    console.error('afterLogin profile load error:', p.error);
+    throw new Error('تعذر تحميل بيانات الحساب. تحقق من اتصال الإنترنت ثم أعد المحاولة.');
+  }
+  if (p.data.role === 'employee' && p.data.active !== true) {
+    await db.auth.signOut();
+    throw new Error('هذا الحساب غير نشط. يرجى مراجعة الإدارة.');
+  }
+  A.profile = p.data; A.isOwner = p.data.role === 'owner';
   await window.ELTheme.loadForUser(u.data.user);
   A.sqlOk = true;
   await loadSettings();
