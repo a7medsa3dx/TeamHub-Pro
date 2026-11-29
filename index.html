@@ -12779,13 +12779,13 @@ Emp.renderOwnCustomerHistory = async function () {
 Emp.editOwnCustomer = function (customer) {
   const existingApps = (customer.employee_customer_apps || []).map(a => ({id:a.id,type:a.application_type_id,amount:a.amount}));
   const m = modal('<h3>تعديل بيانات العميل</h3><div class="stack">' +
-    field('رقم الهاتف', '<input id="ownPhone" type="text" dir="ltr" style="text-align:start" value="' + esc(customer.phone_raw || customer.phone || '') + '">') +
-    field('اسم مستخدم واتساب', '<input id="ownWhatsApp" type="text" dir="ltr" style="text-align:start" value="' + esc(customer.whatsapp_username || '@') + '">') +
+    EL.field('رقم الهاتف', '<input id="ownPhone" type="text" dir="ltr" style="text-align:start" value="' + esc(customer.phone_raw || customer.phone || '') + '">') +
+    EL.field('اسم مستخدم واتساب', '<input id="ownWhatsApp" type="text" dir="ltr" style="text-align:start" value="' + esc(customer.whatsapp_username || '@') + '">') +
     '<label class="row" style="gap:8px"><input id="ownForeign" type="checkbox" style="width:18px;height:18px"' + (customer.is_foreign ? ' checked' : '') + '> رقم غير مصري</label>' +
     '<div class="field"><label>الأبلكيشنات والمبالغ</label><div id="ownApps"></div></div>' +
-    field('ملاحظات', '<textarea id="ownNotes">' + esc(customer.notes || '') + '</textarea>') +
+    EL.field('ملاحظات', '<textarea id="ownNotes">' + esc(customer.notes || '') + '</textarea>') +
     '<div class="row"><button class="btn sp" id="ownSave">حفظ التعديلات</button><button class="btn sec" id="ownCancel">إلغاء</button></div></div>');
-  const ed = appEditor($('ownApps'), existingApps, false);
+  const ed = EL.appEditor($('ownApps'), existingApps, false);
   $('ownCancel').onclick = () => m.close();
   $('ownSave').onclick = e => guard(e.currentTarget, async () => {
     const phone = $('ownPhone').value.trim();
