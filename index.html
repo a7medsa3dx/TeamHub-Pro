@@ -11304,19 +11304,44 @@ async function masterTab() {
       '<div class="chips" style="margin-top:8px">' + (x.employee_customer_apps||[]).map(a=>appChip(typeName(a.application_type_id),a.amount)).join('') + '</div>' +
       (x.notes ? '<div class="small muted" style="margin-top:6px">' + esc(x.notes) + '</div>' : '') + '</div>').join('') + '</div>';
   });
-  $('mtExport').onclick = () => { const L = masterRows(); csv('customers', [['رقم الهاتف', 'اسم واتساب', 'الاسم', 'الأبلكيشن', 'المبلغ', 'ملاحظات']].concat(L.rows.flatMap(r => r.shown.map(a => [r.m.phone || '', r.m.whatsapp_username || '', r.m.name || '', a.name, a.amount, r.m.notes || ''])))); };
+  $('mtExport').onclick = () => {
+    const L = masterRows();
+    const exported = L.rows.flatMap(r => r.shown.flatMap(a => {
+      const reports = (r.m.employee_app_reports || []).filter(x => x.application_type_id === a.type);
+      return reports.length
+        ? reports.map(x => [r.m.phone || '',r.m.whatsapp_username || '',r.m.name || '',a.name,x.amount,x.employee_name || '',r.m.notes || ''])
+        : [[r.m.phone || '',r.m.whatsapp_username || '',r.m.name || '',a.name,a.amount,r.m.employee_registration_count ? '' : 'إدارة',r.m.notes || '']];
+    }));
+    csv('customers', [['رقم الهاتف','اسم واتساب','الاسم','الأبلكيشن','المبلغ','الموظف','ملاحظات']].concat(exported));
+  };
   $('mtAssign').onclick = assignModal;
   paintMaster();
 }
 function masterRows() {
   const type = Owner.mType, qs = toEn(Owner.mQuery.trim()).toLowerCase();
-  let rows = Owner.master.map(m => ({ m, apps: (m.master_customer_apps || []).map(a => ({ id: a.id, type: a.application_type_id, name: typeName(a.application_type_id), amount: Number(a.amount) })) }));
+  let rows = Owner.master.map(m => {
+    const reports = m.employee_app_reports || [];
+    const byType = new Map();
+    if (m.employee_registration_count) {
+      reports.forEach(a => {
+        const key = a.application_type_id;
+        if (!byType.has(key)) byType.set(key, {type:key,name:typeName(key),amount:Number(a.amount)||0});
+        else byType.get(key).amount = Math.max(byType.get(key).amount, Number(a.amount)||0);
+      });
+      (m.master_customer_apps || []).forEach(a => {
+        if (!byType.has(a.application_type_id)) byType.set(a.application_type_id, {type:a.application_type_id,name:typeName(a.application_type_id),amount:0});
+      });
+    } else {
+      (m.master_customer_apps || []).forEach(a => byType.set(a.application_type_id, {id:a.id,type:a.application_type_id,name:typeName(a.application_type_id),amount:Number(a.amount)}));
+    }
+    return {m,apps:[...byType.values()]};
+  });
   if (qs) rows = rows.filter(r => String(r.m.phone||'').toLowerCase().includes(qs) || String(r.m.whatsapp_username||'').toLowerCase().includes(qs) || (r.m.name || '').toLowerCase().includes(qs));
   const all = rows;
-  if (type) rows = rows.filter(r => r.apps.some(a => a.type === type)).map(r => { const s = r.apps.filter(a => a.type === type); return Object.assign({}, r, { shown: s, key: s[0].amount }); });
-  else rows = rows.map(r => Object.assign({}, r, { shown: r.apps, key: Math.max(0, ...r.apps.map(a => a.amount)) }));
-  rows.sort((a, b) => b.key - a.key);
-  return { rows, all };
+  if (type) rows = rows.filter(r => r.apps.some(a => a.type === type)).map(r => { const shown = r.apps.filter(a => a.type === type); return Object.assign({}, r, {shown,key:shown[0].amount}); });
+  else rows = rows.map(r => Object.assign({}, r, {shown:r.apps,key:Math.max(0,...r.apps.map(a=>a.amount))}));
+  rows.sort((a,b)=>b.key-a.key);
+  return {rows,all};
 }
 function paintMaster() {
   const { rows, all } = masterRows(), type = Owner.mType;
@@ -11325,9 +11350,7 @@ function paintMaster() {
     A.types.filter(t => t.active || cnt(t.id)).map(t => '<button type="button" class="chip' + (type === t.id ? ' on' : '') + '" data-mt="' + t.id + '">' + esc(t.name) + ' <span class="cnt">' + cnt(t.id) + '</span></button>').join('') + '</div>';
   qa('[data-mt]', $('mtChips')).forEach(b => b.onclick = () => { Owner.mType = b.dataset.mt; paintMaster(); });
   if (type) {
-    const total = rows.reduce((s, r) => s + r.key, 0);
-    $('mtSummary').innerHTML = '<div class="grid g-auto" style="margin-bottom:14px"><div class="card" style="background:linear-gradient(135deg,#123A4C,#176477);color:#fff;border:0"><div style="font-size:13px;opacity:.85">' + esc(typeName(type)) + ' · عدد العملاء</div><div style="font-size:32px;font-weight:800">' + num(rows.length) + '</div></div>' +
-      '<div class="card" style="background:linear-gradient(135deg,#123A4C,#176477);color:#fff;border:0"><div style="font-size:13px;opacity:.85">إجمالي مبالغ ' + esc(typeName(type)) + ' فقط</div><div style="font-size:32px;font-weight:800">' + num(total) + ' <small style="font-size:15px">جنيه</small></div></div></div>';
+    $('mtSummary').innerHTML = '<div class="card" style="margin-bottom:14px;border:1px solid var(--line)"><div style="font-size:13px;color:var(--muted)">' + esc(typeName(type)) + ' · عدد العملاء</div><div style="font-size:28px;font-weight:800">' + num(rows.length) + '</div><div class="small muted">المبالغ المعروضة مستقلة لكل موظف، ولا يتم دمجها في مبلغ واحد.</div></div>';
   } else $('mtSummary').innerHTML = '';
   let html = '';
   if (!rows.length) html = '<div class="empty">لا يوجد عملاء' + (type ? ' على هذا النوع.' : ' في لوحتك بعد.') + '</div>';
