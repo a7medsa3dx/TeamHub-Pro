@@ -11385,11 +11385,11 @@ function paintMaster() {
   if (!rows.length) html = '<div class="empty">لا يوجد عملاء' + (type ? ' على هذا النوع.' : ' في لوحتك بعد.') + '</div>';
   else html = '<div class="muted small" style="margin-bottom:8px">مرتّب من أعلى مبلغ إلى أقل مبلغ</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:34px"></th><th>رقم العميل</th><th>الأبلكيشن والمبلغ</th><th>ملاحظات</th><th></th></tr></thead><tbody>' +
     rows.map(r => '<tr><td><input type="checkbox" data-msel="' + r.m.id + '"' + (Owner.mSel.has(r.m.id) ? ' checked' : '') + '></td><td dir="ltr" style="text-align:start !important"><b>' + esc(r.m.phone || (r.m.whatsapp_username ? '@'+r.m.whatsapp_username : '—')) + '</b>' + (r.m.name ? '<br><span class="muted small">' + esc(r.m.name) + '</span>' : '') + '</td>' +
-      '<td><div style="display:grid;gap:6px">' + (r.shown.map(a => {
+      '<td><div style="display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 12px">' + (r.shown.map(a => {
         const reports = (r.m.employee_app_reports || []).filter(x => x.application_type_id === a.type);
         return reports.length
-          ? '<div><div class="small muted" style="font-weight:700;margin-bottom:3px">' + esc(a.name) + '</div><div class="chips">' + reports.map(x => appChip((x.employee_name || 'موظف') + ' · ' + a.name, x.amount)).join('') + '</div></div>'
-          : (r.m.employee_registration_count ? '<div class="small muted">' + esc(a.name) + ' · لا يوجد مبلغ مسجل حالياً</div>' : '<div class="chips">' + appChip(a.name, a.amount) + '</div>');
+          ? '<div style="display:inline-flex;flex-direction:column;align-items:flex-start;max-width:100%"><div class="small muted" style="font-weight:700;margin-bottom:3px">' + esc(a.name) + '</div><div class="chips" style="display:flex;flex-direction:row;flex-wrap:wrap;gap:6px">' + reports.map(x => appChip((x.employee_name || 'موظف') + ' · ' + a.name, x.amount)).join('') + '</div></div>'
+          : (r.m.employee_registration_count ? '<div class="small muted">' + esc(a.name) + ' · لا يوجد مبلغ مسجل حالياً</div>' : '<div class="chips" style="display:flex;flex-direction:row;flex-wrap:wrap;gap:6px">' + appChip(a.name, a.amount) + '</div>');
       }).join('') || '<span class="muted small">بدون أبلكيشن</span>') + '</div></td><td class="small">' + esc(r.m.notes || '') + (r.m.last_updated_at ? '<div class="muted" style="margin-top:5px;font-size:11px">آخر تحديث: ' + new Date(r.m.last_updated_at).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'}) + (r.m.last_updated_name ? ' · ' + esc(r.m.last_updated_name) : '') + '</div>' : '') + '</td>' +
       '<td><div class="row" style="gap:6px;flex-wrap:nowrap"><button class="mini" data-medit="' + r.m.id + '">تعديل</button><button class="mini danger" data-mdel="' + r.m.id + '" aria-label="حذف الرقم">حذف الرقم</button></div></td></tr>').join('') + '</tbody></table></div>';
   $('mtList').innerHTML = html;
