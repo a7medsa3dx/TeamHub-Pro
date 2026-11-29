@@ -12586,7 +12586,7 @@ Emp.renderCustomers = async function () {
   const box = $('empCustomersBox'); if (!box) return;
   const canRegister = employeeTaskEnabled(me(), 'customer_registration_enabled', true);
   const canReceiveAssignments = employeeTaskEnabled(me(), 'customer_assignment_enabled', true);
-  if (!box.dataset.ready) {
+  if (box.dataset.ready !== '1') {
     box.dataset.ready = '1';
     box.innerHTML = '<div class="stack" style="gap:16px">' +
       (canReceiveAssignments ? '<div class="card" id="empAssignBox"></div>' : '') +
