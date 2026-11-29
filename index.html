@@ -1744,8 +1744,12 @@
 
 /* EL-LITHY laptop layout: keep all manager sections inside the visible viewport */
 @media (min-width:981px){
-  html,body{max-width:100%;overflow-x:hidden}
-  body[data-mode="manager"] main.container{width:calc(100% - var(--sidebar));max-width:none;margin-inline-start:var(--sidebar);margin-inline-end:0;min-width:0;overflow-x:clip}
+  /* Keep vertical page scrolling on the document viewport, not on body.
+     overflow-x:hidden on body can create a separate scroll container and
+     leave wheel scrolling active only inside the fixed sidebar. */
+  html{max-width:100%;overflow-x:hidden;overflow-y:auto!important}
+  body{max-width:100%;overflow-x:clip!important;overflow-y:visible!important}
+  body[data-mode="manager"] main.container{width:calc(100% - var(--sidebar));max-width:none;margin-inline-start:var(--sidebar);margin-inline-end:0;min-width:0;overflow-x:clip;overflow-y:visible!important}
   body[data-mode="manager"] #mgrContent{width:100%;max-width:100%;padding:clamp(14px,1.55vw,24px) clamp(16px,1.8vw,28px) 0;min-width:0}
   #mgrContent > section{width:100%;max-width:none;min-width:0}
   #mgrContent .grid,#mgrContent .form-grid,#mgrContent .tile-grid{min-width:0}
