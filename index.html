@@ -2366,11 +2366,16 @@ html,body,body main.container,#mgrContent,#employeeDashboardSection{
 .el-refresh-button:active{transform:translateY(1px)}
 .el-refresh-button:disabled{opacity:.65;cursor:wait}
 #mgrTopbar .el-refresh-button{flex:0 0 auto}
+.emp-hero .emp-hero-refresh{flex:0 0 38px;width:38px!important;min-width:38px;min-height:38px;height:38px;padding:0!important;margin-inline-start:4px!important;border-color:rgba(255,255,255,.35)!important;background:rgba(255,255,255,.14)!important;color:#fff!important;font-size:22px!important;box-shadow:none}
+.emp-hero .emp-hero-refresh:active{background:rgba(255,255,255,.25)!important}
 .el-refresh-row{display:flex;justify-content:flex-end;align-items:center;margin:0 0 14px}
 body[data-theme="dark"] .el-refresh-button{background:#203648!important;color:#eef5f9!important;border-color:#40596a!important}
 @media(max-width:600px){
   #mgrTopbar .el-refresh-button{min-height:40px;padding:8px 10px!important;font-size:12px!important}
   .el-refresh-row{margin-bottom:12px}
+  #employeeDashboardSection .emp-hero{gap:9px;padding-inline:14px}
+  #employeeDashboardSection .emp-hero .date{font-size:10px}
+  #employeeDashboardSection .emp-hero .emp-hero-refresh{flex-basis:34px;width:34px!important;min-width:34px;min-height:34px;height:34px;margin-inline-start:0!important}
 }
 </style>
 </head>
@@ -4039,8 +4044,7 @@ body[data-theme="dark"] .el-refresh-button{background:#203648!important;color:#e
     </div>
   </section>
 
-<div class="emp-hero" id="empHero"><div class="av" id="empAv">م</div><div><small>مرحبًا بك</small><b id="empHeroName">—</b><small id="empHeroTitle"></small></div><div class="date" id="empHeroDate"></div></div>
-<div class="el-refresh-row"><button type="button" class="el-refresh-button" id="empRefreshBtn" aria-label="تحديث بيانات الشاشة الحالية">↻ تحديث البيانات</button></div>
+<div class="emp-hero" id="empHero"><div class="av" id="empAv">م</div><div><small>مرحبًا بك</small><b id="empHeroName">—</b><small id="empHeroTitle"></small></div><div class="date" id="empHeroDate"></div><button type="button" class="el-refresh-button emp-hero-refresh" id="empRefreshBtn" aria-label="تحديث بيانات الشاشة الحالية" title="تحديث البيانات">↻</button></div>
 <div class="emp-tab on" data-tab="today"><div class="card" id="empTodayBox"></div><div id="employeeDeductionNotifications" class="card" style="display:none;margin:14px 0;padding:16px"></div><div class="att-card" style="padding:18px">
   <h3>الحضور والانصراف</h3>
 
@@ -11374,22 +11378,31 @@ function masterRows() {
     const reports = m.employee_app_reports || [];
     const byType = new Map();
     if (m.employee_registration_count) {
+      // One effective amount per customer/app: the most recently updated employee record wins.
       reports.forEach(a => {
         const key = a.application_type_id;
-        if (!byType.has(key)) byType.set(key, {type:key,name:typeName(key),amount:Number(a.amount)||0});
-        else byType.get(key).amount = Math.max(byType.get(key).amount, Number(a.amount)||0);
+        const stamp = new Date(a.app_updated_at || a.registration_created_at || a.customer_updated_at || 0).getTime() || 0;
+        const current = byType.get(key);
+        if (!current || stamp > current.latestStamp ||
+            (stamp === current.latestStamp && String(a.employee_id || '') > String(current.latestEmployeeId || ''))) {
+          byType.set(key, {type:key,name:typeName(key),amount:Number(a.amount)||0,
+            latestStamp:stamp,latestEmployeeId:a.employee_id,latestEmployeeName:a.employee_name || ''});
+        }
       });
       (m.master_customer_apps || []).forEach(a => {
         if (!byType.has(a.application_type_id)) byType.set(a.application_type_id, {type:a.application_type_id,name:typeName(a.application_type_id),amount:0});
       });
     } else {
-      (m.master_customer_apps || []).forEach(a => byType.set(a.application_type_id, {id:a.id,type:a.application_type_id,name:typeName(a.application_type_id),amount:Number(a.amount)}));
+      (m.master_customer_apps || []).forEach(a => byType.set(a.application_type_id, {id:a.id,type:a.application_type_id,name:typeName(a.application_type_id),amount:Number(a.amount)||0}));
     }
     return {m,apps:[...byType.values()]};
   });
   if (qs) rows = rows.filter(r => String(r.m.phone||'').toLowerCase().includes(qs) || String(r.m.whatsapp_username||'').toLowerCase().includes(qs) || (r.m.name || '').toLowerCase().includes(qs));
   const all = rows;
-  if (type) rows = rows.filter(r => r.apps.some(a => a.type === type)).map(r => { const shown = r.apps.filter(a => a.type === type); return Object.assign({}, r, {shown,key:shown[0].amount}); });
+  if (type) rows = rows.filter(r => r.apps.some(a => a.type === type)).map(r => {
+    const shown = r.apps.filter(a => a.type === type);
+    return Object.assign({}, r, {shown,key:shown[0].amount});
+  });
   else rows = rows.map(r => Object.assign({}, r, {shown:r.apps,key:Math.max(0,...r.apps.map(a=>a.amount))}));
   rows.sort((a,b)=>b.key-a.key);
   return {rows,all};
@@ -11401,7 +11414,8 @@ function paintMaster() {
     A.types.filter(t => t.active || cnt(t.id)).map(t => '<button type="button" class="chip' + (type === t.id ? ' on' : '') + '" data-mt="' + t.id + '">' + esc(t.name) + ' <span class="cnt">' + cnt(t.id) + '</span></button>').join('') + '</div>';
   qa('[data-mt]', $('mtChips')).forEach(b => b.onclick = () => { Owner.mType = b.dataset.mt; paintMaster(); });
   if (type) {
-    $('mtSummary').innerHTML = '<div class="card" style="margin-bottom:14px;border:1px solid var(--line)"><div style="font-size:13px;color:var(--muted)">' + esc(typeName(type)) + ' · عدد العملاء</div><div style="font-size:28px;font-weight:800">' + num(rows.length) + '</div><div class="small muted">المبالغ المعروضة مستقلة لكل موظف، ولا يتم دمجها في مبلغ واحد.</div></div>';
+    const selectedTotal = rows.reduce((sum, r) => sum + Number((r.shown[0] && r.shown[0].amount) || 0), 0);
+    $('mtSummary').innerHTML = '<div class="card" style="margin-bottom:14px;border:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap"><div><div style="font-size:13px;color:var(--muted)">' + esc(typeName(type)) + ' · عدد العملاء</div><div style="font-size:26px;font-weight:800">' + num(rows.length) + '</div></div><div style="text-align:start"><div style="font-size:13px;color:var(--muted)">إجمالي المبالغ المتاحة</div><div style="font-size:26px;font-weight:800">' + num(selectedTotal) + ' جنيه</div></div><div class="small muted" style="width:100%">يُحتسب أحدث مبلغ مسجل لكل عميل من أي موظف، ولا تُجمع تسجيلات الموظفين المتعددة لنفس العميل.</div></div>';
   } else $('mtSummary').innerHTML = '';
   let html = '';
   if (!rows.length) html = '<div class="empty">لا يوجد عملاء' + (type ? ' على هذا النوع.' : ' في لوحتك بعد.') + '</div>';
@@ -13096,7 +13110,7 @@ Emp.loadAssignments = async function () {
     }
     refreshing = true;
     const refreshButtons = Array.from(document.querySelectorAll('.el-refresh-button'));
-    refreshButtons.forEach(button => { button.disabled = true; button.textContent = 'جارٍ التحديث…'; });
+    refreshButtons.forEach(button => { button.disabled = true; button.textContent = button.id === 'empRefreshBtn' ? '…' : 'جارٍ التحديث…'; });
     showIndicator('جارٍ تحديث البيانات...', true);
     const y = window.scrollY;
     try {
@@ -13137,7 +13151,7 @@ Emp.loadAssignments = async function () {
     } finally {
       refreshButtons.forEach(button => {
         button.disabled = false;
-        button.textContent = button.id === 'mgrRefreshBtn' ? '↻ تحديث' : '↻ تحديث البيانات';
+        button.textContent = button.id === 'empRefreshBtn' ? '↻' : button.id === 'mgrRefreshBtn' ? '↻ تحديث' : '↻ تحديث البيانات';
       });
       setTimeout(() => showIndicator('', false), 1400);
       refreshing = false;
