@@ -2057,6 +2057,44 @@ body[data-theme="dark"] .modal p,
 body[data-theme="dark"] .modal label{color:#D5E0E8!important}
 body[data-theme="dark"] button:disabled{opacity:.58}
 
+
+/* Final chat alignment: full-width rows, compact message line anchored to sender side */
+#elChatMessages{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  direction:ltr!important;
+}
+#elChatMessages>.el-chat-row{
+  display:flex!important;
+  flex:0 0 auto!important;
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+  box-sizing:border-box!important;
+  margin:0!important;
+  padding:0!important;
+}
+#elChatMessages>.el-chat-row.mine{justify-content:flex-end!important;}
+#elChatMessages>.el-chat-row.theirs{justify-content:flex-start!important;}
+#elChatMessages>.el-chat-row>.el-chat-message-line{
+  display:flex!important;
+  flex:0 1 auto!important;
+  width:auto!important;
+  max-width:100%!important;
+  min-width:0!important;
+}
+#elChatMessages>.el-chat-row.mine>.el-chat-message-line{flex-direction:row-reverse!important;}
+#elChatMessages>.el-chat-row.theirs>.el-chat-message-line{flex-direction:row!important;}
+#elChatMessages>.el-chat-row.mine .el-chat-message-content{align-items:flex-end!important;text-align:right!important;}
+#elChatMessages>.el-chat-row.theirs .el-chat-message-content{align-items:flex-start!important;text-align:left!important;}
+#elChatMessages>.el-chat-row .el-chat-message-content{
+  flex:0 1 auto!important;
+  width:auto!important;
+  min-width:0!important;
+  max-width:min(78vw,330px)!important;
+}
+
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
 <style id="newDesign">
