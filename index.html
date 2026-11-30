@@ -7648,7 +7648,7 @@ async function loadEmployeeDeductionNotifications(profile) {
   const box = $("employeeDeductionNotifications");
   if (!box || !profile?.id || employeePreviewMode) return;
   const { data, error } = await db.from("employee_deduction_notifications")
-    .select("id,title,message,created_at,seen_at").eq("employee_id", profile.id)
+    .select("id,title,message,created_at,seen_at").eq("employee_id", profile.id).is("seen_at", null)
     .order("created_at", { ascending: false }).limit(12);
   if (error) { console.error("Employee deduction notifications:", error); return; }
   const rows = data || [];
@@ -12447,7 +12447,7 @@ Emp.loadDeductionNotifications = async function () {
   if (!host || !me() || isPreview()) return;
   const result = await safe(db.from('employee_deduction_notifications')
     .select('id,title,message,created_at,seen_at')
-    .eq('employee_id', me()).order('created_at', { ascending: false }).limit(12), 'تحميل إشعارات الخصومات');
+    .eq('employee_id', me()).is('seen_at', null).order('created_at', { ascending: false }).limit(12), 'تحميل إشعارات الخصومات');
   if (result.error) {
     host.style.display = 'none';
     console.warn('deduction notifications', result.error);
