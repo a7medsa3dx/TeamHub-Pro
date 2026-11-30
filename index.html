@@ -16804,7 +16804,23 @@ async function loadPreferences(){const {data,error}=await db.from('employee_chat
 async function loadEmployees(){const {data,error}=await db.from('profiles').select('id,full_name,employee_code,avatar_url').eq('role','employee').eq('active',true).order('employee_code');if(error)throw error;state.employees=data||[];const select=$('elChatEmployeeSelect');select.innerHTML=state.employees.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.full_name)+' · '+esc(e.employee_code)+'</option>').join('');select.style.display='none';if(!state.employeeId||!state.employees.some(e=>e.id===state.employeeId))state.employeeId=state.employees[0]?.id||null;if(state.employeeId)select.value=state.employeeId;await refreshUnread();renderEmployeeStrip();}
 function initials(name){return esc((String(name||'م').trim().charAt(0)||'م'));}
 function avatarMarkup(person,cls){const name=person?.full_name||'م',fallback=initials(name);return '<span class="'+cls+'">'+(person?.avatar_url?'<img src="'+esc(person.avatar_url)+'" alt="'+esc(name)+'" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove();this.parentNode.textContent=\''+fallback+'\'">':fallback)+'</span>';}
-function renderEmployeeStrip(){const strip=$('elChatEmployeeStrip');if(!strip)return;if(!state.isOwner){strip.style.display='none';return;}strip.style.display='flex';strip.innerHTML=state.employees.map(e=>'<button type="button" class="el-chat-employee '+(e.id===state.employeeId?'active':'')+'" data-employee-id="'+esc(e.id)+'" aria-label="فتح محادثة '+esc(e.full_name)+'">'+avatarMarkup(e,'el-chat-employee-avatar')+'<span class="el-chat-employee-unread" style="'+(state.unreadByEmployee[e.id]?'display:flex':'')+'">'+(state.unreadByEmployee[e.id]>99?'99+':(state.unreadByEmployee[e.id]||''))+'</span><span class="el-chat-employee-name">'+esc(e.full_name)+'</span></button>').join('');strip.querySelectorAll('[data-employee-id]').forEach(btn=>btn.addEventListener('click',async()=>{if(state.employeeId===btn.dataset.employeeId)return;state.employeeId=btn.dataset.employeeId;strip.querySelectorAll('[data-employee-id]').forEach(b=>b.classList.toggle('active',b.dataset.employeeId===state.employeeId));await switchThread();}));}
+function renderEmployeeStrip(){
+  const strip=$('elChatEmployeeStrip');if(!strip)return;
+  if(!state.isOwner){strip.style.display='none';return;}
+  strip.style.display='flex';
+  const current=[...strip.querySelectorAll('[data-employee-id]')].map(x=>x.dataset.employeeId).join(',');
+  const wanted=state.employees.map(e=>e.id).join(',');
+  if(current!==wanted){
+    strip.innerHTML=state.employees.map(e=>'<button type="button" class="el-chat-employee" data-employee-id="'+esc(e.id)+'" aria-label="فتح محادثة '+esc(e.full_name)+'">'+avatarMarkup(e,'el-chat-employee-avatar')+'<span class="el-chat-employee-unread"></span><span class="el-chat-employee-name">'+esc(e.full_name)+'</span></button>').join('');
+    strip.querySelectorAll('[data-employee-id]').forEach(btn=>btn.addEventListener('click',async()=>{if(state.employeeId===btn.dataset.employeeId)return;state.employeeId=btn.dataset.employeeId;renderEmployeeStrip();await switchThread();}));
+  }
+  strip.querySelectorAll('[data-employee-id]').forEach(btn=>{
+    const id=btn.dataset.employeeId,count=state.unreadByEmployee[id]||0,badge=btn.querySelector('.el-chat-employee-unread');
+    btn.classList.toggle('active',id===state.employeeId);
+    badge.textContent=count>99?'99+':(count?String(count):'');
+    badge.style.display=count?'flex':'none';
+  });
+}
 function formatTime(value){try{return new Intl.DateTimeFormat((document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG'),{hour:'2-digit',minute:'2-digit'}).format(new Date(value));}catch(_){return '';}}
 async function renderMessages(){
   const host=$('elChatMessages'),thread=activeEmployeeId();
