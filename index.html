@@ -12240,6 +12240,29 @@ function translateLocaleValue(value, locale){
       break;
     }
   }
+  // Translate mapped Arabic phrases inside mixed text nodes as well.
+  const arabicChar = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+  const embeddedEntries = Object.entries(EN_TEXT)
+    .filter(([phrase]) => phrase.length >= 2 && arabicChar.test(phrase) && phrase.trim() === phrase)
+    .sort((a,b) => b[0].length-a[0].length);
+  for(const [phrase,translated] of embeddedEntries){
+    let from=0, out='', found=false;
+    while(true){
+      const at=withParts.indexOf(phrase,from);
+      if(at<0)break;
+      const before=at>0?withParts[at-1]:'';
+      const after=at+phrase.length<withParts.length?withParts[at+phrase.length]:'';
+      if((!before||!arabicChar.test(before))&&(!after||!arabicChar.test(after))){
+        out+=withParts.slice(from,at)+translated;
+        from=at+phrase.length;
+        found=true;
+      }else{
+        out+=withParts.slice(from,at+phrase.length);
+        from=at+phrase.length;
+      }
+    }
+    if(found)withParts=out+withParts.slice(from);
+  }
   for(const [phrase,translated] of Object.entries(EN_TEXT_PARTS)){
     if(withParts.includes(phrase))withParts=withParts.split(phrase).join(translated);
   }
@@ -12302,8 +12325,10 @@ function watchLocaleContent(){
 function getAppLocale(){
   const uid = A.profile?.id || A.authUser?.id || null;
   try {
-    const userChoice = uid ? localStorage.getItem('el_lithy_locale_' + uid) : null;
-    const saved = userChoice || localStorage.getItem('el_lithy_locale') || localStorage.getItem('el_lithy_locale_guest');
+    // A signed-in user's language is isolated from every other account on this device.
+    const saved = uid
+      ? localStorage.getItem('el_lithy_locale_' + uid)
+      : (localStorage.getItem('el_lithy_locale_guest') || localStorage.getItem('el_lithy_locale'));
     return saved === 'en' ? 'en' : 'ar';
   } catch (_) { return window.__EL_APP_LOCALE === 'en' ? 'en' : 'ar'; }
 }
@@ -12313,8 +12338,8 @@ function applyAppLocale(locale, persist=true){
   window.__EL_APP_LOCALE = next;
   if(persist){
     try {
-      localStorage.setItem('el_lithy_locale', next);
       if(uid) localStorage.setItem('el_lithy_locale_' + uid, next);
+      else localStorage.setItem('el_lithy_locale_guest', next);
     } catch (storageError) {
       console.warn('[EL-LITHY] Could not persist language preference:', storageError);
     }
@@ -12323,6 +12348,7 @@ function applyAppLocale(locale, persist=true){
   document.documentElement.dir = next === 'en' ? 'ltr' : 'rtl';
   document.documentElement.style.direction = next === 'en' ? 'ltr' : 'rtl';
   document.body.dataset.lang = next;
+  document.body.dir = next === 'en' ? 'ltr' : 'rtl';
   document.body.style.direction = next === 'en' ? 'ltr' : 'rtl';
   document.body.style.textAlign = 'start';
   if(typeof window.ELChat?.setDirection === 'function') window.ELChat.setDirection(next === 'en' ? 'ltr' : 'rtl');
@@ -12346,9 +12372,8 @@ function confirmAppLanguage(id){
   const selected=picker.value==='en'?'en':'ar';
   const uid=A.profile?.id||A.authUser?.id||null;
   try{
-    localStorage.setItem('el_lithy_locale',selected);
-    localStorage.setItem('el_lithy_locale_guest',selected);
     if(uid)localStorage.setItem('el_lithy_locale_'+uid,selected);
+    else localStorage.setItem('el_lithy_locale_guest',selected);
   }catch(error){console.warn('[EL-LITHY] language preference storage failed:',error);}
   applyAppLocale(selected,false);
   qa('select[id="ownerLanguageQuickChoice"],select[id="ownerLanguageChoice"],select[id="employeeLanguageChoice"]').forEach(el=>{el.value=selected;});
@@ -17091,6 +17116,24 @@ body[data-theme="dark"] .el-chat-meta{color:#b5c7d1!important}
 #elChatMessages>.el-chat-row.theirs .el-chat-message-content{align-items:flex-start!important;text-align:left!important;}
 #elChatMessages>.el-chat-row .el-chat-message-line{width:100%;}
 #elChatMessages>.el-chat-row .el-chat-message-content{max-width:calc(100% - 35px)!important;}
+
+/* ===== Per-account locale layout: English LTR / Arabic RTL ===== */
+html[dir="ltr"], html[dir="ltr"] body {
+  direction: ltr;
+  text-align: start;
+}
+html[dir="ltr"] body { text-align: left; }
+html[dir="ltr"] input,
+html[dir="ltr"] select,
+html[dir="ltr"] textarea,
+html[dir="ltr"] button { direction: ltr; }
+html[dir="ltr"] table { direction: ltr; }
+html[dir="ltr"] #monthlyEmployeePerformanceTable { direction: ltr !important; }
+html[dir="ltr"] #monthlyEmployeePerformanceTable th:nth-child(1),
+html[dir="ltr"] #monthlyEmployeePerformanceTable td:nth-child(1) { text-align: left !important; }
+html[dir="ltr"] .terms-document { direction: ltr; text-align: left; }
+html[dir="ltr"] .terms-document-value { text-align: left; }
+html[dir="rtl"] body { direction: rtl; text-align: right; }
 </style>
 <div id="elChatSettings">
     <div class="el-chat-setting"><label for="elChatThemeMode">مظهر التطبيق</label><select id="elChatThemeMode"><option value="light">عادي</option><option value="dark">داكن</option><option value="system">حسب نظام الجهاز</option></select></div>
