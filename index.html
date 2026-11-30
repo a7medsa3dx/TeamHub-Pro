@@ -10168,7 +10168,7 @@ const q = (s, r) => (r || document).querySelector(s);
 const qa = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = n => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
-const money = n => num(n) + ' جنيه';
+const money = n => num(n) + (getAppLocale() === 'en' ? ' EGP' : ' جنيه');
 const cairoToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const toEn = s => String(s == null ? '' : s).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
 const fmtDate = d => d ? String(d).slice(0, 10) : '—';
@@ -10319,6 +10319,29 @@ const EN_TEXT = {
   'عرض التفاصيل':'View Details','إخفاء التفاصيل':'Hide Details','حفظ الإعدادات':'Save Settings',
   'إعدادات اللغة':'Language Settings','اختيار اللغة':'Choose Language','تغيير اللغة':'Change Language',
   'حساب المدير':'Manager Account','لوحة إدارة الشركة':'Company Dashboard'
+  'مرحباً بك في لوحة التحكم':'Welcome to your dashboard','تحديث':'Refresh',
+  'بعض بيانات لوحة التحكم لم تُحمّل':'Some dashboard data could not be loaded',
+  'باقي اللوحة سيظل متاحًا. افحص اتصال الإنترنت أو صلاحيات الجدول المذكور ثم اضغط تحديث.':'The rest of the dashboard is still available. Check your internet connection or table permissions, then refresh.',
+  'الحاضرون الآن':'Present Now','في فترة راحة':'On Break','حاضر الآن':'Present Now',
+  'متابعة الحضور والانصراف اليوم':'Today\'s Attendance Overview','يتم عرض التوقيت الفعلي المسجل لكل موظف':'Actual recorded times for each employee are shown',
+  'بداية الاستراحة':'Break Start','نهاية الاستراحة':'Break End','الحالة الحالية':'Current Status',
+  'لا يوجد موظفون مسجلون.':'No employees have been registered.',
+  'مبيعات الشهر':'Monthly Sales','هدف الشركة':'Company Target','مبيعات الموظفين مقابل الهدف':'Employee Sales vs Target',
+  'الحملة الإعلانية الحالية':'Current Ad Campaign','مفتوحة':'Open','لا توجد':'None','إجمالي الرسائل':'Total Messages',
+  'عملاء سجّلهم الموظفون في هذه الحملة:':'Customers registered by employees in this campaign:',
+  'تقارير مرسلة:':'Reports submitted:','لا توجد حملة مفتوحة. التقرير اليومي يتخطى الأيام بدون حملة تلقائياً.':'There is no open campaign. Daily reports are automatically skipped on days without a campaign.',
+  'فتح حملة جديدة':'Open New Campaign','آخر التنبيهات':'Latest Notifications','جديد':'New',
+  'لا توجد تنبيهات.':'No notifications.','متابعة التقارير اليومية':'Daily Reports Monitoring',
+  'تم الإرسال':'Submitted','لم يرسل أي موظف التقرير حتى الآن.':'No employees have submitted their reports yet.',
+  'لم يتم الإرسال':'Not Submitted','كل الموظفين أرسلوا تقاريرهم.':'All employees have submitted their reports.',
+  'لا توجد حملة مفتوحة حاليًا.':'There is currently no open campaign.',
+  'إداراتي المخصصة':'My Custom Departments','انصراف غير مسجل':'Missing Check-out',
+  'تقرير جديد':'New Report','تقرير معدّل':'Edited Report','رد على رقم موزّع':'Reply to Assigned Number',
+  'تمت قراءة الكل':'Mark All as Read','فتح':'Open','تمت القراءة':'Read',
+  'الموظفون':'Employees','مبيعات الشركة':'Company Sales','تقارير اليوم':'Today\'s Reports',
+  'التنبيهات غير المقروءة':'Unread Notifications','مبيعات الموظفين':'Employee Sales',
+  'لا توجد حملة مفتوحة حاليًا.':'There is currently no open campaign.',
+  'مرحباً':'Welcome','المدير':'Manager','الإدارة':'Management'
 };
 const localeOriginalText = new WeakMap();
 const localeOriginalAttrs = new WeakMap();
@@ -10868,7 +10891,7 @@ Owner.renderHome = async function () {
   const plus = sales.reduce((s, r) => s + Number(r.plus_sales || 0), 0), triple = sales.reduce((s, r) => s + Number(r.triple_zero_sales || 0), 0);
   const pct = Number(c.achievement_percentage || 0);
 
-  let html = '<div class="page-head"><div class="sp"><h2>مرحباً بك في لوحة التحكم</h2><p>' + new Date().toLocaleDateString('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' }) + '</p></div>' +
+  let html = '<div class="page-head"><div class="sp"><h2>مرحباً بك في لوحة التحكم</h2><p>' + new Date().toLocaleDateString(getAppLocale() === 'en' ? 'en-US' : 'ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' }) + '</p></div>' +
     '<button class="btn sec" id="homeRefresh">' + icon('refresh', 18) + 'تحديث</button></div>';
   if (homeErrors.length) {
     html += '<div class="card" style="margin:12px 0;border:1px solid #f0c36d;background:#fff9e9;color:#76520a"><b>بعض بيانات لوحة التحكم لم تُحمّل</b><ul style="margin:8px 0 0;padding-right:20px">' + homeErrors.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><p class="small" style="margin:8px 0 0">باقي اللوحة سيظل متاحًا. افحص اتصال الإنترنت أو صلاحيات الجدول المذكور ثم اضغط تحديث.</p></div>';
