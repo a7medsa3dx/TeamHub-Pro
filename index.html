@@ -16815,7 +16815,7 @@ async function renderMessages(){
   try{
     const {data,error}=await db.from('employee_chat_messages')
       .select('id,employee_id,sender_id,body,attachment_path,attachment_name,attachment_mime,attachment_size,reply_to,created_at,read_at')
-      .eq('employee_id',thread).order('created_at',{ascending:false}).limit(80);
+      .eq('employee_id',thread).order('created_at',{ascending:false}).limit(250);
     if(error)throw error;
     if(version!==state.renderVersion||thread!==activeEmployeeId())return;
     const rows=(data||[]).reverse();
