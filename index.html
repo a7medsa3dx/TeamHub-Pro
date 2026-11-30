@@ -11868,6 +11868,8 @@ async function loadMonthlyReport(){
 // =====================================================================
 Owner.sTab = 'tasks';
 Owner.renderSettings = async function () {
+  const chatSettings = $('elChatSettings');
+  if (chatSettings) { let parking = $('elChatSettingsParking'); if (!parking) { parking = document.createElement('div'); parking.id = 'elChatSettingsParking'; parking.hidden = true; document.body.appendChild(parking); } parking.appendChild(chatSettings); }
   const sec = $('settingsSection');
   sec.innerHTML = pageHead(lab('nav.settings'), 'تحكم كامل في عناوين التطبيق وترتيب القائمة والإدارات الجديدة. هذه الصفحة للمدير فقط.') +
     tabsHtml([['tasks', 'إدارة مهام الموظفين'], ['deductions', 'الخصومات'], ['labels', 'العناوين والأسماء'], ['nav', 'القائمة والترتيب'], ['custom', 'الإدارات المخصصة'], ['apps', 'إدارة أنواع التطبيقات'], ['identity', 'الهوية والصور'], ['chat', 'المحادثات والرسائل'], ['account', 'الحساب']], Owner.sTab, 'data-stab') + '<div id="stBody"></div>';
