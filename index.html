@@ -10597,19 +10597,24 @@ const __elStartupFallbackTimer = setTimeout(() => {
   }
 }, 10000);
 
-Promise.resolve()
-  .then(() => initializeApp())
-  .catch(error => {
-    console.error("EL app initialization failed:", error);
-    try {
-      showSection("loginSection");
-      showMessage(error?.message || "تعذر تشغيل التطبيق. حاول تسجيل الدخول مرة أخرى.");
-    } catch (fallbackError) {
-      console.error("EL login fallback failed:", fallbackError);
-    }
-    document.body.classList.add('el-app-ready');
-  })
-  .finally(() => clearTimeout(__elStartupFallbackTimer));
+// Wait until the following application-layer scripts have registered their
+// dashboard/sidebar wrappers before restoring an existing session. Running this
+// in a microtask here can race the parser and skip afterLogin() on cold launch.
+setTimeout(() => {
+  Promise.resolve()
+    .then(() => initializeApp())
+    .catch(error => {
+      console.error("EL app initialization failed:", error);
+      try {
+        showSection("loginSection");
+        showMessage(error?.message || "تعذر تشغيل التطبيق. حاول تسجيل الدخول مرة أخرى.");
+      } catch (fallbackError) {
+        console.error("EL login fallback failed:", fallbackError);
+      }
+      document.body.classList.add('el-app-ready');
+    })
+    .finally(() => clearTimeout(__elStartupFallbackTimer));
+}, 0);
   </script>
   <script>
 // =====================================================================
