@@ -12968,7 +12968,10 @@ Owner.renderHome = async function () {
     html += '<div class="card" style="margin:12px 0;border:1px solid #f0c36d;background:#fff9e9;color:#76520a"><b>بعض بيانات لوحة التحكم لم تُحمّل</b><ul style="margin:8px 0 0;padding-right:20px">' + homeErrors.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><p class="small" style="margin:8px 0 0">باقي اللوحة سيظل متاحًا. افحص اتصال الإنترنت أو صلاحيات الجدول المذكور ثم اضغط تحديث.</p></div>';
   }
   const timeOnly = value => value ? new Date(value).toLocaleTimeString((document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' }) : '—';
-  html += '<div class="grid g-auto" style="margin:12px 0">' + kpi('c-green','clock','الحاضرون الآن',here+' <small>من '+E.length+'</small>',onBreak+' في فترة راحة') + '</div>';
+  const dashboardIsEnglish = document.documentElement.lang === 'en';
+  const employeeCountJoiner = dashboardIsEnglish ? 'of' : 'من';
+  const breakCountLabel = dashboardIsEnglish ? 'On Break' : 'في فترة راحة';
+  html += '<div class="grid g-auto" style="margin:12px 0">' + kpi('c-green','clock','الحاضرون الآن',here+' <small>'+employeeCountJoiner+' '+E.length+'</small>',onBreak+' '+breakCountLabel) + '</div>';
   const attendanceRows = E.slice().sort((a, b) => String(a.employee_code || '').localeCompare(String(b.employee_code || ''), 'en', { numeric: true })).map(emp => {
     const r = rec.get(emp.id);
     let state = 'لم يسجل الحضور', tone = 'p-gray';
