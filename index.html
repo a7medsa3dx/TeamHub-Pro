@@ -11150,7 +11150,7 @@ const topLogout = $('mgrLogoutTop'); if (topLogout) topLogout.addEventListener('
 
 window.EL = { A, $, q, qa, esc, num, money, cairoToday, toEn, fmtDate, fmtTime, fmtDT, EGY, IC, ICON_NAMES, COLORS, icon, LABELS, lab, applyLabels,
   errMsg, toast, guard, safe, modal, csv, typeName, typeOptions, appChip, pageHead, sqlWarn, loadSettings, loadTypes, loadEmployees, loadEmployeeTaskSettings, employeeTaskValue, employeeTaskEnabled, sortStaff, empName, filterReportEmployees, excludedReportEmployeeIds, campaignStatsWithoutExcludedEmployee,
-  buildSidebar, paintActive, navItems, BUILTIN, afterLogin, languagePickerHtml };
+  buildSidebar, paintActive, navItems, BUILTIN, afterLogin, languagePickerHtml, bindLanguagePicker };
 })();
 
 // =====================================================================
@@ -11159,7 +11159,7 @@ window.EL = { A, $, q, qa, esc, num, money, cairoToday, toEn, fmtDate, fmtTime, 
 (function () {
 'use strict';
 const { A, $, q, qa, esc, num, money, cairoToday, toEn, fmtDate, fmtTime, fmtDT, EGY, ICON_NAMES, COLORS, icon, lab, errMsg, toast, guard, safe, modal, csv,
-  typeName, typeOptions, appChip, pageHead, sqlWarn, loadTypes, loadEmployees, loadEmployeeTaskSettings, employeeTaskValue, employeeTaskEnabled, sortStaff, empName, filterReportEmployees, excludedReportEmployeeIds, campaignStatsWithoutExcludedEmployee, buildSidebar, paintActive, navItems, LABELS, applyLabels, BUILTIN, languagePickerHtml } = EL;
+  typeName, typeOptions, appChip, pageHead, sqlWarn, loadTypes, loadEmployees, loadEmployeeTaskSettings, employeeTaskValue, employeeTaskEnabled, sortStaff, empName, filterReportEmployees, excludedReportEmployeeIds, campaignStatsWithoutExcludedEmployee, buildSidebar, paintActive, navItems, LABELS, applyLabels, BUILTIN, languagePickerHtml, bindLanguagePicker } = EL;
 const Owner = window.Owner = { cTab: 'inbox', mType: '', mSel: new Set(), mQuery: '', master: [], inbox: [], iSel: new Set() };
 
 const tabsHtml = (tabs, cur, attr) => '<div class="tabs" role="tablist">' + tabs.map(t => '<button type="button" class="tab-btn' + (t[0] === cur ? ' on' : '') + '" ' + attr + '="' + t[0] + '">' + esc(t[1]) + '</button>').join('') + '</div>';
