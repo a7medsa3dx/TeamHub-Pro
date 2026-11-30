@@ -3429,6 +3429,8 @@ html[dir="ltr"] .terms-commission-note{border-right:0;border-left:4px solid #176
       <input id="salesMonth" type="month"
         aria-label="اختيار شهر الأداء والمبيعات"
         style="width:145px;max-width:42vw;padding:6px 8px;margin:0;border:0;background:transparent;color:#29485b;font-size:13px;outline:none">
+      <button id="applySalesMonthButton" type="button" aria-label="تأكيد اختيار الشهر" title="تأكيد اختيار الشهر"
+        style="width:30px;height:30px;min-width:30px;padding:0;margin:0;border:0;border-radius:7px;background:#16865f;color:#fff;font-size:18px;font-weight:800;line-height:1;display:inline-flex;align-items:center;justify-content:center">✓</button>
     </div>
   </div>
 
@@ -8459,12 +8461,13 @@ $("manageSalesButton").addEventListener("click", () => {
 });
 
  
-// اعتماد الشهر يتم من زر التأكيد الأصلي داخل منتقي التاريخ بالنظام.
+// لا يتم تطبيق الشهر أثناء التنقل داخل منتقي الشهر؛ التحديث يتم فقط عند الضغط على علامة الصح.
 const salesMonthInput = $("salesMonth");
-if (salesMonthInput) {
+const applySalesMonthButton = $("applySalesMonthButton");
+if (salesMonthInput && applySalesMonthButton) {
   let salesMonthLoadToken = 0;
-  salesMonthInput.addEventListener("change", async () => {
-    if (!salesMonthInput.value) return;
+  const applySelectedSalesMonth = async () => {
+    if (!salesMonthInput.value || applySalesMonthButton.disabled) return;
     const token = ++salesMonthLoadToken;
     const isEnglish = document.documentElement.lang === "en";
     const monthlyBody = $("monthlySalesBody");
@@ -8478,7 +8481,8 @@ if (salesMonthInput) {
         : "جارٍ تحميل مبيعات الشهر المحدد...";
       loadingCell.style.cssText = "padding:18px;text-align:center;color:#718096";
     }
-    salesMonthInput.disabled = true;
+    applySalesMonthButton.disabled = true;
+    applySalesMonthButton.textContent = "…";
     try {
       await loadMonthlySalesPerformance();
     } catch (error) {
@@ -8490,7 +8494,15 @@ if (salesMonthInput) {
           : "حدث خطأ أثناء تحميل الأداء الشهري.";
       }
     } finally {
-      salesMonthInput.disabled = false;
+      applySalesMonthButton.disabled = false;
+      applySalesMonthButton.textContent = "✓";
+    }
+  };
+  applySalesMonthButton.addEventListener("click", applySelectedSalesMonth);
+  salesMonthInput.addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      applySelectedSalesMonth();
     }
   });
 }
