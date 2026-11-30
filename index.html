@@ -10615,14 +10615,19 @@ function translateLocaleValue(value, locale){
   if(!match)return value;
   const leading=match[1],core=match[2],trailing=match[3];
   if(Object.prototype.hasOwnProperty.call(EN_TEXT,core))return leading+EN_TEXT[core]+trailing;
+  let withParts=core, prefixMatched=false;
   for(const [prefix,translated] of Object.entries(EN_TEXT_PREFIX)){
-    if(core.startsWith(prefix))return leading+translated+core.slice(prefix.length)+trailing;
+    if(core.startsWith(prefix)){
+      const suffix=core.slice(prefix.length);
+      withParts=translated.replace(/\\s+$/,'')+(suffix?( /^\\s/.test(suffix)?' ':'')+suffix.trimStart():'');
+      prefixMatched=true;
+      break;
+    }
   }
-  let withParts=core;
   for(const [phrase,translated] of Object.entries(EN_TEXT_PARTS)){
     if(withParts.includes(phrase))withParts=withParts.split(phrase).join(translated);
   }
-  if(withParts!==core)return leading+withParts+trailing;
+  if(prefixMatched||withParts!==core)return leading+withParts+trailing;
   return value;
 }
 function translateLocaleElement(root=document.body, locale=getAppLocale()){
