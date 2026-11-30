@@ -10584,7 +10584,32 @@ console.log("EMPLOYEE SESSION:", {
 }
 
 
-initializeApp();
+// Never leave the user trapped behind the startup splash if session restore stalls.
+const __elStartupFallbackTimer = setTimeout(() => {
+  if (!document.body.classList.contains('el-app-ready')) {
+    try {
+      showSection("loginSection");
+      showMessage("تعذر استعادة الجلسة الآن. يمكنك تسجيل الدخول مرة أخرى.");
+    } catch (fallbackError) {
+      console.error("EL startup fallback failed:", fallbackError);
+    }
+    document.body.classList.add('el-app-ready');
+  }
+}, 10000);
+
+Promise.resolve()
+  .then(() => initializeApp())
+  .catch(error => {
+    console.error("EL app initialization failed:", error);
+    try {
+      showSection("loginSection");
+      showMessage(error?.message || "تعذر تشغيل التطبيق. حاول تسجيل الدخول مرة أخرى.");
+    } catch (fallbackError) {
+      console.error("EL login fallback failed:", fallbackError);
+    }
+    document.body.classList.add('el-app-ready');
+  })
+  .finally(() => clearTimeout(__elStartupFallbackTimer));
   </script>
   <script>
 // =====================================================================
