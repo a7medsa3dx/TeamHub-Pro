@@ -14590,6 +14590,100 @@ body[data-theme="dark"] #elChatText{background:#142331;border-color:#405465;colo
 body[data-theme="dark"] #elChatSettings .el-chat-setting{border-color:#405465}
 body[data-theme="dark"] #elChatSettings select{background:#142331;border-color:#405465;color:#e7eef5}
 @media(max-width:600px){#elChatPanel{right:8px;bottom:calc(82px + env(safe-area-inset-bottom));width:calc(100vw - 16px);height:min(72dvh,620px);min-height:340px;border-radius:18px}#elChatBubble{right:15px;bottom:calc(16px + env(safe-area-inset-bottom))}}
+
+/* Chat action buttons: centered glyphs and accessible contrast in both themes */
+#elChatHeader #elChatClose,
+#elChatComposer #elChatAttach,
+#elChatComposer #elChatSend,
+#elChatReplyPreview #elChatCancelReply{
+  display:inline-grid;
+  place-items:center;
+  align-content:center;
+  justify-content:center;
+  margin:0;
+  padding:0;
+  line-height:1;
+  text-align:center;
+  vertical-align:middle;
+  font-family:Arial,sans-serif;
+  font-weight:800;
+  box-sizing:border-box;
+}
+#elChatHeader #elChatClose{
+  flex:0 0 36px;
+  width:36px;
+  height:36px;
+  border:1px solid rgba(255,255,255,.42);
+  border-radius:11px;
+  background:#e85d68;
+  color:#fff;
+  font-size:25px;
+  box-shadow:0 2px 8px rgba(0,0,0,.18);
+}
+#elChatComposer #elChatAttach,
+#elChatComposer #elChatSend{
+  width:42px;
+  height:42px;
+  min-width:42px;
+  border:1px solid transparent;
+  border-radius:12px;
+  font-size:22px;
+  box-shadow:0 3px 9px rgba(16,43,63,.16);
+}
+#elChatComposer #elChatAttach{
+  background:#287fca;
+  color:#fff;
+  border-color:#1768ad;
+}
+#elChatComposer #elChatSend{
+  background:#119b70;
+  color:#fff;
+  border-color:#087c59;
+  font-size:20px;
+}
+#elChatComposer #elChatAttach:active,
+#elChatComposer #elChatSend:active,
+#elChatHeader #elChatClose:active{
+  transform:scale(.94);
+  filter:brightness(.94);
+}
+#elChatComposer #elChatAttach:focus-visible,
+#elChatComposer #elChatSend:focus-visible,
+#elChatHeader #elChatClose:focus-visible{
+  outline:3px solid #f5bd4f;
+  outline-offset:2px;
+}
+#elChatReplyPreview #elChatCancelReply{
+  float:left;
+  width:26px;
+  height:26px;
+  border-radius:8px;
+  background:#e85d68;
+  color:#fff;
+  font-size:19px;
+}
+body[data-theme="dark"] #elChatHeader #elChatClose{
+  background:#ff737d;
+  border-color:#ffb0b5;
+  color:#172735;
+  box-shadow:0 0 0 1px rgba(255,255,255,.12),0 3px 10px rgba(0,0,0,.35);
+}
+body[data-theme="dark"] #elChatComposer #elChatAttach{
+  background:#399be8;
+  border-color:#75bdff;
+  color:#071c2c;
+  box-shadow:0 0 0 1px rgba(117,189,255,.18),0 3px 10px rgba(0,0,0,.35);
+}
+body[data-theme="dark"] #elChatComposer #elChatSend{
+  background:#20c58b;
+  border-color:#72edbd;
+  color:#06271d;
+  box-shadow:0 0 0 1px rgba(114,237,189,.18),0 3px 10px rgba(0,0,0,.35);
+}
+body[data-theme="dark"] #elChatReplyPreview #elChatCancelReply{
+  background:#ff737d;
+  color:#172735;
+}
 </style>
 <div id="elChatSettings">
     <div class="el-chat-setting"><label for="elChatThemeMode">مظهر التطبيق</label><select id="elChatThemeMode"><option value="light">عادي</option><option value="dark">داكن</option><option value="system">حسب نظام الجهاز</option></select></div>
