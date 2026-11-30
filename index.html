@@ -16822,19 +16822,19 @@ async function renderMessages(){
     const unread=rows.filter(m=>m.sender_id!==currentUserId()&&!m.read_at);
     const byId=new Map(rows.map(m=>[m.id,m]));
     const paths=[...new Set(rows.filter(m=>m.attachment_path).map(m=>m.attachment_path))];
-    const missing=paths.filter(p=>!state.signedUrls?.has(p));
+    const missing=paths.filter(p=>{const cached=state.signedUrls?.get(p);return !cached||cached.expiresAt<Date.now();});
     if(missing.length){
       const result=await db.storage.from('employee-chat-files').createSignedUrls(missing,3600);
       if(!result.error){
         state.signedUrls=state.signedUrls||new Map();
-        (result.data||[]).forEach(item=>{if(item.path&&item.signedUrl)state.signedUrls.set(item.path,item.signedUrl);});
+        (result.data||[]).forEach(item=>{if(item.path&&item.signedUrl)state.signedUrls.set(item.path,{url:item.signedUrl,expiresAt:Date.now()+55*60*1000});});
       }
     }
     if(version!==state.renderVersion||thread!==activeEmployeeId())return;
     const rendered=rows.map(m=>{
       let file='';
       if(m.attachment_path){
-        const url=state.signedUrls?.get(m.attachment_path);
+        const cached=state.signedUrls?.get(m.attachment_path),url=cached&&cached.expiresAt>Date.now()?cached.url:null;
         if(url){
           if((m.attachment_mime||'').startsWith('image/'))file='<a class="el-chat-file" href="'+esc(url)+'" target="_blank" rel="noopener"><img loading="lazy" decoding="async" src="'+esc(url)+'" alt="'+esc(m.attachment_name||'صورة')+'"></a>';
           else file='<a class="el-chat-file" href="'+esc(url)+'" target="_blank" rel="noopener" download="'+esc(m.attachment_name||'ملف')+'">📎 '+esc(m.attachment_name||'ملف')+'</a>';
