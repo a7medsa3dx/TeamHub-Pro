@@ -14465,6 +14465,13 @@ function stIdentity() {
       if (pr.error) throw pr.error;
       if (!pr.data || !pr.data.length) throw new Error(locale === 'en' ? 'The manager photo was uploaded, but the profile was not updated.' : 'تم رفع صورة المدير لكن لم يتم تحديث الحساب.');
       if (A.profile) A.profile.avatar_url = avatar;
+      // Update every visible account-photo instance immediately; do not wait for a dashboard reload.
+      const avatarMarkup = '<img src="' + avatar + '" alt="صورة الحساب" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">';
+      document.querySelectorAll('.manager-avatar, .employee-avatar, .profile-avatar').forEach(el => {
+        el.innerHTML = avatarMarkup;
+      });
+      const employeeAvatar = $('empAv');
+      if (employeeAvatar) employeeAvatar.innerHTML = '<img src="' + avatar + '" alt="الصورة الشخصية" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">';
     }
     toast(words.saved, 'ok');
     ['mgrLogoFile','empLogoFile','ownerAvatarFile'].forEach(id => { if ($(id)) $(id).value = ''; });
