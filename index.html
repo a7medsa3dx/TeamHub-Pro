@@ -14589,17 +14589,7 @@ body[data-theme="dark"] #elChatSettings .el-chat-setting{border-color:#405465}
 body[data-theme="dark"] #elChatSettings select{background:#142331;border-color:#405465;color:#e7eef5}
 @media(max-width:600px){#elChatPanel{right:8px;bottom:calc(82px + env(safe-area-inset-bottom));width:calc(100vw - 16px);height:min(72dvh,620px);min-height:340px;border-radius:18px}#elChatBubble{right:15px;bottom:calc(16px + env(safe-area-inset-bottom))}}
 </style>
-<div id="elChatBubble" aria-label="فتح محادثات الإدارة" title="المحادثات" role="button" tabindex="0">💬<span class="el-chat-count" id="elChatUnread"></span></div>
-<section id="elChatPanel" aria-label="محادثات EL-LITHY">
-  <header id="elChatHeader">
-    <div class="el-chat-head-title">محادثات EL-LITHY<small id="elChatSubTitle">تواصل مباشر وآمن</small></div>
-    <select id="elChatEmployeeSelect" aria-label="اختيار الموظف" style="display:none"></select>
-    
-    <button id="elChatClose" type="button" aria-label="إغلاق">×</button>
-  </header>
-  <div id="elChatMessages"><div id="elChatEmpty">جاري تحميل المحادثة...</div></div>
-  <!-- إعدادات المحادثة تُعرض في صفحة إعدادات الحساب، وليس داخل نافذة الرسائل -->
-  <div id="elChatSettings">
+<div id="elChatSettings">
     <div class="el-chat-setting"><label for="elChatThemeMode">مظهر التطبيق</label><select id="elChatThemeMode"><option value="light">عادي</option><option value="dark">داكن</option><option value="system">حسب نظام الجهاز</option></select></div>
     <div class="el-chat-setting"><label for="elChatVisualTheme">ثيم المحادثة</label><select id="elChatVisualTheme"><option value="el-lithy">EL-LITHY</option><option value="ocean">محيط</option><option value="mint">نعناع</option><option value="sand">رملي</option><option value="rose">وردي هادئ</option><option value="midnight">ليلي</option></select></div>
     <div class="el-chat-setting"><label for="elChatWallpaper">خلفية المحادثة</label><select id="elChatWallpaper"><option value="none">بدون خلفية</option><option value="dots">نقاط هادئة</option><option value="soft-waves">موجات ناعمة</option><option value="geometry">أشكال هندسية</option><option value="leaves">أوراق</option><option value="custom">صورة مخصصة</option></select></div>
@@ -14611,6 +14601,16 @@ body[data-theme="dark"] #elChatSettings select{background:#142331;border-color:#
     <button id="elChatSaveSettings" type="button">حفظ الإعدادات</button>
     <div id="elChatSettingsStatus" style="font-size:11px;color:var(--muted)"></div>
   </div>
+<div id="elChatBubble" aria-label="فتح محادثات الإدارة" title="المحادثات" role="button" tabindex="0">💬<span class="el-chat-count" id="elChatUnread"></span></div>
+<section id="elChatPanel" aria-label="محادثات EL-LITHY">
+  <header id="elChatHeader">
+    <div class="el-chat-head-title">محادثات EL-LITHY<small id="elChatSubTitle">تواصل مباشر وآمن</small></div>
+    <select id="elChatEmployeeSelect" aria-label="اختيار الموظف" style="display:none"></select>
+    
+    <button id="elChatClose" type="button" aria-label="إغلاق">×</button>
+  </header>
+  <div id="elChatMessages"><div id="elChatEmpty">جاري تحميل المحادثة...</div></div>
+  
   <div id="elChatComposer">
     <div id="elChatReplyPreview"><span id="elChatReplyText"></span> <button id="elChatCancelReply" type="button" style="float:left;width:auto;height:auto;padding:2px 7px">×</button></div>
     <div id="elChatComposeRow">
