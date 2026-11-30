@@ -14475,7 +14475,6 @@ function stIdentity() {
       .update({ avatar_url: null })
       .eq('id', A.profile.id);
     if (p.error) throw p.error;
-    if (A.company) { A.company.manager_logo_url = null; A.company.employee_logo_url = null; }
     if (A.profile) A.profile.avatar_url = null;
     toast(words.restored, 'ok');
   });
