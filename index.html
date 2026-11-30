@@ -11950,7 +11950,7 @@ function applyAppLocale(locale, persist=true){
   if(window.Emp && typeof window.Emp.buildNav === 'function') window.Emp.buildNav();
   document.querySelectorAll('[data-label]').forEach(el => {
     const key = el.getAttribute('data-label');
-    const value = next === 'en' ? EN_LABELS[key] : LABELS[key];
+    const value = lab(key);
     if(value) el.textContent = value;
   });
   if(typeof buildSidebar === 'function' && A.isOwner && $('mgrSidebar')) buildSidebar();
@@ -11987,7 +11987,11 @@ const LABELS = {
   'cat.interested': 'مهتم', 'cat.noreply': 'لم يرد', 'cat.notinterested': 'غير مهتم', 'cat.withthem': 'معاهم',
   'brand.name': 'EL-LITHY GROUP', 'brand.sub': 'لوحة إدارة الشركة'
 };
-const lab = k => getAppLocale() === 'en' ? (EN_LABELS[k] || (A.labels && A.labels[k]) || LABELS[k] || k) : ((A.labels && A.labels[k]) || LABELS[k] || k);
+const lab = k => {
+  const custom = A.labels && A.labels[k];
+  if (getAppLocale() === 'en') return EN_LABELS[k] || (custom ? translateLocaleValue(custom, 'en') : null) || LABELS[k] || k;
+  return custom || LABELS[k] || k;
+};
 function applyLabels() {
   qa('[data-label]').forEach(el => { el.textContent = lab(el.getAttribute('data-label')); });
 }
