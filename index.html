@@ -5680,7 +5680,7 @@ async function loadManagerEmploymentResponse(employeeId) {
 
     const formatDate = value =>
       value
-       ? new Date(value).toLocaleString("ar-EG-u-nu-latn")
+       ? new Date(value).toLocaleString((document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn')))
         : "غير متاح";
 
     details.textContent =
@@ -6195,7 +6195,7 @@ function previewEmploymentTerms() {
 
   const formatDate = value => {
     if (!value) return "غير محدد";
-    return new Date(value + "T00:00:00").toLocaleDateString("ar-EG-u-nu-latn");
+    return new Date(value + "T00:00:00").toLocaleDateString((document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn')));
   };
 
   const safe = value =>
@@ -6259,7 +6259,7 @@ function previewEmploymentTerms() {
         ${row(
           "الراتب الشهري",
           salary === null ? "غير محدد" :
-          formatNumber(salary) + " جنيه"
+          formatNumber(salary) + (document.documentElement.lang === 'en' ? ' EGP' : ' جنيه')
         )}
       </div>
 
@@ -6417,7 +6417,7 @@ async function loadEmploymentTermsHistory(employeeId) {
     const formatDate = value => {
       if (!value) return "غير محدد";
 
-      return new Date(value).toLocaleDateString("ar-EG-u-nu-latn", {
+      return new Date(value).toLocaleDateString((document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn')), {
         year: "numeric",
         month: "long",
         day: "numeric"
@@ -6434,7 +6434,7 @@ async function loadEmploymentTermsHistory(employeeId) {
         return "غير محدد";
       }
 
-      return Number(value).toLocaleString("en-US") + " جنيه";
+      return Number(value).toLocaleString("en-US") + (document.documentElement.lang === 'en' ? ' EGP' : ' جنيه');
     };
 
     const createElement = (tag, className, text) => {
@@ -6706,7 +6706,7 @@ async function loadEmploymentTermsHistory(employeeId) {
         addInfo(
           ackGrid,
           "تاريخ ووقت الإقرار",
-          new Date(ack.acknowledged_at).toLocaleString("ar-EG-u-nu-latn")
+          new Date(ack.acknowledged_at).toLocaleString((document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn')))
         );
 
         addInfo(
@@ -6819,7 +6819,7 @@ async function loadEmployeeEmploymentTerms(profile) {
     const formatMoney = value =>
       value == null
         ? "غير محدد"
-        : new Intl.NumberFormat("ar-EG-u-nu-latn").format(Number(value)) + " جنيه";
+        : new Intl.NumberFormat((document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn'))).format(Number(value)) + (document.documentElement.lang === 'en' ? ' EGP' : ' جنيه');
 
     const addDetail = (label, value) => {
       const item = document.createElement("div");
@@ -6867,7 +6867,7 @@ async function loadEmployeeEmploymentTerms(profile) {
         "لقد قمت بقبول هذا الاتفاق الوظيفي وتوقيعه.";
       message.textContent =
         "تاريخ القبول: " +
-        new Date(acknowledgement.acknowledged_at).toLocaleDateString("ar-EG-u-nu-latn");
+        new Date(acknowledgement.acknowledged_at).toLocaleDateString((document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn')));
     } else if (response) {
       statusBadge.textContent =
         response.response_type === "objection" ? "تم إرسال اعتراض" : "تم الرفض";
@@ -8560,7 +8560,7 @@ async function loadSalesList() {
     if (salesError) throw salesError;
 
     const formatMoney = amount =>
-      Number(amount || 0).toLocaleString("ar-EG-u-nu-latn") + " جنيه";
+      Number(amount || 0).toLocaleString((document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn'))) + (document.documentElement.lang === 'en' ? ' EGP' : ' جنيه');
 
     const totalSales = (sales || []).reduce(
       (sum, sale) => sum + Number(sale.amount || 0),
@@ -8579,7 +8579,7 @@ async function loadSalesList() {
     summary.textContent =
       "الموظف: " + selectedEmployee.full_name +
       " | إجمالي العمليات: " +
-      Number(sales?.length || 0).toLocaleString("ar-EG-u-nu-latn") +
+      Number(sales?.length || 0).toLocaleString((document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn'))) +
       " | إجمالي المبيعات: " + formatMoney(totalSales) +
       " | Plus: " + formatMoney(plusSales) +
       " | Triple Zero: " + formatMoney(tripleSales);
@@ -8766,7 +8766,7 @@ async function loadMonthlySalesPerformance() {
   const monthStart = month + "-01";
 
   const formatMoney = amount =>
-    Number(amount || 0).toLocaleString("ar-EG-u-nu-latn") + " جنيه";
+    Number(amount || 0).toLocaleString((document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn'))) + (document.documentElement.lang === 'en' ? ' EGP' : ' جنيه');
 
   try {
     const { data: company, error: companyError } = await db
@@ -9004,11 +9004,11 @@ targetSaveButton.onclick = async () => {
 
     $("monthlyPlusTotal").textContent = formatMoney(monthlyPlusTotal);
     $("monthlyPlusCount").textContent =
-      `${monthlyPlusCount.toLocaleString("ar-EG-u-nu-latn")} عملية`;
+      `${monthlyPlusCount.toLocaleString((document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn')))} عملية`;
 
     $("monthlyTripleTotal").textContent = formatMoney(monthlyTripleTotal);
     $("monthlyTripleCount").textContent =
-      `${monthlyTripleCount.toLocaleString("ar-EG-u-nu-latn")} عملية`;
+      `${monthlyTripleCount.toLocaleString((document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn')))} عملية`;
 
     // استخدم إجمالي مبيعات الشركة من نفس مصدر بيانات لوحة الأداء
     const companySalesForShare = Number(
@@ -9018,10 +9018,10 @@ targetSaveButton.onclick = async () => {
     const plusShare = companySalesForShare > 0 ? monthlyPlusTotal / companySalesForShare * 100 : 0;
     const tripleShare = companySalesForShare > 0 ? monthlyTripleTotal / companySalesForShare * 100 : 0;
     $("monthlyPlusShare").textContent =
-      plusShare.toLocaleString("ar-EG-u-nu-latn", { maximumFractionDigits: 2 }) +
+      plusShare.toLocaleString((document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn')), { maximumFractionDigits: 2 }) +
       "% من إجمالي مبيعات الشركة";
     $("monthlyTripleShare").textContent =
-      tripleShare.toLocaleString("ar-EG-u-nu-latn", { maximumFractionDigits: 2 }) +
+      tripleShare.toLocaleString((document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn')), { maximumFractionDigits: 2 }) +
       "% من إجمالي مبيعات الشركة";
 
     if (company) {
@@ -9040,7 +9040,7 @@ targetSaveButton.onclick = async () => {
         formatMoney(reportCompanySales);
 
       $("companyAchievement").textContent =
-        reportCompanyAchievement.toLocaleString("ar-EG-u-nu-latn", { maximumFractionDigits: 2 }) + "%";
+        reportCompanyAchievement.toLocaleString((document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn')), { maximumFractionDigits: 2 }) + "%";
 
       const companyProgress = Math.max(
         0,
@@ -9122,9 +9122,9 @@ employees.forEach(employee => {
     employee.full_name,
     formatMoney(employee.total_sales),
 
-    `${formatMoney(employee.plus_sales)} (${Number(employee.plus_count || 0).toLocaleString("ar-EG-u-nu-latn")} عملية)`,
+    `${formatMoney(employee.plus_sales)} (${Number(employee.plus_count || 0).toLocaleString((document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn')))} عملية)`,
 
-    `${formatMoney(employee.triple_zero_sales)} (${Number(employee.triple_zero_count || 0).toLocaleString("ar-EG-u-nu-latn")} عملية)`,
+    `${formatMoney(employee.triple_zero_sales)} (${Number(employee.triple_zero_count || 0).toLocaleString((document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn')))} عملية)`,
 
     employee.target_amount
       ? formatMoney(employee.target_amount)
@@ -9132,7 +9132,7 @@ employees.forEach(employee => {
 
     employee.achievement_percentage == null
       ? "—"
-      : Number(employee.achievement_percentage).toLocaleString("ar-EG-u-nu-latn") + "%",
+      : Number(employee.achievement_percentage).toLocaleString((document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn'))) + "%",
 
     formatMoney(employee.commission_amount)
   ];
@@ -9160,7 +9160,7 @@ employees.forEach(employee => {
     const label = document.createElement("div");
 
     label.textContent =
-      percentage.toLocaleString("ar-EG-u-nu-latn") + "%";
+      percentage.toLocaleString((document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn'))) + "%";
 
     label.style.fontWeight = "bold";
     label.style.marginBottom = "8px";
@@ -9204,7 +9204,7 @@ async function loadEmployeeSalesDashboard(profile) {
 
     const monthStart = cairoDate.slice(0, 7) + "-01";
 
-    const monthName = new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
+    const monthName = new Intl.DateTimeFormat((document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn')), {
       timeZone: "Africa/Cairo",
       month: "long",
       year: "numeric"
@@ -9230,9 +9230,9 @@ async function loadEmployeeSalesDashboard(profile) {
     const commission = Number(sales.commission_amount || 0);
 
     const formatMoney = (amount) =>
-      new Intl.NumberFormat("ar-EG-u-nu-latn", {
+      new Intl.NumberFormat((document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn')), {
         maximumFractionDigits: 0
-      }).format(amount) + " جنيه";
+      }).format(amount) + (document.documentElement.lang === 'en' ? ' EGP' : ' جنيه');
 
     $("employeePlusSales").textContent =
       formatMoney(plusSales);
@@ -9547,7 +9547,7 @@ section.inert = true;
       const formatTime = value => {
         if (!value) return "";
 
-        return new Date(value).toLocaleTimeString("ar-EG-u-nu-latn", {
+        return new Date(value).toLocaleTimeString((document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn')), {
           timeZone: "Africa/Cairo",
           hour: "2-digit",
           minute: "2-digit"
@@ -9611,7 +9611,7 @@ section.inert = true;
 function reportFormatTime(value) {
   if (!value) return "—";
 
-  return new Date(value).toLocaleTimeString("ar-EG-u-nu-latn", {
+  return new Date(value).toLocaleTimeString((document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn')), {
     timeZone: "Africa/Cairo",
     hour: "2-digit",
     minute: "2-digit",
@@ -9873,7 +9873,7 @@ async function loadManagerSmartMessageReplies(hostId = "managerSmartMessageRepli
   const profileMap = new Map((profiles || []).map(p => [p.id,p]));
   host.innerHTML = data.map(r => {
     const employee = profileMap.get(r.employee_id);
-    const dateText = r.employee_replied_at ? new Date(r.employee_replied_at).toLocaleString('ar-EG-u-nu-latn',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
+    const dateText = r.employee_replied_at ? new Date(r.employee_replied_at).toLocaleString((document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn'),{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
     return `<article data-smart-delivery-card="${escapeDayOffText(r.id)}" style="padding:14px;margin:10px 0;background:#fff;border:1px solid #e0eaf0;border-radius:12px;box-shadow:0 4px 14px rgba(16,43,63,.04)"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><strong>${escapeDayOffText(employee?.full_name || 'موظف')}</strong><span class="pill ${r.manager_reply_seen ? 'p-gray':'p-amber'}">${r.manager_reply_seen ? 'تمت المراجعة':'رد جديد'}</span><span style="margin-inline-start:auto;color:#82919c;font-size:11px">${escapeDayOffText(dateText)}</span></div><p style="margin:8px 0;color:#607583;font-size:12px">${escapeDayOffText(r.message_title || 'رسالة الإدارة')}</p><div style="padding:11px;background:#f5f8fa;border-radius:9px;font-size:13px;line-height:1.8;white-space:pre-wrap">${escapeDayOffText(r.employee_reply || (r.employee_thanks ? 'شكراً ❤️' : ''))}</div>${r.manager_reply_seen ? '' : `<button type="button" data-reply-seen="${escapeDayOffText(r.id)}" style="margin-top:10px;padding:8px 14px;width:auto">تمت المراجعة</button>`}</article>`;
   }).join("");
   host.onclick = async ev => {
@@ -11809,6 +11809,27 @@ Object.assign(EN_TEXT, {
   "تعذر تحميل الإحصائيات": "Unable to load statistics",
   "لا توجد إحصائيات": "No statistics available"
 });
+Object.assign(EN_TEXT, {
+  "القائمة": "Menu",
+  "ملف": "Record",
+  "تعذر اعتماد الإجازة:": "Unable to approve leave:",
+  "· تمت القراءة": "· Read",
+  "· تم الإرسال": "· Submitted",
+  "تعذر إرسال الرسالة:": "Unable to send message:",
+  "هذا المتصفح لا يدعم إشعارات الويب.": "This browser does not support web notifications.",
+  "على الآيفون: أضف التطبيق إلى الشاشة الرئيسية وافتحه منها أولاً، ثم فعّل الإشعارات.": "On iPhone: Add the app to your Home Screen and open it from there first, then enable notifications.",
+  "لم يتم السماح بالإشعارات من إعدادات الجهاز.": "Notifications have not been allowed in your device settings.",
+  "تعذر قراءة بيانات اشتراك الإشعارات.": "Unable to read notification subscription data.",
+  "تم تفعيل إشعارات هذا الجهاز بنجاح.": "Notifications enabled successfully on this device.",
+  "تعذر تفعيل الإشعارات.": "Unable to enable notifications.",
+  "تم إيقاف إشعارات هذا الجهاز.": "Notifications disabled on this device.",
+  "تعذر إيقاف الإشعارات:": "Unable to disable notifications:",
+  "تعذر الحفظ:": "Unable to save:",
+  "تم حفظ إعداداتك.": "Your settings have been saved.",
+  "تعذر رفع الخلفية:": "Unable to upload wallpaper:",
+  "رسالة جديدة من EL-LITHY": "New message from EL-LITHY",
+  "لديك رسالة جديدة في محادثات الإدارة.": "You have a new message in Management Chats."
+});
 const EN_TEXT_PREFIX = {
   'تعذر حفظ القبول: ':'Unable to save acceptance: ',
   'تعذر إرسال الرد: ':'Unable to send response: ',
@@ -12490,13 +12511,13 @@ Owner.renderHome = async function () {
   const plus = sales.reduce((s, r) => s + Number(r.plus_sales || 0), 0), triple = sales.reduce((s, r) => s + Number(r.triple_zero_sales || 0), 0);
   const pct = Number(c.achievement_percentage || 0);
 
-  const homeDateLabel = (() => { try { return new Date().toLocaleDateString(document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' }); } catch (dateError) { console.warn('[EL-LITHY] dashboard date formatting fallback:', dateError); return new Date().toISOString().slice(0, 10); } })();
+  const homeDateLabel = (() => { try { return new Date().toLocaleDateString(document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn'), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' }); } catch (dateError) { console.warn('[EL-LITHY] dashboard date formatting fallback:', dateError); return new Date().toISOString().slice(0, 10); } })();
   let html = '<div class="page-head"><div class="sp"><h2>مرحباً بك في لوحة التحكم</h2><p>' + homeDateLabel + '</p></div>' +
     '<button class="btn sec" id="homeRefresh">' + icon('refresh', 18) + 'تحديث</button></div>';
   if (homeErrors.length) {
     html += '<div class="card" style="margin:12px 0;border:1px solid #f0c36d;background:#fff9e9;color:#76520a"><b>بعض بيانات لوحة التحكم لم تُحمّل</b><ul style="margin:8px 0 0;padding-right:20px">' + homeErrors.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><p class="small" style="margin:8px 0 0">باقي اللوحة سيظل متاحًا. افحص اتصال الإنترنت أو صلاحيات الجدول المذكور ثم اضغط تحديث.</p></div>';
   }
-  const timeOnly = value => value ? new Date(value).toLocaleTimeString('ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' }) : '—';
+  const timeOnly = value => value ? new Date(value).toLocaleTimeString((document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' }) : '—';
   html += '<div class="grid g-auto" style="margin:12px 0">' + kpi('c-green','clock','الحاضرون الآن',here+' <small>من '+E.length+'</small>',onBreak+' في فترة راحة') + '</div>';
   const attendanceRows = E.slice().sort((a, b) => String(a.employee_code || '').localeCompare(String(b.employee_code || ''), 'en', { numeric: true })).map(emp => {
     const r = rec.get(emp.id);
@@ -13039,7 +13060,7 @@ function paintInbox() {
       const modal = document.createElement('div');
       modal.id = 'customerDuplicateDetailsModal';
       modal.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(5,15,25,.68);display:flex;align-items:center;justify-content:center;padding:14px;';
-      modal.innerHTML = '<div class="card" style="width:min(720px,100%);max-height:85vh;overflow:auto;padding:16px;background:var(--card);color:var(--ink);border:1px solid var(--line)"><div class="row" style="justify-content:space-between;align-items:center;gap:10px"><div><h3 style="margin:0 0 5px">سجل تكرار العميل</h3><div class="small muted" dir="ltr">' + esc(row.canonical_phone || (row.whatsapp_username_normalized ? '@'+row.whatsapp_username_normalized : row.phone || '')) + '</div></div><button type="button" class="mini" data-close-dup>إغلاق ×</button></div><div class="small muted" style="margin:10px 0 12px">كل مرة تسجيل، والموظف ومصدر التسجيل والتاريخ والأبلكيشن والمبلغ.</div>' + (records.length ? '<div class="stack" style="gap:9px">' + records.map((x,i) => '<div style="padding:11px;border:1px solid var(--line);border-radius:12px;background:var(--bg)"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b>' + (i+1) + '. ' + esc(names.get(x.employee_id) || 'موظف غير معروف') + '</b><span class="pill p-blue">' + sourceLabel(x) + '</span></div><div class="small muted" style="margin-top:5px">التاريخ: ' + fmtDate(x.report_date) + ' · ' + new Date(x.created_at).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'}) + '</div>' + (x.source_report_id ? '<div class="small muted">مرتبط بتقرير يومي</div>' : '') + '<div class="chips" style="margin-top:8px">' + (x.employee_customer_apps || []).map(a => appChip(typeName(a.application_type_id), a.amount)).join('') + '</div></div>').join('') + '</div>' : '<div class="empty">لم نعثر على تسجيلات أخرى مرتبطة بنفس بيانات العميل.</div>') + '</div>';
+      modal.innerHTML = '<div class="card" style="width:min(720px,100%);max-height:85vh;overflow:auto;padding:16px;background:var(--card);color:var(--ink);border:1px solid var(--line)"><div class="row" style="justify-content:space-between;align-items:center;gap:10px"><div><h3 style="margin:0 0 5px">سجل تكرار العميل</h3><div class="small muted" dir="ltr">' + esc(row.canonical_phone || (row.whatsapp_username_normalized ? '@'+row.whatsapp_username_normalized : row.phone || '')) + '</div></div><button type="button" class="mini" data-close-dup>إغلاق ×</button></div><div class="small muted" style="margin:10px 0 12px">كل مرة تسجيل، والموظف ومصدر التسجيل والتاريخ والأبلكيشن والمبلغ.</div>' + (records.length ? '<div class="stack" style="gap:9px">' + records.map((x,i) => '<div style="padding:11px;border:1px solid var(--line);border-radius:12px;background:var(--bg)"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b>' + (i+1) + '. ' + esc(names.get(x.employee_id) || 'موظف غير معروف') + '</b><span class="pill p-blue">' + sourceLabel(x) + '</span></div><div class="small muted" style="margin-top:5px">التاريخ: ' + fmtDate(x.report_date) + ' · ' + new Date(x.created_at).toLocaleString((document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG'),{timeZone:'Africa/Cairo'}) + '</div>' + (x.source_report_id ? '<div class="small muted">مرتبط بتقرير يومي</div>' : '') + '<div class="chips" style="margin-top:8px">' + (x.employee_customer_apps || []).map(a => appChip(typeName(a.application_type_id), a.amount)).join('') + '</div></div>').join('') + '</div>' : '<div class="empty">لم نعثر على تسجيلات أخرى مرتبطة بنفس بيانات العميل.</div>') + '</div>';
       document.body.appendChild(modal);
       modal.addEventListener('click', ev => { if (ev.target === modal || ev.target.closest('[data-close-dup]')) modal.remove(); });
     });
@@ -13187,7 +13208,7 @@ async function masterTab() {
     const sourceName = x => x.source_kind === 'daily_report' ? 'تقرير يومي' : x.source_kind === 'direct' ? 'تسجيل عميل جديد' : 'سجل قديم';
     host.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:8px"><b dir="auto">' + esc(isPhone ? phone : '@' + username) + '</b><span class="pill p-blue">' + rows.length + ' مرة تسجيل</span></div><div class="stack" style="gap:9px">' +
       rows.map((x,i) => '<div class="card" style="padding:11px;border:1px solid var(--line)"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b>التسجيل ' + (i+1) + ' · ' + esc(names.get(x.employee_id)||'موظف غير معروف') + '</b><span class="pill">' + sourceName(x) + '</span></div>' +
-      '<div class="small muted" style="margin-top:5px">تاريخ التسجيل: ' + fmtDate(x.report_date) + ' · وقت الإضافة: ' + new Date(x.created_at).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'}) + '</div>' +
+      '<div class="small muted" style="margin-top:5px">تاريخ التسجيل: ' + fmtDate(x.report_date) + ' · وقت الإضافة: ' + new Date(x.created_at).toLocaleString((document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG'),{timeZone:'Africa/Cairo'}) + '</div>' +
       (x.phone_raw && x.phone_raw !== phone ? '<div class="small muted" dir="ltr" style="text-align:start;margin-top:4px">الرقم كما أدخله الموظف: ' + esc(x.phone_raw) + '</div>' : '') +
       (x.whatsapp_username ? '<div class="small muted" dir="ltr" style="text-align:start;margin-top:4px">اسم المستخدم: ' + esc(x.whatsapp_username) + '</div>' : '') +
       '<div class="chips" style="margin-top:8px">' + (x.employee_customer_apps||[]).map(a=>appChip(typeName(a.application_type_id),a.amount)).join('') + '</div>' +
@@ -13260,7 +13281,7 @@ function paintMaster() {
         return reports.length
           ? '<div style="display:inline-flex;flex-direction:column;align-items:flex-start;max-width:100%"><div class="small muted" style="font-weight:700;margin-bottom:3px">' + esc(a.name) + '</div><div class="chips" style="display:flex;flex-direction:row;flex-wrap:wrap;gap:6px">' + reports.map(x => appChip((x.employee_name || 'موظف') + ' · ' + a.name, x.amount)).join('') + '</div></div>'
           : (r.m.employee_registration_count ? '<div class="small muted">' + esc(a.name) + ' · لا يوجد مبلغ مسجل حالياً</div>' : '<div class="chips" style="display:flex;flex-direction:row;flex-wrap:wrap;gap:6px">' + appChip(a.name, a.amount) + '</div>');
-      }).join('') || '<span class="muted small">بدون أبلكيشن</span>') + '</div></td><td class="small">' + esc(r.m.notes || '') + (r.m.last_updated_at ? '<div class="muted" style="margin-top:5px;font-size:11px">آخر تحديث: ' + new Date(r.m.last_updated_at).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'}) + (r.m.last_updated_name ? ' · ' + esc(r.m.last_updated_name) : '') + '</div>' : '') + '</td>' +
+      }).join('') || '<span class="muted small">بدون أبلكيشن</span>') + '</div></td><td class="small">' + esc(r.m.notes || '') + (r.m.last_updated_at ? '<div class="muted" style="margin-top:5px;font-size:11px">آخر تحديث: ' + new Date(r.m.last_updated_at).toLocaleString((document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG'),{timeZone:'Africa/Cairo'}) + (r.m.last_updated_name ? ' · ' + esc(r.m.last_updated_name) : '') + '</div>' : '') + '</td>' +
       '<td class="small" style="min-width:180px;text-align:start">' + (r.m.employee_sources || []).map(x => {
         const kinds = [...x.kinds].map(k => k === 'daily_report' ? 'تقرير يومي' : k === 'direct' ? 'تسجيل عميل جديد' : 'سجل قديم');
         return '<div style="padding:5px 0;border-bottom:1px solid var(--line)"><b>' + esc(empName(x.employee_id)) + '</b>' +
@@ -14187,7 +14208,7 @@ Emp.paintHero = function () {
   if ($('empHeroName')) $('empHeroName').textContent = n || '—';
   if ($('empHeroTitle')) $('empHeroTitle').textContent = t;
   if ($('empAv')) $('empAv').innerHTML = A.profile && A.profile.avatar_url ? '<img src="'+A.profile.avatar_url+'" alt="الصورة الشخصية">' : (n || 'م').charAt(0);
-  if ($('empHeroDate')) $('empHeroDate').textContent = new Date().toLocaleDateString('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' });
+  if ($('empHeroDate')) $('empHeroDate').textContent = new Date().toLocaleDateString((document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn'), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' });
 };
 
 Emp.onShow = function () {
@@ -14609,7 +14630,7 @@ Emp.renderOwnCustomerHistory = async function () {
   host.innerHTML = '<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:17px">سجل العملاء المسجلين بواسطتي</h3><span class="pill">' + rows.length + ' عميل</span></div>' +
     (rows.length ? '<div class="stack" style="gap:9px;margin-top:12px">' + rows.map(c =>
       '<div class="card" style="padding:12px;border:1px solid var(--line)"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b dir="auto">' + esc(c.phone || c.phone_raw || c.whatsapp_username || 'عميل بدون رقم') + '</b><button type="button" class="mini pri" data-own-edit="' + c.id + '">تعديل بياناتي</button></div>' +
-      '<div class="small muted" style="margin-top:5px">تاريخ التسجيل: ' + fmtDate(c.report_date) + ' · آخر تعديل: ' + new Date(Math.max(new Date(c.updated_at || c.created_at).getTime(), ...(c.employee_customer_apps || []).map(a => new Date(a.updated_at || c.created_at).getTime()))).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'}) + '</div>' +
+      '<div class="small muted" style="margin-top:5px">تاريخ التسجيل: ' + fmtDate(c.report_date) + ' · آخر تعديل: ' + new Date(Math.max(new Date(c.updated_at || c.created_at).getTime(), ...(c.employee_customer_apps || []).map(a => new Date(a.updated_at || c.created_at).getTime()))).toLocaleString((document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG'),{timeZone:'Africa/Cairo'}) + '</div>' +
       (c.whatsapp_username ? '<div class="small muted" dir="ltr" style="text-align:start;margin-top:4px">' + esc(c.whatsapp_username) + '</div>' : '') +
       '<div class="chips" style="margin-top:8px">' + (c.employee_customer_apps||[]).map(a=>appChip(typeName(a.application_type_id),a.amount)).join('') + '</div>' +
       (c.notes ? '<div class="small muted" style="margin-top:6px">' + esc(c.notes) + '</div>' : '') + '</div>'
@@ -16608,7 +16629,7 @@ function activeEmployeeId(){return state.isOwner?state.employeeId:currentUserId(
 function applyChatTheme(){const p=state.preferences||{};const panel=$('elChatPanel');if(!panel)return;panel.classList.remove('el-theme-ocean','el-theme-mint','el-theme-sand','el-theme-rose','el-theme-midnight');if(p.chat_theme&&p.chat_theme!=='el-lithy')panel.classList.add('el-theme-'+p.chat_theme);const msg=$('elChatMessages');if(msg){msg.classList.remove('custom-wallpaper');msg.style.backgroundImage='';msg.style.backgroundSize='';msg.style.backgroundPosition='';msg.style.backgroundRepeat='';if(p.wallpaper==='dots')msg.style.backgroundImage='radial-gradient(#dce8eb 1px,transparent 1px)';if(p.wallpaper==='soft-waves')msg.style.backgroundImage='repeating-radial-gradient(ellipse at 20% 20%,transparent 0 18px,rgba(35,134,154,.09) 19px 20px,transparent 21px 40px)';if(p.wallpaper==='geometry')msg.style.backgroundImage='linear-gradient(135deg,rgba(35,134,154,.07) 25%,transparent 25%),linear-gradient(225deg,rgba(35,134,154,.06) 25%,transparent 25%)';if(p.wallpaper==='leaves')msg.style.backgroundImage='radial-gradient(ellipse at 20% 30%,rgba(32,166,117,.10) 0 8%,transparent 9%),radial-gradient(ellipse at 80% 70%,rgba(32,166,117,.08) 0 8%,transparent 9%)';if(p.wallpaper==='custom'&&state.wallpaperUrl){msg.classList.add('custom-wallpaper');msg.style.backgroundImage='url("'+state.wallpaperUrl.replace(/["\\]/g,'')+'")';msg.style.backgroundSize='cover';msg.style.backgroundPosition='center center';msg.style.backgroundRepeat='no-repeat';}}}
 async function loadPreferences(){const {data,error}=await db.from('employee_chat_preferences').select('*').eq('user_id',currentUserId()).maybeSingle();if(error)throw error;state.preferences=data||{user_id:currentUserId(),theme_mode:window.ELTheme?.getChoice()||'system',chat_theme:'el-lithy',wallpaper:'none',message_sound:'classic',alert_sound:'bell',sound_enabled:true,push_enabled:false};if(data?.wallpaper_path){const signed=await db.storage.from('employee-chat-files').createSignedUrl(data.wallpaper_path,3600);if(!signed.error)state.wallpaperUrl=signed.data.signedUrl;}$('elChatThemeMode').value=state.preferences.theme_mode||'system';$('elChatVisualTheme').value=state.preferences.chat_theme||'el-lithy';$('elChatWallpaper').value=state.preferences.wallpaper||'none';$('elChatMessageSound').value=state.preferences.message_sound||'classic';$('elChatAlertSound').value=state.preferences.alert_sound||'bell';$('elChatSoundEnabled').checked=state.preferences.sound_enabled!==false;await window.ELTheme?.setChoice(state.preferences.theme_mode||'system',true);applyChatTheme();}
 async function loadEmployees(){const {data,error}=await db.from('profiles').select('id,full_name,employee_code').eq('role','employee').eq('active',true).order('employee_code');if(error)throw error;state.employees=data||[];const select=$('elChatEmployeeSelect');select.innerHTML=state.employees.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.full_name)+' · '+esc(e.employee_code)+'</option>').join('');select.style.display='block';if(!state.employeeId||!state.employees.some(e=>e.id===state.employeeId))state.employeeId=state.employees[0]?.id||null;if(state.employeeId)select.value=state.employeeId;}
-function formatTime(value){try{return new Intl.DateTimeFormat('ar-EG',{hour:'2-digit',minute:'2-digit'}).format(new Date(value));}catch(_){return '';}}
+function formatTime(value){try{return new Intl.DateTimeFormat((document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG'),{hour:'2-digit',minute:'2-digit'}).format(new Date(value));}catch(_){return '';}}
 async function renderMessages(){const host=$('elChatMessages'),thread=activeEmployeeId();if(!thread){host.innerHTML='<div id="elChatEmpty">لا يوجد موظفون نشطون لعرض المحادثات.</div>';return;}const {data,error}=await db.from('employee_chat_messages').select('id,employee_id,sender_id,body,attachment_path,attachment_name,attachment_mime,attachment_size,reply_to,created_at,read_at').eq('employee_id',thread).order('created_at',{ascending:true}).limit(250);if(error){host.innerHTML='<div id="elChatEmpty">تعذر تحميل الرسائل: '+esc(error.message)+'</div>';return;}const rows=data||[];const incoming=rows.filter(m=>m.sender_id!==currentUserId()&&!m.read_at);if(incoming.length){await db.from('employee_chat_messages').update({read_at:new Date().toISOString()}).in('id',incoming.map(m=>m.id));}const byId=new Map(rows.map(m=>[m.id,m]));const rendered=await Promise.all(rows.map(async m=>{let file='';if(m.attachment_path){const signed=await db.storage.from('employee-chat-files').createSignedUrl(m.attachment_path,3600);if(!signed.error){const url=signed.data.signedUrl;if((m.attachment_mime||'').startsWith('image/'))file='<a class="el-chat-file" href="'+esc(url)+'" target="_blank" rel="noopener"><img src="'+esc(url)+'" alt="'+esc(m.attachment_name||'صورة')+'"></a>';else file='<a class="el-chat-file" href="'+esc(url)+'" target="_blank" rel="noopener" download="'+esc(m.attachment_name||'ملف')+'">📎 '+esc(m.attachment_name||'ملف')+'</a>';}}const parent=m.reply_to?byId.get(m.reply_to):null;return '<div class="el-chat-row '+(m.sender_id===currentUserId()?'mine':'theirs')+'" data-message-id="'+esc(m.id)+'"><div class="el-chat-bubble">'+(parent?'<div class="el-chat-reply-quote">'+esc(parent.body||parent.attachment_name||'مرفق')+'</div>':'')+(m.body?esc(m.body):'')+file+'</div><div class="el-chat-meta"><span>'+formatTime(m.created_at)+(m.sender_id===currentUserId()?(m.read_at?' · تمت القراءة':' · تم الإرسال'):'')+'</span><button type="button" data-chat-reply="'+esc(m.id)+'" class="el-chat-reply-action" aria-label="الرد على هذه الرسالة">↩ رد</button></div></div>'; }));host.innerHTML=rendered.join('')||'<div id="elChatEmpty">ابدأ أول رسالة بينك وبين الإدارة 👋</div>';host.querySelectorAll('[data-chat-reply]').forEach(b=>b.onclick=()=>setReply(rows.find(m=>m.id===b.dataset.chatReply)));host.querySelectorAll('.el-chat-row').forEach(el=>{let start=null;el.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('button,a,input,textarea,select'))return;start={x:e.clientX,y:e.clientY};},{passive:true});el.addEventListener('pointerup',e=>{if(!start)return;const dx=e.clientX-start.x,dy=e.clientY-start.y,rect=el.getBoundingClientRect(),hostRect=host.getBoundingClientRect(),center=rect.left+rect.width/2,hostCenter=hostRect.left+hostRect.width/2;start=null;if(Math.abs(dy)>45||Math.abs(dx)<48)return;const towardCenter=center>hostCenter?dx<0:dx>0;if(towardCenter){const m=rows.find(v=>v.id===el.dataset.messageId);setReply(m);}}, {passive:true});el.addEventListener('pointercancel',()=>{start=null;},{passive:true});});host.scrollTop=host.scrollHeight;await refreshUnread();}
 function setReply(m){if(!m)return;state.replyTo=m.id;$('elChatReplyText').textContent='رد على: '+(m.body||m.attachment_name||'مرفق').slice(0,100);$('elChatReplyPreview').style.display='block';positionChatPanel();$('elChatText').focus();requestAnimationFrame(()=>{positionChatPanel();const host=$('elChatMessages');if(host)host.scrollTop=host.scrollHeight;});}
 async function refreshUnread(){const uid=currentUserId();if(!uid)return;let q=db.from('employee_chat_messages').select('id',{count:'exact',head:true}).is('read_at',null);if(!state.isOwner)q=q.eq('employee_id',uid).neq('sender_id',uid);else q=q.neq('sender_id',uid);const {count,error}=await q;if(error)return;const badge=$('elChatUnread');badge.textContent=count>99?'99+':String(count||'');badge.style.display=count?'flex':'none';}
