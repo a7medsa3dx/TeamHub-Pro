@@ -14,13 +14,13 @@
   <style>
     * { box-sizing: border-box; }
     /* Fast startup: keep the app hidden until the saved locale/theme are applied. */
-    #elStartupSplash{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#102b3f;color:#fff;transition:opacity .12s ease}
+    #elStartupSplash{display:none!important}
     #elStartupSplash img{width:76px;height:76px;object-fit:contain}
     #elStartupSplash .el-startup-name{font:800 17px Arial,sans-serif;letter-spacing:.08em}
     #elStartupSplash .el-startup-spinner{width:22px;height:22px;border:2px solid #ffffff55;border-top-color:#fff;border-radius:50%;animation:elStartupSpin .7s linear infinite}
     @keyframes elStartupSpin{to{transform:rotate(360deg)}}
-    body:not(.el-app-ready)>main.container,body:not(.el-app-ready)>#mgrSidebar,body:not(.el-app-ready)>#mgrScrim{visibility:hidden!important}
-    body.el-app-ready #elStartupSplash{display:none!important}
+    /* Fail open: never hide the login form behind a startup overlay. */
+    body:not(.el-app-ready)>main.container,body:not(.el-app-ready)>#mgrSidebar,body:not(.el-app-ready)>#mgrScrim{visibility:visible!important}
     @media(prefers-reduced-motion:reduce){#elStartupSplash .el-startup-spinner{animation:none}}
     body {
       margin: 0;
