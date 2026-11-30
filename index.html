@@ -12221,6 +12221,35 @@ const EN_TEXT_PARTS = {
   '. لم يتم نشر العقد.':'. The agreement has not been published.'
 };
 Object.assign(EN_TEXT_PARTS, { ' تقرير اليوم.': '.', 'موظفين بتاريخ': 'employees on', 'موظف بتاريخ': 'employee on', ' جنيه': ' EGP', ' ريال': ' SAR', ' دولار': ' USD' });
+Object.assign(EN_TEXT, {
+  'إدارة تسميات التطبيق وترتيب القوائم والأقسام المخصصة. هذه الصفحة للمديرين فقط.':'Manage app labels, menu order, and custom departments. This page is for managers only.',
+  'إدارة مهام الموظفين':'Employee Task Management',
+  'الخصومات':'Deductions',
+  'العناوين والمسميات':'Labels & Names',
+  'القائمة والترتيب':'Menu & Order',
+  'الإدارات المخصصة':'Custom Departments',
+  'أنواع التطبيقات':'Application Types',
+  'Manage أنواع التطبيقات':'Manage Application Types',
+  'الهوية والصور':'Branding & Images',
+  'المحادثات والرسائل':'Chats & Messages',
+  'اللغة':'Language',
+  'الحساب':'Account',
+  'هوية الشركة وصور الحسابات':'Company Branding & Account Photos',
+  'ارفع شعار لوحة المدير وشعار واجهة الموظفين وصورة المدير. الموظف يرفع صورته من حسابه.':'Upload the manager dashboard logo, employee app logo, and manager photo. Employees can upload their own photo from their account.',
+  'شعار لوحة المدير':'Manager Dashboard Logo',
+  'شعار واجهة الموظفين':'Employee App Logo',
+  'صورة المدير':'Manager Photo',
+  'رفع وحفظ الصور':'Upload & Save Images',
+  'استعادة الصور الافتراضية':'Restore Default Images',
+  'الصور تُحفظ في مساحة تخزين الشركة وتظهر على الأجهزة الأخرى بعد تحديث الصفحة.':'Images are saved in company storage and appear on other devices after refreshing the page.',
+  'الصور تُحفظ في مساحة تخزين الشركة وتظهر على الأجهزة الأخرى بعد Refresh الصفحة.':'Images are saved in company storage and appear on other devices after refreshing the page.',
+  'اختر ملف صورة صحيح.':'Choose a valid image file.',
+  'حجم الصورة يجب ألا يتجاوز 4 ميجابايت.':'Image size must not exceed 4 MB.',
+  'تم حفظ الصور. أعد تحميل الصفحة لرؤية الشعارات في كل المواضع.':'Images saved. Refresh the page to see the logos everywhere.',
+  'هل تريد استعادة الصور الافتراضية؟':'Restore the default images?',
+  'تمت استعادة الصور الافتراضية.':'Default images restored.',
+  'معاينة':'Preview'
+});
 const localeOriginalText = new WeakMap();
 const localeLastText = new WeakMap();
 const localeOriginalAttrs = new WeakMap();
@@ -14347,11 +14376,31 @@ function stNav() {
 }
 
 function stIdentity() {
-  $('stBody').innerHTML = '<div class="card"><h3>هوية الشركة وصور الحسابات</h3><p class="muted">ارفع شعار لوحة المدير وشعار واجهة الموظفين وصورة المدير. الموظف يرفع صورته من حسابه.</p><div class="form-grid">' +
-    field('شعار لوحة المدير', '<input type="file" id="mgrLogoFile" accept="image/*">') +
-    field('شعار واجهة الموظفين', '<input type="file" id="empLogoFile" accept="image/*">') +
-    field('صورة المدير', '<input type="file" id="ownerAvatarFile" accept="image/*">') +
-    '</div><div class="row" style="margin-top:14px"><button class="btn" id="saveBrandAssets">رفع وحفظ الصور</button><button class="btn sec" id="resetBrandAssets">استعادة الصور الافتراضية</button></div><p class="small muted">الصور تُحفظ في مساحة تخزين الشركة وتظهر على الأجهزة الأخرى بعد تحديث الصفحة.</p></div>';
+  const locale = getAppLocale();
+  const words = locale === 'en' ? {
+    title:'Company Branding & Account Photos',
+    description:'Upload the manager dashboard logo, employee app logo, and manager photo. Employees can upload their own photo from their account.',
+    managerLogo:'Manager Dashboard Logo', employeeLogo:'Employee App Logo', managerPhoto:'Manager Photo',
+    upload:'Upload & Save Images', restore:'Restore Default Images', preview:'Preview',
+    storageNote:'Images are saved in company storage and appear on other devices after refreshing the page.',
+    choose:'Choose a valid image file.', size:'Image size must not exceed 4 MB.',
+    saved:'Images saved. Refresh the page to see the logos everywhere.',
+    restored:'Default images restored.', confirm:'Restore the default images?'
+  } : {
+    title:'هوية الشركة وصور الحسابات',
+    description:'ارفع شعار لوحة المدير وشعار واجهة الموظفين وصورة المدير. الموظف يرفع صورته من حسابه.',
+    managerLogo:'شعار لوحة المدير', employeeLogo:'شعار واجهة الموظفين', managerPhoto:'صورة المدير',
+    upload:'رفع وحفظ الصور', restore:'استعادة الصور الافتراضية', preview:'معاينة',
+    storageNote:'الصور تُحفظ في مساحة تخزين الشركة وتظهر على الأجهزة الأخرى بعد تحديث الصفحة.',
+    choose:'اختر ملف صورة صحيح.', size:'حجم الصورة يجب ألا يتجاوز 4 ميجابايت.',
+    saved:'تم حفظ الصور. أعد تحميل الصفحة لرؤية الشعارات في كل المواضع.',
+    restored:'تمت استعادة الصور الافتراضية.', confirm:'هل تريد استعادة الصور الافتراضية؟'
+  };
+  $('stBody').innerHTML = '<div class="card"><h3>' + words.title + '</h3><p class="muted">' + words.description + '</p><div class="form-grid">' +
+    field(words.managerLogo, '<input type="file" id="mgrLogoFile" accept="image/png,image/jpeg,image/webp,image/gif">') +
+    field(words.employeeLogo, '<input type="file" id="empLogoFile" accept="image/png,image/jpeg,image/webp,image/gif">') +
+    field(words.managerPhoto, '<input type="file" id="ownerAvatarFile" accept="image/png,image/jpeg,image/webp,image/gif">') +
+    '</div><div class="row" style="margin-top:14px"><button class="btn" id="saveBrandAssets">' + words.upload + '</button><button class="btn sec" id="resetBrandAssets">' + words.restore + '</button></div><p class="small muted">' + words.storageNote + '</p></div>';
 
   ['mgrLogoFile','empLogoFile','ownerAvatarFile'].forEach(id => {
     $(id).onchange = () => {
@@ -14365,62 +14414,78 @@ function stIdentity() {
         $(id).parentElement.appendChild(pv);
       }
       const u = URL.createObjectURL(f);
-      pv.innerHTML = '<img src="' + u + '" alt="معاينة" style="max-width:120px;max-height:90px;object-fit:contain;border-radius:12px">';
+      pv.innerHTML = '<img src="' + u + '" alt="' + words.preview + '" style="max-width:120px;max-height:90px;object-fit:contain;border-radius:12px">';
     };
   });
 
   $('saveBrandAssets').onclick = e => guard(e.currentTarget, async () => {
+    const uploaded = [];
     const up = async (id, path) => {
       const f = $(id).files[0];
       if (!f) return null;
-      if (!f.type.startsWith('image/')) throw new Error('اختر ملف صورة صحيح.');
-      if (f.size > 4 * 1024 * 1024) throw new Error('حجم الصورة يجب ألا يتجاوز 4 ميجابايت.');
-      const ext = (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
-      const key = path + '.' + ext;
+      const allowed = ['image/jpeg','image/png','image/webp','image/gif'];
+      if (!allowed.includes(f.type)) throw new Error(words.choose);
+      if (f.size > 4 * 1024 * 1024) throw new Error(words.size);
+      const extByType = {'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'};
+      // Use a fresh object key for each upload. This avoids Storage upsert/UPDATE
+      // permission edge cases and stale CDN caches when replacing an existing image.
+      const key = path + '-' + Date.now() + '-' + Math.random().toString(36).slice(2,8) + '.' + extByType[f.type];
       const r = await db.storage.from('company-media').upload(key, f, {
-        upsert: true,
-        contentType: f.type
+        upsert: false,
+        contentType: f.type,
+        cacheControl: '3600'
       });
       if (r.error) throw r.error;
+      uploaded.push(key);
       return db.storage.from('company-media').getPublicUrl(key).data.publicUrl;
     };
 
-    const mgr = await up('mgrLogoFile', 'brand/manager-logo');
-    const emp = await up('empLogoFile', 'brand/employee-logo');
-    const avatar = await up('ownerAvatarFile', 'profiles/' + A.profile.id + '/avatar');
-
-    const patch = {};
-    if (mgr) patch.manager_logo_url = mgr;
-    if (emp) patch.employee_logo_url = emp;
-    if (avatar) patch.avatar_url = avatar;
-
-    if (Object.keys(patch).length) {
-      const cr = await db.from('company_settings').update(patch).eq('id', true);
-      if (cr.error) throw cr.error;
+    try {
+      const mgr = await up('mgrLogoFile', 'brand/manager-logo');
+      const emp = await up('empLogoFile', 'brand/employee-logo');
+      const avatar = await up('ownerAvatarFile', 'profiles/' + A.profile.id + '/avatar');
+      const patch = {};
+      if (mgr) patch.manager_logo_url = mgr;
+      if (emp) patch.employee_logo_url = emp;
+      if (avatar) patch.avatar_url = avatar;
 
       if (avatar) {
         const pr = await db.from('profiles').update({ avatar_url: avatar }).eq('id', A.profile.id);
         if (pr.error) throw pr.error;
       }
+      if (mgr || emp) {
+        const cr = await db.from('company_settings').update(patch).eq('id', true);
+        if (cr.error) throw cr.error;
+      }
+      if (!Object.keys(patch).length) {
+        toast(locale === 'en' ? 'Choose at least one image first.' : 'اختر صورة واحدة على الأقل أولاً.', 'err');
+        return;
+      }
+      if (avatar && A.profile) A.profile.avatar_url = avatar;
+      if (mgr) A.company.manager_logo_url = mgr;
+      if (emp) A.company.employee_logo_url = emp;
+      toast(words.saved, 'ok');
+      ['mgrLogoFile','empLogoFile','ownerAvatarFile'].forEach(id => { if ($(id)) $(id).value = ''; });
+    } catch (error) {
+      // Remove any newly uploaded orphan files if saving the database reference failed.
+      if (uploaded.length) await db.storage.from('company-media').remove(uploaded).catch(() => {});
+      throw error;
     }
-
-    toast('تم حفظ الصور. أعد تحميل الصفحة لرؤية الشعارات في كل المواضع.', 'ok');
   });
 
   $('resetBrandAssets').onclick = e => guard(e.currentTarget, async () => {
-    if (!confirm('هل تريد استعادة الصور الافتراضية؟')) return;
-
+    if (!confirm(words.confirm)) return;
     const r = await db.from('company_settings')
       .update({ manager_logo_url: null, employee_logo_url: null })
       .eq('id', true);
     if (r.error) throw r.error;
-
     const p = await db.from('profiles')
       .update({ avatar_url: null })
       .eq('id', A.profile.id);
     if (p.error) throw p.error;
-
-    toast('تمت استعادة الصور الافتراضية.', 'ok');
+    if (A.company) { A.company.manager_logo_url = null; A.company.employee_logo_url = null; }
+    if (A.profile) A.profile.avatar_url = null;
+    toast(words.restored, 'ok');
   });
 }
 
