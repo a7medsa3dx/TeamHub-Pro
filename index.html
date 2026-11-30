@@ -6,13 +6,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#102b3f">
   <script>
-    (function(){try{var t=localStorage.getItem("el_lithy_theme_last");if(t==="dark"||t==="light")document.documentElement.dataset.elTheme=t;var l=localStorage.getItem("el_lithy_locale_last")||localStorage.getItem("el_lithy_locale_guest")||localStorage.getItem("el_lithy_locale");if(l==="en"||l==="ar"){document.documentElement.lang=l;document.documentElement.dir=l==="en"?"ltr":"rtl";}}catch(_){}})();
+    (function(){try{var t=localStorage.getItem("el_lithy_theme_last");if(t==="dark"||t==="light")document.documentElement.dataset.elTheme=t;else if(t==="system")document.documentElement.dataset.elTheme=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";var l=localStorage.getItem("el_lithy_locale_last")||localStorage.getItem("el_lithy_locale_guest")||localStorage.getItem("el_lithy_locale");if(l==="en"||l==="ar"){document.documentElement.lang=l;document.documentElement.dir=l==="en"?"ltr":"rtl";}}catch(_){}})();
   </script>
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <title>EL-LITHY GROUP</title>
   <style>
     * { box-sizing: border-box; }
+    /* Fast startup: keep the app hidden until the saved locale/theme are applied. */
+    #elStartupSplash{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#102b3f;color:#fff;transition:opacity .12s ease}
+    #elStartupSplash img{width:76px;height:76px;object-fit:contain}
+    #elStartupSplash .el-startup-name{font:800 17px Arial,sans-serif;letter-spacing:.08em}
+    #elStartupSplash .el-startup-spinner{width:22px;height:22px;border:2px solid #ffffff55;border-top-color:#fff;border-radius:50%;animation:elStartupSpin .7s linear infinite}
+    @keyframes elStartupSpin{to{transform:rotate(360deg)}}
+    body:not(.el-app-ready)>main.container,body:not(.el-app-ready)>#mgrSidebar,body:not(.el-app-ready)>#mgrScrim{visibility:hidden!important}
+    body.el-app-ready #elStartupSplash{display:none!important}
+    @media(prefers-reduced-motion:reduce){#elStartupSplash .el-startup-spinner{animation:none}}
     body {
       margin: 0;
       padding: 20px;
@@ -2763,6 +2772,11 @@ html[dir="ltr"] .terms-commission-note{border-right:0;border-left:4px solid #176
 
 </head>
 <body data-mode="auth">
+  <div id="elStartupSplash" role="status" aria-label="Loading EL-LITHY GROUP">
+    <img src="/icon-512.png" alt="">
+    <div class="el-startup-name">EL-LITHY GROUP</div>
+    <div class="el-startup-spinner" aria-hidden="true"></div>
+  </div>
   <aside id="mgrSidebar" aria-label="القائمة الرئيسية"></aside>
   <div id="mgrScrim"></div>
   <main class="container">
@@ -12855,6 +12869,9 @@ function applyAppLocale(locale, persist=true){
 }
 // Apply the saved guest language before login/session initialization.
 applyAppLocale(getAppLocale(), false);
+// Reveal the login screen only after saved language and direction have been applied.
+// Do not wait for Supabase, employee lists, or dashboard modules at startup.
+document.body.classList.add('el-app-ready');
 function languagePickerHtml(id){
   const en=getAppLocale()==='en';
   return '<div class="field" style="margin-top:14px"><label for="'+id+'">'+(en?'App Language':'لغة التطبيق')+'</label><select id="'+id+'" style="width:100%;min-height:44px"><option value="ar"'+(getAppLocale()==='ar'?' selected':'')+'>العربية</option><option value="en"'+(getAppLocale()==='en'?' selected':'')+'>English</option></select><button type="button" class="btn" id="'+id+'Apply" style="width:100%;margin-top:10px">'+(en?'Confirm & Apply Language':'تأكيد وتطبيق اللغة')+'</button><small class="muted" style="display:block;margin-top:6px">'+(en?'Select a language, then click Confirm & Apply Language.':'اختر اللغة ثم اضغط على تأكيد وتطبيق اللغة.')+'</small></div>';
