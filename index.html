@@ -11896,6 +11896,7 @@ const EN_TEXT_PARTS = {
   '. يمكنك معاينتها أو نشرها بعد المراجعة.':'. You can preview or publish it after review.',
   '. لم يتم نشر العقد.':'. The agreement has not been published.'
 };
+Object.assign(EN_TEXT_PARTS, { 'موظفين بتاريخ': ' employees on ', 'موظف بتاريخ': ' employee on ', ' جنيه': ' EGP', ' ريال': ' SAR', ' دولار': ' USD' });
 const localeOriginalText = new WeakMap();
 const localeLastText = new WeakMap();
 const localeOriginalAttrs = new WeakMap();
@@ -11909,7 +11910,10 @@ function translateLocaleValue(value, locale){
   for(const [prefix,translated] of Object.entries(EN_TEXT_PREFIX)){
     if(core.startsWith(prefix)){
       const suffix=core.slice(prefix.length);
-      withParts=translated.replace(/\s+$/,'')+(suffix?( /^\s/.test(suffix)?' ':'')+suffix.trimStart():'');
+      let tail=suffix, join='';
+      if(/\s$/.test(translated))tail=tail.replace(/^\s+/, '');
+      else if(/\s$/.test(prefix)&&tail&&!/^\s/.test(tail))join=' ';
+      withParts=translated+join+tail;
       prefixMatched=true;
       break;
     }
