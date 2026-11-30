@@ -12509,7 +12509,7 @@ function taskDefault(employee, key) {
 function taskSettingLabel(key) {
   return EMPLOYEE_TASK_CONTROLS.find(x => x.key === key)?.label || key;
 }
-async async function stEmployeeTasks() {
+async function stEmployeeTasks() {
   await loadEmployees();
   const sec = $('stBody');
   const today = cairoToday();
@@ -12583,7 +12583,7 @@ async async function stEmployeeTasks() {
   };
   await paint();
 }
-async async function stDeductions() {
+async function stDeductions() {
   const sec = $('stBody');
   const [attendanceResult, reportResult] = await Promise.all([
     safe(db.from('attendance_deduction_settings').select('*').eq('id', true).maybeSingle(), 'تحميل خصومات الحضور والانصراف'),
