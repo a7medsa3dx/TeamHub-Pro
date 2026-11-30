@@ -12800,7 +12800,7 @@ window.__elGetAppLocale = function getAppLocale(){
     // A signed-in user's language is isolated from every other account on this device.
     const saved = uid
       ? localStorage.getItem('el_lithy_locale_' + uid)
-      : (localStorage.getItem('el_lithy_locale_guest') || localStorage.getItem('el_lithy_locale'));
+      : (localStorage.getItem('el_lithy_locale_last') || localStorage.getItem('el_lithy_locale_guest') || localStorage.getItem('el_lithy_locale'));
     return saved === 'en' ? 'en' : 'ar';
   } catch (_) { return window.__EL_APP_LOCALE === 'en' ? 'en' : 'ar'; }
 };
