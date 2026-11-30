@@ -3438,12 +3438,12 @@ html[dir="ltr"] .terms-commission-note{border-right:0;border-left:4px solid #176
   style="width:100%;border-collapse:collapse;min-width:1120px">
     <thead>
       <tr style="background:#102b3f;color:white">
-        <th style="padding:14px;width:190px;min-width:190px">الموظف</th>
+        <th style="padding:14px;width:220px;min-width:220px;white-space:nowrap">الموظف</th>
         <th style="padding:14px">إجمالي المبيعات</th>
         <th style="padding:14px">مبيعات Plus</th>
         <th style="padding:14px">مبيعات Triple Zero</th>
         <th style="padding:14px">الهدف</th>
-        <th style="padding:14px;width:135px;min-width:135px">نسبة التحقيق</th>
+        <th style="padding:14px;width:120px;min-width:120px">نسبة التحقيق</th>
         <th style="padding:14px">العمولة</th>
       </tr>
     </thead>
@@ -9523,13 +9523,13 @@ employees.forEach(employee => {
     cell.style.textAlign = "center";
     cell.style.borderBottom = "1px solid #dce4eb";
     if (index === 0) {
-      cell.style.width = "190px";
-      cell.style.minWidth = "190px";
+      cell.style.width = "220px";
+      cell.style.minWidth = "220px";
       cell.style.whiteSpace = "nowrap";
       cell.style.textAlign = "start";
     } else if (index === 5) {
-      cell.style.width = "135px";
-      cell.style.minWidth = "135px";
+      cell.style.width = "120px";
+      cell.style.minWidth = "120px";
     }
 
     if (index !== 5) {
@@ -9558,7 +9558,7 @@ employees.forEach(employee => {
     const track = document.createElement("div");
 
     track.style.cssText =
-      "height:9px;background:#e8eef5;border-radius:20px;overflow:hidden;min-width:90px";
+      "height:9px;background:#e8eef5;border-radius:20px;overflow:hidden;min-width:80px";
 
     const bar = document.createElement("div");
 
@@ -11469,6 +11469,10 @@ Object.assign(EN_TEXT, {
   "تم تحديث هدف الشركة بنجاح.": "Company target updated successfully.",
   "تعذر تحديث هدف الشركة.": "Unable to update company target.",
   "لا يوجد هدف محدد لهذا الشهر": "No target set for this month",
+  "أهداف لهذا الشهر": "Targets for this month",
+  "لا توجد بيانات أهداف لهذا الشهر.": "No target data available for this month.",
+  "بدون هدف": "No target",
+  "بدون تارجت": "No target",
   "جارٍ حفظ الهدف...": "Saving target...",
   "تم تحديث هدف الموظف بنجاح.": "Employee target updated successfully.",
   "تعذر حفظ الهدف.": "Unable to save target.",
