@@ -10597,10 +10597,13 @@ const __elStartupFallbackTimer = setTimeout(() => {
   }
 }, 10000);
 
-// Wait until the following application-layer scripts have registered their
-// dashboard/sidebar wrappers before restoring an existing session. Running this
-// in a microtask here can race the parser and skip afterLogin() on cold launch.
-setTimeout(() => {
+// Start only after the browser has parsed and executed every application
+// script. A zero-delay timer is not a reliable parser-order guarantee on
+// mobile Safari during a cold launch.
+let __elInitializationStarted = false;
+function __elStartApplication() {
+  if (__elInitializationStarted) return;
+  __elInitializationStarted = true;
   Promise.resolve()
     .then(() => initializeApp())
     .catch(error => {
@@ -10614,7 +10617,12 @@ setTimeout(() => {
       document.body.classList.add('el-app-ready');
     })
     .finally(() => clearTimeout(__elStartupFallbackTimer));
-}, 0);
+}
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", __elStartApplication, { once: true });
+} else {
+  __elStartApplication();
+}
   </script>
   <script>
 // =====================================================================
