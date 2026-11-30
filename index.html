@@ -3428,9 +3428,6 @@ html[dir="ltr"] .terms-commission-note{border-right:0;border-left:4px solid #176
       <input id="salesMonth" type="month"
         aria-label="اختيار شهر الأداء والمبيعات"
         style="width:145px;max-width:42vw;padding:6px 8px;margin:0;border:0;background:transparent;color:#29485b;font-size:13px;outline:none">
-      <button id="applySalesMonthButton" type="button"
-        style="width:auto;min-width:42px;margin:0;padding:6px 12px;border:0;border-radius:7px;background:#176477;color:#fff;font-size:12px;font-weight:700;cursor:pointer"
-        aria-label="تأكيد الشهر">✓</button>
     </div>
   </div>
 
@@ -7280,10 +7277,16 @@ $("employeeRole").textContent = profile.job_title || "غير محدد";
 if (profile.role === "owner") {
   showSection("dashboardSection");
 
-  await loadAttendanceReport();
-
-  await initializeDayOffSection();
-  await loadEmployeeList();
+  // Show the home dashboard first; independent manager panels load in parallel.
+  const managerBackgroundLoads = [
+    ["attendance report", () => loadAttendanceReport()],
+    ["day-off management", () => initializeDayOffSection()],
+    ["employee list", () => loadEmployeeList()]
+  ];
+  Promise.allSettled(managerBackgroundLoads.map(async ([label, load]) => {
+    try { await load(); }
+    catch (error) { console.warn("Manager background load failed: " + label, error); }
+  }));
 
 } else {
   $("staffName").textContent = profile.full_name;
@@ -8439,12 +8442,13 @@ $("manageSalesButton").addEventListener("click", () => {
 });
 
  
-// اختيار الشهر يظل مؤقتًا حتى يضغط المستخدم زر التأكيد.
+// اعتماد الشهر يتم من زر التأكيد الأصلي داخل منتقي التاريخ بالنظام.
 const salesMonthInput = $("salesMonth");
-const applySalesMonthButton = $("applySalesMonthButton");
-if (salesMonthInput && applySalesMonthButton) {
-  applySalesMonthButton.addEventListener("click", async () => {
-    if (!salesMonthInput.value || applySalesMonthButton.disabled) return;
+if (salesMonthInput) {
+  let salesMonthLoadToken = 0;
+  salesMonthInput.addEventListener("change", async () => {
+    if (!salesMonthInput.value) return;
+    const token = ++salesMonthLoadToken;
     const isEnglish = document.documentElement.lang === "en";
     const monthlyBody = $("monthlySalesBody");
     if (monthlyBody) {
@@ -8458,19 +8462,23 @@ if (salesMonthInput && applySalesMonthButton) {
       loadingCell.style.cssText = "padding:18px;text-align:center;color:#718096";
     }
     salesMonthInput.disabled = true;
-    applySalesMonthButton.disabled = true;
-    applySalesMonthButton.textContent = isEnglish ? "Loading…" : "…";
     try {
       await loadMonthlySalesPerformance();
+    } catch (error) {
+      console.error("Monthly sales selection error:", error);
+      const body = $("monthlySalesBody");
+      if (body && token === salesMonthLoadToken) {
+        body.textContent = document.documentElement.lang === "en"
+          ? "An error occurred while loading monthly performance."
+          : "حدث خطأ أثناء تحميل الأداء الشهري.";
+      }
     } finally {
       salesMonthInput.disabled = false;
-      applySalesMonthButton.disabled = false;
-      applySalesMonthButton.textContent = "✓";
     }
   });
 }
 
-    // العودة من إدارة المبيعات إلى لوحة المدير
+// العودة من إدارة المبيعات إلى لوحة المدير
 $("backFromSalesButton").addEventListener("click", () => {
   showSection("dashboardSection");
 });
