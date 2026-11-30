@@ -3438,12 +3438,12 @@ html[dir="ltr"] .terms-commission-note{border-right:0;border-left:4px solid #176
   style="width:100%;border-collapse:collapse;min-width:1120px">
     <thead>
       <tr style="background:#102b3f;color:white">
-        <th style="padding:14px">الموظف</th>
+        <th style="padding:14px;width:190px;min-width:190px">الموظف</th>
         <th style="padding:14px">إجمالي المبيعات</th>
         <th style="padding:14px">مبيعات Plus</th>
         <th style="padding:14px">مبيعات Triple Zero</th>
         <th style="padding:14px">الهدف</th>
-        <th style="padding:14px">نسبة التحقيق</th>
+        <th style="padding:14px;width:135px;min-width:135px">نسبة التحقيق</th>
         <th style="padding:14px">العمولة</th>
       </tr>
     </thead>
@@ -9447,7 +9447,7 @@ targetSaveButton.onclick = async () => {
       const row = body.insertRow();
       const cell = row.insertCell();
       cell.colSpan = 7;
-      cell.textContent = "لا توجد بيانات مبيعات مسجلة لهذا الشهر.";
+      cell.textContent = document.documentElement.lang === "en" ? "No sales data available for this month." : "لا توجد بيانات مبيعات مسجلة لهذا الشهر.";
       cell.style.textAlign = "center";
       cell.style.padding = "12px";
       return;
@@ -9522,6 +9522,15 @@ employees.forEach(employee => {
     cell.style.padding = "12px";
     cell.style.textAlign = "center";
     cell.style.borderBottom = "1px solid #dce4eb";
+    if (index === 0) {
+      cell.style.width = "190px";
+      cell.style.minWidth = "190px";
+      cell.style.whiteSpace = "nowrap";
+      cell.style.textAlign = "start";
+    } else if (index === 5) {
+      cell.style.width = "135px";
+      cell.style.minWidth = "135px";
+    }
 
     if (index !== 5) {
       cell.textContent = value;
