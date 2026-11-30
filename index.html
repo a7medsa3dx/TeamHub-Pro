@@ -12368,6 +12368,8 @@ window.__elGetAppLocale = function getAppLocale(){
     return saved === 'en' ? 'en' : 'ar';
   } catch (_) { return window.__EL_APP_LOCALE === 'en' ? 'en' : 'ar'; }
 };
+// Keep the locale accessor available to legacy/global callbacks and inline handlers.
+window.getAppLocale = window.__elGetAppLocale;
 const getAppLocale = window.__elGetAppLocale;
 function applyAppLocale(locale, persist=true){
   const next = locale === 'en' ? 'en' : 'ar';
