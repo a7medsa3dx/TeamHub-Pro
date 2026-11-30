@@ -13325,6 +13325,25 @@ async function afterLogin() {
     throw new Error('هذا الحساب غير نشط. يرجى مراجعة الإدارة.');
   }
   A.profile = profile; A.isOwner = profile.role === 'owner';
+
+  // Critical path: render the manager shell before any optional preference,
+  // theme, settings, or employee-data request can delay startup.
+  if (A.isOwner) {
+    document.body.dataset.mode = 'manager';
+    try { buildSidebar(); }
+    catch (error) { console.error('[EL-LITHY] Initial sidebar render failed:', error); }
+    document.body.classList.add('el-app-ready');
+    try { Owner.renderHome(); }
+    catch (error) { console.error('[EL-LITHY] Initial home render failed:', error); }
+    try {
+      Owner.refreshBell();
+      clearInterval(A.bellTimer);
+      A.bellTimer = setInterval(() => {
+        Promise.resolve(Owner.refreshBell()).catch(error => console.warn('[EL-LITHY] Bell refresh failed:', error));
+      }, 60000);
+    } catch (error) { console.warn('[EL-LITHY] Initial notifications failed:', error); }
+  }
+
   applyAppLocale(getAppLocale(), false);
   if (window.ELChat) window.ELChat.init(profile);
   // Apply cloud-synced account preferences before the dashboard is revealed.
