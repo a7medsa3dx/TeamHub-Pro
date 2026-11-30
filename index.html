@@ -2170,6 +2170,15 @@ body.el-chat-scroll-locked{
   #elChatComposer{max-height:48%!important}
 }
 
+
+/* Keep the standalone login screen in the saved theme before authentication finishes. */
+:root[data-el-theme="dark"] body[data-mode="auth"]{background:#101b26!important;color:#e7eef4!important}
+:root[data-el-theme="dark"] body[data-mode="auth"] .container{background:#1b2a38!important;color:#e7eef4!important;border:1px solid #34495a}
+:root[data-el-theme="dark"] body[data-mode="auth"] h1{color:#f1f5f9!important}
+:root[data-el-theme="dark"] body[data-mode="auth"] .subtitle{color:#a9bac8!important}
+:root[data-el-theme="dark"] body[data-mode="auth"] #loginSection label,:root[data-el-theme="dark"] body[data-mode="auth"] #recoverySection label{color:#d3dee7!important}
+:root[data-el-theme="dark"] body[data-mode="auth"] #loginSection input,:root[data-el-theme="dark"] body[data-mode="auth"] #recoverySection input{background:#142331!important;color:#f1f5f9!important;border-color:#435767!important}
+:root[data-el-theme="dark"] body[data-mode="auth"] #message.notice{background:#243746!important;color:#dce8f0!important}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
 <style id="newDesign">
@@ -4701,7 +4710,7 @@ const db = window.db = window.supabase.createClient(
 (function () {
   'use strict';
   let activeUserId = null;
-  let choice = 'light';
+  let choice = (() => { try { const saved = localStorage.getItem('el_lithy_theme_last'); return ['light','dark','system'].includes(saved) ? saved : 'light'; } catch (_) { return 'light'; } })();
   let mediaQuery = null;
   const valid = value => ['light', 'dark', 'system'].includes(value);
   function resolved(value) {
@@ -4724,7 +4733,8 @@ const db = window.db = window.supabase.createClient(
     try { if (activeUserId) saved = localStorage.getItem(storageKey(activeUserId)); }
     catch (e) { console.warn('Theme local storage unavailable', e); }
     const remote = user && user.user_metadata && user.user_metadata.el_lithy_theme;
-    choice = valid(saved) ? saved : (valid(remote) ? remote : (localStorage.getItem('el_lithy_theme_last') === 'dark' ? 'dark' : 'light'));
+    const last = (() => { try { return localStorage.getItem('el_lithy_theme_last'); } catch (_) { return null; } })();
+    choice = valid(saved) ? saved : (valid(remote) ? remote : (valid(last) ? last : 'light'));
     try { localStorage.setItem('el_lithy_theme_last', choice); } catch (_) {}
     apply(choice);
     return choice;
@@ -12802,7 +12812,9 @@ window.__elGetAppLocale = function getAppLocale(){
     const saved = uid
       ? localStorage.getItem('el_lithy_locale_' + uid)
       : (localStorage.getItem('el_lithy_locale_last') || localStorage.getItem('el_lithy_locale_guest') || localStorage.getItem('el_lithy_locale'));
-    return saved === 'en' ? 'en' : 'ar';
+    if(saved === 'en' || saved === 'ar') return saved;
+    const fallback = localStorage.getItem('el_lithy_locale_last') || localStorage.getItem('el_lithy_locale_guest') || localStorage.getItem('el_lithy_locale');
+    return fallback === 'en' ? 'en' : 'ar';
   } catch (_) { return window.__EL_APP_LOCALE === 'en' ? 'en' : 'ar'; }
 };
 // Keep the locale accessor available to legacy/global callbacks and inline handlers.
