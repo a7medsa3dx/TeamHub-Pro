@@ -16825,7 +16825,7 @@ async function renderMessages(){
     const rows=(data||[]).reverse();
     const signature=rows.map(m=>[m.id,m.body,m.attachment_path,m.reply_to,m.created_at,m.read_at].join('|')).join('§');
     const previous=state.threadCache.get(thread);
-    if(previous&&previous.signature===signature){refreshUnread();return;}
+    if(previous&&previous.signature===signature){const pendingRead=rows.filter(m=>m.sender_id!==currentUserId()&&!m.read_at).map(m=>m.id);if(pendingRead.length)db.from('employee_chat_messages').update({read_at:new Date().toISOString()}).in('id',pendingRead).then(()=>{});refreshUnread();return;}
     const unread=rows.filter(m=>m.sender_id!==currentUserId()&&!m.read_at);
     const byId=new Map(rows.map(m=>[m.id,m]));
     const paths=[...new Set(rows.filter(m=>m.attachment_path).map(m=>m.attachment_path))];
