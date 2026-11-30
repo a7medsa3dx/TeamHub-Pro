@@ -10504,6 +10504,7 @@ async function afterLogin() {
     throw new Error('هذا الحساب غير نشط. يرجى مراجعة الإدارة.');
   }
   A.profile = profile; A.isOwner = profile.role === 'owner';
+  if (window.ELChat) window.ELChat.init(profile);
   Promise.resolve(window.ELTheme.loadForUser(authUser)).catch(e => console.warn('Theme load failed:', e));
   A.sqlOk = true;
   const settingsLoad = loadSettings();
@@ -14523,6 +14524,126 @@ body[data-theme="dark"] #employeeDashboardSection .att-card #attendanceStatus{
 body[data-theme="dark"] #employeeDashboardSection .att-card #attendanceLocationStatus{color:#b8cbd6!important}
 
 </style>
+
+
+<style id="el-lithy-floating-chat-styles">
+/* EL-LITHY FLOATING CHAT V1 */
+#elChatBubble{position:fixed;z-index:999990;right:18px;bottom:calc(22px + env(safe-area-inset-bottom));width:58px;height:58px;border:0;border-radius:50%;background:linear-gradient(145deg,#176477,#102b3f);color:#fff;box-shadow:0 8px 24px rgba(16,43,63,.32);display:none;align-items:center;justify-content:center;font-size:25px;touch-action:none;cursor:grab}
+#elChatBubble:active{cursor:grabbing}
+#elChatBubble .el-chat-count{position:absolute;top:-4px;left:-4px;min-width:19px;height:19px;padding:0 4px;border-radius:20px;background:#e34e59;color:white;border:2px solid #fff;font:700 11px Arial;display:none;align-items:center;justify-content:center}
+#elChatPanel{position:fixed;z-index:999989;right:14px;bottom:calc(92px + env(safe-area-inset-bottom));width:min(390px,calc(100vw - 28px));height:min(620px,calc(100dvh - 125px));min-height:360px;display:none;flex-direction:column;overflow:hidden;border:1px solid var(--line,#dce6ef);border-radius:20px;background:var(--card,#fff);color:var(--ink,#173b55);box-shadow:0 18px 60px rgba(0,0,0,.24);direction:rtl}
+#elChatPanel.open{display:flex}
+#elChatHeader{display:flex;align-items:center;gap:9px;padding:12px 13px;background:linear-gradient(120deg,#102b3f,#176477);color:#fff;flex-shrink:0}
+#elChatHeader .el-chat-head-title{flex:1;min-width:0;font-weight:800}
+#elChatHeader small{display:block;font-size:10px;opacity:.8;font-weight:400;margin-top:3px}
+#elChatHeader button{border:0;background:rgba(255,255,255,.13);color:#fff;border-radius:10px;width:34px;height:34px;font-size:18px}
+#elChatEmployeeSelect{max-width:128px;min-width:0;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:9px;padding:7px;font-size:12px}
+#elChatEmployeeSelect option{color:#173b55;background:#fff}
+#elChatMessages{flex:1;overflow:auto;overscroll-behavior:contain;padding:14px 11px;display:flex;flex-direction:column;gap:9px;background-color:#f3f7f8;background-image:radial-gradient(#dce8eb 1px,transparent 1px);background-size:18px 18px}
+#elChatPanel.el-theme-ocean #elChatMessages{background-color:#eaf4fa;background-image:linear-gradient(135deg,rgba(75,145,180,.07) 25%,transparent 25%,transparent 50%,rgba(75,145,180,.07) 50%,rgba(75,145,180,.07) 75%,transparent 75%);background-size:28px 28px}
+#elChatPanel.el-theme-mint #elChatMessages{background-color:#edf7f1;background-image:radial-gradient(#cfe5d7 1px,transparent 1px);background-size:16px 16px}
+#elChatPanel.el-theme-sand #elChatMessages{background-color:#f7f1e8;background-image:radial-gradient(#e8dccb 1px,transparent 1px);background-size:17px 17px}
+#elChatPanel.el-theme-rose #elChatMessages{background-color:#fbf0f3;background-image:radial-gradient(#eed7df 1px,transparent 1px);background-size:18px 18px}
+#elChatPanel.el-theme-midnight #elChatMessages{background-color:#172838;background-image:radial-gradient(#2d4559 1px,transparent 1px);background-size:18px 18px}
+#elChatMessages.custom-wallpaper{background-position:center;background-size:cover;background-repeat:no-repeat}
+.el-chat-row{display:flex;max-width:92%;flex-direction:column;gap:3px}
+.el-chat-row.mine{align-self:flex-start;align-items:flex-start}
+.el-chat-row.theirs{align-self:flex-end;align-items:flex-end}
+.el-chat-bubble{padding:9px 11px;border-radius:15px;max-width:100%;overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.65;font-size:13px;box-shadow:0 2px 5px rgba(0,0,0,.06);background:#fff;color:#263e4b}
+.el-chat-row.mine .el-chat-bubble{background:#d8f2e6;border-bottom-left-radius:5px}
+.el-chat-row.theirs .el-chat-bubble{background:#fff;border-bottom-right-radius:5px}
+#elChatPanel.el-theme-ocean .el-chat-row.mine .el-chat-bubble{background:#d6eafa}
+#elChatPanel.el-theme-mint .el-chat-row.mine .el-chat-bubble{background:#d8efdf}
+#elChatPanel.el-theme-sand .el-chat-row.mine .el-chat-bubble{background:#f0e3d1}
+#elChatPanel.el-theme-rose .el-chat-row.mine .el-chat-bubble{background:#f5dfe7}
+#elChatPanel.el-theme-midnight .el-chat-bubble{background:#253e52;color:#eef6fb}
+#elChatPanel.el-theme-midnight .el-chat-row.mine .el-chat-bubble{background:#1c665c;color:#effff9}
+.el-chat-meta{font-size:9px;color:#71818a;padding:0 5px}
+.el-chat-reply-quote{border-right:3px solid #27869a;background:rgba(23,100,119,.08);padding:5px 7px;border-radius:7px;margin-bottom:6px;font-size:10px;color:inherit;max-width:100%;overflow:hidden}
+.el-chat-file{display:flex;align-items:center;gap:8px;padding:8px;border-radius:10px;background:rgba(23,100,119,.08);color:inherit;text-decoration:none;font-size:12px}
+.el-chat-file img{max-width:190px;max-height:150px;display:block;border-radius:8px}
+#elChatComposer{padding:9px;border-top:1px solid var(--line,#dce6ef);background:var(--card,#fff);flex-shrink:0}
+#elChatReplyPreview{display:none;padding:6px 9px;margin-bottom:7px;border-right:3px solid #23869a;background:var(--bg,#f3f7fb);border-radius:8px;font-size:11px}
+#elChatComposeRow{display:flex;align-items:flex-end;gap:6px}
+#elChatText{flex:1;min-width:0;max-height:105px;resize:none;border:1px solid var(--line,#dce6ef);border-radius:13px;padding:10px;background:var(--bg,#fff);color:var(--ink,inherit);font:inherit;font-size:13px;outline:none}
+#elChatComposer button{border:0;border-radius:11px;width:39px;height:39px;flex-shrink:0;background:#176477;color:#fff;font-size:18px}
+#elChatComposer button:disabled{opacity:.45}
+#elChatSettings{display:none;overflow:auto;padding:13px;gap:12px;flex-direction:column}
+#elChatSettings.visible{display:flex}
+#elChatSettings label{font-size:12px;font-weight:700;display:block;margin-bottom:5px}
+#elChatSettings select,#elChatSettings input{width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--line,#dce6ef);border-radius:10px;background:var(--card,#fff);color:var(--ink,inherit)}
+#elChatSettings .el-chat-setting{padding:10px;border:1px solid var(--line,#dce6ef);border-radius:12px}
+#elChatSettings button{border:0;border-radius:10px;background:#176477;color:#fff;padding:9px 12px}
+#elChatEmpty{margin:auto;text-align:center;color:#71818a;font-size:12px;line-height:1.8}
+body[data-theme="dark"] #elChatPanel{background:#1b2936;border-color:#344655;color:#e7eef5}
+body[data-theme="dark"] #elChatMessages{background-color:#172735;background-image:radial-gradient(#2d4352 1px,transparent 1px)}
+body[data-theme="dark"] #elChatComposer{background:#1b2936;border-color:#344655}
+body[data-theme="dark"] #elChatText{background:#142331;border-color:#405465;color:#e7eef5}
+body[data-theme="dark"] #elChatSettings .el-chat-setting{border-color:#405465}
+body[data-theme="dark"] #elChatSettings select{background:#142331;border-color:#405465;color:#e7eef5}
+@media(max-width:600px){#elChatPanel{right:8px;bottom:calc(82px + env(safe-area-inset-bottom));width:calc(100vw - 16px);height:min(72dvh,620px);min-height:340px;border-radius:18px}#elChatBubble{right:15px;bottom:calc(16px + env(safe-area-inset-bottom))}}
+</style>
+<div id="elChatBubble" aria-label="فتح محادثات الإدارة" title="المحادثات" role="button" tabindex="0">💬<span class="el-chat-count" id="elChatUnread"></span></div>
+<section id="elChatPanel" aria-label="محادثات EL-LITHY">
+  <header id="elChatHeader">
+    <div class="el-chat-head-title">محادثات EL-LITHY<small id="elChatSubTitle">تواصل مباشر وآمن</small></div>
+    <select id="elChatEmployeeSelect" aria-label="اختيار الموظف" style="display:none"></select>
+    <button id="elChatSettingsButton" type="button" title="إعدادات المحادثة">⚙</button>
+    <button id="elChatClose" type="button" aria-label="إغلاق">×</button>
+  </header>
+  <div id="elChatMessages"><div id="elChatEmpty">جاري تحميل المحادثة...</div></div>
+  <div id="elChatSettings">
+    <div class="el-chat-setting"><label for="elChatThemeMode">مظهر التطبيق</label><select id="elChatThemeMode"><option value="light">عادي</option><option value="dark">داكن</option><option value="system">حسب نظام الجهاز</option></select></div>
+    <div class="el-chat-setting"><label for="elChatVisualTheme">ثيم المحادثة</label><select id="elChatVisualTheme"><option value="el-lithy">EL-LITHY</option><option value="ocean">محيط</option><option value="mint">نعناع</option><option value="sand">رملي</option><option value="rose">وردي هادئ</option><option value="midnight">ليلي</option></select></div>
+    <div class="el-chat-setting"><label for="elChatWallpaper">خلفية المحادثة</label><select id="elChatWallpaper"><option value="none">بدون خلفية</option><option value="dots">نقاط هادئة</option><option value="soft-waves">موجات ناعمة</option><option value="geometry">أشكال هندسية</option><option value="leaves">أوراق</option><option value="custom">صورة مخصصة</option></select></div>
+    <div class="el-chat-setting"><label for="elChatWallpaperFile">رفع خلفية من جهازك</label><input id="elChatWallpaperFile" type="file" accept="image/jpeg,image/png,image/webp"></div>
+    <div class="el-chat-setting"><label for="elChatMessageSound">نغمة الرسائل</label><select id="elChatMessageSound"><option value="classic">كلاسيكية</option><option value="chime">رنين خفيف</option><option value="soft">ناعمة</option><option value="pop">بوب</option><option value="bell">جرس</option><option value="silent">بدون صوت</option></select><button id="elChatPreviewMessageSound" type="button" style="margin-top:7px">▶ تجربة النغمة</button></div>
+    <div class="el-chat-setting"><label for="elChatAlertSound">نغمة التنبيهات</label><select id="elChatAlertSound"><option value="classic">كلاسيكية</option><option value="chime">رنين خفيف</option><option value="soft">ناعمة</option><option value="pop">بوب</option><option value="bell">جرس</option><option value="silent">بدون صوت</option></select><button id="elChatPreviewAlertSound" type="button" style="margin-top:7px">▶ تجربة النغمة</button></div>
+    <div class="el-chat-setting"><label><input id="elChatSoundEnabled" type="checkbox" style="width:auto"> تفعيل أصوات الإشعارات</label></div>
+    <button id="elChatSaveSettings" type="button">حفظ الإعدادات</button>
+    <div id="elChatSettingsStatus" style="font-size:11px;color:var(--muted)"></div>
+  </div>
+  <div id="elChatComposer">
+    <div id="elChatReplyPreview"><span id="elChatReplyText"></span> <button id="elChatCancelReply" type="button" style="float:left;width:auto;height:auto;padding:2px 7px">×</button></div>
+    <div id="elChatComposeRow">
+      <button id="elChatAttach" type="button" title="إرفاق صورة أو ملف">＋</button>
+      <textarea id="elChatText" rows="1" maxlength="5000" placeholder="اكتب رسالتك..."></textarea>
+      <button id="elChatSend" type="button" title="إرسال">➤</button>
+      <input id="elChatFile" type="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.pptx,.csv,.txt" style="display:none">
+    </div>
+  </div>
+</section>
+<script id="el-lithy-floating-chat-script">
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const state={profile:null,isOwner:false,employees:[],employeeId:null,preferences:null,channel:null,replyTo:null,wallpaperUrl:null,open:false,loading:false};
+const tones={classic:[660,880],chime:[880,1174],soft:[520,620],pop:[740],bell:[1046,1318]};
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function beep(kind){if(!state.preferences?.sound_enabled)return;const name=kind==='alert'?state.preferences.alert_sound:state.preferences.message_sound;if(!name||name==='silent')return;try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const ctx=new C();(tones[name]||tones.classic).forEach((hz,i)=>{const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';osc.frequency.value=hz;gain.gain.setValueAtTime(.0001,ctx.currentTime+i*.13);gain.gain.exponentialRampToValueAtTime(.11,ctx.currentTime+i*.13+.02);gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+i*.13+.16);osc.connect(gain);gain.connect(ctx.destination);osc.start(ctx.currentTime+i*.13);osc.stop(ctx.currentTime+i*.13+.18);});setTimeout(()=>ctx.close(),900);}catch(e){console.warn('chat sound',e);}}
+function playPreview(name){if(name==='silent')return;const old=state.preferences||{};state.preferences={...old,sound_enabled:true,message_sound:name};beep('message');state.preferences=old;}
+function currentUserId(){return state.profile?.id||null;}
+function activeEmployeeId(){return state.isOwner?state.employeeId:currentUserId();}
+function applyChatTheme(){const p=state.preferences||{};const panel=$('elChatPanel');if(!panel)return;panel.className='';panel.id='elChatPanel';if(p.chat_theme&&p.chat_theme!=='el-lithy')panel.classList.add('el-theme-'+p.chat_theme);const msg=$('elChatMessages');if(msg){msg.classList.remove('custom-wallpaper');msg.style.backgroundImage='';if(p.wallpaper==='dots')msg.style.backgroundImage='radial-gradient(#dce8eb 1px,transparent 1px)';if(p.wallpaper==='soft-waves')msg.style.backgroundImage='repeating-radial-gradient(ellipse at 20% 20%,transparent 0 18px,rgba(35,134,154,.09) 19px 20px,transparent 21px 40px)';if(p.wallpaper==='geometry')msg.style.backgroundImage='linear-gradient(135deg,rgba(35,134,154,.07) 25%,transparent 25%),linear-gradient(225deg,rgba(35,134,154,.06) 25%,transparent 25%)';if(p.wallpaper==='leaves')msg.style.backgroundImage='radial-gradient(ellipse at 20% 30%,rgba(32,166,117,.10) 0 8%,transparent 9%),radial-gradient(ellipse at 80% 70%,rgba(32,166,117,.08) 0 8%,transparent 9%)';if(p.wallpaper==='custom'&&state.wallpaperUrl){msg.classList.add('custom-wallpaper');msg.style.backgroundImage='url("'+state.wallpaperUrl.replace(/["\\]/g,'')+'")';}}}
+async function loadPreferences(){const {data,error}=await db.from('employee_chat_preferences').select('*').eq('user_id',currentUserId()).maybeSingle();if(error)throw error;state.preferences=data||{user_id:currentUserId(),theme_mode:window.ELTheme?.getChoice()||'system',chat_theme:'el-lithy',wallpaper:'none',message_sound:'classic',alert_sound:'bell',sound_enabled:true,push_enabled:false};if(data?.wallpaper_path){const signed=await db.storage.from('employee-chat-files').createSignedUrl(data.wallpaper_path,3600);if(!signed.error)state.wallpaperUrl=signed.data.signedUrl;}$('elChatThemeMode').value=state.preferences.theme_mode||'system';$('elChatVisualTheme').value=state.preferences.chat_theme||'el-lithy';$('elChatWallpaper').value=state.preferences.wallpaper||'none';$('elChatMessageSound').value=state.preferences.message_sound||'classic';$('elChatAlertSound').value=state.preferences.alert_sound||'bell';$('elChatSoundEnabled').checked=state.preferences.sound_enabled!==false;applyChatTheme();}
+async function loadEmployees(){const {data,error}=await db.from('profiles').select('id,full_name,employee_code').eq('role','employee').eq('active',true).order('employee_code');if(error)throw error;state.employees=data||[];const select=$('elChatEmployeeSelect');select.innerHTML=state.employees.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.full_name)+' · '+esc(e.employee_code)+'</option>').join('');select.style.display='block';if(!state.employeeId||!state.employees.some(e=>e.id===state.employeeId))state.employeeId=state.employees[0]?.id||null;if(state.employeeId)select.value=state.employeeId;}
+function formatTime(value){try{return new Intl.DateTimeFormat('ar-EG',{hour:'2-digit',minute:'2-digit'}).format(new Date(value));}catch(_){return '';}}
+async function renderMessages(){const host=$('elChatMessages'),thread=activeEmployeeId();if(!thread){host.innerHTML='<div id="elChatEmpty">لا يوجد موظفون نشطون لعرض المحادثات.</div>';return;}const {data,error}=await db.from('employee_chat_messages').select('id,employee_id,sender_id,body,attachment_path,attachment_name,attachment_mime,attachment_size,reply_to,created_at,read_at').eq('employee_id',thread).order('created_at',{ascending:true}).limit(250);if(error){host.innerHTML='<div id="elChatEmpty">تعذر تحميل الرسائل: '+esc(error.message)+'</div>';return;}const rows=data||[];const incoming=rows.filter(m=>m.sender_id!==currentUserId()&&!m.read_at);if(incoming.length){await db.from('employee_chat_messages').update({read_at:new Date().toISOString()}).in('id',incoming.map(m=>m.id));}const byId=new Map(rows.map(m=>[m.id,m]));const rendered=await Promise.all(rows.map(async m=>{let file='';if(m.attachment_path){const signed=await db.storage.from('employee-chat-files').createSignedUrl(m.attachment_path,3600);if(!signed.error){const url=signed.data.signedUrl;if((m.attachment_mime||'').startsWith('image/'))file='<a class="el-chat-file" href="'+esc(url)+'" target="_blank" rel="noopener"><img src="'+esc(url)+'" alt="'+esc(m.attachment_name||'صورة')+'"></a>';else file='<a class="el-chat-file" href="'+esc(url)+'" target="_blank" rel="noopener" download="'+esc(m.attachment_name||'ملف')+'">📎 '+esc(m.attachment_name||'ملف')+'</a>';}}const parent=m.reply_to?byId.get(m.reply_to):null;return '<div class="el-chat-row '+(m.sender_id===currentUserId()?'mine':'theirs')+'" data-message-id="'+esc(m.id)+'"><div class="el-chat-bubble">'+(parent?'<div class="el-chat-reply-quote">'+esc(parent.body||parent.attachment_name||'مرفق')+'</div>':'')+(m.body?esc(m.body):'')+file+'</div><div class="el-chat-meta">'+formatTime(m.created_at)+(m.sender_id===currentUserId()?(m.read_at?' · تمت القراءة':' · تم الإرسال'):'')+' <button type="button" data-chat-reply="'+esc(m.id)+'" style="border:0;background:transparent;color:inherit;font-size:10px">رد</button></div></div>'; }));host.innerHTML=rendered.join('')||'<div id="elChatEmpty">ابدأ أول رسالة بينك وبين الإدارة 👋</div>';host.querySelectorAll('[data-chat-reply]').forEach(b=>b.onclick=()=>setReply(rows.find(m=>m.id===b.dataset.chatReply)));host.querySelectorAll('.el-chat-row').forEach(el=>{let x=0;el.addEventListener('touchstart',e=>{x=e.changedTouches[0].clientX;},{passive:true});el.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-x;if(Math.abs(dx)>65){const m=rows.find(v=>v.id===el.dataset.messageId);setReply(m);}}, {passive:true});});host.scrollTop=host.scrollHeight;await refreshUnread();}
+function setReply(m){if(!m)return;state.replyTo=m.id;$('elChatReplyText').textContent='رد على: '+(m.body||m.attachment_name||'مرفق').slice(0,100);$('elChatReplyPreview').style.display='block';$('elChatText').focus();}
+async function refreshUnread(){const uid=currentUserId();if(!uid)return;let q=db.from('employee_chat_messages').select('id',{count:'exact',head:true}).is('read_at',null);if(!state.isOwner)q=q.eq('employee_id',uid).neq('sender_id',uid);else q=q.neq('sender_id',uid);const {count,error}=await q;if(error)return;const badge=$('elChatUnread');badge.textContent=count>99?'99+':String(count||'');badge.style.display=count?'flex':'none';}
+async function sendMessage(){if(state.loading)return;const body=$('elChatText').value.trim(),file=$('elChatFile').files[0],thread=activeEmployeeId();if(!thread||(!body&&!file))return;if(body.length>5000)return alert('الرسالة أطول من الحد المسموح.');if(file&&file.size>15728640)return alert('الحد الأقصى لحجم الملف 15 ميجابايت.');state.loading=true;$('elChatSend').disabled=true;try{let attachment={};if(file){const safe=file.name.replace(/[^\p{L}\p{N}._-]/gu,'_').slice(0,100)||'attachment';const path=thread+'/'+crypto.randomUUID()+'/'+safe;const up=await db.storage.from('employee-chat-files').upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false});if(up.error)throw up.error;attachment={attachment_path:up.data.path,attachment_name:file.name,attachment_mime:file.type||'application/octet-stream',attachment_size:file.size};}const {error}=await db.from('employee_chat_messages').insert({employee_id:thread,sender_id:currentUserId(),body:body||null,reply_to:state.replyTo,...attachment});if(error)throw error;$('elChatText').value='';$('elChatFile').value='';$('elChatReplyPreview').style.display='none';state.replyTo=null;await renderMessages();}catch(e){alert('تعذر إرسال الرسالة: '+(e.message||e));}finally{state.loading=false;$('elChatSend').disabled=false;}}
+async function saveSettings(){const p={user_id:currentUserId(),theme_mode:$('elChatThemeMode').value,chat_theme:$('elChatVisualTheme').value,wallpaper:$('elChatWallpaper').value,message_sound:$('elChatMessageSound').value,alert_sound:$('elChatAlertSound').value,sound_enabled:$('elChatSoundEnabled').checked,updated_at:new Date().toISOString()};const {error}=await db.from('employee_chat_preferences').upsert(p,{onConflict:'user_id'});if(error){$('elChatSettingsStatus').textContent='تعذر الحفظ: '+error.message;return;}state.preferences={...state.preferences,...p};await window.ELTheme?.setChoice(p.theme_mode);applyChatTheme();$('elChatSettingsStatus').textContent='تم حفظ إعداداتك.';}
+async function uploadWallpaper(file){if(!file)return;if(!file.type.startsWith('image/'))return alert('اختر صورة فقط.');if(file.size>5*1024*1024)return alert('حجم الخلفية يجب ألا يتجاوز 5 ميجابايت.');const path=currentUserId()+'/wallpapers/'+crypto.randomUUID()+'-'+file.name.replace(/[^\p{L}\p{N}._-]/gu,'_');const {data,error}=await db.storage.from('employee-chat-files').upload(path,file,{contentType:file.type,upsert:false});if(error)return alert('تعذر رفع الخلفية: '+error.message);$('elChatWallpaper').value='custom';state.preferences={...state.preferences,wallpaper:'custom',wallpaper_path:data.path};const signed=await db.storage.from('employee-chat-files').createSignedUrl(data.path,3600);if(!signed.error)state.wallpaperUrl=signed.data.signedUrl;applyChatTheme();}
+function openPanel(){state.open=true;$('elChatPanel').classList.add('open');$('elChatMessages').style.display='flex';$('elChatSettings').classList.remove('visible');$('elChatComposer').style.display='block';renderMessages();}
+function closePanel(){state.open=false;$('elChatPanel').classList.remove('open');}
+async function switchThread(){if(state.channel){db.removeChannel(state.channel);state.channel=null;}await renderMessages();subscribe();}
+function subscribe(){if(!state.profile)return;let ch=db.channel('el-chat-'+currentUserId()+'-'+(state.isOwner?'owner':'employee'));let cfg={event:'*',schema:'public',table:'employee_chat_messages'};if(!state.isOwner)cfg.filter='employee_id=eq.'+currentUserId();ch=ch.on('postgres_changes',cfg,payload=>{const row=payload.new||payload.old;if(row&&row.employee_id===activeEmployeeId()){const incoming=payload.eventType==='INSERT'&&row.sender_id!==currentUserId();renderMessages();if(incoming){beep('message');if(!state.open&&'Notification'in window&&Notification.permission==='granted')new Notification('رسالة جديدة من EL-LITHY',{body:'لديك رسالة جديدة في محادثات الإدارة.'});}}else refreshUnread();}).subscribe();state.channel=ch;}
+function positionBubble(){const key='elChatBubblePos_'+currentUserId();try{const p=JSON.parse(localStorage.getItem(key)||'null');if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y)){$('elChatBubble').style.left=Math.max(5,Math.min(innerWidth-65,p.x))+'px';$('elChatBubble').style.top=Math.max(5,Math.min(innerHeight-75,p.y))+'px';$('elChatBubble').style.right='auto';$('elChatBubble').style.bottom='auto';}}catch(_){}}
+function bind(){const bubble=$('elChatBubble');let start=null,moved=false;bubble.addEventListener('pointerdown',e=>{start={x:e.clientX,y:e.clientY,left:bubble.getBoundingClientRect().left,top:bubble.getBoundingClientRect().top};moved=false;bubble.setPointerCapture(e.pointerId);});bubble.addEventListener('pointermove',e=>{if(!start)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;if(Math.abs(dx)+Math.abs(dy)>8)moved=true;if(moved){bubble.style.left=Math.max(4,Math.min(innerWidth-62,start.left+dx))+'px';bubble.style.top=Math.max(4,Math.min(innerHeight-62,start.top+dy))+'px';bubble.style.right='auto';bubble.style.bottom='auto';}});bubble.addEventListener('pointerup',()=>{if(moved){try{localStorage.setItem('elChatBubblePos_'+currentUserId(),JSON.stringify({x:parseFloat(bubble.style.left),y:parseFloat(bubble.style.top)}));}catch(_){}}else openPanel();start=null;});bubble.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPanel();}});$('elChatClose').onclick=closePanel;$('elChatSettingsButton').onclick=()=>{const show=!$('elChatSettings').classList.contains('visible');$('elChatSettings').classList.toggle('visible',show);$('elChatMessages').style.display=show?'none':'flex';$('elChatComposer').style.display=show?'none':'block';};$('elChatEmployeeSelect').onchange=async e=>{state.employeeId=e.target.value;await switchThread();};$('elChatSend').onclick=sendMessage;$('elChatText').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();}});$('elChatAttach').onclick=()=>$('elChatFile').click();$('elChatFile').onchange=()=>{if($('elChatFile').files[0])$('elChatText').placeholder='مرفق: '+$('elChatFile').files[0].name;};$('elChatCancelReply').onclick=()=>{state.replyTo=null;$('elChatReplyPreview').style.display='none';};$('elChatSaveSettings').onclick=saveSettings;$('elChatPreviewMessageSound').onclick=()=>playPreview($('elChatMessageSound').value);$('elChatPreviewAlertSound').onclick=()=>{const old=state.preferences;state.preferences={...old,sound_enabled:true,alert_sound:$('elChatAlertSound').value};beep('alert');state.preferences=old;};$('elChatWallpaperFile').onchange=e=>uploadWallpaper(e.target.files[0]);$('elChatWallpaper').onchange=()=>{state.preferences={...state.preferences,wallpaper:$('elChatWallpaper').value};state.wallpaperUrl=null;applyChatTheme();};$('elChatVisualTheme').onchange=()=>{state.preferences={...state.preferences,chat_theme:$('elChatVisualTheme').value};applyChatTheme();};}
+async function init(profile){if(!profile||!profile.id)return;state.profile=profile;state.isOwner=profile.role==='owner';$('elChatBubble').style.display='flex';positionBubble();if(!window.__elChatBound){bind();window.__elChatBound=true;}try{await loadPreferences();if(state.isOwner)await loadEmployees();else state.employeeId=profile.id;if(state.isOwner&&!state.employees.length){$('elChatMessages').innerHTML='<div id="elChatEmpty">لا يوجد موظفون نشطون حاليًا.</div>';}else await renderMessages();subscribe();}catch(e){console.error('EL chat init failed',e);$('elChatMessages').innerHTML='<div id="elChatEmpty">تعذر تجهيز المحادثة: '+esc(e.message||e)+'</div>';}}
+window.ELChat={init,open:openPanel,close:closePanel};
+})();
+</script>
 
 </body>
 </html>
