@@ -2601,6 +2601,82 @@ html[dir="ltr"] .terms-commission-note{border-right:0;border-left:4px solid #176
 }
 </style>
 
+
+<style id="el-chat-two-sided-layout-final">
+/* Each message occupies a full row; sender side controls the bubble alignment. */
+#elChatMessages{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  direction:ltr!important;
+  text-align:left!important;
+}
+#elChatMessages > .el-chat-row{
+  display:flex!important;
+  flex:0 0 auto!important;
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+  margin:0!important;
+  padding:0!important;
+  box-sizing:border-box!important;
+}
+#elChatMessages > .el-chat-row.mine{
+  justify-content:flex-end!important;
+}
+#elChatMessages > .el-chat-row.theirs{
+  justify-content:flex-start!important;
+}
+#elChatMessages > .el-chat-row > .el-chat-message-line{
+  display:flex!important;
+  flex:0 1 auto!important;
+  width:auto!important;
+  max-width:88%!important;
+  min-width:0!important;
+  box-sizing:border-box!important;
+  align-items:flex-end!important;
+}
+#elChatMessages > .el-chat-row.mine > .el-chat-message-line{
+  flex-direction:row-reverse!important;
+  margin-left:0!important;
+  margin-right:0!important;
+}
+#elChatMessages > .el-chat-row.theirs > .el-chat-message-line{
+  flex-direction:row!important;
+  margin-left:0!important;
+  margin-right:0!important;
+}
+#elChatMessages > .el-chat-row .el-chat-message-content{
+  display:flex!important;
+  flex:0 1 auto!important;
+  width:auto!important;
+  min-width:0!important;
+  max-width:min(78vw,330px)!important;
+}
+#elChatMessages > .el-chat-row.mine .el-chat-message-content{
+  align-items:flex-end!important;
+  text-align:right!important;
+}
+#elChatMessages > .el-chat-row.theirs .el-chat-message-content{
+  align-items:flex-start!important;
+  text-align:left!important;
+}
+#elChatMessages > .el-chat-row.mine .el-chat-meta{align-self:flex-end!important;}
+#elChatMessages > .el-chat-row.theirs .el-chat-meta{align-self:flex-start!important;}
+#elChatMessages > .el-chat-row.mine .el-chat-bubble{
+  border-bottom-right-radius:5px!important;
+  border-bottom-left-radius:15px!important;
+}
+#elChatMessages > .el-chat-row.theirs .el-chat-bubble{
+  border-bottom-left-radius:5px!important;
+  border-bottom-right-radius:15px!important;
+}
+@media(max-width:600px){
+  #elChatMessages > .el-chat-row > .el-chat-message-line{max-width:94%!important;}
+  #elChatMessages > .el-chat-row .el-chat-message-content{max-width:calc(100vw - 76px)!important;}
+}
+</style>
+
 </head>
 <body data-mode="auth">
   <aside id="mgrSidebar" aria-label="القائمة الرئيسية"></aside>
