@@ -8431,6 +8431,32 @@ $("manageSalesButton").addEventListener("click", () => {
   loadMonthlySalesPerformance();
 });
 
+ 
+// تحديث لوحة الأداء بالكامل بمجرد اعتماد الشهر من منتقي التاريخ.
+const salesMonthInput = $("salesMonth");
+if (salesMonthInput) {
+  salesMonthInput.addEventListener("change", async () => {
+    if (!salesMonthInput.value) return;
+
+    const monthlyBody = $("monthlySalesBody");
+    if (monthlyBody) {
+      monthlyBody.replaceChildren();
+      const loadingRow = monthlyBody.insertRow();
+      const loadingCell = loadingRow.insertCell();
+      loadingCell.colSpan = 7;
+      loadingCell.textContent = "جارٍ تحميل مبيعات الشهر المحدد...";
+      loadingCell.style.cssText = "padding:18px;text-align:center;color:#718096";
+    }
+
+    salesMonthInput.disabled = true;
+    try {
+      await loadMonthlySalesPerformance();
+    } finally {
+      salesMonthInput.disabled = false;
+    }
+  });
+}
+
     // العودة من إدارة المبيعات إلى لوحة المدير
 $("backFromSalesButton").addEventListener("click", () => {
   showSection("dashboardSection");
