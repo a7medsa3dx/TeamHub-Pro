@@ -11200,7 +11200,8 @@ Owner.renderHome = async function () {
   const plus = sales.reduce((s, r) => s + Number(r.plus_sales || 0), 0), triple = sales.reduce((s, r) => s + Number(r.triple_zero_sales || 0), 0);
   const pct = Number(c.achievement_percentage || 0);
 
-  let html = '<div class="page-head"><div class="sp"><h2>مرحباً بك في لوحة التحكم</h2><p>' + new Date().toLocaleDateString(getAppLocale() === 'en' ? 'en-US' : 'ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' }) + '</p></div>' +
+  const homeDateLabel = (() => { try { return new Date().toLocaleDateString(document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' }); } catch (dateError) { console.warn('[EL-LITHY] dashboard date formatting fallback:', dateError); return new Date().toISOString().slice(0, 10); } })();
+  let html = '<div class="page-head"><div class="sp"><h2>مرحباً بك في لوحة التحكم</h2><p>' + homeDateLabel + '</p></div>' +
     '<button class="btn sec" id="homeRefresh">' + icon('refresh', 18) + 'تحديث</button></div>';
   if (homeErrors.length) {
     html += '<div class="card" style="margin:12px 0;border:1px solid #f0c36d;background:#fff9e9;color:#76520a"><b>بعض بيانات لوحة التحكم لم تُحمّل</b><ul style="margin:8px 0 0;padding-right:20px">' + homeErrors.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><p class="small" style="margin:8px 0 0">باقي اللوحة سيظل متاحًا. افحص اتصال الإنترنت أو صلاحيات الجدول المذكور ثم اضغط تحديث.</p></div>';
