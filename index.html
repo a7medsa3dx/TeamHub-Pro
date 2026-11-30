@@ -17249,7 +17249,7 @@ async function renderMessages(){
     if(error)throw error;
     if(version!==state.renderVersion||thread!==activeEmployeeId())return;
     const rows=(data||[]).reverse();
-    const signature='owner-right-employee-left-v1§'+rows.map(m=>[m.id,m.body,m.attachment_path,m.reply_to,m.created_at,m.read_at].join('|')).join('§');
+    const signature='owner-right-employee-left-v2§'+rows.map(m=>[m.id,m.body,m.attachment_path,m.reply_to,m.created_at,m.read_at].join('|')).join('§');
     const previous=state.threadCache.get(thread);
     if(previous&&previous.signature===signature){const pendingRead=rows.filter(m=>m.sender_id!==currentUserId()&&!m.read_at).map(m=>m.id);if(pendingRead.length)db.from('employee_chat_messages').update({read_at:new Date().toISOString()}).in('id',pendingRead).then(()=>{});refreshUnread();return;}
     const unread=rows.filter(m=>m.sender_id!==currentUserId()&&!m.read_at);
@@ -17274,11 +17274,13 @@ async function renderMessages(){
         }else file='<span class="el-chat-file el-chat-file-pending">📎 '+esc(m.attachment_name||'مرفق')+'</span>';
       }
       const parent=m.reply_to?byId.get(m.reply_to):null;
-      const ownerSenderId=state.isOwner?currentUserId():(state.ownerProfile?.id||null);
-      const isOwnerMessage=!!ownerSenderId&&m.sender_id===ownerSenderId;
-      const sender=isOwnerMessage?(state.isOwner?state.profile:state.ownerProfile):(state.isOwner?state.employees.find(e=>e.id===thread):state.profile);
+      const ownerSenderId=state.ownerProfile?.id||(state.isOwner?currentUserId():null);
+      const isOwnerMessage=!!ownerSenderId&&String(m.sender_id)===String(ownerSenderId);
+      const sender=isOwnerMessage?(state.ownerProfile||state.profile):(state.isOwner?state.employees.find(e=>String(e.id)===String(thread)):state.profile);
       const sideClass=isOwnerMessage?'mine':'theirs';
-      return '<div class="el-chat-row '+sideClass+'" data-message-id="'+esc(m.id)+'"><div class="el-chat-message-line">'+avatarMarkup(sender,'el-chat-message-avatar')+'<div class="el-chat-message-content"><div class="el-chat-bubble">'+(parent?'<div class="el-chat-reply-quote">'+esc(parent.body||parent.attachment_name||'مرفق')+'</div>':'')+(m.body?esc(m.body):'')+file+'</div><div class="el-chat-meta"><span>'+formatTime(m.created_at)+(m.sender_id===currentUserId()?(m.read_at?' · تمت القراءة':' · تم الإرسال'):'')+'</span></div></div></div>';
+      const rowStyle='display:flex!important;flex:0 0 auto!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;justify-content:'+(isOwnerMessage?'flex-end':'flex-start')+'!important;direction:ltr!important;';
+      const lineStyle='display:flex!important;flex:0 1 auto!important;width:auto!important;max-width:94%!important;min-width:0!important;flex-direction:'+(isOwnerMessage?'row-reverse':'row')+'!important;align-items:flex-end!important;margin-left:0!important;margin-right:0!important;';
+      return '<div class="el-chat-row '+sideClass+'" data-sender-role="'+(isOwnerMessage?'owner':'employee')+'" data-message-id="'+esc(m.id)+'" style="'+rowStyle+'"><div class="el-chat-message-line" style="'+lineStyle+'">'+avatarMarkup(sender,'el-chat-message-avatar')+'<div class="el-chat-message-content" style="display:flex!important;flex:0 1 auto!important;flex-direction:column!important;min-width:0!important;max-width:min(78vw,330px)!important;align-items:'+(isOwnerMessage?'flex-end':'flex-start')+'!important;text-align:'+(isOwnerMessage?'right':'left')+'!important"><div class="el-chat-bubble">'+(parent?'<div class="el-chat-reply-quote">'+esc(parent.body||parent.attachment_name||'مرفق')+'</div>':'')+(m.body?esc(m.body):'')+file+'</div><div class="el-chat-meta" style="align-self:'+(isOwnerMessage?'flex-end':'flex-start')+'!important;text-align:'+(isOwnerMessage?'right':'left')+'!important"><span>'+formatTime(m.created_at)+(m.sender_id===currentUserId()?(m.read_at?' · تمت القراءة':' · تم الإرسال'):'')+'</span></div></div></div></div>';
     });
     const html=rendered.join('')||'<div id="elChatEmpty">لا توجد رسائل حتى الآن</div>';
     const keepReadingHistory=(host.scrollHeight-host.scrollTop-host.clientHeight)>80;
