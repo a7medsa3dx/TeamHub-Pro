@@ -2719,7 +2719,9 @@ body[data-theme="dark"] .el-refresh-button{background:#203648!important;color:#e
       </button>
     </div>
 
-    <button id="backFromAccountSettingsButton"
+    <div id="accountChatPreferences" style="margin-top:18px"><h3>إعدادات المحادثات والرسائل</h3><p>خصص نغمات الرسائل والتنبيهات، وثيم المحادثة وخلفيتها وإشعارات الهاتف.</p></div>
+
+  <button id="backFromAccountSettingsButton"
       type="button" style="margin-top:20px">
       العودة إلى لوحة المدير
     </button>
@@ -10460,6 +10462,7 @@ window.showSection = function (id) {
   document.body.dataset.mode = mode;
   document.body.dataset.preview = (typeof employeePreviewMode !== 'undefined' && employeePreviewMode) ? '1' : '';
   document.body.classList.remove('sb-open');
+  if (id === 'accountSettingsSection') { const prefs=$('accountChatPreferences'), settings=$('elChatSettings'); if(prefs&&settings&&!prefs.contains(settings)){settings.classList.add('visible');prefs.appendChild(settings);} }
   if (mode === 'manager') {
     const k = SEC2NAV[id];
     if (k && !(id === 'dashboardSection' && A.activeNav === 'attendance') && !(id === 'customSectionView')) A.activeNav = k;
@@ -12423,6 +12426,7 @@ Emp.renderOwnProfileControls = async function(){
   const tab=document.querySelector('.emp-tab[data-tab="account"]'); if(!tab||!me()||isPreview())return;
   let panel=$('empOwnProfileControls'); if(!panel){panel=document.createElement('div');panel.id='empOwnProfileControls';panel.className='card';panel.style.marginBottom='14px';tab.prepend(panel);}
   panel.innerHTML='<h3 style="margin-top:0">المظهر</h3><p class="muted small">اختار شكل التطبيق المفضل لديك.</p><div class="field"><label for="employeeThemeChoice">وضع العرض</label><select id="employeeThemeChoice"><option value="light">عادي</option><option value="dark">داكن</option><option value="system">حسب نظام الهاتف</option></select></div><div style="height:16px"></div><h3 style="margin-top:0">صورتي الشخصية</h3><p class="muted small">ارفع صورة تظهر بجوار اسمك على أجهزتك.</p><input id="empAvatarFile" type="file" accept="image/*"><div id="empAvatarPreview" style="margin-top:10px"></div><div class="row"><button type="button" class="btn sp" id="empAvatarSave">حفظ الصورة</button><button type="button" class="btn sec" id="empAvatarReset">استعادة الصورة الافتراضية</button></div>';
+  let chatPrefs=$('employeeChatPreferences'); if(!chatPrefs){chatPrefs=document.createElement('div');chatPrefs.id='employeeChatPreferences';chatPrefs.className='card';chatPrefs.style.marginBottom='14px';chatPrefs.innerHTML='<h3 style="margin-top:0">إعدادات المحادثات والرسائل</h3><p class="muted small">اختر نغمة الرسائل والتنبيهات وثيم وخلفية محادثتك وإعدادات إشعارات الهاتف.</p><div id="employeeChatPreferencesBody"></div>';tab.appendChild(chatPrefs);} const chatSettings=$('elChatSettings'); const chatBody=$('employeeChatPreferencesBody'); if(chatSettings&&chatBody&&!chatBody.contains(chatSettings)){chatSettings.classList.add('visible');chatBody.appendChild(chatSettings);}
   // Employee-facing account page intentionally omits the manager-only permissions/tasks summary.
   const themeChoice=$('employeeThemeChoice'); if(themeChoice){themeChoice.value=window.ELTheme?.getChoice()||'light';themeChoice.onchange=()=>window.ELTheme?.setChoice(themeChoice.value);} 
   $('empAvatarFile').onchange=()=>{const f=$('empAvatarFile').files[0];if(!f)return;const url=URL.createObjectURL(f);$('empAvatarPreview').innerHTML='<img src="'+url+'" style="width:88px;height:88px;object-fit:cover;border-radius:20px">';};
@@ -14569,7 +14573,7 @@ body[data-theme="dark"] #employeeDashboardSection .att-card #attendanceLocationS
 #elChatComposer button{border:0;border-radius:11px;width:39px;height:39px;flex-shrink:0;background:#176477;color:#fff;font-size:18px}
 #elChatComposer button:disabled{opacity:.45}
 #elChatSettings{display:none;overflow:auto;padding:13px;gap:12px;flex-direction:column}
-#elChatSettings.visible{display:flex}
+#elChatSettings.visible{display:flex} #accountChatPreferences #elChatSettings,#employeeChatPreferences #elChatSettings{display:flex!important;max-height:none;overflow:visible;padding:10px 0} #accountChatPreferences #elChatSettings.visible,#employeeChatPreferences #elChatSettings.visible{display:flex!important} #accountChatPreferences>h3,#employeeChatPreferences>h3{color:var(--ink,#173449)}
 #elChatSettings label{font-size:12px;font-weight:700;display:block;margin-bottom:5px}
 #elChatSettings select,#elChatSettings input{width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--line,#dce6ef);border-radius:10px;background:var(--card,#fff);color:var(--ink,inherit)}
 #elChatSettings .el-chat-setting{padding:10px;border:1px solid var(--line,#dce6ef);border-radius:12px}
