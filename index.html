@@ -2377,6 +2377,26 @@ body[data-theme="dark"] .el-refresh-button{background:#203648!important;color:#e
   #employeeDashboardSection .emp-hero .date{font-size:10px}
   #employeeDashboardSection .emp-hero .emp-hero-refresh{flex-basis:34px;width:34px!important;min-width:34px;min-height:34px;height:34px;margin-inline-start:0!important}
 }
+
+/* اتجاه اللغة: قواعد عامة متجاوبة على الهاتف والكمبيوتر */
+html[dir="ltr"], html[dir="ltr"] body { direction:ltr; }
+html[dir="rtl"], html[dir="rtl"] body { direction:rtl; }
+html[dir="ltr"] body:not([data-mode="auth"]) #mgrSidebar { inset-inline-start:0; }
+html[dir="ltr"] .sb-item, html[dir="ltr"] #mgrTopbar, html[dir="ltr"] #mgrContent,
+html[dir="ltr"] .emp-tab, html[dir="ltr"] .card, html[dir="ltr"] .modal { text-align:start; }
+html[dir="ltr"] .terms-document { direction:ltr; text-align:left; }
+html[dir="ltr"] .terms-document-value { text-align:right; }
+html[dir="ltr"] .terms-commission-note { border-right:0; border-left:4px solid #176477; }
+html[dir="ltr"] #elChatPanel { left:8px; right:auto; }
+html[dir="rtl"] #elChatPanel { right:8px; left:auto; }
+html[dir="ltr"] input:not([type="tel"]):not([inputmode="numeric"]), html[dir="ltr"] textarea,
+html[dir="ltr"] select { text-align:start; }
+html[dir="ltr"] [dir="rtl"], html[dir="ltr"] input[dir="ltr"], html[dir="ltr"] [data-numeric="true"] { unicode-bidi:plaintext; }
+@media(max-width:760px){
+  html[dir="ltr"] #mgrTopbar{padding-inline:14px}
+  html[dir="ltr"] #mgrContent{padding-inline:14px}
+  html[dir="ltr"] .emp-nav{direction:ltr}
+}
 </style>
 </head>
 <body data-mode="auth">
@@ -10188,6 +10208,41 @@ const COLORS = { teal: '#176477', blue: '#2476B8', green: '#138A6A', amber: '#94
 const icon = (n, s, c) => '<svg width="' + (s || 20) + '" height="' + (s || 20) + '" viewBox="0 0 24 24" fill="none" stroke="' + (c || 'currentColor') + '" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[n] || IC.folder) + '</svg>';
 
 // ---------------- العناوين القابلة للتعديل ----------------
+// ---------------- لغة الواجهة واتجاه العرض ----------------
+const EN_LABELS = {
+  'nav.home':'Home','nav.employees':'Employees','nav.attendance':'Attendance','nav.daysoff':'Leaves',
+  'nav.dailycontrols':'Report Deferrals & Exemptions','nav.sales':'Sales & Targets','nav.reports':'Daily Reports',
+  'nav.customers':'Customers','nav.campaigns':'Ad Campaigns','nav.apptypes':'Application Types',
+  'nav.monthly':'Monthly Report','nav.smart':'Smart Messages','nav.contracts':'Contracts & Commissions',
+  'nav.alerts':'Notifications','nav.settings':'Settings',
+  'emp.today':'Today','emp.sales':'Sales','emp.report':'Report','emp.customers':'Customers','emp.account':'My Account',
+  'cat.interested':'Interested','cat.noreply':'No Reply','cat.notinterested':'Not Interested','cat.withthem':'With Them',
+  'brand.name':'EL-LITHY GROUP','brand.sub':'Company Dashboard'
+};
+function getAppLocale(){
+  const uid = A.profile?.id || A.authUser?.id || 'guest';
+  try { return localStorage.getItem('el_lithy_locale_' + uid) === 'en' ? 'en' : 'ar'; } catch (_) { return 'ar'; }
+}
+function applyAppLocale(locale, persist=true){
+  const next = locale === 'en' ? 'en' : 'ar';
+  const uid = A.profile?.id || A.authUser?.id || 'guest';
+  if(persist){ try { localStorage.setItem('el_lithy_locale_' + uid, next); } catch (_) {} }
+  document.documentElement.lang = next;
+  document.documentElement.dir = next === 'en' ? 'ltr' : 'rtl';
+  document.documentElement.style.direction = next === 'en' ? 'ltr' : 'rtl';
+  document.body.dataset.lang = next;
+  document.body.style.direction = next === 'en' ? 'ltr' : 'rtl';
+  document.querySelectorAll('[data-label]').forEach(el => {
+    const key = el.getAttribute('data-label');
+    const value = next === 'en' ? EN_LABELS[key] : LABELS[key];
+    if(value) el.textContent = value;
+  });
+  if(typeof buildSidebar === 'function' && A.isOwner && $('mgrSidebar')) buildSidebar();
+  return next;
+}
+function languagePickerHtml(id){
+  return '<div class="field" style="margin-top:14px"><label for="'+id+'">'+(getAppLocale()==='en'?'App language':'لغة التطبيق')+'</label><select id="'+id+'" style="width:100%;min-height:44px"><option value="ar"'+(getAppLocale()==='ar'?' selected':'')+'>العربية</option><option value="en"'+(getAppLocale()==='en'?' selected':'')+'>English</option></select><small class="muted" style="display:block;margin-top:6px">'+(getAppLocale()==='en'?'Changes the interface direction and layout to match the selected language.':'يتغير اتجاه الواجهة وتنسيقها ليتناسب مع اللغة المختارة.')+'</small></div>';
+}
 const LABELS = {
   'nav.home': 'الرئيسية', 'nav.employees': 'الموظفون', 'nav.attendance': 'الحضور والانصراف', 'nav.daysoff': 'الإجازات',
   'nav.dailycontrols': 'تأجيل وإعفاء التقارير',
@@ -10197,7 +10252,7 @@ const LABELS = {
   'cat.interested': 'مهتم', 'cat.noreply': 'لم يرد', 'cat.notinterested': 'غير مهتم', 'cat.withthem': 'معاهم',
   'brand.name': 'EL-LITHY GROUP', 'brand.sub': 'لوحة إدارة الشركة'
 };
-const lab = k => (A.labels && A.labels[k]) || LABELS[k] || k;
+const lab = k => getAppLocale() === 'en' ? (EN_LABELS[k] || (A.labels && A.labels[k]) || LABELS[k] || k) : ((A.labels && A.labels[k]) || LABELS[k] || k);
 function applyLabels() {
   qa('[data-label]').forEach(el => { el.textContent = lab(el.getAttribute('data-label')); });
 }
@@ -10490,6 +10545,7 @@ window.showDashboard = async function () {
 };
 async function afterLogin() {
   const authUser = A.authUser || (await db.auth.getUser()).data?.user;
+  applyAppLocale(getAppLocale(), false);
   if (!authUser) return;
   A.authUser = authUser;
   // Reuse the verified identity and profile fetched by showDashboard.
@@ -11872,7 +11928,7 @@ Owner.renderSettings = async function () {
   if (chatSettings) { let parking = $('elChatSettingsParking'); if (!parking) { parking = document.createElement('div'); parking.id = 'elChatSettingsParking'; parking.hidden = true; document.body.appendChild(parking); } parking.appendChild(chatSettings); }
   const sec = $('settingsSection');
   sec.innerHTML = pageHead(lab('nav.settings'), 'تحكم كامل في عناوين التطبيق وترتيب القائمة والإدارات الجديدة. هذه الصفحة للمدير فقط.') +
-    tabsHtml([['tasks', 'إدارة مهام الموظفين'], ['deductions', 'الخصومات'], ['labels', 'العناوين والأسماء'], ['nav', 'القائمة والترتيب'], ['custom', 'الإدارات المخصصة'], ['apps', 'إدارة أنواع التطبيقات'], ['identity', 'الهوية والصور'], ['chat', 'المحادثات والرسائل'], ['account', 'الحساب']], Owner.sTab, 'data-stab') + '<div id="stBody"></div>';
+    tabsHtml([['tasks', 'إدارة مهام الموظفين'], ['deductions', 'الخصومات'], ['labels', 'العناوين والأسماء'], ['nav', 'القائمة والترتيب'], ['custom', 'الإدارات المخصصة'], ['apps', 'إدارة أنواع التطبيقات'], ['identity', 'الهوية والصور'], ['chat', 'المحادثات والرسائل'], ['language', 'اللغة'], ['account', 'الحساب']], Owner.sTab, 'data-stab') + '<div id="stBody"></div>';
   qa('[data-stab]', sec).forEach(b => b.onclick = () => { Owner.sTab = b.dataset.stab; Owner.renderSettings(); });
   if (Owner.sTab === 'tasks') stEmployeeTasks(); else if (Owner.sTab === 'deductions') stDeductions(); else if (Owner.sTab === 'labels') stLabels(); else if (Owner.sTab === 'nav') stNav(); else if (Owner.sTab === 'custom') stCustom(); 
 else if (Owner.sTab === 'apps') {
@@ -11886,7 +11942,7 @@ else if (Owner.sTab === 'apps') {
     target.appendChild(tmp.firstChild);
   }
 }
- else if (Owner.sTab === 'identity') stIdentity(); else if (Owner.sTab === 'chat') { $('stBody').innerHTML = '<div id="ownerChatSettingsCard" class="card" style="padding:18px"><h3 style="margin-top:0">إعدادات المحادثات والرسائل</h3><p class="muted small">خصص نغمات الرسائل والتنبيهات وثيم المحادثة وخلفيتها وإشعارات هذا الجهاز. الإعدادات دي خاصة بحسابك فقط ولا تغيّر إعدادات الموظفين.</p><div id="ownerChatSettingsHost"></div></div>'; const settings=$('elChatSettings'),host=$('ownerChatSettingsHost'); if(settings&&host){settings.classList.add('visible');host.appendChild(settings);} } else stAccount();
+ else if (Owner.sTab === 'identity') stIdentity(); else if (Owner.sTab === 'language') { $('stBody').innerHTML = '<div class="card" style="padding:18px"><h3 style="margin-top:0">لغة التطبيق</h3><p class="muted">اختر لغة واجهة حساب الإدارة. يتم حفظ الاختيار على هذا الحساب وهذا الجهاز.</p>'+languagePickerHtml('ownerLanguageChoice')+'</div>'; $('ownerLanguageChoice').onchange = e => { applyAppLocale(e.target.value); Owner.renderSettings(); }; } else if (Owner.sTab === 'chat') { $('stBody').innerHTML = '<div id="ownerChatSettingsCard" class="card" style="padding:18px"><h3 style="margin-top:0">إعدادات المحادثات والرسائل</h3><p class="muted small">خصص نغمات الرسائل والتنبيهات وثيم المحادثة وخلفيتها وإشعارات هذا الجهاز. الإعدادات دي خاصة بحسابك فقط ولا تغيّر إعدادات الموظفين.</p><div id="ownerChatSettingsHost"></div></div>'; const settings=$('elChatSettings'),host=$('ownerChatSettingsHost'); if(settings&&host){settings.classList.add('visible');host.appendChild(settings);} } else stAccount();
 };
 async function saveSetting(key, value) { const r = await db.from('app_settings').upsert({ key, value }, { onConflict: 'key' }); if (r.error) throw r.error; }
 
@@ -12427,7 +12483,7 @@ Emp.tab = function (name, silent) {
 Emp.renderOwnProfileControls = async function(){
   const tab=document.querySelector('.emp-tab[data-tab="account"]'); if(!tab||!me()||isPreview())return;
   let panel=$('empOwnProfileControls'); if(!panel){panel=document.createElement('div');panel.id='empOwnProfileControls';panel.className='card';panel.style.marginBottom='14px';tab.prepend(panel);}
-  panel.innerHTML='<h3 style="margin-top:0">المظهر</h3><p class="muted">اختار شكل التطبيق المفضل لديك.</p><div class="field"><label for="employeeThemeChoice">وضع العرض</label><select id="employeeThemeChoice"><option value="light">عادي</option><option value="dark">داكن</option><option value="system">حسب نظام الهاتف</option></select></div><div style="height:16px"></div><h3 style="margin-top:0">صورتي الشخصية</h3><p class="muted small">ارفع صورة تظهر بجوار اسمك على أجهزتك.</p><input id="empAvatarFile" type="file" accept="image/*"><div id="empAvatarPreview" style="margin-top:10px"></div><div class="row"><button type="button" class="btn sp" id="empAvatarSave">حفظ الصورة</button><button type="button" class="btn sec" id="empAvatarReset">استعادة الصورة الافتراضية</button></div>';
+  panel.innerHTML=languagePickerHtml('employeeLanguageChoice')+'<div style="height:12px"></div><h3 style="margin-top:0">المظهر</h3><p class="muted">اختار شكل التطبيق المفضل لديك.</p><div class="field"><label for="employeeThemeChoice">وضع العرض</label><select id="employeeThemeChoice"><option value="light">عادي</option><option value="dark">داكن</option><option value="system">حسب نظام الهاتف</option></select></div><div style="height:16px"></div><h3 style="margin-top:0">صورتي الشخصية</h3><p class="muted small">ارفع صورة تظهر بجوار اسمك على أجهزتك.</p><input id="empAvatarFile" type="file" accept="image/*"><div id="empAvatarPreview" style="margin-top:10px"></div><div class="row"><button type="button" class="btn sp" id="empAvatarSave">حفظ الصورة</button><button type="button" class="btn sec" id="empAvatarReset">استعادة الصورة الافتراضية</button></div>';
   let chatPrefs=$('employeeChatPreferences');
   if(!chatPrefs){chatPrefs=document.createElement('div');chatPrefs.id='employeeChatPreferences';chatPrefs.className='card';chatPrefs.style.marginBottom='14px';tab.appendChild(chatPrefs);}
   chatPrefs.innerHTML='<div style="display:flex;align-items:center;gap:12px"><div style="width:42px;height:42px;display:grid;place-items:center;flex:0 0 42px;border-radius:12px;background:var(--soft,#edf5f7);font-size:21px">💬</div><div style="flex:1;min-width:0"><h3 style="margin:0 0 5px">إعدادات المحادثات والرسائل</h3><p class="muted small" style="margin:0">تخصيص شكل المحادثة والنغمات وإشعارات الهاتف.</p></div><button type="button" class="btn sec" id="employeeChatSettingsOpen" style="width:auto;white-space:nowrap;margin:0">فتح الإعدادات</button></div>';
@@ -12436,6 +12492,7 @@ Emp.renderOwnProfileControls = async function(){
   chatPrefs.onclick=e=>{if(!e.target.closest('button'))openChatSettings();};
   chatPrefs.style.cursor='pointer';
   // Employee-facing account page intentionally omits the manager-only permissions/tasks summary.
+  const languageChoice=$('employeeLanguageChoice'); if(languageChoice) languageChoice.onchange=e=>{applyAppLocale(e.target.value);Emp.renderOwnProfileControls();};
   const themeChoice=$('employeeThemeChoice'); if(themeChoice){themeChoice.value=window.ELTheme?.getChoice()||'light';themeChoice.onchange=()=>window.ELTheme?.setChoice(themeChoice.value);}
   $('empAvatarFile').onchange=()=>{const f=$('empAvatarFile').files[0];if(!f)return;const url=URL.createObjectURL(f);$('empAvatarPreview').innerHTML='<img src="'+url+'" style="width:88px;height:88px;object-fit:cover;border-radius:20px">';};
   $('empAvatarReset').onclick=e=>guard(e.currentTarget,async()=>{const r=await db.rpc('set_my_avatar_url',{p_avatar_url:null});if(r.error)throw r.error;A.profile.avatar_url=null;Emp.paintHero();const av=document.querySelector('.employee-avatar');if(av)av.textContent='👤';if($('empAv'))$('empAv').textContent='م';toast('تمت استعادة الصورة الافتراضية.','ok');});
