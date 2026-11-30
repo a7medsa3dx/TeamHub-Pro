@@ -2120,6 +2120,27 @@ body[data-mode="manager"] main.container{margin-inline-start:var(--sidebar);min-
 #mgrSidebar .sb-item + .sb-item{margin-top:1px !important}
 .sb-item:hover{background:rgba(255,255,255,.08) !important;color:#fff !important}
 .sb-item.active{background:rgba(31,166,184,.2) !important;color:#fff !important}
+
+/* Touch devices can retain CSS :hover after a finger moves away. Keep sidebar hover effects for mouse/trackpad only. */
+@media (hover: none), (pointer: coarse){
+  #mgrSidebar .sb-item:hover:not(.active),
+  #mgrSidebar .sb-item:focus:not(.active){
+    background:transparent !important;
+    color:#C9DCE5 !important;
+    box-shadow:none !important;
+    filter:none !important;
+    transform:none !important;
+  }
+  #mgrSidebar .sb-item.active,
+  #mgrSidebar .sb-item.active:hover,
+  #mgrSidebar .sb-item.active:focus{
+    background:rgba(31,166,184,.2) !important;
+    color:#fff !important;
+    box-shadow:none !important;
+    filter:none !important;
+    transform:none !important;
+  }
+}
 .sb-item svg{flex:0 0 20px}
 .sb-badge{margin-inline-start:auto;background:#E5484D;color:#fff;border-radius:20px;font-size:11px;padding:1px 8px;font-weight:700}
 .sb-sep{height:1px;background:rgba(255,255,255,.1);margin:8px 8px}
