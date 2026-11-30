@@ -14588,7 +14588,10 @@ body[data-theme="dark"] .el-chat-reply-action{background:#174d70;border-color:#5
 #elChatSettings{display:none;overflow:auto;padding:13px;gap:12px;flex-direction:column}
 .el-chat-settings-page #elChatSettings{display:flex!important;max-height:none;overflow:visible;padding:0;gap:12px;flex-direction:column}
 .el-chat-settings-page #elChatSettings .el-chat-setting{background:var(--card,#fff)}
-#elChatSettings.visible{display:flex} #elChatSettingsButton{display:none!important} #accountChatPreferences #elChatSettings,#employeeChatPreferences #elChatSettings{display:flex!important;max-height:none;overflow:visible;padding:10px 0} #accountChatPreferences #elChatSettings.visible,#employeeChatPreferences #elChatSettings.visible{display:flex!important} #accountChatPreferences>h3,#employeeChatPreferences>h3{color:var(--ink,#173449)}
+#elChatSettings.visible{display:flex} #elChatSettingsButton{display:none!important}
+/* إعدادات الموظف تظهر داخل نافذة مستقلة فقط، ولا تتمدد داخل صفحة حسابي */
+#employeeChatSettingsModal #elChatSettings{display:flex!important;max-height:none;overflow:visible;padding:0;gap:12px;flex-direction:column}
+#employeeChatPreferences>h3{color:var(--ink,#173449)}
 #elChatSettings label{font-size:12px;font-weight:700;display:block;margin-bottom:5px}
 #elChatSettings select,#elChatSettings input{width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--line,#dce6ef);border-radius:10px;background:var(--card,#fff);color:var(--ink,inherit)}
 #elChatSettings .el-chat-setting{padding:10px;border:1px solid var(--line,#dce6ef);border-radius:12px}
