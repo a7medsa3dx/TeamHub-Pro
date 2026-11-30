@@ -12461,11 +12461,13 @@ Owner.renderSettings = async function () {
   if (chatSettings) { let parking = $('elChatSettingsParking'); if (!parking) { parking = document.createElement('div'); parking.id = 'elChatSettingsParking'; parking.hidden = true; document.body.appendChild(parking); } parking.appendChild(chatSettings); }
   const sec = $('settingsSection');
   sec.innerHTML = pageHead(lab('nav.settings'), 'تحكم كامل في عناوين التطبيق وترتيب القائمة والإدارات الجديدة. هذه الصفحة للمدير فقط.') +
-    '<div class="card" style="padding:16px;margin:12px 0"><h3 style="margin:0 0 6px">لغة التطبيق</h3><p class="muted small" style="margin:0 0 8px">غيّر لغة الواجهة واتجاهها من هنا.</p>' + languagePickerHtml('ownerLanguageQuickChoice') + '</div>' +
     tabsHtml([['tasks', 'إدارة مهام الموظفين'], ['deductions', 'الخصومات'], ['labels', 'العناوين والأسماء'], ['nav', 'القائمة والترتيب'], ['custom', 'الإدارات المخصصة'], ['apps', 'إدارة أنواع التطبيقات'], ['identity', 'الهوية والصور'], ['chat', 'المحادثات والرسائل'], ['language', 'اللغة'], ['account', 'الحساب']], Owner.sTab, 'data-stab') + '<div id="stBody"></div>';
-  bindLanguagePicker('ownerLanguageQuickChoice');
-  qa('[data-stab]', sec).forEach(b => b.onclick = () => { Owner.sTab = b.dataset.stab; Owner.renderSettings(); });
-  if (Owner.sTab === 'tasks') stEmployeeTasks(); else if (Owner.sTab === 'deductions') stDeductions(); else if (Owner.sTab === 'labels') stLabels(); else if (Owner.sTab === 'nav') stNav(); else if (Owner.sTab === 'custom') stCustom(); 
+  qa('[data-stab]', sec).forEach(b => b.onclick = async () => {
+    Owner.sTab = b.dataset.stab;
+    try { await Owner.renderSettings(); }
+    catch (error) { console.error('[EL-LITHY] Settings tab failed:', error); toast(errMsg(error), 'err'); }
+  });
+  if (Owner.sTab === 'tasks') await stEmployeeTasks(); else if (Owner.sTab === 'deductions') await stDeductions(); else if (Owner.sTab === 'labels') stLabels(); else if (Owner.sTab === 'nav') stNav(); else if (Owner.sTab === 'custom') stCustom(); 
 else if (Owner.sTab === 'apps') {
   $('stBody').innerHTML = '<div id="settingsAppTypes"></div>';
   await loadTypes();
@@ -12507,7 +12509,7 @@ function taskDefault(employee, key) {
 function taskSettingLabel(key) {
   return EMPLOYEE_TASK_CONTROLS.find(x => x.key === key)?.label || key;
 }
-async function stEmployeeTasks() {
+async async function stEmployeeTasks() {
   await loadEmployees();
   const sec = $('stBody');
   const today = cairoToday();
@@ -12581,7 +12583,7 @@ async function stEmployeeTasks() {
   };
   await paint();
 }
-async function stDeductions() {
+async async function stDeductions() {
   const sec = $('stBody');
   const [attendanceResult, reportResult] = await Promise.all([
     safe(db.from('attendance_deduction_settings').select('*').eq('id', true).maybeSingle(), 'تحميل خصومات الحضور والانصراف'),
