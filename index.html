@@ -13332,6 +13332,8 @@ async function afterLogin() {
     clearInterval(A.employeeTaskRefreshTimer);
     A.employeeTaskRefreshTimer = setInterval(syncEmployeeTaskControls, 60000);
   }
+  // Keep the startup cover visible until the verified account's preferences are applied.
+  document.body.classList.add('el-app-ready');
 }
 
 document.addEventListener('DOMContentLoaded', () => {});
