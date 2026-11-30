@@ -10723,7 +10723,23 @@ function applyAppLocale(locale, persist=true){
   return next;
 }
 function languagePickerHtml(id){
-  return '<div class="field" style="margin-top:14px"><label for="'+id+'">'+(getAppLocale()==='en'?'App language':'لغة التطبيق')+'</label><select id="'+id+'" style="width:100%;min-height:44px"><option value="ar"'+(getAppLocale()==='ar'?' selected':'')+'>العربية</option><option value="en"'+(getAppLocale()==='en'?' selected':'')+'>English</option></select><small class="muted" style="display:block;margin-top:6px">'+(getAppLocale()==='en'?'Changes the interface direction and layout to match the selected language.':'يتغير اتجاه الواجهة وتنسيقها ليتناسب مع اللغة المختارة.')+'</small></div>';
+  return '<div class="field" style="margin-top:14px"><label for="'+id+'">'+(getAppLocale()==='en'?'App language':'لغة التطبيق')+'</label><select id="'+id+'" style="width:100%;min-height:44px"><option value="ar"'+(getAppLocale()==='ar'?' selected':'')+'>العربية</option><option value="en"'+(getAppLocale()==='en'?' selected':'')+'>English</option></select><button type="button" class="btn" id="'+id+'Apply" style="width:100%;margin-top:10px">'+(getAppLocale()==='en'?'Apply language':'تأكيد وتطبيق اللغة')+'</button><small class="muted" style="display:block;margin-top:6px">'+(getAppLocale()==='en'?'Choose a language, then press Apply language.':'اختار اللغة ثم اضغط على تأكيد وتطبيق اللغة.')+'</small></div>';
+}
+function confirmAppLanguage(id){
+  const picker=$(id); if(!picker)return;
+  const selected=picker.value==='en'?'en':'ar';
+  const uid=A.profile?.id||A.authUser?.id||null;
+  try{
+    localStorage.setItem('el_lithy_locale',selected);
+    localStorage.setItem('el_lithy_locale_guest',selected);
+    if(uid)localStorage.setItem('el_lithy_locale_'+uid,selected);
+  }catch(error){console.warn('[EL-LITHY] language preference storage failed:',error);}
+  applyAppLocale(selected,false);
+  qa('select[id="ownerLanguageQuickChoice"],select[id="ownerLanguageChoice"],select[id="employeeLanguageChoice"]').forEach(el=>{el.value=selected;});
+  toast(selected==='en'?'Language applied.':'تم تطبيق اللغة العربية.','ok');
+}
+function bindLanguagePicker(id){
+  const btn=$(id+'Apply'); if(btn)btn.onclick=()=>confirmAppLanguage(id);
 }
 const LABELS = {
   'nav.home': 'الرئيسية', 'nav.employees': 'الموظفون', 'nav.attendance': 'الحضور والانصراف', 'nav.daysoff': 'الإجازات',
@@ -12447,7 +12463,7 @@ Owner.renderSettings = async function () {
   sec.innerHTML = pageHead(lab('nav.settings'), 'تحكم كامل في عناوين التطبيق وترتيب القائمة والإدارات الجديدة. هذه الصفحة للمدير فقط.') +
     '<div class="card" style="padding:16px;margin:12px 0"><h3 style="margin:0 0 6px">لغة التطبيق</h3><p class="muted small" style="margin:0 0 8px">غيّر لغة الواجهة واتجاهها من هنا.</p>' + languagePickerHtml('ownerLanguageQuickChoice') + '</div>' +
     tabsHtml([['tasks', 'إدارة مهام الموظفين'], ['deductions', 'الخصومات'], ['labels', 'العناوين والأسماء'], ['nav', 'القائمة والترتيب'], ['custom', 'الإدارات المخصصة'], ['apps', 'إدارة أنواع التطبيقات'], ['identity', 'الهوية والصور'], ['chat', 'المحادثات والرسائل'], ['language', 'اللغة'], ['account', 'الحساب']], Owner.sTab, 'data-stab') + '<div id="stBody"></div>';
-  const quickLanguage = $('ownerLanguageQuickChoice'); if (quickLanguage) quickLanguage.onchange = e => { const selectedLocale=e.target.value; applyAppLocale(selectedLocale); Promise.resolve(Owner.renderSettings()).then(() => applyAppLocale(selectedLocale,false)); };
+  bindLanguagePicker('ownerLanguageQuickChoice');
   qa('[data-stab]', sec).forEach(b => b.onclick = () => { Owner.sTab = b.dataset.stab; Owner.renderSettings(); });
   if (Owner.sTab === 'tasks') stEmployeeTasks(); else if (Owner.sTab === 'deductions') stDeductions(); else if (Owner.sTab === 'labels') stLabels(); else if (Owner.sTab === 'nav') stNav(); else if (Owner.sTab === 'custom') stCustom(); 
 else if (Owner.sTab === 'apps') {
@@ -12461,7 +12477,7 @@ else if (Owner.sTab === 'apps') {
     target.appendChild(tmp.firstChild);
   }
 }
- else if (Owner.sTab === 'identity') stIdentity(); else if (Owner.sTab === 'language') { $('stBody').innerHTML = '<div class="card" style="padding:18px"><h3 style="margin-top:0">لغة التطبيق</h3><p class="muted">اختر لغة واجهة حساب الإدارة. يتم حفظ الاختيار على هذا الحساب وهذا الجهاز.</p>'+languagePickerHtml('ownerLanguageChoice')+'</div>'; $('ownerLanguageChoice').onchange = e => { const selectedLocale=e.target.value; applyAppLocale(selectedLocale); Promise.resolve(Owner.renderSettings()).then(() => applyAppLocale(selectedLocale,false)); }; } else if (Owner.sTab === 'chat') { $('stBody').innerHTML = '<div id="ownerChatSettingsCard" class="card" style="padding:18px"><h3 style="margin-top:0">إعدادات المحادثات والرسائل</h3><p class="muted small">خصص نغمات الرسائل والتنبيهات وثيم المحادثة وخلفيتها وإشعارات هذا الجهاز. الإعدادات دي خاصة بحسابك فقط ولا تغيّر إعدادات الموظفين.</p><div id="ownerChatSettingsHost"></div></div>'; const settings=$('elChatSettings'),host=$('ownerChatSettingsHost'); if(settings&&host){settings.classList.add('visible');host.appendChild(settings);} } else stAccount();
+ else if (Owner.sTab === 'identity') stIdentity(); else if (Owner.sTab === 'language') { $('stBody').innerHTML = '<div class="card" style="padding:18px"><h3 style="margin-top:0">لغة التطبيق</h3><p class="muted">اختر لغة واجهة حساب الإدارة. يتم حفظ الاختيار على هذا الحساب وهذا الجهاز.</p>'+languagePickerHtml('ownerLanguageChoice')+'</div>'; bindLanguagePicker('ownerLanguageChoice'); } else if (Owner.sTab === 'chat') { $('stBody').innerHTML = '<div id="ownerChatSettingsCard" class="card" style="padding:18px"><h3 style="margin-top:0">إعدادات المحادثات والرسائل</h3><p class="muted small">خصص نغمات الرسائل والتنبيهات وثيم المحادثة وخلفيتها وإشعارات هذا الجهاز. الإعدادات دي خاصة بحسابك فقط ولا تغيّر إعدادات الموظفين.</p><div id="ownerChatSettingsHost"></div></div>'; const settings=$('elChatSettings'),host=$('ownerChatSettingsHost'); if(settings&&host){settings.classList.add('visible');host.appendChild(settings);} } else stAccount();
 };
 async function saveSetting(key, value) { const r = await db.from('app_settings').upsert({ key, value }, { onConflict: 'key' }); if (r.error) throw r.error; }
 
@@ -13011,7 +13027,7 @@ Emp.renderOwnProfileControls = async function(){
   chatPrefs.onclick=e=>{if(!e.target.closest('button'))openChatSettings();};
   chatPrefs.style.cursor='pointer';
   // Employee-facing account page intentionally omits the manager-only permissions/tasks summary.
-  const languageChoice=$('employeeLanguageChoice'); if(languageChoice) languageChoice.onchange=e=>{const selectedLocale=e.target.value;applyAppLocale(selectedLocale);Promise.resolve(Emp.renderOwnProfileControls()).then(()=>applyAppLocale(selectedLocale,false));};
+  bindLanguagePicker('employeeLanguageChoice');
   const themeChoice=$('employeeThemeChoice'); if(themeChoice){themeChoice.value=window.ELTheme?.getChoice()||'light';themeChoice.onchange=()=>window.ELTheme?.setChoice(themeChoice.value);}
   $('empAvatarFile').onchange=()=>{const f=$('empAvatarFile').files[0];if(!f)return;const url=URL.createObjectURL(f);$('empAvatarPreview').innerHTML='<img src="'+url+'" style="width:88px;height:88px;object-fit:cover;border-radius:20px">';};
   $('empAvatarReset').onclick=e=>guard(e.currentTarget,async()=>{const r=await db.rpc('set_my_avatar_url',{p_avatar_url:null});if(r.error)throw r.error;A.profile.avatar_url=null;Emp.paintHero();const av=document.querySelector('.employee-avatar');if(av)av.textContent='👤';if($('empAv'))$('empAv').textContent='م';toast('تمت استعادة الصورة الافتراضية.','ok');});
