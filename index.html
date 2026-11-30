@@ -10435,29 +10435,44 @@ const EN_TEXT = {
 
 };
 const localeOriginalText = new WeakMap();
+const localeLastText = new WeakMap();
 const localeOriginalAttrs = new WeakMap();
 function translateLocaleElement(root=document.body, locale=getAppLocale()){
   if(!root)return;
   const visit = node => {
     if(node.nodeType===Node.TEXT_NODE){
-      if(!localeOriginalText.has(node)) localeOriginalText.set(node,node.nodeValue);
-      const original=localeOriginalText.get(node), trimmed=original.trim();
+      let original=localeOriginalText.get(node);
+      const last=localeLastText.get(node);
+      // If application code changed an existing text node, treat the new value as its source text.
+      if(original===undefined || (last!==undefined && node.nodeValue!==last)){
+        original=node.nodeValue;
+        localeOriginalText.set(node,original);
+      }
+      const trimmed=original.trim();
       const translated=locale==='en'?(EN_TEXT[trimmed]||trimmed):original;
-      if(node.nodeValue!==translated) node.nodeValue=translated;
+      if(node.nodeValue!==translated)node.nodeValue=translated;
+      localeLastText.set(node,translated);
       return;
     }
     if(node.nodeType!==Node.ELEMENT_NODE)return;
     const el=node;
-    if(/^(SCRIPT|STYLE|TEXTAREA)$/i.test(el.tagName))return;
+    if(/^(SCRIPT|STYLE)$/i.test(el.tagName))return;
     ['placeholder','title','aria-label'].forEach(attr=>{
       const value=el.getAttribute(attr); if(value===null)return;
       let saved=localeOriginalAttrs.get(el);
       if(!saved){saved={};localeOriginalAttrs.set(el,saved);}
-      if(!(attr in saved))saved[attr]=value;
-      const original=saved[attr],translated=locale==='en'?(EN_TEXT[original]||original):original;
+      let entry=saved[attr];
+      if(!entry || (entry.translated!==undefined && value!==entry.translated)){
+        entry={original:value,translated:undefined};
+        saved[attr]=entry;
+      }
+      const original=entry.original;
+      const translated=locale==='en'?(EN_TEXT[original]||original):original;
       if(value!==translated)el.setAttribute(attr,translated);
+      entry.translated=translated;
     });
-    Array.from(el.childNodes).forEach(visit);
+    // Textarea values are user-entered content; translate only its attributes, never its contents.
+    if(el.tagName!=='TEXTAREA')Array.from(el.childNodes).forEach(visit);
   };
   visit(root);
 }
@@ -10469,9 +10484,10 @@ function watchLocaleContent(){
     records.forEach(record=>{
       if(record.type==='childList')record.addedNodes.forEach(node=>translateLocaleElement(node,'en'));
       else if(record.type==='attributes')translateLocaleElement(record.target,'en');
+      else if(record.type==='characterData')translateLocaleElement(record.target,'en');
     });
   });
-  localeObserver.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['placeholder','title','aria-label']});
+  localeObserver.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeOldValue:true,attributeFilter:['placeholder','title','aria-label']});
 }
 function getAppLocale(){
   const uid = A.profile?.id || A.authUser?.id || 'guest';
