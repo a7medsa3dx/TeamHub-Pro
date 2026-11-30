@@ -2392,6 +2392,20 @@ html[dir="rtl"] #elChatPanel { right:8px; left:auto; }
 html[dir="ltr"] input:not([type="tel"]):not([inputmode="numeric"]), html[dir="ltr"] textarea,
 html[dir="ltr"] select { text-align:start; }
 html[dir="ltr"] [dir="rtl"], html[dir="ltr"] input[dir="ltr"], html[dir="ltr"] [data-numeric="true"] { unicode-bidi:plaintext; }
+/* LTR physical-direction corrections for mobile drawer, chat and fixed controls */
+html[dir="ltr"] #mgrSidebar{inset-inline-start:0;inset-inline-end:auto}
+html[dir="ltr"] #elChatPanel{direction:ltr;left:14px;right:auto}
+html[dir="ltr"] #elChatBubble{left:18px;right:auto}
+html[dir="ltr"] #smartEmployeeReplyArea{text-align:left!important}
+html[dir="ltr"] .home-attendance-table th,html[dir="ltr"] .home-attendance-table td{text-align:left}
+html[dir="ltr"] .emp-hero .date{text-align:end}
+html[dir="ltr"] .sb-user{direction:ltr}
+html[dir="ltr"] #empNav{direction:ltr;left:0;right:0}
+html[dir="ltr"] .el-chat-reply-quote,html[dir="ltr"] #elChatReplyPreview{border-right:0;border-left:3px solid #27869a}
+html[dir="ltr"] .el-chat-reply-quote{direction:ltr}
+html[dir="ltr"] #mgrSidebar .sb-item{text-align:left}
+html[dir="ltr"] .modal,html[dir="ltr"] .card,html[dir="ltr"] .page-head{text-align:start}
+@media(max-width:980px){html[dir="ltr"] #mgrSidebar{transform:translateX(-100%);box-shadow:20px 0 60px rgba(0,0,0,.35)}}
 @media(max-width:760px){
   html[dir="ltr"] #mgrTopbar{padding-inline:14px}
   html[dir="ltr"] #mgrContent{padding-inline:14px}
@@ -10219,6 +10233,93 @@ const EN_LABELS = {
   'cat.interested':'Interested','cat.noreply':'No Reply','cat.notinterested':'Not Interested','cat.withthem':'With Them',
   'brand.name':'EL-LITHY GROUP','brand.sub':'Company Dashboard'
 };
+const EN_TEXT = {
+  'حساب المدير':'Manager account','المدير':'Manager','حسابي':'My Account','المظهر':'Appearance',
+  'اختار شكل التطبيق المفضل لديك.':'Choose your preferred app appearance.','وضع العرض':'Display mode',
+  'عادي':'Light','داكن':'Dark','حسب نظام الهاتف':'Follow device settings',
+  'صورتي الشخصية':'My profile photo','ارفع صورة تظهر بجوار اسمك على أجهزتك.':'Upload a photo to appear beside your name on your devices.',
+  'حفظ الصورة':'Save photo','استعادة الصورة الافتراضية':'Restore default photo',
+  'إعدادات المحادثات والرسائل':'Chat & Message Settings','تخصيص شكل المحادثة والنغمات وإشعارات الهاتف.':'Customize chat appearance, sounds, and phone notifications.',
+  'فتح الإعدادات':'Open settings','إعدادات المحادثة غير جاهزة، حاول مرة أخرى.':'Chat settings are not ready. Please try again.',
+  'تمت استعادة الصورة الافتراضية.':'Default photo restored.','تم حفظ صورتك الشخصية.':'Your profile photo has been saved.',
+  'اختر صورة أولاً.':'Please choose a photo first.','اختر صورة لا تتجاوز 4 ميجابايت.':'Choose an image up to 4 MB.',
+  'تغيير كلمة المرور':'Change Password','إعدادات الحساب':'Account Settings','إدارة بيانات وأمان حساب مدير النظام.':'Manage administrator account details and security.',
+  'تحديث كلمة المرور الخاصة بحساب مدير النظام.':'Update the administrator account password.',
+  'العودة إلى لوحة المدير':'Back to Manager Dashboard','إدارة الموظفين':'Employee Management','إضافة موظف جديد':'Add New Employee',
+  'اسم الموظف':'Employee Name','كود الموظف':'Employee Code','كلمة المرور':'Password','إضافة الموظف':'Add Employee',
+  'إدارة حسابات الموظفين':'Manage Employee Accounts','اختر الموظف لإدارة حسابه أو معاينة لوحة العمل الخاصة به.':'Select an employee to manage their account or preview their dashboard.',
+  'اختيار الموظف':'Select Employee','تغيير الرمز السري':'Change Password','معاينة لوحة الموظف':'Preview Employee Dashboard',
+  'تعديل بيانات الموظف':'Edit Employee Details','الاسم':'Name','المسمى الوظيفي':'Job Title','حالة الحساب':'Account Status',
+  'فعّال':'Active','موقوف':'Inactive','حفظ التعديل':'Save Changes','الإجازات':'Leaves','إدارة إجازات الموظفين':'Manage Employee Leaves',
+  'إضافة إجازة يوم كامل لموظف أو إلغاء إجازة سابقة.':'Add a full-day leave for an employee or cancel a previous leave.',
+  'تاريخ الإجازة':'Leave Date','سبب الإجازة (اختياري)':'Leave Reason (optional)','اعتماد الإجازة':'Approve Leave',
+  'اختر الموظف والتاريخ لإضافة إجازة.':'Choose an employee and date to add a leave.',
+  'الإجازات المسجلة':'Recorded Leaves','الموظف':'Employee','التاريخ':'Date','السبب':'Reason','الإجراء':'Action',
+  'لم يتم تحميل الإجازات بعد.':'Leaves have not been loaded yet.','سجل الإجازات السابقة لكل موظف':'Previous Leave History by Employee',
+  'اختر الموظف لعرض سجله':'Choose an employee to view their history','اختر موظفاً لعرض الإجازات المعتمدة التي انتهى يومها.':'Choose an employee to view approved leaves that have ended.',
+  'الحالة':'Status','لم يتم اختيار موظف.':'No employee selected.','يمكنك الآن إدارة إجازات الموظفين.':'You can now manage employee leaves.',
+  'تعذر تحميل بيانات الإجازات:':'Unable to load leave data:','تعذر إلغاء الإجازة:':'Unable to cancel leave:',
+  'تم إلغاء الإجازة بنجاح.':'Leave cancelled successfully.','اختر الموظف...':'Choose employee...',
+  'جارٍ تحميل الموظفين...':'Loading employees...','اختر نوع الأبلكيشن':'Choose application type',
+  'الحضور والانصراف':'Attendance','تقرير الحضور والانصراف':'Attendance Report','اختر تاريخ التقرير':'Select report date',
+  'عرض تقرير الحضور':'View Attendance Report','اختر التاريخ ثم اضغط عرض التقرير.':'Choose a date, then click View Attendance Report.',
+  'لم يتم تحميل التقرير بعد.':'The report has not been loaded yet.','الكود':'Code','الحضور':'Check-in',
+  'الانصراف':'Check-out','التأخير':'Lateness','الراحة':'Break','ساعات العمل':'Working Hours',
+  'إعدادات الحساب':'Account Settings','إدارة إعدادات الأمان والبيانات الخاصة بحساب المدير.':'Manage security settings and administrator account details.',
+  'فتح إعدادات الحساب':'Open Account Settings','تسجيل الخروج':'Log Out','العودة إلى لوحة الموظف':'Back to Employee Dashboard',
+  'إضافة ومتابعة بيانات موظفي EL-LITHY GROUP':'Add and manage EL-LITHY GROUP employee records',
+  'اكتب اسم الموظف':'Enter employee name','8 أحرف على الأقل':'At least 8 characters',
+  'لم يتم تحميل الملخص...':'Loading summary...','جارٍ تحميل الملخص...':'Loading summary...',
+  'تعذر فتح الصفحة الرئيسية':'Unable to open the dashboard','حدث خطأ أثناء تجهيز لوحة التحكم.':'An error occurred while preparing the dashboard.',
+  'إعادة المحاولة':'Try Again','حفظ':'Save','إلغاء':'Cancel','بحث':'Search','تحديث':'Refresh',
+  'عرض':'View','إضافة':'Add','حذف':'Delete','تعديل':'Edit','إغلاق':'Close','إرسال':'Send',
+  'المبلغ':'Amount','التفاصيل':'Details','الاسم بالكامل':'Full Name','رقم الهاتف':'Phone Number',
+  'ملاحظات':'Notes','الحملة الحالية':'Current Campaign','التقارير اليومية':'Daily Reports',
+  'المبيعات والأهداف':'Sales & Targets','لوحة العملاء':'Customer Dashboard','الحملات الإعلانية':'Ad Campaigns',
+  'أنواع الأبلكيشن':'Application Types','التقرير الشهري':'Monthly Report','الرسائل الذكية':'Smart Messages',
+  'العقود والعمولات':'Contracts & Commissions','التنبيهات':'Notifications','الإعدادات':'Settings',
+  'اليوم':'Today','التقرير':'Report','العملاء':'Customers','مهتم':'Interested','لم يرد':'No Reply',
+  'غير مهتم':'Not Interested','معاهم':'With Them','جارٍ التحميل...':'Loading...',
+  'لا توجد بيانات':'No data available','لا توجد نتائج':'No results found','حدث خطأ غير متوقع.':'An unexpected error occurred.',
+  'لا تملك صلاحية تنفيذ هذه العملية.':'You are not authorized to perform this action.',
+  'هذه البيانات مسجلة من قبل.':'This record already exists.',
+  'اختر الموظف':'Select employee','اختر التاريخ':'Select date','اختار التاريخ':'Select date',
+  'المظهر':'Appearance','اللغة':'Language','لغة التطبيق':'App language'
+};
+function translateLocaleElement(root=document.body){
+  if(getAppLocale()!=='en'||!root)return;
+  const visit = node => {
+    if(node.nodeType===Node.TEXT_NODE){
+      const raw=node.nodeValue, trimmed=raw.trim();
+      if(EN_TEXT[trimmed]) node.nodeValue=raw.replace(trimmed,EN_TEXT[trimmed]);
+      return;
+    }
+    if(node.nodeType!==Node.ELEMENT_NODE)return;
+    const el=node;
+    if(/^(SCRIPT|STYLE|TEXTAREA|INPUT|OPTION)$/i.test(el.tagName) && el.tagName!=='OPTION') {
+      if(el.tagName==='INPUT'){
+        ['placeholder','title','aria-label'].forEach(a=>{const v=el.getAttribute(a);if(v&&EN_TEXT[v])el.setAttribute(a,EN_TEXT[v]);});
+      }
+      return;
+    }
+    ['placeholder','title','aria-label'].forEach(a=>{const v=el.getAttribute(a);if(v&&EN_TEXT[v])el.setAttribute(a,EN_TEXT[v]);});
+    if(el.tagName==='OPTION' && EN_TEXT[el.textContent.trim()]) el.textContent=EN_TEXT[el.textContent.trim()];
+    Array.from(el.childNodes).forEach(visit);
+  };
+  visit(root);
+}
+let localeObserver = null;
+function watchLocaleContent(){
+  if(localeObserver || !document.body)return;
+  localeObserver = new MutationObserver(records=>{
+    if(getAppLocale()!=='en')return;
+    records.forEach(record=>{
+      if(record.type==='childList')record.addedNodes.forEach(node=>translateLocaleElement(node));
+      else if(record.type==='attributes')translateLocaleElement(record.target);
+    });
+  });
+  localeObserver.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['placeholder','title','aria-label']});
+}
 function getAppLocale(){
   const uid = A.profile?.id || A.authUser?.id || 'guest';
   try { return localStorage.getItem('el_lithy_locale_' + uid) === 'en' ? 'en' : 'ar'; } catch (_) { return 'ar'; }
@@ -10232,12 +10333,17 @@ function applyAppLocale(locale, persist=true){
   document.documentElement.style.direction = next === 'en' ? 'ltr' : 'rtl';
   document.body.dataset.lang = next;
   document.body.style.direction = next === 'en' ? 'ltr' : 'rtl';
+  document.body.style.textAlign = 'start';
+  if(typeof window.ELChat?.setDirection === 'function') window.ELChat.setDirection(next === 'en' ? 'ltr' : 'rtl');
+  if(window.Emp && typeof window.Emp.buildNav === 'function') window.Emp.buildNav();
   document.querySelectorAll('[data-label]').forEach(el => {
     const key = el.getAttribute('data-label');
     const value = next === 'en' ? EN_LABELS[key] : LABELS[key];
     if(value) el.textContent = value;
   });
   if(typeof buildSidebar === 'function' && A.isOwner && $('mgrSidebar')) buildSidebar();
+  if(next==='en'){ translateLocaleElement(document.body); watchLocaleContent(); }
+  else if(localeObserver){ localeObserver.disconnect(); localeObserver=null; }
   return next;
 }
 function languagePickerHtml(id){
@@ -10545,7 +10651,6 @@ window.showDashboard = async function () {
 };
 async function afterLogin() {
   const authUser = A.authUser || (await db.auth.getUser()).data?.user;
-  applyAppLocale(getAppLocale(), false);
   if (!authUser) return;
   A.authUser = authUser;
   // Reuse the verified identity and profile fetched by showDashboard.
@@ -10563,6 +10668,7 @@ async function afterLogin() {
     throw new Error('هذا الحساب غير نشط. يرجى مراجعة الإدارة.');
   }
   A.profile = profile; A.isOwner = profile.role === 'owner';
+  applyAppLocale(getAppLocale(), false);
   if (window.ELChat) window.ELChat.init(profile);
   Promise.resolve(window.ELTheme.loadForUser(authUser)).catch(e => console.warn('Theme load failed:', e));
   A.sqlOk = true;
