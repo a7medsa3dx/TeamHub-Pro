@@ -12182,6 +12182,8 @@ const EN_TEXT_PREFIX = {
   'تعذر تحديث المسودة:':'Unable to update draft: '
 };
 Object.assign(EN_TEXT_PREFIX, {
+  "أرسل الموظف ": "Report submitted by ",
+  "عدّل الموظف ": "Report edited by ",
   "تم تحديث هدف ": "Updated target for ",
   "تم تحميل التقرير بنجاح لعدد ": "Report successfully loaded for ",
   "ملخص شهر ": "Summary for ",
@@ -12218,7 +12220,7 @@ const EN_TEXT_PARTS = {
   '. يمكنك معاينتها أو نشرها بعد المراجعة.':'. You can preview or publish it after review.',
   '. لم يتم نشر العقد.':'. The agreement has not been published.'
 };
-Object.assign(EN_TEXT_PARTS, { 'موظفين بتاريخ': 'employees on', 'موظف بتاريخ': 'employee on', ' جنيه': ' EGP', ' ريال': ' SAR', ' دولار': ' USD' });
+Object.assign(EN_TEXT_PARTS, { ' تقرير اليوم.': '.', 'موظفين بتاريخ': 'employees on', 'موظف بتاريخ': 'employee on', ' جنيه': ' EGP', ' ريال': ' SAR', ' دولار': ' USD' });
 const localeOriginalText = new WeakMap();
 const localeLastText = new WeakMap();
 const localeOriginalAttrs = new WeakMap();
@@ -12266,6 +12268,9 @@ function translateLocaleValue(value, locale){
   for(const [phrase,translated] of Object.entries(EN_TEXT_PARTS)){
     if(withParts.includes(phrase))withParts=withParts.split(phrase).join(translated);
   }
+  // Localized counters and achievement captions contain changing numeric values.
+  withParts=withParts.replace(/(\\d+)\\s+من\\s+(\\d+)/g,'$1 of $2');
+  withParts=withParts.replace(/(\\d+(?:\\.\\d+)?)%\\s+من\\s+هدف\\s+الشركة/g,'$1% of the company target');
   if(prefixMatched||withParts!==core)return leading+withParts+trailing;
   return value;
 }
