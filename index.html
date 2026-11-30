@@ -2486,6 +2486,66 @@ html[dir="ltr"] .terms-document-value{text-align:left}
 html[dir="ltr"] .terms-document-row strong{text-align:left}
 html[dir="ltr"] .terms-commission-note{border-right:0;border-left:4px solid #176477}
 </style>
+
+<style id="elChatFinalLayoutFix">
+/* Keep the employee chat panel below the app bar and within the visible screen */
+#elChatPanel{
+  box-sizing:border-box!important;
+  max-height:calc(100dvh - 12px)!important;
+  border-width:1px!important;
+}
+@media(max-width:600px){
+  #elChatPanel{
+    width:calc(100vw - 16px)!important;
+    max-height:min(540px,calc(100dvh - 90px))!important;
+    min-height:0!important;
+    border-radius:16px!important;
+  }
+}
+/* Sender rows span the conversation width; only the message itself hugs its side */
+#elChatPanel #elChatMessages{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  direction:ltr!important;
+}
+#elChatPanel #elChatMessages>.el-chat-row{
+  display:flex!important;
+  flex:0 0 auto!important;
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+  margin:0!important;
+  padding:0!important;
+  box-sizing:border-box!important;
+}
+#elChatPanel #elChatMessages>.el-chat-row.mine{justify-content:flex-end!important;}
+#elChatPanel #elChatMessages>.el-chat-row.theirs{justify-content:flex-start!important;}
+#elChatPanel #elChatMessages>.el-chat-row>.el-chat-message-line{
+  display:flex!important;
+  flex:0 1 auto!important;
+  width:fit-content!important;
+  max-width:100%!important;
+  min-width:0!important;
+}
+#elChatPanel #elChatMessages>.el-chat-row.mine>.el-chat-message-line{
+  margin-left:auto!important;margin-right:0!important;flex-direction:row-reverse!important;
+}
+#elChatPanel #elChatMessages>.el-chat-row.theirs>.el-chat-message-line{
+  margin-right:auto!important;margin-left:0!important;flex-direction:row!important;
+}
+#elChatPanel #elChatMessages>.el-chat-row.mine .el-chat-message-content{
+  align-items:flex-end!important;text-align:right!important;
+}
+#elChatPanel #elChatMessages>.el-chat-row.theirs .el-chat-message-content{
+  align-items:flex-start!important;text-align:left!important;
+}
+#elChatPanel #elChatMessages>.el-chat-row .el-chat-message-content{
+  flex:0 1 auto!important;width:auto!important;min-width:0!important;
+  max-width:min(78vw,330px)!important;
+}
+</style>
+
 </head>
 <body data-mode="auth">
   <aside id="mgrSidebar" aria-label="القائمة الرئيسية"></aside>
@@ -16962,7 +17022,7 @@ function clampBubble(x,y){const b=bubbleBounds();return{x:Math.max(b.minX,Math.m
 function placeBubble(x,y,snap=true){const bubble=$('elChatBubble'),b=bubbleBounds();let p=clampBubble(x,y);if(snap)p.x=(p.x+b.size/2<innerWidth/2)?b.minX:b.maxX;bubble.style.left=p.x+'px';bubble.style.top=p.y+'px';bubble.style.right='auto';bubble.style.bottom='auto';return p;}
 function saveBubblePosition(p){try{localStorage.setItem('elChatBubblePos_'+currentUserId(),JSON.stringify(p));}catch(_){}}
 function positionBubble(){const key='elChatBubblePos_'+currentUserId();let p=null;try{p=JSON.parse(localStorage.getItem(key)||'null');}catch(_){}if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))p={x:document.documentElement.dir==='rtl'?innerWidth-66:8,y:Math.max(110,Math.round(innerHeight*.45))};p=placeBubble(p.x,p.y,true);saveBubblePosition(p);}
-function positionChatPanel(){const panel=$('elChatPanel');if(!panel)return;const rtl=(document.documentElement.dir||getComputedStyle(document.body).direction)==='rtl',vv=window.visualViewport,visibleHeight=Math.max(220,vv?vv.height:window.innerHeight),visibleTop=vv?vv.offsetTop:0;let top=visibleTop+8,bottom=visibleTop+visibleHeight-8;try{const topbar=document.querySelector('#mgrTopbar,.emp-topbar,.employee-topbar,.app-topbar,header[role="banner"]');if(topbar){const r=topbar.getBoundingClientRect();if(r.height>0&&r.bottom>visibleTop&&r.top<visibleTop+visibleHeight)top=Math.max(top,r.bottom+8);}const nav=document.querySelector('#empNav');if(nav){const r=nav.getBoundingClientRect();if(r.height>0&&r.top<bottom&&r.bottom>visibleTop)bottom=Math.min(bottom,r.top-8);}}catch(_){}top=Math.min(top,bottom-220);const height=Math.max(220,Math.min(620,bottom-top));panel.style.top=top+'px';panel.style.bottom='auto';panel.style.left=rtl?'auto':'8px';panel.style.right=rtl?'8px':'auto';panel.style.height=height+'px';panel.style.maxHeight=height+'px';panel.style.minHeight='0px';}
+function positionChatPanel(){const panel=$('elChatPanel');if(!panel)return;const rtl=(document.documentElement.dir||getComputedStyle(document.body).direction)==='rtl',vv=window.visualViewport,visibleHeight=Math.max(220,vv?vv.height:window.innerHeight),visibleTop=vv?vv.offsetTop:0;let top=visibleTop+8,bottom=visibleTop+visibleHeight-8;try{const topbar=document.querySelector('#mgrTopbar,.emp-topbar,.employee-topbar,.app-topbar,header[role="banner"]');if(topbar){const r=topbar.getBoundingClientRect();if(r.height>0&&r.bottom>visibleTop&&r.top<visibleTop+visibleHeight)top=Math.max(top,r.bottom+3);}const nav=document.querySelector('#empNav');if(nav){const r=nav.getBoundingClientRect();if(r.height>0&&r.top<bottom&&r.bottom>visibleTop)bottom=Math.min(bottom,r.top-8);}}catch(_){}top=Math.min(top,bottom-220);const height=Math.max(220,Math.min(innerWidth<=600?540:620,bottom-top));panel.style.top=top+'px';panel.style.bottom='auto';panel.style.left=rtl?'auto':'8px';panel.style.right=rtl?'8px':'auto';panel.style.height=height+'px';panel.style.maxHeight=height+'px';panel.style.minHeight='0px';}
 function bind(){const messageHost=$('elChatMessages');if(messageHost&&!messageHost.dataset.replySwipeBound){let swipe=null;messageHost.addEventListener('pointerdown',e=>{const row=e.target.closest('.el-chat-row');if(!row||e.target.closest('a,button,input,textarea,select')){swipe=null;return;}swipe={id:row.dataset.messageId,x:e.clientX,y:e.clientY,pointerId:e.pointerId};},{passive:true});messageHost.addEventListener('pointerup',e=>{if(!swipe)return;const current=swipe;swipe=null;if(current.pointerId!==e.pointerId)return;const dx=e.clientX-current.x,dy=e.clientY-current.y;if(Math.abs(dx)<48||Math.abs(dy)>55)return;const row=messageHost.querySelector('[data-message-id="'+CSS.escape(current.id)+'"]');if(!row)return;const message=state.threadCache.get(activeEmployeeId());const cachedRows=message?.rows||[];const target=cachedRows.find(m=>m.id===current.id);if(target)setReply(target);else{const quote=row.querySelector('.el-chat-bubble');if(quote)setReply({id:current.id,body:quote.innerText||'رسالة'}); }},{passive:true});messageHost.addEventListener('pointercancel',()=>{swipe=null;},{passive:true});messageHost.dataset.replySwipeBound='1';}const bubble=$('elChatBubble');let start=null,moved=false;bubble.addEventListener('pointerdown',e=>{const r=bubble.getBoundingClientRect();start={x:e.clientX,y:e.clientY,left:r.left,top:r.top};moved=false;bubble.setPointerCapture(e.pointerId);});bubble.addEventListener('pointermove',e=>{if(!start)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;if(Math.abs(dx)+Math.abs(dy)>8)moved=true;if(moved){const p=placeBubble(start.left+dx,start.top+dy,false);}});const finish=()=>{if(!start)return;if(moved){const r=bubble.getBoundingClientRect(),p=placeBubble(r.left,r.top,true);saveBubblePosition(p);}else (state.open?closePanel():openPanel());start=null;};bubble.addEventListener('pointerup',finish);bubble.addEventListener('pointercancel',finish);bubble.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPanel();}});$('elChatClose').onclick=closePanel;$('elChatEmployeeSelect').onchange=async e=>{state.employeeId=e.target.value;await switchThread();};$('elChatSend').onclick=sendMessage;$('elChatText').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();}});$('elChatAttach').onclick=()=>$('elChatFile').click();$('elChatFile').onchange=()=>{if($('elChatFile').files[0])$('elChatText').placeholder='مرفق: '+$('elChatFile').files[0].name;};$('elChatCancelReply').onclick=()=>{state.replyTo=null;$('elChatReplyPreview').style.display='none';};$('elChatSaveSettings').onclick=saveSettings;$('elChatEnablePush').onclick=enablePush;$('elChatDisablePush').onclick=disablePush;$('elChatWallpaperFile').onchange=e=>uploadWallpaper(e.target.files[0]);$('elChatWallpaper').onchange=()=>{state.preferences={...state.preferences,wallpaper:$('elChatWallpaper').value};state.wallpaperUrl=null;applyChatTheme();};}
 async function init(profile){if(!profile||!profile.id)return;if(state.channel){db.removeChannel(state.channel);state.channel=null;}state.profile=profile;state.isOwner=profile.role==='owner';mountChatSettings();$('elChatBubble').style.display='flex';positionBubble();if(!window.__elChatBound){bind();window.__elChatBound=true;}try{await loadPreferences();if(state.isOwner){state.ownerProfile=profile;await loadEmployees();}else{state.employeeId=profile.id;const owner=await db.from('profiles').select('id,full_name,avatar_url').eq('role','owner').eq('active',true).limit(1).maybeSingle();state.ownerProfile=owner.data||null;}if(state.isOwner&&!state.employees.length){$('elChatMessages').innerHTML='<div id="elChatEmpty">لا يوجد موظفون نشطون حاليًا.</div>';}else await renderMessages();subscribe();}catch(e){console.error('EL chat init failed',e);$('elChatMessages').innerHTML='<div id="elChatEmpty">تعذر تجهيز المحادثة: '+esc(e.message||e)+'</div>';}}
 navigator.serviceWorker?.addEventListener('message',event=>{if(event.data?.type==='EL_LITHY_OPEN_CHAT')openPanel();});
