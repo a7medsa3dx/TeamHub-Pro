@@ -4725,6 +4725,7 @@ const db = window.db = window.supabase.createClient(
     catch (e) { console.warn('Theme local storage unavailable', e); }
     const remote = user && user.user_metadata && user.user_metadata.el_lithy_theme;
     choice = valid(saved) ? saved : (valid(remote) ? remote : (localStorage.getItem('el_lithy_theme_last') === 'dark' ? 'dark' : 'light'));
+    try { localStorage.setItem('el_lithy_theme_last', choice); } catch (_) {}
     apply(choice);
     return choice;
   }
