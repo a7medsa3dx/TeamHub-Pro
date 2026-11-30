@@ -9441,14 +9441,16 @@ targetSaveButton.onclick = async () => {
     const body = $("monthlySalesBody");
     body.replaceChildren();
 
-    if (!eligibleEmployees || eligibleEmployees.length === 0) {
+    // لا نربط ظهور جدول المبيعات بوجود موظفين مؤهلين لإدارة الأهداف.
+    // قد تكون المبيعات موجودة حتى لو لم تُضبط أهداف الشهر أو كانت الأهداف معطلة لبعض الموظفين.
+    if (!employees || employees.length === 0) {
       const row = body.insertRow();
       const cell = row.insertCell();
-      cell.colSpan = 6;
-      cell.textContent = "لا توجد بيانات أهداف لهذا الشهر.";
+      cell.colSpan = 7;
+      cell.textContent = "لا توجد بيانات مبيعات مسجلة لهذا الشهر.";
       cell.style.textAlign = "center";
       cell.style.padding = "12px";
-          return;
+      return;
     }
 
 const employeeTargetsTotal = (eligibleEmployees || [])
