@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "el-lithy-group-v7";
+const CACHE_NAME = "el-lithy-group-v8";
 
 const FILES_TO_CACHE = [
   "/",
@@ -73,4 +73,44 @@ self.addEventListener("fetch", (event) => {
         });
       })
   );
+});
+
+
+self.addEventListener("push", (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch (_) {
+    payload = { body: event.data ? event.data.text() : "" };
+  }
+  const title = payload.title || "EL-LITHY GROUP";
+  const options = {
+    body: payload.body || "لديك رسالة أو تنبيه جديد.",
+    icon: "/icon-192.png",
+    badge: "/icon-192.png",
+    tag: payload.tag || "el-lithy-message",
+    renotify: true,
+    data: { url: payload.url || "/" },
+    dir: "rtl",
+    lang: "ar"
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = event.notification.data && event.notification.data.url
+    ? event.notification.data.url
+    : "/";
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of windows) {
+      if ("focus" in client) {
+        await client.focus();
+        client.postMessage({ type: "EL_LITHY_OPEN_CHAT" });
+        return;
+      }
+    }
+    if (self.clients.openWindow) await self.clients.openWindow(target);
+  })());
 });
