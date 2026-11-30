@@ -4747,9 +4747,14 @@ const db = window.db = window.supabase.createClient(
     try { if (activeUserId) saved = localStorage.getItem(storageKey(activeUserId)); }
     catch (e) { console.warn('Theme local storage unavailable', e); }
     const remote = user && user.user_metadata && user.user_metadata.el_lithy_theme;
-    // Signed-in account settings are authoritative; never inherit another user's device choice.
+    const pendingKey = activeUserId ? 'el_lithy_theme_pending_' + activeUserId : null;
+    let hasPendingLocalChange = false;
+    try { hasPendingLocalChange = !!(pendingKey && localStorage.getItem(pendingKey) === '1'); } catch (_) {}
+    // A locally pending offline change wins until it has been uploaded; otherwise cloud is authoritative.
     const last = activeUserId ? null : (() => { try { return localStorage.getItem('el_lithy_theme_last'); } catch (_) { return null; } })();
-    choice = activeUserId ? (valid(remote) ? remote : (valid(saved) ? saved : 'light')) : (valid(last) ? last : 'light');
+    choice = activeUserId
+      ? (hasPendingLocalChange && valid(saved) ? saved : (valid(remote) ? remote : (valid(saved) ? saved : 'light')))
+      : (valid(last) ? last : 'light');
     try { localStorage.setItem('el_lithy_theme_last', choice); } catch (_) {}
     apply(choice);
     return choice;
@@ -4760,13 +4765,24 @@ const db = window.db = window.supabase.createClient(
     try { localStorage.setItem('el_lithy_theme_last', choice); } catch (_) {}
     apply(choice);
     if (activeUserId) {
-      try { localStorage.setItem(storageKey(activeUserId), choice); }
-      catch (e) { console.warn('Theme could not be saved locally', e); }
-      const result = await db.auth.updateUser({ data: { el_lithy_theme: choice } });
-      if (result.error) {
-        console.error('Theme sync failed:', result.error);
+      const pendingKey = 'el_lithy_theme_pending_' + activeUserId;
+      try {
+        localStorage.setItem(storageKey(activeUserId), choice);
+        localStorage.setItem(pendingKey, '1');
+      } catch (e) { console.warn('Theme could not be saved locally', e); }
+      try {
+        const result = await db.auth.updateUser({ data: { el_lithy_theme: choice } });
+        if (result.error) {
+          console.error('Theme sync failed:', result.error);
+          if (!silent && window.EL && typeof window.EL.toast === 'function')
+            window.EL.toast('تم تطبيق المظهر على هذا الجهاز، لكن تعذرت مزامنته مع الحساب. ستتم إعادة المحاولة عند الاتصال.', 'err');
+          return;
+        }
+        try { localStorage.removeItem(pendingKey); } catch (_) {}
+      } catch (e) {
+        console.error('Theme sync failed:', e);
         if (!silent && window.EL && typeof window.EL.toast === 'function')
-          window.EL.toast('تم تطبيق المظهر على هذا الجهاز، لكن تعذرت مزامنته مع الحساب.', 'err');
+          window.EL.toast('تم تطبيق المظهر محليًا، وستتم إعادة مزامنته عند الاتصال.', 'err');
         return;
       }
     }
@@ -12901,16 +12917,21 @@ function applyAppLocale(locale, persist=true){
   window.__EL_APP_LOCALE = next;
   if(persist){
     try {
-      if(uid) localStorage.setItem('el_lithy_locale_' + uid, next);
-      else localStorage.setItem('el_lithy_locale_guest', next);
+      if(uid) {
+        localStorage.setItem('el_lithy_locale_' + uid, next);
+        localStorage.setItem('el_lithy_locale_pending_' + uid, '1');
+      } else localStorage.setItem('el_lithy_locale_guest', next);
     } catch (storageError) {
       console.warn('[EL-LITHY] Could not persist language preference:', storageError);
     }
     if(uid) {
       db.auth.updateUser({ data: { el_lithy_locale: next } }).then(({data,error}) => {
-        if(error) console.error('[EL-LITHY] Language cloud sync failed:', error);
-        else if(A.authUser && data?.user) A.authUser = data.user;
-      }).catch(error => console.error('[EL-LITHY] Language cloud sync failed:', error));
+        if(error) console.error('[EL-LITHY] Language cloud sync failed; local change queued:', error);
+        else {
+          try { localStorage.removeItem('el_lithy_locale_pending_' + uid); } catch (_) {}
+          if(A.authUser && data?.user) A.authUser = data.user;
+        }
+      }).catch(error => console.error('[EL-LITHY] Language cloud sync failed; local change queued:', error));
     }
   }
   document.documentElement.lang = next;
@@ -13280,9 +13301,35 @@ async function afterLogin() {
   try {
     const remoteLocale = authUser.user_metadata?.el_lithy_locale;
     const localLocale = (() => { try { return localStorage.getItem('el_lithy_locale_' + authUser.id); } catch (_) { return null; } })();
-    const accountLocale = remoteLocale === 'en' || remoteLocale === 'ar' ? remoteLocale : (localLocale === 'en' || localLocale === 'ar' ? localLocale : 'ar');
+    const localePending = (() => { try { return localStorage.getItem('el_lithy_locale_pending_' + authUser.id) === '1'; } catch (_) { return false; } })();
+    const accountLocale = localePending && (localLocale === 'en' || localLocale === 'ar')
+      ? localLocale
+      : (remoteLocale === 'en' || remoteLocale === 'ar' ? remoteLocale : (localLocale === 'en' || localLocale === 'ar' ? localLocale : 'ar'));
     applyAppLocale(accountLocale, false);
     await window.ELTheme.loadForUser(authUser);
+
+    // Retry only locally queued preference changes. Successful uploads clear their queue markers.
+    const pendingMetadata = {};
+    if (localePending && (localLocale === 'en' || localLocale === 'ar')) pendingMetadata.el_lithy_locale = localLocale;
+    else if (!(remoteLocale === 'en' || remoteLocale === 'ar') && (localLocale === 'en' || localLocale === 'ar')) pendingMetadata.el_lithy_locale = localLocale;
+    const localTheme = (() => { try { return localStorage.getItem('el_lithy_theme_' + authUser.id); } catch (_) { return null; } })();
+    const remoteTheme = authUser.user_metadata?.el_lithy_theme;
+    const themePending = (() => { try { return localStorage.getItem('el_lithy_theme_pending_' + authUser.id) === '1'; } catch (_) { return false; } })();
+    if (themePending && ['light','dark','system'].includes(localTheme)) pendingMetadata.el_lithy_theme = localTheme;
+    else if (!['light','dark','system'].includes(remoteTheme) && ['light','dark','system'].includes(localTheme)) pendingMetadata.el_lithy_theme = localTheme;
+    if (Object.keys(pendingMetadata).length) {
+      try {
+        const sync = await db.auth.updateUser({ data: pendingMetadata });
+        if (sync.error) console.warn('[EL-LITHY] Queued account preferences will retry next time:', sync.error);
+        else {
+          try {
+            if (pendingMetadata.el_lithy_locale) localStorage.removeItem('el_lithy_locale_pending_' + authUser.id);
+            if (pendingMetadata.el_lithy_theme) localStorage.removeItem('el_lithy_theme_pending_' + authUser.id);
+          } catch (_) {}
+          if (sync.data?.user) A.authUser = sync.data.user;
+        }
+      } catch (syncError) { console.warn('[EL-LITHY] Queued account preferences will retry next time:', syncError); }
+    }
   } catch (e) {
     console.warn('Account preferences load failed; using safe defaults:', e);
     applyAppLocale('ar', false);
