@@ -13,14 +13,15 @@
   <title>EL-LITHY GROUP</title>
   <style>
     * { box-sizing: border-box; }
-    /* Fast startup: keep the app hidden until the saved locale/theme are applied. */
-    #elStartupSplash{display:none!important}
+    /* Keep a branded startup screen visible until the saved account locale/theme are applied. */
+    #elStartupSplash{display:flex;position:fixed;inset:0;z-index:99999;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#102b3f;color:#fff}
+    body.el-app-ready #elStartupSplash{display:none!important}
     #elStartupSplash img{width:76px;height:76px;object-fit:contain}
     #elStartupSplash .el-startup-name{font:800 17px Arial,sans-serif;letter-spacing:.08em}
     #elStartupSplash .el-startup-spinner{width:22px;height:22px;border:2px solid #ffffff55;border-top-color:#fff;border-radius:50%;animation:elStartupSpin .7s linear infinite}
     @keyframes elStartupSpin{to{transform:rotate(360deg)}}
-    /* Fail open: never hide the login form behind a startup overlay. */
-    body:not(.el-app-ready)>main.container,body:not(.el-app-ready)>#mgrSidebar,body:not(.el-app-ready)>#mgrScrim{visibility:visible!important}
+    /* Do not expose login/dashboard content before startup preferences are ready. */
+    body:not(.el-app-ready)>main.container,body:not(.el-app-ready)>#mgrSidebar,body:not(.el-app-ready)>#mgrScrim{visibility:hidden!important}
     @media(prefers-reduced-motion:reduce){#elStartupSplash .el-startup-spinner{animation:none}}
     body {
       margin: 0;
@@ -12957,6 +12958,7 @@ function applyAppLocale(locale, persist=true){
     try {
       if(uid) {
         localStorage.setItem('el_lithy_locale_' + uid, next);
+        localStorage.setItem('el_lithy_locale_last', next);
         localStorage.setItem('el_lithy_locale_pending_' + uid, '1');
       } else localStorage.setItem('el_lithy_locale_guest', next);
     } catch (storageError) {
@@ -13340,7 +13342,6 @@ async function afterLogin() {
     document.body.dataset.mode = 'manager';
     try { buildSidebar(); }
     catch (error) { console.error('[EL-LITHY] Initial sidebar render failed:', error); }
-    document.body.classList.add('el-app-ready');
     try { Owner.renderHome(); }
     catch (error) { console.error('[EL-LITHY] Initial home render failed:', error); }
     try {
@@ -13395,8 +13396,11 @@ async function afterLogin() {
     }
   } catch (e) {
     console.warn('Account preferences load failed; using safe defaults:', e);
-    applyAppLocale('ar', false);
-    window.ELTheme.apply('light');
+    // Keep the already selected account locale and the locally cached theme;
+    // do not flash Arabic/light mode if remote preference loading is unavailable.
+    applyAppLocale(getAppLocale(), false);
+    const cachedTheme = (() => { try { return localStorage.getItem('el_lithy_theme_' + authUser.id) || localStorage.getItem('el_lithy_theme_last'); } catch (_) { return null; } })();
+    window.ELTheme.apply(['dark','light','system'].includes(cachedTheme) ? cachedTheme : 'light');
   }
   A.sqlOk = true;
   const settingsLoad = loadSettings();
