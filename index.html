@@ -10619,7 +10619,7 @@ function translateLocaleValue(value, locale){
   for(const [prefix,translated] of Object.entries(EN_TEXT_PREFIX)){
     if(core.startsWith(prefix)){
       const suffix=core.slice(prefix.length);
-      withParts=translated.replace(/\\s+$/,'')+(suffix?( /^\\s/.test(suffix)?' ':'')+suffix.trimStart():'');
+      withParts=translated.replace(/\s+$/,'')+(suffix?( /^\s/.test(suffix)?' ':'')+suffix.trimStart():'');
       prefixMatched=true;
       break;
     }
