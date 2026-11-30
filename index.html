@@ -12356,7 +12356,9 @@ function watchLocaleContent(){
   });
   localeObserver.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeOldValue:true,attributeFilter:['placeholder','title','aria-label']});
 }
-function getAppLocale(){
+// Expose the locale getter on window as well as locally. This keeps settings
+// callbacks safe when invoked across the app's layered script boundaries.
+window.__elGetAppLocale = function getAppLocale(){
   const uid = A.profile?.id || A.authUser?.id || null;
   try {
     // A signed-in user's language is isolated from every other account on this device.
@@ -12365,7 +12367,8 @@ function getAppLocale(){
       : (localStorage.getItem('el_lithy_locale_guest') || localStorage.getItem('el_lithy_locale'));
     return saved === 'en' ? 'en' : 'ar';
   } catch (_) { return window.__EL_APP_LOCALE === 'en' ? 'en' : 'ar'; }
-}
+};
+const getAppLocale = window.__elGetAppLocale;
 function applyAppLocale(locale, persist=true){
   const next = locale === 'en' ? 'en' : 'ar';
   const uid = A.profile?.id || A.authUser?.id || null;
