@@ -2278,6 +2278,8 @@ body[data-mode="employee"]:not([data-preview="1"]) #empNav{display:grid}
 
 /* ---------- شاشات صغيرة ---------- */
 @media (max-width:980px){
+  #mgrSidebar{touch-action:pan-y;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;}
+  body.sb-scroll-locked{overscroll-behavior:none;}
   body[data-mode="manager"] main.container{margin-inline-start:0}
   #mgrSidebar{transform:translateX(100%);transition:transform .25s ease;box-shadow:-20px 0 60px rgba(0,0,0,.35);z-index:90;width:min(300px,86vw)}
   html[dir=rtl] #mgrSidebar{transform:translateX(100%)}
@@ -10963,10 +10965,10 @@ function buildSidebar() {
   qa('.sb-item', sb).forEach(b => b.addEventListener('click', () => {
     const it = navItems().find(x => x.key === b.getAttribute('data-nav'));
     if (it) it.go();
-    document.body.classList.remove('sb-open');
+    closeManagerSidebar();
   }));
-  $('sbAccount').addEventListener('click', () => { A.activeNav = 'account'; $('openAccountSettingsButton').click(); document.body.classList.remove('sb-open'); });
-  $('sbLogout').addEventListener('click', () => { $('logoutButton').click(); document.body.classList.remove('sb-open'); });
+  $('sbAccount').addEventListener('click', () => { A.activeNav = 'account'; $('openAccountSettingsButton').click(); closeManagerSidebar(); });
+  $('sbLogout').addEventListener('click', () => { $('logoutButton').click(); closeManagerSidebar(); });
   paintActive();
 }
 function paintActive() {
@@ -10984,7 +10986,7 @@ window.showSection = function (id) {
   const mode = MGR.includes(id) ? 'manager' : id === 'employeeDashboardSection' ? 'employee' : 'auth';
   document.body.dataset.mode = mode;
   document.body.dataset.preview = (typeof employeePreviewMode !== 'undefined' && employeePreviewMode) ? '1' : '';
-  document.body.classList.remove('sb-open');
+  closeManagerSidebar();
   
   if (mode === 'manager') {
     const k = SEC2NAV[id];
@@ -11094,14 +11096,33 @@ async function afterLogin() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {});
-const menuBtn = $('mgrMenuBtn'); if (menuBtn) menuBtn.addEventListener('click', () => document.body.classList.toggle('sb-open'));
-const scrim = $('mgrScrim'); if (scrim) scrim.addEventListener('click', () => document.body.classList.remove('sb-open'));
+let sidebarSavedScrollY = 0, sidebarBodyStyles = null;
+function closeManagerSidebar() {
+  if (!document.body.classList.contains('sb-open')) return;
+  document.body.classList.remove('sb-open','sb-scroll-locked');
+  if (sidebarBodyStyles) {
+    Object.keys(sidebarBodyStyles).forEach(k => document.body.style[k] = sidebarBodyStyles[k]);
+    sidebarBodyStyles = null;
+  }
+  window.scrollTo(0, sidebarSavedScrollY);
+}
+function openManagerSidebar() {
+  if (document.body.classList.contains('sb-open')) { closeManagerSidebar(); return; }
+  sidebarSavedScrollY = window.scrollY || window.pageYOffset || 0;
+  sidebarBodyStyles = {position:document.body.style.position,top:document.body.style.top,left:document.body.style.left,right:document.body.style.right,width:document.body.style.width,overflow:document.body.style.overflow};
+  Object.assign(document.body.style,{position:'fixed',top:'-'+sidebarSavedScrollY+'px',left:'0',right:'0',width:'100%',overflow:'hidden'});
+  document.body.classList.add('sb-scroll-locked','sb-open');
+}
+const menuBtn = $('mgrMenuBtn'); if (menuBtn) menuBtn.addEventListener('click', openManagerSidebar);
+const scrim = $('mgrScrim'); if (scrim) scrim.addEventListener('click', closeManagerSidebar);
+const sidebar = $('mgrSidebar'); if (sidebar) sidebar.addEventListener('touchmove', e => e.stopPropagation(), {passive:true});
+if (scrim) scrim.addEventListener('touchmove', e => e.preventDefault(), {passive:false});
 const bell = $('mgrBell'); if (bell) bell.addEventListener('click', () => { const it = BUILTIN.find(x => x.key === 'alerts'); if (it) it.go(); });
 const topLogout = $('mgrLogoutTop'); if (topLogout) topLogout.addEventListener('click', () => $('logoutButton').click());
 
 window.EL = { A, $, q, qa, esc, num, money, cairoToday, toEn, fmtDate, fmtTime, fmtDT, EGY, IC, ICON_NAMES, COLORS, icon, LABELS, lab, applyLabels,
   errMsg, toast, guard, safe, modal, csv, typeName, typeOptions, appChip, pageHead, sqlWarn, loadSettings, loadTypes, loadEmployees, loadEmployeeTaskSettings, employeeTaskValue, employeeTaskEnabled, sortStaff, empName, filterReportEmployees, excludedReportEmployeeIds, campaignStatsWithoutExcludedEmployee,
-  buildSidebar, paintActive, navItems, BUILTIN, afterLogin };
+  buildSidebar, paintActive, navItems, BUILTIN, afterLogin, languagePickerHtml };
 })();
 
 // =====================================================================
@@ -11110,7 +11131,7 @@ window.EL = { A, $, q, qa, esc, num, money, cairoToday, toEn, fmtDate, fmtTime, 
 (function () {
 'use strict';
 const { A, $, q, qa, esc, num, money, cairoToday, toEn, fmtDate, fmtTime, fmtDT, EGY, ICON_NAMES, COLORS, icon, lab, errMsg, toast, guard, safe, modal, csv,
-  typeName, typeOptions, appChip, pageHead, sqlWarn, loadTypes, loadEmployees, loadEmployeeTaskSettings, employeeTaskValue, employeeTaskEnabled, sortStaff, empName, filterReportEmployees, excludedReportEmployeeIds, campaignStatsWithoutExcludedEmployee, buildSidebar, paintActive, navItems, LABELS, applyLabels, BUILTIN } = EL;
+  typeName, typeOptions, appChip, pageHead, sqlWarn, loadTypes, loadEmployees, loadEmployeeTaskSettings, employeeTaskValue, employeeTaskEnabled, sortStaff, empName, filterReportEmployees, excludedReportEmployeeIds, campaignStatsWithoutExcludedEmployee, buildSidebar, paintActive, navItems, LABELS, applyLabels, BUILTIN, languagePickerHtml } = EL;
 const Owner = window.Owner = { cTab: 'inbox', mType: '', mSel: new Set(), mQuery: '', master: [], inbox: [], iSel: new Set() };
 
 const tabsHtml = (tabs, cur, attr) => '<div class="tabs" role="tablist">' + tabs.map(t => '<button type="button" class="tab-btn' + (t[0] === cur ? ' on' : '') + '" ' + attr + '="' + t[0] + '">' + esc(t[1]) + '</button>').join('') + '</div>';
@@ -12412,7 +12433,9 @@ Owner.renderSettings = async function () {
   if (chatSettings) { let parking = $('elChatSettingsParking'); if (!parking) { parking = document.createElement('div'); parking.id = 'elChatSettingsParking'; parking.hidden = true; document.body.appendChild(parking); } parking.appendChild(chatSettings); }
   const sec = $('settingsSection');
   sec.innerHTML = pageHead(lab('nav.settings'), 'تحكم كامل في عناوين التطبيق وترتيب القائمة والإدارات الجديدة. هذه الصفحة للمدير فقط.') +
+    '<div class="card" style="padding:16px;margin:12px 0"><h3 style="margin:0 0 6px">لغة التطبيق</h3><p class="muted small" style="margin:0 0 8px">غيّر لغة الواجهة واتجاهها من هنا.</p>' + languagePickerHtml('ownerLanguageQuickChoice') + '</div>' +
     tabsHtml([['tasks', 'إدارة مهام الموظفين'], ['deductions', 'الخصومات'], ['labels', 'العناوين والأسماء'], ['nav', 'القائمة والترتيب'], ['custom', 'الإدارات المخصصة'], ['apps', 'إدارة أنواع التطبيقات'], ['identity', 'الهوية والصور'], ['chat', 'المحادثات والرسائل'], ['language', 'اللغة'], ['account', 'الحساب']], Owner.sTab, 'data-stab') + '<div id="stBody"></div>';
+  const quickLanguage = $('ownerLanguageQuickChoice'); if (quickLanguage) quickLanguage.onchange = e => { applyAppLocale(e.target.value); Owner.renderSettings(); };
   qa('[data-stab]', sec).forEach(b => b.onclick = () => { Owner.sTab = b.dataset.stab; Owner.renderSettings(); });
   if (Owner.sTab === 'tasks') stEmployeeTasks(); else if (Owner.sTab === 'deductions') stDeductions(); else if (Owner.sTab === 'labels') stLabels(); else if (Owner.sTab === 'nav') stNav(); else if (Owner.sTab === 'custom') stCustom(); 
 else if (Owner.sTab === 'apps') {
