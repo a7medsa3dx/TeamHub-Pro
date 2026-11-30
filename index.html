@@ -10492,13 +10492,13 @@ const EN_TEXT_PREFIX = {
   'تعذر حفظ القبول: ':'Unable to save acceptance: ',
   'تعذر إرسال الرد: ':'Unable to send response: ',
   'أدخل الرمز السري الجديد للموظف ':'Enter the new password for employee ',
-  'هل أنت متأكد من نشر الاتفاق لهذا الموظف؟\\n':'Are you sure you want to publish the agreement for this employee?\\n',
-  'هل أنت متأكد من حذف مسودة الاتفاق؟\\n':'Are you sure you want to delete the agreement draft?\\n',
+  'هل أنت متأكد من نشر الاتفاق لهذا الموظف؟':'Are you sure you want to publish the agreement for this employee?',
+  'هل أنت متأكد من حذف مسودة الاتفاق؟':'Are you sure you want to delete the agreement draft?',
   'هل أنت متأكد من حذف الرسالة المحفوظة للموظف ':'Are you sure you want to delete the saved message for employee ',
   'هل تريد مسح ':'Do you want to clear ',
   'حذف ':'Delete ',
   'هل تريد حذف ':'Do you want to delete ',
-  'أرشفة هذه الحملة؟\\n\\n':'Archive this campaign?\\n\\n',
+  'أرشفة هذه الحملة؟':'Archive this campaign?',
   'تعذر إرسال الرسالة: ':'Unable to send message: ',
   'تعذر رفع الخلفية: ':'Unable to upload wallpaper: '
 };
@@ -10507,7 +10507,7 @@ const localeLastText = new WeakMap();
 const localeOriginalAttrs = new WeakMap();
 function translateLocaleValue(value, locale){
   if(locale!=='en')return value;
-  const match=String(value).match(/^(\\s*)([\\s\\S]*?)(\\s*)$/);
+  const match=String(value).match(/^(\s*)([\s\S]*?)(\s*)$/);
   if(!match)return value;
   const leading=match[1],core=match[2],trailing=match[3];
   if(Object.prototype.hasOwnProperty.call(EN_TEXT,core))return leading+EN_TEXT[core]+trailing;
