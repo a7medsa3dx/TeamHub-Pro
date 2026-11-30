@@ -12596,7 +12596,8 @@ async function afterLogin() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {});
-let sidebarSavedScrollY = 0, sidebarBodyStyles = null;
+let sidebarSavedScrollY = 0, sidebarBodyStyles = null, sidebarHtmlStyles = null;
+let sidebarTouchStart = null;
 function closeManagerSidebar() {
   if (!document.body.classList.contains('sb-open')) return;
   document.body.classList.remove('sb-open','sb-scroll-locked');
@@ -12604,19 +12605,46 @@ function closeManagerSidebar() {
     Object.keys(sidebarBodyStyles).forEach(k => document.body.style[k] = sidebarBodyStyles[k]);
     sidebarBodyStyles = null;
   }
+  if (sidebarHtmlStyles) {
+    Object.keys(sidebarHtmlStyles).forEach(k => document.documentElement.style[k] = sidebarHtmlStyles[k]);
+    sidebarHtmlStyles = null;
+  }
+  sidebarTouchStart = null;
   window.scrollTo(0, sidebarSavedScrollY);
 }
 function openManagerSidebar() {
   if (document.body.classList.contains('sb-open')) { closeManagerSidebar(); return; }
   sidebarSavedScrollY = window.scrollY || window.pageYOffset || 0;
-  sidebarBodyStyles = {position:document.body.style.position,top:document.body.style.top,left:document.body.style.left,right:document.body.style.right,width:document.body.style.width,overflow:document.body.style.overflow};
-  Object.assign(document.body.style,{position:'fixed',top:'-'+sidebarSavedScrollY+'px',left:'0',right:'0',width:'100%',overflow:'hidden'});
+  sidebarBodyStyles = {position:document.body.style.position,top:document.body.style.top,left:document.body.style.left,right:document.body.style.right,width:document.body.style.width,overflow:document.body.style.overflow,touchAction:document.body.style.touchAction};
+  sidebarHtmlStyles = {overflow:document.documentElement.style.overflow,overscrollBehavior:document.documentElement.style.overscrollBehavior,touchAction:document.documentElement.style.touchAction};
+  Object.assign(document.documentElement.style,{overflow:'hidden',overscrollBehavior:'none',touchAction:'none'});
+  Object.assign(document.body.style,{position:'fixed',top:'-'+sidebarSavedScrollY+'px',left:'0',right:'0',width:'100%',overflow:'hidden',touchAction:'none'});
   document.body.classList.add('sb-scroll-locked','sb-open');
 }
 const menuBtn = $('mgrMenuBtn'); if (menuBtn) menuBtn.addEventListener('click', openManagerSidebar);
 const scrim = $('mgrScrim'); if (scrim) scrim.addEventListener('click', closeManagerSidebar);
-const sidebar = $('mgrSidebar'); if (sidebar) sidebar.addEventListener('touchmove', e => e.stopPropagation(), {passive:true});
+const sidebar = $('mgrSidebar');
+if (sidebar) {
+  sidebar.addEventListener('touchstart', e => {
+    if (!document.body.classList.contains('sb-open') || !e.touches || e.touches.length !== 1) return;
+    sidebarTouchStart = {x:e.touches[0].clientX,y:e.touches[0].clientY,top:sidebar.scrollTop};
+  }, {passive:true});
+  sidebar.addEventListener('touchmove', e => {
+    if (!document.body.classList.contains('sb-open') || !e.touches || e.touches.length !== 1 || !sidebarTouchStart) return;
+    const dx=e.touches[0].clientX-sidebarTouchStart.x, dy=e.touches[0].clientY-sidebarTouchStart.y;
+    if (Math.abs(dx)>Math.abs(dy) || sidebar.scrollHeight<=sidebar.clientHeight) { e.preventDefault(); return; }
+    const atTop=sidebar.scrollTop<=0, atBottom=sidebar.scrollTop+sidebar.clientHeight>=sidebar.scrollHeight-1;
+    if ((dy>0 && atTop) || (dy<0 && atBottom)) e.preventDefault();
+  }, {passive:false});
+  sidebar.addEventListener('touchend', () => { sidebarTouchStart=null; }, {passive:true});
+  sidebar.addEventListener('touchcancel', () => { sidebarTouchStart=null; }, {passive:true});
+}
 if (scrim) scrim.addEventListener('touchmove', e => e.preventDefault(), {passive:false});
+document.addEventListener('touchmove', e => {
+  if (!document.body.classList.contains('sb-open')) return;
+  if (sidebar && sidebar.contains(e.target)) return;
+  e.preventDefault();
+}, {passive:false});
 const bell = $('mgrBell'); if (bell) bell.addEventListener('click', () => { const it = BUILTIN.find(x => x.key === 'alerts'); if (it) it.go(); });
 const topLogout = $('mgrLogoutTop'); if (topLogout) topLogout.addEventListener('click', () => $('logoutButton').click());
 
