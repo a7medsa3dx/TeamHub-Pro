@@ -13343,17 +13343,23 @@ async function afterLogin() {
     if (themePending && ['light','dark','system'].includes(localTheme)) pendingMetadata.el_lithy_theme = localTheme;
     else if (!['light','dark','system'].includes(remoteTheme) && ['light','dark','system'].includes(localTheme)) pendingMetadata.el_lithy_theme = localTheme;
     if (Object.keys(pendingMetadata).length) {
+      // Preference synchronization is optional; never let a slow auth request
+      // prevent the user's dashboard and navigation from being rendered.
       try {
-        const sync = await db.auth.updateUser({ data: pendingMetadata });
-        if (sync.error) console.warn('[EL-LITHY] Queued account preferences will retry next time:', sync.error);
-        else {
-          try {
-            if (pendingMetadata.el_lithy_locale) localStorage.removeItem('el_lithy_locale_pending_' + authUser.id);
-            if (pendingMetadata.el_lithy_theme) localStorage.removeItem('el_lithy_theme_pending_' + authUser.id);
-          } catch (_) {}
-          if (sync.data?.user) A.authUser = sync.data.user;
-        }
-      } catch (syncError) { console.warn('[EL-LITHY] Queued account preferences will retry next time:', syncError); }
+        db.auth.updateUser({ data: pendingMetadata }).then(sync => {
+          if (sync.error) {
+            console.warn('[EL-LITHY] Queued account preferences will retry next time:', sync.error);
+          } else {
+            try {
+              if (pendingMetadata.el_lithy_locale) localStorage.removeItem('el_lithy_locale_pending_' + authUser.id);
+              if (pendingMetadata.el_lithy_theme) localStorage.removeItem('el_lithy_theme_pending_' + authUser.id);
+            } catch (_) {}
+            if (sync.data?.user) A.authUser = sync.data.user;
+          }
+        }).catch(syncError => console.warn('[EL-LITHY] Queued account preferences will retry next time:', syncError));
+      } catch (syncError) {
+        console.warn('[EL-LITHY] Queued account preferences will retry next time:', syncError);
+      }
     }
   } catch (e) {
     console.warn('Account preferences load failed; using safe defaults:', e);
