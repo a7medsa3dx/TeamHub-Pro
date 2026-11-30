@@ -3428,6 +3428,9 @@ html[dir="ltr"] .terms-commission-note{border-right:0;border-left:4px solid #176
       <input id="salesMonth" type="month"
         aria-label="اختيار شهر الأداء والمبيعات"
         style="width:145px;max-width:42vw;padding:6px 8px;margin:0;border:0;background:transparent;color:#29485b;font-size:13px;outline:none">
+      <button id="applySalesMonthButton" type="button"
+        style="width:auto;min-width:42px;margin:0;padding:6px 12px;border:0;border-radius:7px;background:#176477;color:#fff;font-size:12px;font-weight:700;cursor:pointer"
+        aria-label="تأكيد الشهر">✓</button>
     </div>
   </div>
 
@@ -8436,27 +8439,33 @@ $("manageSalesButton").addEventListener("click", () => {
 });
 
  
-// تحديث لوحة الأداء بالكامل بمجرد اعتماد الشهر من منتقي التاريخ.
+// اختيار الشهر يظل مؤقتًا حتى يضغط المستخدم زر التأكيد.
 const salesMonthInput = $("salesMonth");
-if (salesMonthInput) {
-  salesMonthInput.addEventListener("change", async () => {
-    if (!salesMonthInput.value) return;
-
+const applySalesMonthButton = $("applySalesMonthButton");
+if (salesMonthInput && applySalesMonthButton) {
+  applySalesMonthButton.addEventListener("click", async () => {
+    if (!salesMonthInput.value || applySalesMonthButton.disabled) return;
+    const isEnglish = document.documentElement.lang === "en";
     const monthlyBody = $("monthlySalesBody");
     if (monthlyBody) {
       monthlyBody.replaceChildren();
       const loadingRow = monthlyBody.insertRow();
       const loadingCell = loadingRow.insertCell();
       loadingCell.colSpan = 7;
-      loadingCell.textContent = "جارٍ تحميل مبيعات الشهر المحدد...";
+      loadingCell.textContent = isEnglish
+        ? "Loading sales for the selected month..."
+        : "جارٍ تحميل مبيعات الشهر المحدد...";
       loadingCell.style.cssText = "padding:18px;text-align:center;color:#718096";
     }
-
     salesMonthInput.disabled = true;
+    applySalesMonthButton.disabled = true;
+    applySalesMonthButton.textContent = isEnglish ? "Loading…" : "…";
     try {
       await loadMonthlySalesPerformance();
     } finally {
       salesMonthInput.disabled = false;
+      applySalesMonthButton.disabled = false;
+      applySalesMonthButton.textContent = "✓";
     }
   });
 }
@@ -9580,7 +9589,9 @@ employees.forEach(employee => {
   } catch (error) {
     console.error("Monthly sales error:", error);
     $("monthlySalesBody").textContent =
-      "حدث خطأ أثناء تحميل الأداء الشهري.";
+      document.documentElement.lang === "en"
+        ? "An error occurred while loading monthly performance."
+        : "حدث خطأ أثناء تحميل الأداء الشهري.";
   }
 }
 
