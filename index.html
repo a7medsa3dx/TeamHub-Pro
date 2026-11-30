@@ -12269,8 +12269,8 @@ function translateLocaleValue(value, locale){
     if(withParts.includes(phrase))withParts=withParts.split(phrase).join(translated);
   }
   // Localized counters and achievement captions contain changing numeric values.
-  withParts=withParts.replace(/(\\d+)\\s+من\\s+(\\d+)/g,'$1 of $2');
-  withParts=withParts.replace(/(\\d+(?:\\.\\d+)?)%\\s+من\\s+هدف\\s+الشركة/g,'$1% of the company target');
+  withParts=withParts.replace(/(\d+)\s+من\s+(\d+)/g,'$1 of $2');
+  withParts=withParts.replace(/(\d+(?:\.\d+)?)%\s+من\s+هدف\s+الشركة/g,'$1% of the company target');
   if(prefixMatched||withParts!==core)return leading+withParts+trailing;
   return value;
 }
