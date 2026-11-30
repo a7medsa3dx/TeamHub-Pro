@@ -4747,8 +4747,9 @@ const db = window.db = window.supabase.createClient(
     try { if (activeUserId) saved = localStorage.getItem(storageKey(activeUserId)); }
     catch (e) { console.warn('Theme local storage unavailable', e); }
     const remote = user && user.user_metadata && user.user_metadata.el_lithy_theme;
-    const last = (() => { try { return localStorage.getItem('el_lithy_theme_last'); } catch (_) { return null; } })();
-    choice = valid(saved) ? saved : (valid(remote) ? remote : (valid(last) ? last : 'light'));
+    // Signed-in account settings are authoritative; never inherit another user's device choice.
+    const last = activeUserId ? null : (() => { try { return localStorage.getItem('el_lithy_theme_last'); } catch (_) { return null; } })();
+    choice = activeUserId ? (valid(remote) ? remote : (valid(saved) ? saved : 'light')) : (valid(last) ? last : 'light');
     try { localStorage.setItem('el_lithy_theme_last', choice); } catch (_) {}
     apply(choice);
     return choice;
@@ -10516,9 +10517,11 @@ console.log("EMPLOYEE SESSION:", {
 
   if (isRecoveryLink) {
     if (data.session) {
+      document.body.classList.add('el-app-ready');
       showSection("recoverySection");
       showMessage("أدخل كلمة المرور الجديدة مرتين.");
     } else {
+      document.body.classList.add('el-app-ready');
       showSection("loginSection");
       showMessage("رابط الاستعادة غير صالح أو انتهت صلاحيته. اطلب رابطًا جديدًا.");
     }
@@ -10546,6 +10549,7 @@ console.log("RESTORED USER:", {
   } else {
     showSection("loginSection");
     showMessage("أدخل كود الموظف وكلمة المرور لتسجيل الدخول.");
+    document.body.classList.add('el-app-ready');
   }
 }
 
@@ -12868,7 +12872,9 @@ window.__elGetAppLocale = function getAppLocale(){
       ? localStorage.getItem('el_lithy_locale_' + uid)
       : (localStorage.getItem('el_lithy_locale_last') || localStorage.getItem('el_lithy_locale_guest') || localStorage.getItem('el_lithy_locale'));
     if(saved === 'en' || saved === 'ar') return saved;
-    const fallback = localStorage.getItem('el_lithy_locale_last') || localStorage.getItem('el_lithy_locale_guest') || localStorage.getItem('el_lithy_locale');
+    const remote = A.authUser?.user_metadata?.el_lithy_locale;
+    if(uid) return remote === 'en' || remote === 'ar' ? remote : 'ar';
+    const fallback = localStorage.getItem('el_lithy_locale_guest') || localStorage.getItem('el_lithy_locale');
     return fallback === 'en' ? 'en' : 'ar';
   } catch (_) { return window.__EL_APP_LOCALE === 'en' ? 'en' : 'ar'; }
 };
@@ -12883,9 +12889,14 @@ function applyAppLocale(locale, persist=true){
     try {
       if(uid) localStorage.setItem('el_lithy_locale_' + uid, next);
       else localStorage.setItem('el_lithy_locale_guest', next);
-      localStorage.setItem('el_lithy_locale_last', next);
     } catch (storageError) {
       console.warn('[EL-LITHY] Could not persist language preference:', storageError);
+    }
+    if(uid) {
+      db.auth.updateUser({ data: { el_lithy_locale: next } }).then(({data,error}) => {
+        if(error) console.error('[EL-LITHY] Language cloud sync failed:', error);
+        else if(A.authUser && data?.user) A.authUser = data.user;
+      }).catch(error => console.error('[EL-LITHY] Language cloud sync failed:', error));
     }
   }
   document.documentElement.lang = next;
@@ -12912,7 +12923,6 @@ function applyAppLocale(locale, persist=true){
 applyAppLocale(getAppLocale(), false);
 // Reveal the login screen only after saved language and direction have been applied.
 // Do not wait for Supabase, employee lists, or dashboard modules at startup.
-document.body.classList.add('el-app-ready');
 function languagePickerHtml(id){
   const en=getAppLocale()==='en';
   return '<div class="field" style="margin-top:14px"><label for="'+id+'">'+(en?'App Language':'لغة التطبيق')+'</label><select id="'+id+'" style="width:100%;min-height:44px"><option value="ar"'+(getAppLocale()==='ar'?' selected':'')+'>العربية</option><option value="en"'+(getAppLocale()==='en'?' selected':'')+'>English</option></select><button type="button" class="btn" id="'+id+'Apply" style="width:100%;margin-top:10px">'+(en?'Confirm & Apply Language':'تأكيد وتطبيق اللغة')+'</button><small class="muted" style="display:block;margin-top:6px">'+(en?'Select a language, then click Confirm & Apply Language.':'اختر اللغة ثم اضغط على تأكيد وتطبيق اللغة.')+'</small></div>';
@@ -12920,12 +12930,7 @@ function languagePickerHtml(id){
 function confirmAppLanguage(id){
   const picker=$(id); if(!picker)return;
   const selected=picker.value==='en'?'en':'ar';
-  const uid=A.profile?.id||A.authUser?.id||null;
-  try{
-    if(uid)localStorage.setItem('el_lithy_locale_'+uid,selected);
-    else localStorage.setItem('el_lithy_locale_guest',selected);
-  }catch(error){console.warn('[EL-LITHY] language preference storage failed:',error);}
-  applyAppLocale(selected,false);
+  applyAppLocale(selected,true);
   qa('select[id="ownerLanguageQuickChoice"],select[id="ownerLanguageChoice"],select[id="employeeLanguageChoice"]').forEach(el=>{el.value=selected;});
   toast(selected==='en'?'Language applied.':'تم تطبيق اللغة العربية.','ok');
 }
@@ -13257,7 +13262,18 @@ async function afterLogin() {
   A.profile = profile; A.isOwner = profile.role === 'owner';
   applyAppLocale(getAppLocale(), false);
   if (window.ELChat) window.ELChat.init(profile);
-  Promise.resolve(window.ELTheme.loadForUser(authUser)).catch(e => console.warn('Theme load failed:', e));
+  // Apply cloud-synced account preferences before the dashboard is revealed.
+  try {
+    const remoteLocale = authUser.user_metadata?.el_lithy_locale;
+    const localLocale = (() => { try { return localStorage.getItem('el_lithy_locale_' + authUser.id); } catch (_) { return null; } })();
+    const accountLocale = remoteLocale === 'en' || remoteLocale === 'ar' ? remoteLocale : (localLocale === 'en' || localLocale === 'ar' ? localLocale : 'ar');
+    applyAppLocale(accountLocale, false);
+    await window.ELTheme.loadForUser(authUser);
+  } catch (e) {
+    console.warn('Account preferences load failed; using safe defaults:', e);
+    applyAppLocale('ar', false);
+    window.ELTheme.apply('light');
+  }
   A.sqlOk = true;
   const settingsLoad = loadSettings();
   if (A.isOwner) {
