@@ -14440,37 +14440,29 @@ function stIdentity() {
       return db.storage.from('company-media').getPublicUrl(key).data.publicUrl;
     };
 
-    try {
-      const mgr = await up('mgrLogoFile', 'brand/manager-logo');
-      const emp = await up('empLogoFile', 'brand/employee-logo');
-      const avatar = await up('ownerAvatarFile', 'profiles/' + A.profile.id + '/avatar');
+    const mgr = await up('mgrLogoFile', 'brand/manager-logo');
+    const emp = await up('empLogoFile', 'brand/employee-logo');
+    const avatar = await up('ownerAvatarFile', 'profiles/' + A.profile.id + '/avatar');
+    if (!mgr && !emp && !avatar) {
+      toast(locale === 'en' ? 'Choose at least one image first.' : 'اختر صورة واحدة على الأقل أولاً.', 'err');
+      return;
+    }
+    if (mgr || emp) {
       const patch = {};
       if (mgr) patch.manager_logo_url = mgr;
       if (emp) patch.employee_logo_url = emp;
-      if (avatar) patch.avatar_url = avatar;
-
-      if (avatar) {
-        const pr = await db.from('profiles').update({ avatar_url: avatar }).eq('id', A.profile.id);
-        if (pr.error) throw pr.error;
-      }
-      if (mgr || emp) {
-        const cr = await db.from('company_settings').update(patch).eq('id', true);
-        if (cr.error) throw cr.error;
-      }
-      if (!Object.keys(patch).length) {
-        toast(locale === 'en' ? 'Choose at least one image first.' : 'اختر صورة واحدة على الأقل أولاً.', 'err');
-        return;
-      }
-      if (avatar && A.profile) A.profile.avatar_url = avatar;
-      if (mgr) A.company.manager_logo_url = mgr;
-      if (emp) A.company.employee_logo_url = emp;
-      toast(words.saved, 'ok');
-      ['mgrLogoFile','empLogoFile','ownerAvatarFile'].forEach(id => { if ($(id)) $(id).value = ''; });
-    } catch (error) {
-      // Remove any newly uploaded orphan files if saving the database reference failed.
-      if (uploaded.length) await db.storage.from('company-media').remove(uploaded).catch(() => {});
-      throw error;
+      const cr = await db.from('company_settings').update(patch).eq('id', true).select('id');
+      if (cr.error) throw cr.error;
+      if (!cr.data || !cr.data.length) throw new Error(locale === 'en' ? 'Images uploaded, but company settings were not updated. Check the owner permission.' : 'تم رفع الصور لكن لم يتم تحديث إعدادات الشركة. تحقق من صلاحية المدير.');
     }
+    if (avatar) {
+      const pr = await db.from('profiles').update({ avatar_url: avatar }).eq('id', A.profile.id).select('id');
+      if (pr.error) throw pr.error;
+      if (!pr.data || !pr.data.length) throw new Error(locale === 'en' ? 'The manager photo was uploaded, but the profile was not updated.' : 'تم رفع صورة المدير لكن لم يتم تحديث الحساب.');
+      if (A.profile) A.profile.avatar_url = avatar;
+    }
+    toast(words.saved, 'ok');
+    ['mgrLogoFile','empLogoFile','ownerAvatarFile'].forEach(id => { if ($(id)) $(id).value = ''; });
   });
 
   $('resetBrandAssets').onclick = e => guard(e.currentTarget, async () => {
