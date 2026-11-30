@@ -2719,7 +2719,7 @@ body[data-theme="dark"] .el-refresh-button{background:#203648!important;color:#e
       </button>
     </div>
 
-    <div id="accountChatPreferences" style="margin-top:18px"><h3>إعدادات المحادثات والرسائل</h3><p>خصص نغمات الرسائل والتنبيهات، وثيم المحادثة وخلفيتها وإشعارات الهاتف.</p></div>
+    <!-- إعدادات المحادثات موجودة ضمن الإعدادات الرئيسية للمدير -->
 
   <button id="backFromAccountSettingsButton"
       type="button" style="margin-top:20px">
@@ -10462,7 +10462,7 @@ window.showSection = function (id) {
   document.body.dataset.mode = mode;
   document.body.dataset.preview = (typeof employeePreviewMode !== 'undefined' && employeePreviewMode) ? '1' : '';
   document.body.classList.remove('sb-open');
-  if (id === 'accountSettingsSection') { const prefs=$('accountChatPreferences'), settings=$('elChatSettings'); if(prefs&&settings&&!prefs.contains(settings)){settings.classList.add('visible');prefs.appendChild(settings);} }
+  
   if (mode === 'manager') {
     const k = SEC2NAV[id];
     if (k && !(id === 'dashboardSection' && A.activeNav === 'attendance') && !(id === 'customSectionView')) A.activeNav = k;
@@ -11870,7 +11870,7 @@ Owner.sTab = 'tasks';
 Owner.renderSettings = async function () {
   const sec = $('settingsSection');
   sec.innerHTML = pageHead(lab('nav.settings'), 'تحكم كامل في عناوين التطبيق وترتيب القائمة والإدارات الجديدة. هذه الصفحة للمدير فقط.') +
-    tabsHtml([['tasks', 'إدارة مهام الموظفين'], ['deductions', 'الخصومات'], ['labels', 'العناوين والأسماء'], ['nav', 'القائمة والترتيب'], ['custom', 'الإدارات المخصصة'], ['apps', 'إدارة أنواع التطبيقات'], ['identity', 'الهوية والصور'], ['account', 'الحساب']], Owner.sTab, 'data-stab') + '<div id="stBody"></div>';
+    tabsHtml([['tasks', 'إدارة مهام الموظفين'], ['deductions', 'الخصومات'], ['labels', 'العناوين والأسماء'], ['nav', 'القائمة والترتيب'], ['custom', 'الإدارات المخصصة'], ['apps', 'إدارة أنواع التطبيقات'], ['identity', 'الهوية والصور'], ['chat', 'المحادثات والرسائل'], ['account', 'الحساب']], Owner.sTab, 'data-stab') + '<div id="stBody"></div>';
   qa('[data-stab]', sec).forEach(b => b.onclick = () => { Owner.sTab = b.dataset.stab; Owner.renderSettings(); });
   if (Owner.sTab === 'tasks') stEmployeeTasks(); else if (Owner.sTab === 'deductions') stDeductions(); else if (Owner.sTab === 'labels') stLabels(); else if (Owner.sTab === 'nav') stNav(); else if (Owner.sTab === 'custom') stCustom(); 
 else if (Owner.sTab === 'apps') {
@@ -11884,7 +11884,7 @@ else if (Owner.sTab === 'apps') {
     target.appendChild(tmp.firstChild);
   }
 }
- else if (Owner.sTab === 'identity') stIdentity(); else stAccount();
+ else if (Owner.sTab === 'identity') stIdentity(); else if (Owner.sTab === 'chat') { $('stBody').innerHTML = '<div id="ownerChatSettingsCard" class="card" style="padding:18px"><h3 style="margin-top:0">إعدادات المحادثات والرسائل</h3><p class="muted small">خصص نغمات الرسائل والتنبيهات وثيم المحادثة وخلفيتها وإشعارات هذا الجهاز. الإعدادات دي خاصة بحسابك فقط ولا تغيّر إعدادات الموظفين.</p><div id="ownerChatSettingsHost"></div></div>'; const settings=$('elChatSettings'),host=$('ownerChatSettingsHost'); if(settings&&host){settings.classList.add('visible');host.appendChild(settings);} } else stAccount();
 };
 async function saveSetting(key, value) { const r = await db.from('app_settings').upsert({ key, value }, { onConflict: 'key' }); if (r.error) throw r.error; }
 
@@ -14634,10 +14634,7 @@ function mountChatSettings(){
  const settings=$('elChatSettings');if(!settings||!state.profile)return;
  let host,wrapper;
  if(state.isOwner){
-  const account=$('accountSettingsSection');if(!account)return;
-  wrapper=$('ownerChatSettingsCard');
-  if(!wrapper){wrapper=document.createElement('div');wrapper.id='ownerChatSettingsCard';wrapper.className='el-chat-settings-page admin-card';wrapper.style.marginTop='18px';wrapper.innerHTML='<strong>إعدادات المحادثات والرسائل</strong><p>تحكم في مظهر المحادثة والخلفيات والنغمات وإشعارات هذا الجهاز. هذه الإعدادات تخص حسابك فقط.</p><div id="ownerChatSettingsHost"></div>';account.querySelector('div')?.appendChild(wrapper);}
-  host=$('ownerChatSettingsHost');
+  host=$('ownerChatSettingsHost'); if(!host)return;
  }else{
   const tab=document.querySelector('.emp-tab[data-tab="account"]');if(!tab)return;
   wrapper=$('employeeChatSettingsCard');
