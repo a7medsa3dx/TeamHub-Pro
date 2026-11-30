@@ -13363,13 +13363,21 @@ async function afterLogin() {
   A.sqlOk = true;
   const settingsLoad = loadSettings();
   if (A.isOwner) {
-    await settingsLoad;
-    await loadEmployees();
-    buildSidebar();
+    // Render the manager shell immediately. Network-backed settings and employee
+    // lists must never block the sidebar or the home dashboard from appearing.
     document.body.dataset.mode = 'manager';
+    buildSidebar();
+    document.body.classList.add('el-app-ready');
     Owner.renderHome();
     Owner.refreshBell();
     clearInterval(A.bellTimer); A.bellTimer = setInterval(Owner.refreshBell, 60000);
+
+    // Hydrate optional navigation/settings data in the background, then refresh
+    // labels and menu items without hiding or rebuilding the visible dashboard.
+    Promise.allSettled([settingsLoad, loadEmployees()]).then(() => {
+      try { buildSidebar(); }
+      catch (error) { console.warn('[EL-LITHY] Sidebar refresh failed:', error); }
+    });
   } else {
     clearInterval(A.bellTimer);
     Emp.init();
