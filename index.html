@@ -5,6 +5,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#102b3f">
+  <script>
+    (function(){try{var t=localStorage.getItem("el_lithy_theme_last");if(t==="dark"||t==="light")document.documentElement.dataset.elTheme=t;var l=localStorage.getItem("el_lithy_locale_last")||localStorage.getItem("el_lithy_locale_guest")||localStorage.getItem("el_lithy_locale");if(l==="en"||l==="ar"){document.documentElement.lang=l;document.documentElement.dir=l==="en"?"ltr":"rtl";}}catch(_){}})();
+  </script>
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <title>EL-LITHY GROUP</title>
@@ -4721,13 +4724,14 @@ const db = window.db = window.supabase.createClient(
     try { if (activeUserId) saved = localStorage.getItem(storageKey(activeUserId)); }
     catch (e) { console.warn('Theme local storage unavailable', e); }
     const remote = user && user.user_metadata && user.user_metadata.el_lithy_theme;
-    choice = valid(remote) ? remote : (valid(saved) ? saved : 'light');
+    choice = valid(saved) ? saved : (valid(remote) ? remote : (localStorage.getItem('el_lithy_theme_last') === 'dark' ? 'dark' : 'light'));
     apply(choice);
     return choice;
   }
   async function setChoice(value, silent = false) {
     if (!valid(value)) return;
     choice = value;
+    try { localStorage.setItem('el_lithy_theme_last', choice); } catch (_) {}
     apply(choice);
     if (activeUserId) {
       try { localStorage.setItem(storageKey(activeUserId), choice); }
@@ -10899,6 +10903,18 @@ const EN_TEXT = {
 Object.assign(EN_TEXT, {
   "القائمة الرئيسية": "Main Menu",
   "كود الموظف": "Employee Code",
+  "مثال: EMP001": "e.g. EMP001",
+  "كلمة المرور": "Password",
+  "تسجيل الدخول": "Sign In",
+  "جارٍ التحقق من بيانات الدخول...": "Verifying login details...",
+  "كود الموظف أو كلمة المرور غير صحيحة.": "Incorrect employee code or password.",
+  "أدخل كود الموظف وكلمة المرور لتسجيل الدخول.": "Enter your employee code and password to sign in.",
+  "تحديث": "Refresh",
+  "جارٍ التحديث…": "Refreshing…",
+  "جارٍ تحديث البيانات...": "Updating data...",
+  "اسحب للتحديث": "Pull to refresh",
+  "اترك للتحديث": "Release to refresh",
+  "سجّل الدخول أولاً لتحديث البيانات": "Sign in first to refresh the data",
   "أدخل كلمة المرور": "Enter your password",
   "تسجيل الدخول": "Sign In",
   "تعيين كلمة مرور جديدة": "Set a New Password",
@@ -12799,6 +12815,7 @@ function applyAppLocale(locale, persist=true){
     try {
       if(uid) localStorage.setItem('el_lithy_locale_' + uid, next);
       else localStorage.setItem('el_lithy_locale_guest', next);
+      localStorage.setItem('el_lithy_locale_last', next);
     } catch (storageError) {
       console.warn('[EL-LITHY] Could not persist language preference:', storageError);
     }
@@ -12823,6 +12840,8 @@ function applyAppLocale(locale, persist=true){
   if(next==='en') watchLocaleContent();
   return next;
 }
+// Apply the saved guest language before login/session initialization.
+applyAppLocale(getAppLocale(), false);
 function languagePickerHtml(id){
   return '<div class="field" style="margin-top:14px"><label for="'+id+'">'+(getAppLocale()==='en'?'App language':'لغة التطبيق')+'</label><select id="'+id+'" style="width:100%;min-height:44px"><option value="ar"'+(getAppLocale()==='ar'?' selected':'')+'>العربية</option><option value="en"'+(getAppLocale()==='en'?' selected':'')+'>English</option></select><button type="button" class="btn" id="'+id+'Apply" style="width:100%;margin-top:10px">'+(getAppLocale()==='en'?'Apply language':'تأكيد وتطبيق اللغة')+'</button><small class="muted" style="display:block;margin-top:6px">'+(getAppLocale()==='en'?'Choose a language, then press Apply language.':'اختار اللغة ثم اضغط على تأكيد وتطبيق اللغة.')+'</small></div>';
 }
