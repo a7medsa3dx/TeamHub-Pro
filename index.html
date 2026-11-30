@@ -7343,9 +7343,12 @@ showMessage("تم تسجيل الدخول بنجاح.");
 
     if (sessionError) throw sessionError;
 
+    // Cover the dashboard while the newly authenticated account preferences load.
+    document.body.classList.remove('el-app-ready');
     await showDashboard();
 
   } catch (error) {
+    document.body.classList.add('el-app-ready');
     showMessage(error.message || "حدث خطأ أثناء تسجيل الدخول.");
   } finally {
     $("loginButton").disabled = false;
