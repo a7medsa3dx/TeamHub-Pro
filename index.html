@@ -10286,24 +10286,29 @@ const EN_TEXT = {
   'اختر الموظف':'Select employee','اختر التاريخ':'Select date','اختار التاريخ':'Select date',
   'المظهر':'Appearance','اللغة':'Language','لغة التطبيق':'App language'
 };
-function translateLocaleElement(root=document.body){
-  if(getAppLocale()!=='en'||!root)return;
+const localeOriginalText = new WeakMap();
+const localeOriginalAttrs = new WeakMap();
+function translateLocaleElement(root=document.body, locale=getAppLocale()){
+  if(!root)return;
   const visit = node => {
     if(node.nodeType===Node.TEXT_NODE){
-      const raw=node.nodeValue, trimmed=raw.trim();
-      if(EN_TEXT[trimmed]) node.nodeValue=raw.replace(trimmed,EN_TEXT[trimmed]);
+      if(!localeOriginalText.has(node)) localeOriginalText.set(node,node.nodeValue);
+      const original=localeOriginalText.get(node), trimmed=original.trim();
+      const translated=locale==='en'?(EN_TEXT[trimmed]||trimmed):original;
+      if(node.nodeValue!==translated) node.nodeValue=translated;
       return;
     }
     if(node.nodeType!==Node.ELEMENT_NODE)return;
     const el=node;
-    if(/^(SCRIPT|STYLE|TEXTAREA|INPUT|OPTION)$/i.test(el.tagName) && el.tagName!=='OPTION') {
-      if(el.tagName==='INPUT'){
-        ['placeholder','title','aria-label'].forEach(a=>{const v=el.getAttribute(a);if(v&&EN_TEXT[v])el.setAttribute(a,EN_TEXT[v]);});
-      }
-      return;
-    }
-    ['placeholder','title','aria-label'].forEach(a=>{const v=el.getAttribute(a);if(v&&EN_TEXT[v])el.setAttribute(a,EN_TEXT[v]);});
-    if(el.tagName==='OPTION' && EN_TEXT[el.textContent.trim()]) el.textContent=EN_TEXT[el.textContent.trim()];
+    if(/^(SCRIPT|STYLE|TEXTAREA)$/i.test(el.tagName))return;
+    ['placeholder','title','aria-label'].forEach(attr=>{
+      const value=el.getAttribute(attr); if(value===null)return;
+      let saved=localeOriginalAttrs.get(el);
+      if(!saved){saved={};localeOriginalAttrs.set(el,saved);}
+      if(!(attr in saved))saved[attr]=value;
+      const original=saved[attr],translated=locale==='en'?(EN_TEXT[original]||original):original;
+      if(value!==translated)el.setAttribute(attr,translated);
+    });
     Array.from(el.childNodes).forEach(visit);
   };
   visit(root);
@@ -10314,8 +10319,8 @@ function watchLocaleContent(){
   localeObserver = new MutationObserver(records=>{
     if(getAppLocale()!=='en')return;
     records.forEach(record=>{
-      if(record.type==='childList')record.addedNodes.forEach(node=>translateLocaleElement(node));
-      else if(record.type==='attributes')translateLocaleElement(record.target);
+      if(record.type==='childList')record.addedNodes.forEach(node=>translateLocaleElement(node,'en'));
+      else if(record.type==='attributes')translateLocaleElement(record.target,'en');
     });
   });
   localeObserver.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['placeholder','title','aria-label']});
@@ -10342,8 +10347,9 @@ function applyAppLocale(locale, persist=true){
     if(value) el.textContent = value;
   });
   if(typeof buildSidebar === 'function' && A.isOwner && $('mgrSidebar')) buildSidebar();
-  if(next==='en'){ translateLocaleElement(document.body); watchLocaleContent(); }
-  else if(localeObserver){ localeObserver.disconnect(); localeObserver=null; }
+  if(localeObserver){ localeObserver.disconnect(); localeObserver=null; }
+  translateLocaleElement(document.body,next);
+  if(next==='en') watchLocaleContent();
   return next;
 }
 function languagePickerHtml(id){
@@ -14961,7 +14967,8 @@ async function init(profile){if(!profile||!profile.id)return;if(state.channel){d
 navigator.serviceWorker?.addEventListener('message',event=>{if(event.data?.type==='EL_LITHY_OPEN_CHAT')openPanel();});
 db.auth.onAuthStateChange((_event,session)=>{if(!session){if(state.channel){db.removeChannel(state.channel);state.channel=null;}state.profile=null;state.employeeId=null;state.employees=[];state.open=false;$('elChatPanel').classList.remove('open');unlockPageScroll();$('elChatBubble').style.display='none';}});
 function handleChatViewportChange(){if(!state.open)return;positionChatPanel();}window.addEventListener('resize',()=>{if(state.profile&&!state.open){const r=$('elChatBubble').getBoundingClientRect(),p=placeBubble(r.left,r.top,true);saveBubblePosition(p);}if(state.open)positionChatPanel();});if(window.visualViewport){window.visualViewport.addEventListener('resize',handleChatViewportChange,{passive:true});window.visualViewport.addEventListener('scroll',handleChatViewportChange,{passive:true});}const chatComposer=$('elChatComposer');if(chatComposer){chatComposer.addEventListener('focusin',()=>{if(!state.open)return;positionChatPanel();requestAnimationFrame(positionChatPanel);});chatComposer.addEventListener('focusout',()=>{requestAnimationFrame(()=>{if(state.open)positionChatPanel();});});}
-window.ELChat={init,open:openPanel,close:closePanel};
+function setDirection(dir){const panel=$('elChatPanel');if(panel)panel.style.direction=dir==='ltr'?'ltr':'rtl';const messages=$('elChatMessages');if(messages)messages.style.direction=dir==='ltr'?'ltr':'rtl';const composer=$('elChatComposer');if(composer)composer.style.direction=dir==='ltr'?'ltr':'rtl';if(state.open)positionChatPanel();}
+window.ELChat={init,open:openPanel,close:closePanel,setDirection};
 })();
 </script>
 
