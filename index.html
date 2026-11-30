@@ -11186,7 +11186,17 @@ Owner.renderHome = async function () {
   const notSent = A.campaign ? reportEmployees.filter(e => !repSet.has(e.id)) : [];
   const sales = esales.data || [];
   const c = comp.data || {};
-  const cs = camp.data ? (await campaignStatsWithoutExcludedEmployee([camp.data]))[0] : null;
+  let cs = null;
+  if (camp.data) {
+    try {
+      cs = (await campaignStatsWithoutExcludedEmployee([camp.data]))[0] || null;
+    } catch (campaignStatsError) {
+      console.error('[EL-LITHY] campaign dashboard stats failed:', campaignStatsError);
+      homeErrors.push('إحصائيات الحملة: ' + (campaignStatsError?.message || 'تعذر تحميل الإحصائيات'));
+      // Keep the dashboard available and show campaign identity without exposing unfiltered totals.
+      cs = Object.assign({}, camp.data, { stats_unavailable: true });
+    }
+  }
   const plus = sales.reduce((s, r) => s + Number(r.plus_sales || 0), 0), triple = sales.reduce((s, r) => s + Number(r.triple_zero_sales || 0), 0);
   const pct = Number(c.achievement_percentage || 0);
 
@@ -11229,8 +11239,12 @@ Owner.renderHome = async function () {
   // الحملة
   html += '<div class="card"><div class="row" style="margin-bottom:14px"><h3 style="margin:0" class="sp">الحملة الإعلانية الحالية</h3>' + (cs ? '<span class="pill p-green">مفتوحة</span>' : '<span class="pill p-gray">لا توجد</span>') + '</div>';
   if (cs) {
+    html += '<p class="muted" style="margin:-6px 0 12px">' + esc(cs.title) + ' · منذ ' + fmtDate(cs.starts_on) + '</p>';
+    if (cs.stats_unavailable) {
+      html += '<div class="empty">الحملة مفتوحة، لكن تعذر تحميل إحصائياتها الآن. باقي لوحة التحكم متاح ويمكن إعادة المحاولة.</div>';
+    } else {
     const tot = Math.max(1, cs.total_messages);
-    html += '<p class="muted" style="margin:-6px 0 12px">' + esc(cs.title) + ' · منذ ' + fmtDate(cs.starts_on) + '</p><div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">' +
+    html += '<div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">' +
       '<div class="stat" style="background:#F5F9FB"><div class="t muted">إجمالي الرسائل</div><div class="n">' + num(cs.total_messages) + '</div></div>' +
       '<div class="stat" style="background:var(--green-l)"><div class="t" style="color:var(--green-t)">' + esc(lab('cat.interested')) + '</div><div class="n" style="color:var(--green-t)">' + num(cs.interested) + '</div></div>' +
       '<div class="stat" style="background:var(--gray-l)"><div class="t" style="color:var(--gray-t)">' + esc(lab('cat.noreply')) + '</div><div class="n" style="color:var(--gray-t)">' + num(cs.no_reply) + '</div></div>' +
@@ -11238,6 +11252,7 @@ Owner.renderHome = async function () {
       '<div class="stat" style="background:var(--blue-l)"><div class="t" style="color:var(--blue-t)">' + esc(lab('cat.withthem')) + '</div><div class="n" style="color:var(--blue-t)">' + num(cs.with_them) + '</div></div></div>' +
       '<div class="seg" style="margin-top:14px"><div style="flex:' + cs.interested + ';background:var(--green)"></div><div style="flex:' + cs.no_reply + ';background:#9AA9B6"></div><div style="flex:' + cs.not_interested + ';background:var(--red)"></div><div style="flex:' + cs.with_them + ';background:var(--blue)"></div></div>' +
       '<p class="small muted" style="margin:10px 0 0">عملاء سجّلهم الموظفون في هذه الحملة: ' + num(cs.customers_registered) + ' · تقارير مرسلة: ' + num(cs.reports_count) + '</p>';
+    }
   } else html += '<div class="empty">لا توجد حملة مفتوحة. التقرير اليومي يتخطى الأيام بدون حملة تلقائياً.</div><button class="btn" style="margin-top:12px !important" id="homeOpenCamp">فتح حملة جديدة</button>';
   html += '</div>';
 
