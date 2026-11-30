@@ -10567,11 +10567,16 @@ const EN_TEXT = {
   ,'تعذر التحديث، تحقق من الإنترنت':'Refresh failed. Check your internet connection.'
   ,'↻ تحديث البيانات':'↻ Refresh data'
   ,'اترك للتحديث':'Release to refresh'
+  ,'رقم الاتفاق المنشور:':'Published agreement number:'
+  ,'— تاريخ السريان:':'— Effective date:'
+  ,'بعد النشر لن يمكن تعديل هذا الإصدار.':'This version cannot be edited after publication.'
+  ,'جارٍ نشر الاتفاق...':'Publishing agreement...'
 };
 const EN_TEXT_PREFIX = {
   'تعذر حفظ القبول: ':'Unable to save acceptance: ',
   'تعذر إرسال الرد: ':'Unable to send response: ',
   'أدخل الرمز السري الجديد للموظف ':'Enter the new password for employee ',
+  'أدخل الرمز السري الجديد للموظف':'Enter the new password for employee ',
   'هل أنت متأكد من نشر الاتفاق لهذا الموظف؟':'Are you sure you want to publish the agreement for this employee?',
   'هل أنت متأكد من حذف مسودة الاتفاق؟':'Are you sure you want to delete the agreement draft?',
   'هل أنت متأكد من حذف الرسالة المحفوظة للموظف ':'Are you sure you want to delete the saved message for employee ',
@@ -10596,6 +10601,11 @@ const EN_TEXT_PREFIX = {
   'تعذر تحميل الرسالة:':'Unable to load message: ',
   'تعذر تحديث المسودة:':'Unable to update draft: '
 };
+const EN_TEXT_PARTS = {
+  '. أي تعديل وحفظ سينشئ إصدارًا جديدًا ولن يغيّر العقد المنشور.':'. Any edit and save will create a new version without changing the published agreement.',
+  '. يمكنك معاينتها أو نشرها بعد المراجعة.':'. You can preview or publish it after review.',
+  '. لم يتم نشر العقد.':'. The agreement has not been published.'
+};
 const localeOriginalText = new WeakMap();
 const localeLastText = new WeakMap();
 const localeOriginalAttrs = new WeakMap();
@@ -10608,6 +10618,11 @@ function translateLocaleValue(value, locale){
   for(const [prefix,translated] of Object.entries(EN_TEXT_PREFIX)){
     if(core.startsWith(prefix))return leading+translated+core.slice(prefix.length)+trailing;
   }
+  let withParts=core;
+  for(const [phrase,translated] of Object.entries(EN_TEXT_PARTS)){
+    if(withParts.includes(phrase))withParts=withParts.split(phrase).join(translated);
+  }
+  if(withParts!==core)return leading+withParts+trailing;
   return value;
 }
 function translateLocaleElement(root=document.body, locale=getAppLocale()){
