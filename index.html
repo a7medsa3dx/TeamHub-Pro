@@ -2095,22 +2095,26 @@ body[data-theme="dark"] button:disabled{opacity:.58}
   max-width:min(78vw,330px)!important;
 }
 
-/* Mobile chat viewport containment: keep the conversation inside the visible screen,
-   including the reduced visual viewport while the software keyboard is open. */
+/* Chat panel: bounded to the currently visible viewport on phones and tablets. */
 #elChatPanel{
   position:fixed!important;
+  box-sizing:border-box!important;
   display:none;
   flex-direction:column!important;
-  box-sizing:border-box!important;
+  min-width:0!important;
   min-height:0!important;
-  max-height:calc(100dvh - 12px)!important;
+  max-width:calc(100vw - 16px)!important;
   overflow:hidden!important;
   overscroll-behavior:contain!important;
+  isolation:isolate;
+  z-index:10050!important;
 }
 #elChatPanel.open{display:flex!important}
-#elChatHeader{flex:0 0 auto!important;min-height:0!important}
+#elChatHeader{flex:0 0 auto!important;min-width:0!important}
+#elChatEmployeeStrip{flex:0 0 auto!important;max-width:100%!important;overflow-x:auto!important}
 #elChatMessages{
   flex:1 1 0!important;
+  min-width:0!important;
   min-height:0!important;
   height:0!important;
   max-height:none!important;
@@ -2122,13 +2126,19 @@ body[data-theme="dark"] button:disabled{opacity:.58}
 }
 #elChatComposer{
   flex:0 0 auto!important;
+  min-width:0!important;
   min-height:0!important;
-  max-height:42%!important;
+  max-height:44%!important;
+  overflow-y:auto!important;
   padding-bottom:max(8px,env(safe-area-inset-bottom))!important;
 }
 #elChatText{font-size:16px!important;max-height:112px!important;min-height:42px!important}
 @media(max-width:600px){
-  #elChatPanel{width:calc(100vw - 16px)!important;border-radius:16px!important}
+  #elChatPanel{
+    width:auto!important;
+    max-width:calc(100vw - 16px)!important;
+    border-radius:16px!important;
+  }
   #elChatComposer{max-height:48%!important}
 }
 
@@ -17218,7 +17228,62 @@ function clampBubble(x,y){const b=bubbleBounds();return{x:Math.max(b.minX,Math.m
 function placeBubble(x,y,snap=true){const bubble=$('elChatBubble'),b=bubbleBounds();let p=clampBubble(x,y);if(snap)p.x=(p.x+b.size/2<innerWidth/2)?b.minX:b.maxX;bubble.style.left=p.x+'px';bubble.style.top=p.y+'px';bubble.style.right='auto';bubble.style.bottom='auto';return p;}
 function saveBubblePosition(p){try{localStorage.setItem('elChatBubblePos_'+currentUserId(),JSON.stringify(p));}catch(_){}}
 function positionBubble(){const key='elChatBubblePos_'+currentUserId();let p=null;try{p=JSON.parse(localStorage.getItem(key)||'null');}catch(_){}if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))p={x:document.documentElement.dir==='rtl'?innerWidth-66:8,y:Math.max(110,Math.round(innerHeight*.45))};p=placeBubble(p.x,p.y,true);saveBubblePosition(p);}
-function positionChatPanel(){const panel=$('elChatPanel');if(!panel)return;const rtl=(document.documentElement.dir||getComputedStyle(document.body).direction)==='rtl',vv=window.visualViewport,visibleHeight=Math.max(120,vv?vv.height:window.innerHeight),visibleTop=vv?vv.offsetTop:0,keyboardOpen=!!(vv&&vv.height<window.innerHeight*.78);let top=visibleTop+6,bottom=visibleTop+visibleHeight-6;try{const topbar=document.querySelector('#mgrTopbar,.emp-topbar,.employee-topbar,.app-topbar,header[role="banner"]');if(topbar){const r=topbar.getBoundingClientRect();if(r.height>0&&r.bottom>visibleTop&&r.top<visibleTop+visibleHeight)top=Math.max(top,r.bottom+3);}if(!keyboardOpen){const nav=document.querySelector('#empNav');if(nav){const r=nav.getBoundingClientRect();if(r.height>0&&r.top<bottom&&r.bottom>visibleTop)bottom=Math.min(bottom,r.top-8);}}}catch(_){}const available=Math.max(120,bottom-top);if(available<180)top=visibleTop+3;const height=Math.max(120,Math.min(innerWidth<=600?540:620,available));panel.style.top=top+'px';panel.style.bottom='auto';panel.style.left=rtl?'auto':'8px';panel.style.right=rtl?'8px':'auto';panel.style.height=height+'px';panel.style.maxHeight=height+'px';panel.style.minHeight='0px';panel.dataset.keyboardOpen=keyboardOpen?'true':'false';}
+function positionChatPanel(){
+  const panel=$('elChatPanel');
+  if(!panel)return;
+  const vv=window.visualViewport;
+  const viewportTop=vv?Math.max(0,vv.offsetTop||0):0;
+  const viewportHeight=vv?vv.height:window.innerHeight;
+  const viewportBottom=viewportTop+viewportHeight;
+  const mobile=window.innerWidth<=600;
+  const keyboardOpen=!!(vv&&vv.height<window.innerHeight*.78);
+  const edge=mobile?8:12;
+  let top=viewportTop+edge;
+  if(!keyboardOpen){
+    try{
+      const topbar=document.querySelector('#mgrTopbar,.emp-topbar,.employee-topbar,.app-topbar,header[role="banner"]');
+      if(topbar){
+        const r=topbar.getBoundingClientRect();
+        const candidate=r.bottom+8;
+        if(r.height>0&&r.bottom>viewportTop&&r.top<viewportBottom&&candidate<viewportBottom-150){
+          top=Math.max(top,candidate);
+        }
+      }
+      const nav=document.querySelector('#empNav');
+      if(nav){
+        const r=nav.getBoundingClientRect();
+        if(r.height>0&&r.top>top+150&&r.top<viewportBottom) {
+          panel.dataset.bottomNavTop=String(r.top);
+        } else {
+          delete panel.dataset.bottomNavTop;
+        }
+      }
+    }catch(_){}
+  }
+  const bottomLimit=viewportBottom-edge;
+  const navTop=Number(panel.dataset.bottomNavTop);
+  let bottom=keyboardOpen?bottomLimit:(Number.isFinite(navTop)&&navTop>top+150?Math.min(bottomLimit,navTop-8):bottomLimit);
+  let available=bottom-top;
+  if(available<160){
+    top=viewportTop+edge;
+    bottom=bottomLimit;
+    available=Math.max(120,bottom-top);
+  }
+  const maxHeight=mobile?560:620;
+  const height=Math.max(120,Math.min(maxHeight,available));
+  if(height<available)top=Math.max(viewportTop+edge,Math.min(top,bottom-height));
+  panel.style.position='fixed';
+  panel.style.top=Math.round(top)+'px';
+  panel.style.bottom='auto';
+  panel.style.left=mobile?'8px':((document.documentElement.dir||getComputedStyle(document.body).direction)==='rtl'?'auto':'12px');
+  panel.style.right=mobile?'8px':((document.documentElement.dir||getComputedStyle(document.body).direction)==='rtl'?'12px':'auto');
+  panel.style.width=mobile?'auto':'min(420px, calc(100vw - 24px))';
+  panel.style.height=Math.round(height)+'px';
+  panel.style.maxHeight=Math.round(height)+'px';
+  panel.style.minHeight='0px';
+  panel.style.transform='none';
+  panel.dataset.keyboardOpen=keyboardOpen?'true':'false';
+}
 function bind(){const messageHost=$('elChatMessages');if(messageHost&&!messageHost.dataset.replySwipeBound){let swipe=null;messageHost.addEventListener('pointerdown',e=>{const row=e.target.closest('.el-chat-row');if(!row||e.target.closest('a,button,input,textarea,select')){swipe=null;return;}swipe={id:row.dataset.messageId,x:e.clientX,y:e.clientY,pointerId:e.pointerId};},{passive:true});messageHost.addEventListener('pointerup',e=>{if(!swipe)return;const current=swipe;swipe=null;if(current.pointerId!==e.pointerId)return;const dx=e.clientX-current.x,dy=e.clientY-current.y;if(Math.abs(dx)<48||Math.abs(dy)>55)return;const row=messageHost.querySelector('[data-message-id="'+CSS.escape(current.id)+'"]');if(!row)return;const message=state.threadCache.get(activeEmployeeId());const cachedRows=message?.rows||[];const target=cachedRows.find(m=>m.id===current.id);if(target)setReply(target);else{const quote=row.querySelector('.el-chat-bubble');if(quote)setReply({id:current.id,body:quote.innerText||'رسالة'}); }},{passive:true});messageHost.addEventListener('pointercancel',()=>{swipe=null;},{passive:true});messageHost.dataset.replySwipeBound='1';}const bubble=$('elChatBubble');let start=null,moved=false;bubble.addEventListener('pointerdown',e=>{const r=bubble.getBoundingClientRect();start={x:e.clientX,y:e.clientY,left:r.left,top:r.top};moved=false;bubble.setPointerCapture(e.pointerId);});bubble.addEventListener('pointermove',e=>{if(!start)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;if(Math.abs(dx)+Math.abs(dy)>8)moved=true;if(moved){const p=placeBubble(start.left+dx,start.top+dy,false);}});const finish=()=>{if(!start)return;if(moved){const r=bubble.getBoundingClientRect(),p=placeBubble(r.left,r.top,true);saveBubblePosition(p);}else (state.open?closePanel():openPanel());start=null;};bubble.addEventListener('pointerup',finish);bubble.addEventListener('pointercancel',finish);bubble.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPanel();}});$('elChatClose').onclick=closePanel;$('elChatEmployeeSelect').onchange=async e=>{state.employeeId=e.target.value;await switchThread();};$('elChatSend').onclick=sendMessage;$('elChatText').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();}});$('elChatAttach').onclick=()=>$('elChatFile').click();$('elChatFile').onchange=()=>{if($('elChatFile').files[0])$('elChatText').placeholder='مرفق: '+$('elChatFile').files[0].name;};$('elChatCancelReply').onclick=()=>{state.replyTo=null;$('elChatReplyPreview').style.display='none';};$('elChatSaveSettings').onclick=saveSettings;$('elChatEnablePush').onclick=enablePush;$('elChatDisablePush').onclick=disablePush;$('elChatWallpaperFile').onchange=e=>uploadWallpaper(e.target.files[0]);$('elChatWallpaper').onchange=()=>{state.preferences={...state.preferences,wallpaper:$('elChatWallpaper').value};state.wallpaperUrl=null;applyChatTheme();};}
 async function init(profile){if(!profile||!profile.id)return;if(state.channel){db.removeChannel(state.channel);state.channel=null;}state.profile=profile;state.isOwner=profile.role==='owner';mountChatSettings();$('elChatBubble').style.display='flex';positionBubble();if(!window.__elChatBound){bind();window.__elChatBound=true;}try{await loadPreferences();if(state.isOwner){state.ownerProfile=profile;await loadEmployees();}else{state.employeeId=profile.id;const owner=await db.from('profiles').select('id,full_name,avatar_url').eq('role','owner').eq('active',true).limit(1).maybeSingle();state.ownerProfile=owner.data||null;}if(state.isOwner&&!state.employees.length){$('elChatMessages').innerHTML='<div id="elChatEmpty">لا يوجد موظفون نشطون حاليًا.</div>';}else await renderMessages();subscribe();}catch(e){console.error('EL chat init failed',e);$('elChatMessages').innerHTML='<div id="elChatEmpty">تعذر تجهيز المحادثة: '+esc(e.message||e)+'</div>';}}
 navigator.serviceWorker?.addEventListener('message',event=>{if(event.data?.type==='EL_LITHY_OPEN_CHAT')openPanel();});
