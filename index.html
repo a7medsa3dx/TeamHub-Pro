@@ -13214,6 +13214,7 @@ function translateLocaleElement(root=document.body, locale=getAppLocale()){
     }
     if(node.nodeType!==Node.ELEMENT_NODE)return;
     const el=node;
+    if(el.closest && el.closest('[data-no-translate]'))return;
     if(/^(SCRIPT|STYLE)$/i.test(el.tagName))return;
     const translatableAttrs=['placeholder','title','aria-label'];
     if(el.matches && el.matches('input[type="button"],input[type="submit"],input[type="reset"]'))translatableAttrs.push('value');
@@ -18640,7 +18641,7 @@ async function sendSale(){
  try{const {error}=await db.from('employee_sale_requests').insert({employee_id:uid(),customer_phone:phone,application,amount,note});if(error)throw error;$('elNbPhone').value='';$('elNbApp').value='';$('elNbAmount').value='';$('elNbSaleNote').value='';$('elNbSaleStatus').textContent=tr('تم إرسال طلب البيع للمدير.','Sale request sent to the manager.');await renderEmployee();}catch(e){$('elNbSaleStatus').textContent=tr('تعذر الإرسال: ','Could not send: ')+(e.message||'');}finally{b.disabled=false;}
 }
 function noteCard(n,replies){
- return '<article class="el-nb-item"><div class="el-nb-head"><span class="el-nb-tag">'+(n.kind==='task'?tr('مهمة','Task'):tr('ملاحظة','Note'))+'</span><span class="el-nb-tag">'+(n.is_shared?'◉ '+tr('مرئية للمدير','Shared'):'⊘ '+tr('خاصة','Private'))+'</span></div><h4>'+esc(n.title||tr('بدون عنوان','Untitled'))+'</h4><div class="el-nb-body">'+esc(n.body)+'</div>'+(n.kind==='task'?'<div class="el-nb-actions" style="margin-top:8px"><button class="el-nb-btn" data-task="'+n.id+'">'+(n.is_completed?'✓ '+tr('مكتملة','Completed'):tr('تحديد كمكتملة','Mark complete'))+'</button></div>':'')+
+ return '<article class="el-nb-item"><div class="el-nb-head"><span class="el-nb-tag">'+(n.kind==='task'?tr('مهمة','Task'):tr('ملاحظة','Note'))+'</span><span class="el-nb-tag">'+(n.is_shared?'◉ '+tr('مرئية للمدير','Shared'):'⊘ '+tr('خاصة','Private'))+'</span></div><h4>'+esc(n.title||tr('بدون عنوان','Untitled'))+'</h4><div class="el-nb-body" data-no-translate="true">'+esc(n.body)+'</div>'+(n.kind==='task'?'<div class="el-nb-actions" style="margin-top:8px"><button class="el-nb-btn" data-task="'+n.id+'">'+(n.is_completed?'✓ '+tr('مكتملة','Completed'):tr('تحديد كمكتملة','Mark complete'))+'</button></div>':'')+
  (replies||[]).map(r=>'<div class="el-nb-reply"><div class="el-nb-tag">'+tr('رد المدير','Manager reply')+' · '+fmt(r.created_at)+'</div><div class="el-nb-body">'+esc(r.body)+'</div></div>').join('')+
  '<div class="el-nb-meta"><span>'+fmt(n.updated_at||n.created_at)+'</span><div class="el-nb-actions"><button class="el-nb-btn" data-edit="'+n.id+'">'+tr('تعديل','Edit')+'</button><button class="el-nb-btn danger" data-delete="'+n.id+'">'+tr('حذف','Delete')+'</button></div></div></article>';
 }
@@ -18682,7 +18683,7 @@ function setupRealtime(){
 function initEmployee(){if(!owner()&&document.body.dataset.preview!=='1'){renderEmployee().catch(e=>console.warn('[EL Notebook] employee load',e));setupRealtime();}}
 const oldOnShow=window.Emp?.onShow;if(oldOnShow)window.Emp.onShow=function(){oldOnShow.apply(this,arguments);initEmployee();};
 const oldOwnerRender=window.Owner?.renderHome;if(oldOwnerRender)window.Owner.renderHome=async function(){const r=await oldOwnerRender.apply(this,arguments);if(owner()){refreshManager();setupRealtime();}return r;};
-const oldApply=window.applyAppLocale;if(typeof oldApply==='function')window.applyAppLocale=function(){const r=oldApply.apply(this,arguments);setTimeout(()=>{if(owner())refreshManager();else initEmployee();},0);return r;};
+const oldApply=window.applyAppLocale;if(typeof oldApply==='function')window.applyAppLocale=function(){const r=oldApply.apply(this,arguments);const h=$('employeeNotebookCard');if(h)delete h.dataset.ready;setTimeout(()=>{if(owner())refreshManager();else initEmployee();},0);return r;};
 db.auth.onAuthStateChange((_event,session)=>{if(!session&&channel){db.removeChannel(channel);channel=null;}});\nwindow.ELNotebook={refresh:()=>owner()?refreshManager():renderEmployee()};
 })();
 </script>
