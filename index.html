@@ -10988,7 +10988,7 @@ const EN_TEXT = {
   'عرض التفاصيل':'View Details','إخفاء التفاصيل':'Hide Details','حفظ الإعدادات':'Save Settings',
   'إعدادات اللغة':'Language Settings','اختيار اللغة':'Choose Language','تغيير اللغة':'Change Language',
   'حساب المدير':'Manager Account','لوحة إدارة الشركة':'Company Dashboard',
-  'مرحباً بك في لوحة التحكم':'Welcome to your dashboard','تحديث':'Refresh',
+  'مركز العمليات':'Operations Center','تحديث':'Refresh',
   'بعض بيانات لوحة التحكم لم تُحمّل':'Some dashboard data could not be loaded',
   'باقي اللوحة سيظل متاحًا. افحص اتصال الإنترنت أو صلاحيات الجدول المذكور ثم اضغط تحديث.':'The rest of the dashboard is still available. Check your internet connection or table permissions, then refresh.',
   'الحاضرون الآن':'Present Now','في فترة راحة':'On Break','حاضر الآن':'Present Now',
@@ -13917,7 +13917,7 @@ Owner.renderHome = async function () {
   const pct = Number(c.achievement_percentage || 0);
 
   const homeDateLabel = (() => { try { return new Date().toLocaleDateString(document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn'), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' }); } catch (dateError) { console.warn('[EL-LITHY] dashboard date formatting fallback:', dateError); return new Date().toISOString().slice(0, 10); } })();
-  let html = '<div class="page-head"><div class="sp"><h2>مرحباً بك في لوحة التحكم</h2><p>' + homeDateLabel + '</p></div></div>';
+  let html = '<div class="page-head"><div class="sp"><h2>مركز العمليات</h2><p>' + homeDateLabel + '</p></div></div>';
   if (homeErrors.length) {
     html += '<div class="card" style="margin:12px 0;border:1px solid #f0c36d;background:#fff9e9;color:#76520a"><b>بعض بيانات لوحة التحكم لم تُحمّل</b><ul style="margin:8px 0 0;padding-right:20px">' + homeErrors.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><p class="small" style="margin:8px 0 0">باقي اللوحة سيظل متاحًا. افحص اتصال الإنترنت أو صلاحيات الجدول المذكور ثم اضغط تحديث.</p></div>';
   }
