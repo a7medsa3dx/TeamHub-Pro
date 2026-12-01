@@ -9541,11 +9541,14 @@ const difference = Math.abs(companyTarget - employeeTargetsTotal);
 
 const warning = $("monthlyTargetsWarning");
 
+const english = (window.__elGetAppLocale?.() || document.documentElement.lang) === "en";
+
 if (employeeTargetsTotal === companyTarget) {
   clearTimeout(warning.hideTimer);
 
-  warning.textContent =
-    "✓ إجمالي أهداف الموظفين مطابق لهدف الشركة.";
+  warning.textContent = english
+    ? "✓ Total employee targets match the company target."
+    : "✓ إجمالي أهداف الموظفين مطابق لهدف الشركة.";
 
   warning.style.background = "#e9f8f0";
   warning.style.color = "#176b3a";
@@ -9558,16 +9561,22 @@ if (employeeTargetsTotal === companyTarget) {
 } else {
   clearTimeout(warning.hideTimer);
 
-  warning.textContent =
-    "⚠ تنبيه: إجمالي أهداف الموظفين " +
-    formatMoney(employeeTargetsTotal) +
-    "، وهدف الشركة " +
-    formatMoney(companyTarget) +
-    "، والفرق " +
-    formatMoney(difference) +
-    (employeeTargetsTotal > companyTarget
-      ? " (أهداف الموظفين أكبر من هدف الشركة)."
-      : " (أهداف الموظفين أقل من هدف الشركة).");
+  warning.textContent = english
+    ? "⚠ Notice: Total employee targets " + formatMoney(employeeTargetsTotal) +
+      ", Company Target " + formatMoney(companyTarget) +
+      ", Difference " + formatMoney(difference) +
+      (employeeTargetsTotal > companyTarget
+        ? " (Employee targets exceed the Company Target)."
+        : " (Employee targets are below the Company Target).")
+    : "⚠ تنبيه: إجمالي أهداف الموظفين " +
+      formatMoney(employeeTargetsTotal) +
+      "، وهدف الشركة " +
+      formatMoney(companyTarget) +
+      "، والفرق " +
+      formatMoney(difference) +
+      (employeeTargetsTotal > companyTarget
+        ? " (أهداف الموظفين أكبر من هدف الشركة)."
+        : " (أهداف الموظفين أقل من هدف الشركة).");
 
   warning.style.background = "#fff4e5";
   warning.style.color = "#8a5200";
