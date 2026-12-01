@@ -13878,6 +13878,7 @@ Owner.renderHome = async function () {
   const homeResults = await Promise.all([
     safe(db.from('profiles').select('id,full_name,job_title,employee_code').eq('role', 'employee').eq('active', true).order('employee_code'), 'تحميل قائمة الموظفين'),
     safe(db.from('attendance').select('employee_id,check_in,check_out,break_start,break_end,attendance_type').eq('work_date', today), 'تحميل الحضور والانصراف'),
+    safe(db.from('employee_days_off').select('employee_id,leave_type,reason').eq('leave_date', today), 'تحميل إجازات اليوم'),
     safe(db.from('monthly_company_sales_performance').select('*').eq('month_start', ms).maybeSingle(), 'تحميل مبيعات الشركة'),
     safe(db.from('daily_reports').select('employee_id').eq('report_date', today), 'تحميل تقارير اليوم'),
     safe(db.from('campaign_summary').select('*').eq('status', 'open').maybeSingle(), 'تحميل الحملة الحالية'),
@@ -13885,11 +13886,14 @@ Owner.renderHome = async function () {
     safe(db.from('manager_alerts').select('id', { count: 'exact', head: true }).eq('is_read', false), 'تحميل عدد التنبيهات غير المقروءة'),
     safe(db.from('monthly_employee_sales_performance').select('*').eq('month_start', ms).order('total_sales', { ascending: false }), 'تحميل مبيعات الموظفين')
   ]);
-  const [emps, att, comp, reps, camp, alerts, unread, esales] = homeResults;
+  const [emps, att, dayOffResult, comp, reps, camp, alerts, unread, esales] = homeResults;
   const homeErrors = homeResults
-    .map((r, i) => r && r.error ? ['الموظفون','الحضور والانصراف','مبيعات الشركة','تقارير اليوم','الحملة الحالية','التنبيهات','التنبيهات غير المقروءة','مبيعات الموظفين'][i] + ': ' + (r.error.message || 'تعذر التحميل') : null)
+    .map((r, i) => r && r.error ? ['الموظفون','الحضور والانصراف','إجازات اليوم','مبيعات الشركة','تقارير اليوم','الحملة الحالية','التنبيهات','التنبيهات غير المقروءة','مبيعات الموظفين'][i] + ': ' + (r.error.message || 'تعذر التحميل') : null)
     .filter(Boolean);
   const E = sortStaff(emps.data || []), reportEmployees = filterReportEmployees(E), rec = new Map((att.data || []).map(r => [r.employee_id, r]));
+  const dayOffRows = dayOffResult.data || [];
+  const dayOffByEmployee = new Map(dayOffRows.map(x => [x.employee_id, x]));
+  const onLeave = E.filter(e => dayOffByEmployee.has(e.id)).length;
   let present = 0, onBreak = 0;
   E.forEach(e => { const r = rec.get(e.id); if (r && r.check_in && !r.check_out) { if (r.break_start && !r.break_end) onBreak++; else present++; } });
   const here = present + onBreak;
@@ -13922,19 +13926,21 @@ Owner.renderHome = async function () {
   const dashboardIsEnglish = document.documentElement.lang === 'en';
   const employeeCountJoiner = dashboardIsEnglish ? 'of' : 'من';
   const breakCountLabel = dashboardIsEnglish ? 'On Break' : 'في فترة راحة';
-  html += '<div class="grid g-auto" style="margin:12px 0">' + kpi('c-green','clock','الحاضرون الآن',here+' <small>'+employeeCountJoiner+' '+E.length+'</small>',onBreak+' '+breakCountLabel) + '</div>';
+  html += '<div class="grid g-auto" style="margin:12px 0">' + kpi('c-green','clock','الحاضرون الآن',here+' <small>'+employeeCountJoiner+' '+E.length+'</small>',onBreak+' '+breakCountLabel) + kpi('c-blue','calendar','في إجازة',onLeave+' <small>'+employeeCountJoiner+' '+E.length+'</small>',dashboardIsEnglish ? 'On Leave' : 'في إجازة') + '</div>';
   const attendanceRows = E.slice().sort((a, b) => String(a.employee_code || '').localeCompare(String(b.employee_code || ''), 'en', { numeric: true })).map(emp => {
     const r = rec.get(emp.id);
-    let state = 'لم يسجل الحضور', tone = 'p-gray';
-    if (r?.check_out) { state = 'انصرف'; tone = 'p-gray'; }
-    else if (r?.break_start && !r?.break_end) { state = 'في الاستراحة'; tone = 'p-amber'; }
-    else if (r?.break_end) { state = 'عاد من الاستراحة'; tone = 'p-blue'; }
-    else if (r?.check_in && r?.attendance_type === 'offsite') { state = 'في مأمورية خارج المكتب'; tone = 'p-blue'; }
-    else if (r?.check_in) { state = 'حاضر'; tone = 'p-green'; }
+    const leave = dayOffByEmployee.get(emp.id);
+    let state = dashboardIsEnglish ? 'Not Checked In' : 'لم يسجل الحضور', tone = 'p-gray';
+    if (leave) { state = dashboardIsEnglish ? 'On Leave' : 'إجازة'; tone = 'p-blue'; }
+    else if (r?.check_out) { state = dashboardIsEnglish ? 'Checked Out' : 'انصرف'; tone = 'p-gray'; }
+    else if (r?.break_start && !r?.break_end) { state = dashboardIsEnglish ? 'On Break' : 'في الاستراحة'; tone = 'p-amber'; }
+    else if (r?.break_end) { state = dashboardIsEnglish ? 'Returned from Break' : 'عاد من الاستراحة'; tone = 'p-blue'; }
+    else if (r?.check_in && r?.attendance_type === 'offsite') { state = dashboardIsEnglish ? 'Offsite Mission' : 'في مأمورية خارج المكتب'; tone = 'p-blue'; }
+    else if (r?.check_in) { state = dashboardIsEnglish ? 'Present' : 'حاضر'; tone = 'p-green'; }
     return '<tr><td><b>' + esc(emp.full_name) + '</b></td><td>' + timeOnly(r?.check_in) + '</td><td>' + timeOnly(r?.break_start) + '</td><td>' + timeOnly(r?.break_end) + '</td><td>' + timeOnly(r?.check_out) + '</td><td><span class="pill ' + tone + '">' + state + '</span></td></tr>';
   }).join('');
   html += '<section class="card home-attendance-board" style="margin:14px 0 18px;padding:20px;border:1px solid #dce8ee;border-top:4px solid #168a75;border-radius:18px;box-shadow:0 8px 24px rgba(16,43,63,.06)">' +
-    '<div class="row" style="align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px"><div class="sp"><h3 style="margin:0;color:#173b55">🕘 متابعة الحضور والانصراف اليوم</h3><p class="muted small" style="margin:5px 0 0">' + today + ' · يتم عرض التوقيت الفعلي المسجل لكل موظف</p></div><span class="pill p-green">' + here + ' حاضر الآن</span><span class="pill p-amber">' + onBreak + ' في الاستراحة</span></div>' +
+    '<div class="row" style="align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px"><div class="sp"><h3 style="margin:0;color:#173b55">🕘 متابعة الحضور والانصراف اليوم</h3><p class="muted small" style="margin:5px 0 0">' + today + ' · يتم عرض التوقيت الفعلي المسجل لكل موظف</p></div><span class="pill p-green">' + here + (dashboardIsEnglish ? ' Present Now' : ' حاضر الآن') + '</span><span class="pill p-amber">' + onBreak + (dashboardIsEnglish ? ' On Break' : ' في الاستراحة') + '</span><span class="pill p-blue">' + onLeave + (dashboardIsEnglish ? ' On Leave' : ' في إجازة') + '</span></div>' +
     '<div class="home-attendance-table-wrap"><table class="home-attendance-table"><thead><tr><th>الموظف</th><th>الحضور</th><th>بداية الاستراحة</th><th>نهاية الاستراحة</th><th>الانصراف</th><th>الحالة الحالية</th></tr></thead><tbody>' + (attendanceRows || '<tr><td colspan="6">لا يوجد موظفون مسجلون.</td></tr>') + '</tbody></table></div></section>';
 
   html += '<div class="grid g-auto">' +
