@@ -13926,7 +13926,8 @@ Owner.renderHome = async function () {
   const dashboardIsEnglish = document.documentElement.lang === 'en';
   const employeeCountJoiner = dashboardIsEnglish ? 'of' : 'من';
   const breakCountLabel = dashboardIsEnglish ? 'On Break' : 'في فترة راحة';
-  html += '<div class="grid g-auto" style="margin:12px 0">' + kpi('c-green','clock','الحاضرون الآن',here+' <small>'+employeeCountJoiner+' '+E.length+'</small>',onBreak+' '+breakCountLabel) + kpi('c-blue','calendar','في إجازة',onLeave+' <small>'+employeeCountJoiner+' '+E.length+'</small>',dashboardIsEnglish ? 'On Leave' : 'في إجازة') + '</div>';
+  const leaveCountLabel = dashboardIsEnglish ? 'On Leave' : 'في إجازة';
+  html += '<div class="grid g-auto" style="margin:12px 0">' + kpi('c-green','clock','الحاضرون الآن',here+' <small>'+employeeCountJoiner+' '+E.length+'</small>',onBreak+' '+breakCountLabel+' · '+onLeave+' '+leaveCountLabel) + '</div>';
   const attendanceRows = E.slice().sort((a, b) => String(a.employee_code || '').localeCompare(String(b.employee_code || ''), 'en', { numeric: true })).map(emp => {
     const r = rec.get(emp.id);
     const leave = dayOffByEmployee.get(emp.id);
