@@ -3060,16 +3060,16 @@ html[dir="ltr"] .terms-commission-note{border-right:0;border-left:4px solid #176
         <option value="">جارٍ تحميل الموظفين...</option>
       </select>
 
-      <label for="dayOffReason">نوع الإجازة</label>
-      <select id="dayOffReason" style="padding:12px;border-radius:8px">
-        <option value="weekly_day_off">الإجازة الأسبوعية — Weekly Day Off</option>
-        <option value="annual_leave">الإجازة السنوية — Annual Leave</option>
-        <option value="public_holiday">الإجازة الرسمية — Public Holiday</option>
-      </select>
-
-      <label>تواريخ الإجازة</label>
+      <label>تواريخ الإجازة ونوع كل يوم</label>
       <div id="dayOffDatesContainer" style="display:grid;gap:8px">
-        <input type="date" id="dayOffDate" class="day-off-date-input" style="padding:12px;border-radius:8px">
+        <div class="day-off-date-row" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <input type="date" id="dayOffDate" class="day-off-date-input" style="padding:12px;border-radius:8px">
+          <select class="day-off-type-select" style="padding:12px;border-radius:8px">
+            <option value="weekly_day_off">الإجازة الأسبوعية — Weekly Day Off</option>
+            <option value="annual_leave">الإجازة السنوية — Annual Leave</option>
+            <option value="public_holiday">الإجازة الرسمية — Public Holiday</option>
+          </select>
+        </div>
       </div>
       <button id="addDayOffDateButton" type="button" style="background:#e8f1f6;color:#173449">＋ إضافة تاريخ آخر</button>
 
@@ -10455,35 +10455,43 @@ async function loadDayOffRecords() {
 // إضافة حقول تواريخ متعددة مع الاحتفاظ بسجل مستقل لكل يوم
 $("addDayOffDateButton")?.addEventListener("click", () => {
   const wrap = $("dayOffDatesContainer");
-  const input = document.createElement("input");
-  input.type = "date"; input.className = "day-off-date-input";
-  input.min = cairoToday;
-  input.style.cssText = "padding:12px;border-radius:8px";
   const line = document.createElement("div");
-  line.style.cssText = "display:flex;gap:8px;align-items:center";
+  line.className = "day-off-date-row";
+  line.style.cssText = "display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center";
+  const input = document.createElement("input");
+  input.type = "date"; input.className = "day-off-date-input"; input.min = cairoToday;
+  input.style.cssText = "padding:12px;border-radius:8px;min-width:0";
+  const type = document.createElement("select");
+  type.className = "day-off-type-select";
+  type.style.cssText = "padding:12px;border-radius:8px;min-width:0";
+  type.innerHTML = '<option value="weekly_day_off">الإجازة الأسبوعية — Weekly Day Off</option><option value="annual_leave">الإجازة السنوية — Annual Leave</option><option value="public_holiday">الإجازة الرسمية — Public Holiday</option>';
   const remove = document.createElement("button");
   remove.type = "button"; remove.textContent = "إزالة";
   remove.style.cssText = "width:auto;background:#fbe9e8;color:#9b2c2c;padding:8px 12px";
   remove.addEventListener("click", () => line.remove());
-  line.append(input, remove); wrap.appendChild(line);
+  line.append(input, type, remove); wrap.appendChild(line);
 });
 
 $("addDayOffButton").addEventListener("click", async () => {
   const button = $("addDayOffButton");
   const employeeId = $("dayOffEmployee").value;
-  const leaveType = $("dayOffReason").value;
-  const dates = [...document.querySelectorAll(".day-off-date-input")].map(x => x.value).filter(Boolean);
-  const uniqueDates = [...new Set(dates)];
+  const selectedDays = [...document.querySelectorAll(".day-off-date-row")].map(row => ({
+    date: row.querySelector(".day-off-date-input")?.value || "",
+    type: row.querySelector(".day-off-type-select")?.value || "weekly_day_off"
+  })).filter(day => day.date);
+  const uniqueDates = [...new Set(selectedDays.map(day => day.date))];
   const status = $("dayOffStatus");
   if (!employeeId) { showMessage("من فضلك اختر الموظف."); return; }
-  if (!uniqueDates.length) { showMessage("من فضلك اختر تاريخًا واحدًا على الأقل."); return; }
-  if (uniqueDates.length !== dates.length) { showMessage("يوجد تاريخ مكرر، راجع التواريخ."); return; }
+  if (!selectedDays.length) { showMessage("من فضلك اختر تاريخًا واحدًا على الأقل."); return; }
+  if (uniqueDates.length !== selectedDays.length) { showMessage("يوجد تاريخ مكرر، راجع التواريخ."); return; }
   button.disabled = true; status.textContent = "جارٍ اعتماد الإجازات...";
   try {
     const { data: userData, error: userError } = await db.auth.getUser();
     if (userError) throw userError;
     let savedCount = 0;
-    for (const leaveDate of uniqueDates) {
+    for (const selectedDay of selectedDays) {
+      const leaveDate = selectedDay.date;
+      const leaveType = selectedDay.type;
       const { error } = await db.from("employee_days_off").insert({
         employee_id: employeeId, leave_date: leaveDate, leave_type: leaveType,
         reason: leaveType, created_by: userData.user.id
@@ -10494,7 +10502,7 @@ $("addDayOffButton").addEventListener("click", async () => {
       }
       savedCount++;
     }
-    $("dayOffDatesContainer").innerHTML = '<input type="date" id="dayOffDate" class="day-off-date-input" style="padding:12px;border-radius:8px">';
+    $("dayOffDatesContainer").innerHTML = '<div class="day-off-date-row" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><input type="date" id="dayOffDate" class="day-off-date-input" style="padding:12px;border-radius:8px"><select class="day-off-type-select" style="padding:12px;border-radius:8px"><option value="weekly_day_off">الإجازة الأسبوعية — Weekly Day Off</option><option value="annual_leave">الإجازة السنوية — Annual Leave</option><option value="public_holiday">الإجازة الرسمية — Public Holiday</option></select></div>';
     $("dayOffDate").min = cairoToday; $("dayOffDate").value = cairoToday;
     status.textContent = "تم اعتماد جميع أيام الإجازة بنجاح.";
     showMessage("تم اعتماد جميع أيام الإجازة بنجاح.");
