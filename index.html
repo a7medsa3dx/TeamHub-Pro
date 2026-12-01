@@ -10433,12 +10433,13 @@ async function loadDayOffRecords() {
 
   body.innerHTML = daysOff.map(dayOff => {
     const employee = employeesMap.get(dayOff.employee_id);
+    const leaveLabels = {weekly_day_off:"إجازة أسبوعية",annual_leave:"إجازة سنوية",public_holiday:"إجازة رسمية"};
 
     return `
       <tr>
         <td>${escapeDayOffText(employee?.full_name || "موظف غير معروف")}</td>
         <td>${escapeDayOffText(dayOff.leave_date)}</td>
-        <td>${escapeDayOffText(dayOff.reason || "—")}</td>
+        <td>${escapeDayOffText(leaveLabels[dayOff.leave_type] || dayOff.reason || "—")}</td>
         <td>
           <button type="button"
             data-day-off-id="${escapeDayOffText(dayOff.id)}">
@@ -10456,6 +10457,7 @@ $("addDayOffDateButton")?.addEventListener("click", () => {
   const wrap = $("dayOffDatesContainer");
   const input = document.createElement("input");
   input.type = "date"; input.className = "day-off-date-input";
+  input.min = cairoToday;
   input.style.cssText = "padding:12px;border-radius:8px";
   const line = document.createElement("div");
   line.style.cssText = "display:flex;gap:8px;align-items:center";
@@ -10480,14 +10482,17 @@ $("addDayOffButton").addEventListener("click", async () => {
   try {
     const { data: userData, error: userError } = await db.auth.getUser();
     if (userError) throw userError;
-    const rows = uniqueDates.map(leaveDate => ({
-      employee_id: employeeId, leave_date: leaveDate, leave_type: leaveType,
-      reason: leaveType, created_by: userData.user.id
-    }));
-    const { error } = await db.from("employee_days_off").insert(rows);
-    if (error) {
-      if (error.code === "23505") throw new Error("يوجد تاريخ مسجل بالفعل لهذا الموظف.");
-      throw error;
+    let savedCount = 0;
+    for (const leaveDate of uniqueDates) {
+      const { error } = await db.from("employee_days_off").insert({
+        employee_id: employeeId, leave_date: leaveDate, leave_type: leaveType,
+        reason: leaveType, created_by: userData.user.id
+      });
+      if (error) {
+        if (error.code === "23505") throw new Error("يوجد تاريخ مسجل بالفعل لهذا الموظف. تم اعتماد " + savedCount + " يوم قبل اكتشاف التاريخ المكرر.");
+        throw new Error(error.message + (savedCount ? " — تم اعتماد " + savedCount + " يوم قبل هذا التاريخ." : ""));
+      }
+      savedCount++;
     }
     $("dayOffDatesContainer").innerHTML = '<input type="date" id="dayOffDate" class="day-off-date-input" style="padding:12px;border-radius:8px">';
     $("dayOffDate").min = cairoToday; $("dayOffDate").value = cairoToday;
