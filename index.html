@@ -3079,6 +3079,17 @@ html[dir="ltr"] .terms-commission-note{border-right:0;border-left:4px solid #176
 
     </div>
 
+    <div id="dayOffBalanceCard" style="display:none;margin:18px 0;padding:18px;background:#fff;border:1px solid #dce8ee;border-radius:14px">
+  <h3 style="margin:0 0 8px">رصيد الإجازات للموظف المختار</h3>
+  <p id="dayOffBalanceSummary" style="margin:8px 0 14px;color:#526b7b">اختر موظفًا لعرض الرصيد المستخدم والمتبقي.</p>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
+    <div><label for="dayOffMonthlyLimit">الحد الشهري للإجازة الأسبوعية</label><input id="dayOffMonthlyLimit" type="number" min="0" max="31" value="4"></div>
+    <div><label for="dayOffAnnualLimit">الرصيد السنوي (يوم)</label><input id="dayOffAnnualLimit" type="number" min="0" max="366" value="9"></div>
+  </div>
+  <button id="saveDayOffLimitsButton" type="button" style="max-width:260px;margin-top:12px">حفظ أرصدة هذا الموظف</button>
+  <p id="dayOffSettingsStatus" aria-live="polite" style="margin:8px 0 0;color:#64748b"></p>
+</div>
+
     <p id="dayOffStatus">اختر الموظف والتاريخ لإضافة إجازة.</p>
 
     <h4>الإجازات المسجلة</h4>
@@ -10402,6 +10413,83 @@ async function loadManagerSmartMessageReplies(hostId = "managerSmartMessageRepli
 
 
 $("dayOffHistoryEmployee")?.addEventListener("change", renderDayOffHistory);
+
+async function loadDayOffBalance(employeeId) {
+  const card = $("dayOffBalanceCard");
+  const summary = $("dayOffBalanceSummary");
+  const status = $("dayOffSettingsStatus");
+  if (!card || !employeeId) { if (card) card.style.display = "none"; return; }
+  card.style.display = "block";
+  status.textContent = "جارٍ تحميل رصيد الإجازات...";
+  const { data: settings, error: settingsError } = await db.from("employee_leave_settings")
+    .select("monthly_leave_limit,annual_leave_allowance").eq("employee_id", employeeId).maybeSingle();
+  if (settingsError) throw settingsError;
+  const monthlyLimit = settings?.monthly_leave_limit ?? 4;
+  const annualLimit = settings?.annual_leave_allowance ?? 9;
+  $("dayOffMonthlyLimit").value = monthlyLimit;
+  $("dayOffAnnualLimit").value = annualLimit;
+  const { data: leaves, error: leavesError } = await db.from("employee_days_off")
+    .select("leave_date,leave_type").eq("employee_id", employeeId);
+  if (leavesError) throw leavesError;
+  const today = cairoToday;
+  const year = today.slice(0, 4), month = today.slice(0, 7);
+  const rows = leaves || [];
+  const weeklyUsed = rows.filter(r => r.leave_type === "weekly_day_off" && String(r.leave_date).startsWith(month)).length;
+  const annualUsed = rows.filter(r => r.leave_type === "annual_leave" && String(r.leave_date).startsWith(year)).length;
+  const officialCount = rows.filter(r => r.leave_type === "public_holiday" && String(r.leave_date).startsWith(year)).length;
+  const english = document.documentElement.lang === "en";
+  summary.textContent = english
+    ? `Weekly leave this month: ${weeklyUsed}/${monthlyLimit} (remaining ${Math.max(0, monthlyLimit-weeklyUsed)}) · Annual leave this year: ${annualUsed}/${annualLimit} (remaining ${Math.max(0, annualLimit-annualUsed)}) · Public holidays this year: ${officialCount}`
+    : `الإجازة الأسبوعية هذا الشهر: ${weeklyUsed}/${monthlyLimit} (المتبقي ${Math.max(0, monthlyLimit-weeklyUsed)}) · الإجازة السنوية هذا العام: ${annualUsed}/${annualLimit} (المتبقي ${Math.max(0, annualLimit-annualUsed)}) · الإجازات الرسمية هذا العام: ${officialCount}`;
+  status.textContent = english ? "You can adjust this employee's leave limits here." : "يمكنك تعديل حدود إجازات الموظف من هنا.";
+}
+
+$("dayOffEmployee")?.addEventListener("change", async () => {
+  const employeeId = $("dayOffEmployee").value;
+  if ($("dayOffHistoryEmployee")) $("dayOffHistoryEmployee").value = employeeId;
+  try {
+    await loadDayOffBalance(employeeId);
+    await renderDayOffHistory();
+  } catch (error) {
+    console.error(error);
+    $("dayOffSettingsStatus").textContent = "تعذر تحميل الرصيد: " + error.message;
+  }
+});
+
+$("saveDayOffLimitsButton")?.addEventListener("click", async () => {
+  const employeeId = $("dayOffEmployee")?.value;
+  const button = $("saveDayOffLimitsButton");
+  const status = $("dayOffSettingsStatus");
+  if (!employeeId) { showMessage("اختر الموظف أولاً."); return; }
+  const monthly = Number($("dayOffMonthlyLimit").value);
+  const annual = Number($("dayOffAnnualLimit").value);
+  if (!Number.isInteger(monthly) || monthly < 0 || monthly > 31 ||
+      !Number.isInteger(annual) || annual < 0 || annual > 366) {
+    status.textContent = "أدخل حدودًا صحيحة: الشهري من 0 إلى 31 والسنوي من 0 إلى 366.";
+    return;
+  }
+  button.disabled = true;
+  try {
+    const { data: userData, error: userError } = await db.auth.getUser();
+    if (userError) throw userError;
+    const { error } = await db.from("employee_leave_settings").upsert({
+      employee_id: employeeId,
+      monthly_leave_limit: monthly,
+      annual_leave_allowance: annual,
+      updated_by: userData?.user?.id || null,
+      updated_at: new Date().toISOString()
+    }, { onConflict: "employee_id" });
+    if (error) throw error;
+    status.textContent = "تم حفظ حدود الإجازات لهذا الموظف.";
+    await loadDayOffBalance(employeeId);
+    await renderDayOffHistory();
+    showMessage("تم حفظ حدود الإجازات بنجاح.");
+  } catch (error) {
+    console.error(error);
+    status.textContent = "تعذر حفظ الحدود: " + error.message;
+    showMessage(error.message);
+  } finally { button.disabled = false; }
+});
 // تحميل الإجازات المسجلة
 async function loadDayOffRecords() {
   const body = $("dayOffTableBody");
@@ -10410,8 +10498,7 @@ async function loadDayOffRecords() {
   const { data: daysOff, error } = await db
     .from("employee_days_off")
     .select("*")
-    .gte("leave_date", cairoToday)
-    .order("leave_date", { ascending: true });
+    .order("leave_date", { ascending: false });
 
   if (error) throw error;
 
@@ -10550,6 +10637,8 @@ async function initializeDayOffSection() {
     await loadDayOffEmployees();
     await loadDayOffRecords();
     await loadDayOffHistory();
+    const selectedEmployeeId = $("dayOffEmployee").value;
+    if (selectedEmployeeId) await loadDayOffBalance(selectedEmployeeId);
     $("dayOffStatus").textContent = "يمكنك الآن إدارة إجازات الموظفين.";
   } catch (error) {
     console.error(error);
