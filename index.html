@@ -3019,14 +3019,16 @@ html[dir="ltr"] .terms-commission-note{border-right:0;border-left:4px solid #176
 </div>
 
 <div id="employeeLeaveSettingsCard" style="margin:18px 0;padding:18px;background:#f1f7fa;border:1px solid #dce4eb;border-radius:14px">
-  <h3 style="margin-top:0">إعدادات رصيد الإجازات</h3>
-  <p>حدد الحد الشهري للإجازة الأسبوعية والرصيد السنوي لكل موظف.</p>
-  <label for="employeeMonthlyLeaveLimit">الحد الشهري للإجازة الأسبوعية</label>
-  <input id="employeeMonthlyLeaveLimit" type="number" min="0" max="31" value="4" style="width:100%;padding:12px;margin:6px 0 12px">
-  <label for="employeeAnnualLeaveAllowance">الرصيد السنوي (يوم)</label>
-  <input id="employeeAnnualLeaveAllowance" type="number" min="0" max="366" value="9" style="width:100%;padding:12px;margin:6px 0 12px">
+  <h3 style="margin-top:0">إعدادات إجازات الموظف</h3>
+  <p>حدد حدود الإجازات لهذا الموظف فقط. إدارة الإجازات تطبق القيم المحفوظة تلقائيًا.</p>
+  <label for="employeeMonthlyLeaveLimit">عدد الإجازات الأسبوعية المسموح بها شهريًا</label>
+  <input id="employeeMonthlyLeaveLimit" type="number" min="0" max="31" step="1" value="4" style="width:100%;padding:12px;margin:6px 0 12px">
+  <label for="employeeAnnualLeaveAllowance">رصيد الإجازة السنوية (يوم في السنة)</label>
+  <input id="employeeAnnualLeaveAllowance" type="number" min="0" max="366" step="1" value="9" style="width:100%;padding:12px;margin:6px 0 12px">
+  <label for="employeeMaxConsecutiveAnnualDays">أقصى عدد أيام إجازة سنوية متتالية</label>
+  <input id="employeeMaxConsecutiveAnnualDays" type="number" min="1" max="31" step="1" value="3" style="width:100%;padding:12px;margin:6px 0 12px">
   <button id="saveEmployeeLeaveSettings" type="button">حفظ إعدادات الإجازات</button>
-  <p id="employeeLeaveSettingsStatus" aria-live="polite">اختر موظفًا بالأعلى لتعديل رصيد إجازاته.</p>
+  <p id="employeeLeaveSettingsStatus" aria-live="polite">اختر موظفًا بالأعلى لتعديل حدود إجازاته.</p>
 </div>
 
 <div id="empEditCard" class="hide-me" style="margin:14px 0;padding:18px;background:#fff;border:1px solid #dce4eb;border-radius:14px">
@@ -3080,15 +3082,10 @@ html[dir="ltr"] .terms-commission-note{border-right:0;border-left:4px solid #176
     </div>
 
     <div id="dayOffBalanceCard" style="display:none;margin:18px 0;padding:18px;background:#fff;border:1px solid #dce8ee;border-radius:14px">
-  <h3 style="margin:0 0 8px">رصيد الإجازات للموظف المختار</h3>
-  <p id="dayOffBalanceSummary" style="margin:8px 0 14px;color:#526b7b">اختر موظفًا لعرض الرصيد المستخدم والمتبقي.</p>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
-    <div><label for="dayOffMonthlyLimit">الحد الشهري للإجازة الأسبوعية</label><input id="dayOffMonthlyLimit" type="number" min="0" max="31" value="4"></div>
-    <div><label for="dayOffAnnualLimit">الرصيد السنوي (يوم)</label><input id="dayOffAnnualLimit" type="number" min="0" max="366" value="9"></div>
-  </div>
-  <button id="saveDayOffLimitsButton" type="button" style="max-width:260px;margin-top:12px">حفظ أرصدة هذا الموظف</button>
-  <p id="dayOffSettingsStatus" aria-live="polite" style="margin:8px 0 0;color:#64748b"></p>
-</div>
+      <h3 style="margin:0 0 8px">أرصدة الإجازات للموظف المختار</h3>
+      <p id="dayOffBalanceSummary" style="margin:8px 0 14px;color:#526b7b">اختر موظفًا لعرض الأرصدة والحدود الحالية.</p>
+      <p id="dayOffSettingsStatus" aria-live="polite" style="margin:8px 0 0;color:#64748b">يتم تطبيق إعدادات الموظف المحفوظة من صفحة إدارة الموظفين تلقائيًا.</p>
+    </div>
 
     <p id="dayOffStatus">اختر الموظف والتاريخ لإضافة إجازة.</p>
 
@@ -10310,44 +10307,53 @@ async function loadDayOffEmployees() {
 // إعدادات حصص الإجازات لكل موظف
 async function loadEmployeeLeaveSettings(employeeId) {
   const status = $("employeeLeaveSettingsStatus");
-  if (!employeeId) { status.textContent = "اختر موظفًا بالأعلى لتعديل رصيد إجازاته."; return; }
+  if (!employeeId) { status.textContent = "اختر موظفًا بالأعلى لتعديل حدود إجازاته."; return; }
   status.textContent = "جارٍ تحميل إعدادات الإجازات...";
   const { data, error } = await db.from("employee_leave_settings")
-    .select("monthly_leave_limit,annual_leave_allowance")
+    .select("monthly_leave_limit,annual_leave_allowance,max_consecutive_annual_days")
     .eq("employee_id", employeeId).maybeSingle();
   if (error) throw error;
   $("employeeMonthlyLeaveLimit").value = data?.monthly_leave_limit ?? 4;
   $("employeeAnnualLeaveAllowance").value = data?.annual_leave_allowance ?? 9;
-  status.textContent = "تم تحميل الحدود الحالية للموظف.";
+  $("employeeMaxConsecutiveAnnualDays").value = data?.max_consecutive_annual_days ?? 3;
+  status.textContent = "تم تحميل إعدادات الإجازات الحالية لهذا الموظف.";
 }
 
 $("saveEmployeeLeaveSettings")?.addEventListener("click", async () => {
   const employeeId = $("selectedEmployee")?.value;
   const monthly = Number($("employeeMonthlyLeaveLimit").value);
   const annual = Number($("employeeAnnualLeaveAllowance").value);
+  const maxConsecutive = Number($("employeeMaxConsecutiveAnnualDays").value);
   const status = $("employeeLeaveSettingsStatus");
   const button = $("saveEmployeeLeaveSettings");
   if (!employeeId) { showMessage("اختر الموظف أولاً من قائمة إدارة الموظفين."); return; }
   if (!Number.isInteger(monthly) || monthly < 0 || monthly > 31 ||
-      !Number.isInteger(annual) || annual < 0 || annual > 366) {
-    showMessage("أدخل أرقامًا صحيحة ضمن الحدود المسموح بها."); return;
+      !Number.isInteger(annual) || annual < 0 || annual > 366 ||
+      !Number.isInteger(maxConsecutive) || maxConsecutive < 1 || maxConsecutive > 31) {
+    showMessage("راجع الأرقام: الأسبوعي من 0 إلى 31، والسنوي من 0 إلى 366، والمتتالي من 1 إلى 31.");
+    return;
   }
   button.disabled = true;
   try {
-    const { data: userData } = await db.auth.getUser();
+    const { data: userData, error: userError } = await db.auth.getUser();
+    if (userError) throw userError;
     const { error } = await db.from("employee_leave_settings").upsert({
       employee_id: employeeId,
       monthly_leave_limit: monthly,
       annual_leave_allowance: annual,
+      max_consecutive_annual_days: maxConsecutive,
       updated_by: userData?.user?.id || null,
       updated_at: new Date().toISOString()
     }, { onConflict: "employee_id" });
     if (error) throw error;
-    status.textContent = "تم حفظ إعدادات الإجازات بنجاح.";
-    await renderDayOffHistory();
+    status.textContent = "تم حفظ إعدادات الإجازات بنجاح، وسيتم تطبيقها فورًا في إدارة الإجازات.";
+    if ($("dayOffEmployee")?.value === employeeId) await loadDayOffBalance(employeeId);
+    if ($("dayOffHistoryEmployee")?.value === employeeId) await renderDayOffHistory();
     showMessage("تم حفظ إعدادات الإجازات بنجاح.");
   } catch (error) {
-    console.error(error); status.textContent = "تعذر الحفظ: " + error.message; showMessage(error.message);
+    console.error(error);
+    status.textContent = "تعذر الحفظ: " + error.message;
+    showMessage(error.message);
   } finally { button.disabled = false; }
 });
 
@@ -10420,14 +10426,14 @@ async function loadDayOffBalance(employeeId) {
   const status = $("dayOffSettingsStatus");
   if (!card || !employeeId) { if (card) card.style.display = "none"; return; }
   card.style.display = "block";
-  status.textContent = "جارٍ تحميل رصيد الإجازات...";
+  status.textContent = "جارٍ تحميل إعدادات الموظف...";
   const { data: settings, error: settingsError } = await db.from("employee_leave_settings")
-    .select("monthly_leave_limit,annual_leave_allowance").eq("employee_id", employeeId).maybeSingle();
+    .select("monthly_leave_limit,annual_leave_allowance,max_consecutive_annual_days")
+    .eq("employee_id", employeeId).maybeSingle();
   if (settingsError) throw settingsError;
   const monthlyLimit = settings?.monthly_leave_limit ?? 4;
   const annualLimit = settings?.annual_leave_allowance ?? 9;
-  $("dayOffMonthlyLimit").value = monthlyLimit;
-  $("dayOffAnnualLimit").value = annualLimit;
+  const maxConsecutive = settings?.max_consecutive_annual_days ?? 3;
   const { data: leaves, error: leavesError } = await db.from("employee_days_off")
     .select("leave_date,leave_type").eq("employee_id", employeeId);
   if (leavesError) throw leavesError;
@@ -10439,9 +10445,11 @@ async function loadDayOffBalance(employeeId) {
   const officialCount = rows.filter(r => r.leave_type === "public_holiday" && String(r.leave_date).startsWith(year)).length;
   const english = document.documentElement.lang === "en";
   summary.textContent = english
-    ? `Weekly leave this month: ${weeklyUsed}/${monthlyLimit} (remaining ${Math.max(0, monthlyLimit-weeklyUsed)}) · Annual leave this year: ${annualUsed}/${annualLimit} (remaining ${Math.max(0, annualLimit-annualUsed)}) · Public holidays this year: ${officialCount}`
-    : `الإجازة الأسبوعية هذا الشهر: ${weeklyUsed}/${monthlyLimit} (المتبقي ${Math.max(0, monthlyLimit-weeklyUsed)}) · الإجازة السنوية هذا العام: ${annualUsed}/${annualLimit} (المتبقي ${Math.max(0, annualLimit-annualUsed)}) · الإجازات الرسمية هذا العام: ${officialCount}`;
-  status.textContent = english ? "You can adjust this employee's leave limits here." : "يمكنك تعديل حدود إجازات الموظف من هنا.";
+    ? `Weekly leave this month: ${weeklyUsed}/${monthlyLimit} (remaining ${Math.max(0, monthlyLimit-weeklyUsed)}) · Annual leave this year: ${annualUsed}/${annualLimit} (remaining ${Math.max(0, annualLimit-annualUsed)}) · Maximum consecutive annual days: ${maxConsecutive} · Public holidays this year: ${officialCount}`
+    : `الإجازة الأسبوعية هذا الشهر: ${weeklyUsed}/${monthlyLimit} (المتبقي ${Math.max(0, monthlyLimit-weeklyUsed)}) · الإجازة السنوية هذا العام: ${annualUsed}/${annualLimit} (المتبقي ${Math.max(0, annualLimit-annualUsed)}) · أقصى إجازة سنوية متتالية: ${maxConsecutive} أيام · الإجازات الرسمية هذا العام: ${officialCount}`;
+  status.textContent = english
+    ? "These are the saved employee limits. Change them from Employee Management."
+    : "هذه هي الحدود المحفوظة للموظف. يمكنك تعديلها من صفحة إدارة الموظفين.";
 }
 
 $("dayOffEmployee")?.addEventListener("change", async () => {
@@ -10456,40 +10464,6 @@ $("dayOffEmployee")?.addEventListener("change", async () => {
   }
 });
 
-$("saveDayOffLimitsButton")?.addEventListener("click", async () => {
-  const employeeId = $("dayOffEmployee")?.value;
-  const button = $("saveDayOffLimitsButton");
-  const status = $("dayOffSettingsStatus");
-  if (!employeeId) { showMessage("اختر الموظف أولاً."); return; }
-  const monthly = Number($("dayOffMonthlyLimit").value);
-  const annual = Number($("dayOffAnnualLimit").value);
-  if (!Number.isInteger(monthly) || monthly < 0 || monthly > 31 ||
-      !Number.isInteger(annual) || annual < 0 || annual > 366) {
-    status.textContent = "أدخل حدودًا صحيحة: الشهري من 0 إلى 31 والسنوي من 0 إلى 366.";
-    return;
-  }
-  button.disabled = true;
-  try {
-    const { data: userData, error: userError } = await db.auth.getUser();
-    if (userError) throw userError;
-    const { error } = await db.from("employee_leave_settings").upsert({
-      employee_id: employeeId,
-      monthly_leave_limit: monthly,
-      annual_leave_allowance: annual,
-      updated_by: userData?.user?.id || null,
-      updated_at: new Date().toISOString()
-    }, { onConflict: "employee_id" });
-    if (error) throw error;
-    status.textContent = "تم حفظ حدود الإجازات لهذا الموظف.";
-    await loadDayOffBalance(employeeId);
-    await renderDayOffHistory();
-    showMessage("تم حفظ حدود الإجازات بنجاح.");
-  } catch (error) {
-    console.error(error);
-    status.textContent = "تعذر حفظ الحدود: " + error.message;
-    showMessage(error.message);
-  } finally { button.disabled = false; }
-});
 // تحميل الإجازات المسجلة
 async function loadDayOffRecords() {
   const body = $("dayOffTableBody");
