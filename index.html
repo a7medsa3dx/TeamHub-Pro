@@ -18683,7 +18683,7 @@ function initEmployee(){if(!owner()&&document.body.dataset.preview!=='1'){render
 const oldOnShow=window.Emp?.onShow;if(oldOnShow)window.Emp.onShow=function(){oldOnShow.apply(this,arguments);initEmployee();};
 const oldOwnerRender=window.Owner?.renderHome;if(oldOwnerRender)window.Owner.renderHome=async function(){const r=await oldOwnerRender.apply(this,arguments);if(owner()){refreshManager();setupRealtime();}return r;};
 const oldApply=window.applyAppLocale;if(typeof oldApply==='function')window.applyAppLocale=function(){const r=oldApply.apply(this,arguments);setTimeout(()=>{if(owner())refreshManager();else initEmployee();},0);return r;};
-window.ELNotebook={refresh:()=>owner()?refreshManager():renderEmployee()};
+db.auth.onAuthStateChange((_event,session)=>{if(!session&&channel){db.removeChannel(channel);channel=null;}});\nwindow.ELNotebook={refresh:()=>owner()?refreshManager():renderEmployee()};
 })();
 </script>
 </body>
