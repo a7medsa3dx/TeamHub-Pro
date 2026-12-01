@@ -3067,9 +3067,9 @@ html[dir="ltr"] .terms-commission-note{border-right:0;border-left:4px solid #176
         <div class="day-off-date-row" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
           <input type="date" id="dayOffDate" class="day-off-date-input" style="padding:12px;border-radius:8px">
           <select class="day-off-type-select" style="padding:12px;border-radius:8px">
-            <option value="weekly_day_off">الإجازة الأسبوعية — Weekly Day Off</option>
-            <option value="annual_leave">الإجازة السنوية — Annual Leave</option>
-            <option value="public_holiday">الإجازة الرسمية — Public Holiday</option>
+            <option value="weekly_day_off">الإجازة الأسبوعية</option>
+            <option value="annual_leave">الإجازة السنوية</option>
+            <option value="public_holiday">الإجازة الرسمية</option>
           </select>
         </div>
       </div>
@@ -10593,7 +10593,7 @@ $("dayOffTableBody").addEventListener("click", async event => {
 
   const dayOffId = button.dataset.dayOffId;
 
-  if (!confirm("هل أنت متأكد من إلغاء هذه الإجازة؟")) {
+  if (!confirm(getAppLocale()==="en" ? "Are you sure you want to cancel this leave?" : "هل أنت متأكد من إلغاء هذه الإجازة؟")) {
     return;
   }
 
@@ -13084,7 +13084,8 @@ Object.assign(EN_TEXT_PREFIX, {
 
 
 Object.assign(EN_TEXT, {
-'إدارة إجازات الموظفين':'Manage Employee Leave','إضافة إجازة يوم كامل لموظف أو إلغاء إجازة سابقة.':'Add a full-day leave for an employee or cancel a previous leave.','اختيار الموظف':'Select Employee','تواريخ الإجازة ونوع كل يوم':'Leave Dates and Type for Each Day','＋ إضافة تاريخ آخر':'＋ Add Another Date','اعتماد الإجازة':'Approve Leave','الإجازات المسجلة':'Recorded Leave','جارٍ تحميل الموظفين...':'Loading employees...','جارٍ تحميل الإجازات...':'Loading leaves...','لا توجد إجازات مسجلة.':'No leave records found.','لا توجد إجازات مسجلة لهذا الموظف.':'No leave records for this employee.','اختر الموظف والتاريخ لإضافة إجازة.':'Select an employee and date to add leave.','يمكنك الآن إدارة إجازات الموظفين.':'You can now manage employee leaves.','إجازة أسبوعية':'Weekly Day Off','إجازة سنوية':'Annual Leave','إجازة رسمية':'Public Holiday','معتمدة ومنتهية':'Approved · Completed','معتمدة':'Approved','تم اعتماد جميع أيام الإجازة بنجاح.':'All leave days have been approved successfully.','هل أنت متأكد من إلغاء هذه الإجازة؟':'Are you sure you want to cancel this leave?','تم إلغاء الإجازة بنجاح.':'Leave cancelled successfully.','إزالة':'Remove','من فضلك اختر الموظف.':'Please select an employee.','من فضلك اختر تاريخًا واحدًا على الأقل.':'Please select at least one date.','يوجد تاريخ مكرر، راجع التواريخ.':'A duplicate date was selected. Please review the dates.','جارٍ اعتماد الإجازات...':'Approving leaves...','حدث خطأ أثناء اعتماد الإجازة.':'An error occurred while approving the leave.','تعذر تحميل بيانات الإجازات:':'Unable to load leave data:','تعذر اعتماد الإجازة:':'Unable to approve leave:','تعذر إلغاء الإجازة:':'Unable to cancel leave:','تعذر تحميل الإجازات:':'Unable to load leaves:','الإجازة الأسبوعية هذا الشهر:':'Weekly leave this month:','الإجازة السنوية هذا العام:':'Annual leave this year:','المتبقي:':'Remaining:','إجمالي السجل:':'Total records:','لا توجد إجازات مسجلة لك حاليًا.':'You have no recorded leaves at the moment.','اختر موظفاً لعرض سجله.':'Select an employee to view their history.','يعرض جميع الإجازات المعتمدة مع الرصيد المستخدم والمتبقي.':'Shows all approved leaves with used and remaining balances.'
+'إدارة إجازات الموظفين':'Manage Employee Leave',
+'الإجازة الأسبوعية':'Weekly Day Off','الإجازة السنوية':'Annual Leave','الإجازة الرسمية':'Public Holiday','إضافة إجازة يوم كامل لموظف أو إلغاء إجازة سابقة.':'Add a full-day leave for an employee or cancel a previous leave.','اختيار الموظف':'Select Employee','تواريخ الإجازة ونوع كل يوم':'Leave Dates and Type for Each Day','＋ إضافة تاريخ آخر':'＋ Add Another Date','اعتماد الإجازة':'Approve Leave','الإجازات المسجلة':'Recorded Leave','جارٍ تحميل الموظفين...':'Loading employees...','جارٍ تحميل الإجازات...':'Loading leaves...','لا توجد إجازات مسجلة.':'No leave records found.','لا توجد إجازات مسجلة لهذا الموظف.':'No leave records for this employee.','اختر الموظف والتاريخ لإضافة إجازة.':'Select an employee and date to add leave.','يمكنك الآن إدارة إجازات الموظفين.':'You can now manage employee leaves.','إجازة أسبوعية':'Weekly Day Off','إجازة سنوية':'Annual Leave','إجازة رسمية':'Public Holiday','معتمدة ومنتهية':'Approved · Completed','معتمدة':'Approved','تم اعتماد جميع أيام الإجازة بنجاح.':'All leave days have been approved successfully.','هل أنت متأكد من إلغاء هذه الإجازة؟':'Are you sure you want to cancel this leave?','تم إلغاء الإجازة بنجاح.':'Leave cancelled successfully.','إزالة':'Remove','من فضلك اختر الموظف.':'Please select an employee.','من فضلك اختر تاريخًا واحدًا على الأقل.':'Please select at least one date.','يوجد تاريخ مكرر، راجع التواريخ.':'A duplicate date was selected. Please review the dates.','جارٍ اعتماد الإجازات...':'Approving leaves...','حدث خطأ أثناء اعتماد الإجازة.':'An error occurred while approving the leave.','تعذر تحميل بيانات الإجازات:':'Unable to load leave data:','تعذر اعتماد الإجازة:':'Unable to approve leave:','تعذر إلغاء الإجازة:':'Unable to cancel leave:','تعذر تحميل الإجازات:':'Unable to load leaves:','الإجازة الأسبوعية هذا الشهر:':'Weekly leave this month:','الإجازة السنوية هذا العام:':'Annual leave this year:','المتبقي:':'Remaining:','إجمالي السجل:':'Total records:','لا توجد إجازات مسجلة لك حاليًا.':'You have no recorded leaves at the moment.','اختر موظفاً لعرض سجله.':'Select an employee to view their history.','يعرض جميع الإجازات المعتمدة مع الرصيد المستخدم والمتبقي.':'Shows all approved leaves with used and remaining balances.'
 });
 Object.assign(EN_TEXT, {
   'إجمالي السجل:':'Total records:',
