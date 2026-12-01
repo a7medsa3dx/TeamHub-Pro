@@ -10567,15 +10567,16 @@ $("addDayOffButton").addEventListener("click", async () => {
     type: row.querySelector(".day-off-type-select")?.value || "weekly_day_off"
   })).filter(day => day.date);
   const uniqueDates = [...new Set(selectedDays.map(day => day.date))];
+  selectedDays.sort((a, b) => a.date.localeCompare(b.date));
   const status = $("dayOffStatus");
   if (!employeeId) { showMessage("من فضلك اختر الموظف."); return; }
   if (!selectedDays.length) { showMessage("من فضلك اختر تاريخًا واحدًا على الأقل."); return; }
   if (uniqueDates.length !== selectedDays.length) { showMessage("يوجد تاريخ مكرر، راجع التواريخ."); return; }
   button.disabled = true; status.textContent = "جارٍ اعتماد الإجازات...";
+  let savedCount = 0;
   try {
     const { data: userData, error: userError } = await db.auth.getUser();
     if (userError) throw userError;
-    let savedCount = 0;
     for (const selectedDay of selectedDays) {
       const leaveDate = selectedDay.date;
       const leaveType = selectedDay.type;
@@ -10597,7 +10598,14 @@ $("addDayOffButton").addEventListener("click", async () => {
     await renderDayOffHistory();
     await loadDayOffBalance(employeeId);
   } catch (error) {
-    console.error(error); status.textContent = "تعذر اعتماد الإجازة: " + error.message; showMessage(error.message || "حدث خطأ أثناء اعتماد الإجازة.");
+    console.error(error);
+    if (savedCount > 0) {
+      await loadDayOffRecords();
+      await renderDayOffHistory();
+      await loadDayOffBalance(employeeId);
+    }
+    status.textContent = "تعذر اعتماد الإجازة: " + error.message;
+    showMessage(error.message || "حدث خطأ أثناء اعتماد الإجازة.");
   } finally { button.disabled = false; }
 });
 
