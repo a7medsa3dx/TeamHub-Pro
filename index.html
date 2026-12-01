@@ -10385,9 +10385,10 @@ async function renderDayOffHistory() {
   const monthlyLimit = settings?.monthly_leave_limit ?? 4, annualLimit = settings?.annual_leave_allowance ?? 9;
   const annualUsed = rows.filter(r => r.leave_type === "annual_leave" && String(r.leave_date).startsWith(year)).length;
   const monthlyUsed = rows.filter(r => r.leave_type === "weekly_day_off" && String(r.leave_date).startsWith(month)).length;
-  summary.textContent = `الإجازة الأسبوعية هذا الشهر: ${monthlyUsed}/${monthlyLimit} — المتبقي: ${Math.max(0,monthlyLimit-monthlyUsed)} | السنوية هذا العام: ${annualUsed}/${annualLimit} — المتبقي: ${Math.max(0,annualLimit-annualUsed)} | إجمالي السجل: ${rows.length} يوم`;
-  const typeLabels = {weekly_day_off:"إجازة أسبوعية",annual_leave:"إجازة سنوية",public_holiday:"إجازة رسمية"};
-  body.innerHTML = rows.length ? rows.map(r => `<tr><td>${escapeDayOffText(r.leave_date)}</td><td>${escapeDayOffText(typeLabels[r.leave_type] || r.reason || '—')}</td><td><span class="pill p-green">${r.leave_date < today ? "معتمدة ومنتهية" : "معتمدة"}</span></td></tr>`).join("") : '<tr><td colspan="3">لا توجد إجازات مسجلة لهذا الموظف.</td></tr>';
+  const english = getAppLocale() === "en";
+  summary.textContent = english ? `Weekly leave this month: ${monthlyUsed}/${monthlyLimit} — Remaining: ${Math.max(0,monthlyLimit-monthlyUsed)} | Annual leave this year: ${annualUsed}/${annualLimit} — Remaining: ${Math.max(0,annualLimit-annualUsed)} | Total records: ${rows.length} days` : `الإجازة الأسبوعية هذا الشهر: ${monthlyUsed}/${monthlyLimit} — المتبقي: ${Math.max(0,monthlyLimit-monthlyUsed)} | السنوية هذا العام: ${annualUsed}/${annualLimit} — المتبقي: ${Math.max(0,annualLimit-annualUsed)} | إجمالي السجل: ${rows.length} يوم`;
+  const typeLabels = english ? {weekly_day_off:"Weekly Day Off",annual_leave:"Annual Leave",public_holiday:"Public Holiday"} : {weekly_day_off:"إجازة أسبوعية",annual_leave:"إجازة سنوية",public_holiday:"إجازة رسمية"};
+  body.innerHTML = rows.length ? rows.map(r => `<tr><td>${escapeDayOffText(r.leave_date)}</td><td>${escapeDayOffText(typeLabels[r.leave_type] || r.reason || '—')}</td><td><span class="pill p-green">${r.leave_date < today ? (english ? "Approved · Completed" : "معتمدة ومنتهية") : (english ? "Approved" : "معتمدة")}</span></td></tr>`).join("") : `<tr><td colspan="3">${english ? "No leave records for this employee." : "لا توجد إجازات مسجلة لهذا الموظف."}</td></tr>`;
 }
 
 async function loadManagerSmartMessageReplies(hostId = "managerSmartMessageReplies") {
@@ -10494,7 +10495,8 @@ async function loadDayOffRecords() {
 
   body.innerHTML = daysOff.map(dayOff => {
     const employee = employeesMap.get(dayOff.employee_id);
-    const leaveLabels = {weekly_day_off:"إجازة أسبوعية",annual_leave:"إجازة سنوية",public_holiday:"إجازة رسمية"};
+    const english = getAppLocale() === "en";
+    const leaveLabels = english ? {weekly_day_off:"Weekly Day Off",annual_leave:"Annual Leave",public_holiday:"Public Holiday"} : {weekly_day_off:"إجازة أسبوعية",annual_leave:"إجازة سنوية",public_holiday:"إجازة رسمية"};
 
     return `
       <tr>
@@ -10525,7 +10527,7 @@ $("addDayOffDateButton")?.addEventListener("click", () => {
   const type = document.createElement("select");
   type.className = "day-off-type-select";
   type.style.cssText = "padding:12px;border-radius:8px;min-width:0";
-  type.innerHTML = '<option value="weekly_day_off">الإجازة الأسبوعية — Weekly Day Off</option><option value="annual_leave">الإجازة السنوية — Annual Leave</option><option value="public_holiday">الإجازة الرسمية — Public Holiday</option>';
+  type.innerHTML = getAppLocale() === "en" ? '<option value="weekly_day_off">Weekly Day Off</option><option value="annual_leave">Annual Leave</option><option value="public_holiday">Public Holiday</option>' : '<option value="weekly_day_off">الإجازة الأسبوعية</option><option value="annual_leave">الإجازة السنوية</option><option value="public_holiday">الإجازة الرسمية</option>';
   const remove = document.createElement("button");
   remove.type = "button"; remove.textContent = "إزالة";
   remove.style.cssText = "width:auto;background:#fbe9e8;color:#9b2c2c;padding:8px 12px";
@@ -10564,7 +10566,7 @@ $("addDayOffButton").addEventListener("click", async () => {
       }
       savedCount++;
     }
-    $("dayOffDatesContainer").innerHTML = '<div class="day-off-date-row" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><input type="date" id="dayOffDate" class="day-off-date-input" style="padding:12px;border-radius:8px"><select class="day-off-type-select" style="padding:12px;border-radius:8px"><option value="weekly_day_off">الإجازة الأسبوعية — Weekly Day Off</option><option value="annual_leave">الإجازة السنوية — Annual Leave</option><option value="public_holiday">الإجازة الرسمية — Public Holiday</option></select></div>';
+    $("dayOffDatesContainer").innerHTML = `<div class="day-off-date-row" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><input type="date" id="dayOffDate" class="day-off-date-input" style="padding:12px;border-radius:8px"><select class="day-off-type-select" style="padding:12px;border-radius:8px">${getAppLocale()==="en" ? '<option value="weekly_day_off">Weekly Day Off</option><option value="annual_leave">Annual Leave</option><option value="public_holiday">Public Holiday</option>' : '<option value="weekly_day_off">الإجازة الأسبوعية</option><option value="annual_leave">الإجازة السنوية</option><option value="public_holiday">الإجازة الرسمية</option>'}</select></div>`;
     $("dayOffDate").min = cairoToday; $("dayOffDate").value = cairoToday;
     status.textContent = "تم اعتماد جميع أيام الإجازة بنجاح.";
     showMessage("تم اعتماد جميع أيام الإجازة بنجاح.");
@@ -13081,6 +13083,9 @@ Object.assign(EN_TEXT_PREFIX, {
 });
 
 
+Object.assign(EN_TEXT, {
+'إدارة إجازات الموظفين':'Manage Employee Leave','إضافة إجازة يوم كامل لموظف أو إلغاء إجازة سابقة.':'Add a full-day leave for an employee or cancel a previous leave.','اختيار الموظف':'Select Employee','تواريخ الإجازة ونوع كل يوم':'Leave Dates and Type for Each Day','＋ إضافة تاريخ آخر':'＋ Add Another Date','اعتماد الإجازة':'Approve Leave','الإجازات المسجلة':'Recorded Leave','جارٍ تحميل الموظفين...':'Loading employees...','جارٍ تحميل الإجازات...':'Loading leaves...','لا توجد إجازات مسجلة.':'No leave records found.','لا توجد إجازات مسجلة لهذا الموظف.':'No leave records for this employee.','اختر الموظف والتاريخ لإضافة إجازة.':'Select an employee and date to add leave.','يمكنك الآن إدارة إجازات الموظفين.':'You can now manage employee leaves.','إجازة أسبوعية':'Weekly Day Off','إجازة سنوية':'Annual Leave','إجازة رسمية':'Public Holiday','معتمدة ومنتهية':'Approved · Completed','معتمدة':'Approved','تم اعتماد جميع أيام الإجازة بنجاح.':'All leave days have been approved successfully.','هل أنت متأكد من إلغاء هذه الإجازة؟':'Are you sure you want to cancel this leave?','تم إلغاء الإجازة بنجاح.':'Leave cancelled successfully.','إزالة':'Remove','من فضلك اختر الموظف.':'Please select an employee.','من فضلك اختر تاريخًا واحدًا على الأقل.':'Please select at least one date.','يوجد تاريخ مكرر، راجع التواريخ.':'A duplicate date was selected. Please review the dates.','جارٍ اعتماد الإجازات...':'Approving leaves...','حدث خطأ أثناء اعتماد الإجازة.':'An error occurred while approving the leave.','تعذر تحميل بيانات الإجازات:':'Unable to load leave data:','تعذر اعتماد الإجازة:':'Unable to approve leave:','تعذر إلغاء الإجازة:':'Unable to cancel leave:','تعذر تحميل الإجازات:':'Unable to load leaves:','الإجازة الأسبوعية هذا الشهر:':'Weekly leave this month:','الإجازة السنوية هذا العام:':'Annual leave this year:','المتبقي:':'Remaining:','إجمالي السجل:':'Total records:','لا توجد إجازات مسجلة لك حاليًا.':'You have no recorded leaves at the moment.','اختر موظفاً لعرض سجله.':'Select an employee to view their history.','يعرض جميع الإجازات المعتمدة مع الرصيد المستخدم والمتبقي.':'Shows all approved leaves with used and remaining balances.'
+});
 Object.assign(EN_TEXT, {
   'إجمالي السجل:':'Total records:',
   'إلغاء الإجازة':'Cancel Leave',
