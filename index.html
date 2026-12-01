@@ -10357,7 +10357,7 @@ async function renderDayOffHistory() {
   const body = $("dayOffHistoryBody");
   const summary = $("dayOffHistorySummary");
   if (!body || !summary) return;
-  if (!employeeId) { body.innerHTML = '<tr><td colspan="3">اختر موظفاً لعرض سجله.</td></tr>'; summary.textContent = 'يعرض السجل الإجازات المعتمدة التي انتهى يومها فقط.'; return; }
+  if (!employeeId) { body.innerHTML = '<tr><td colspan="3">اختر موظفاً لعرض سجله.</td></tr>'; summary.textContent = 'يعرض جميع الإجازات المعتمدة مع الرصيد المستخدم والمتبقي.'; return; }
   const today = new Intl.DateTimeFormat("en-CA", {timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   const { data, error } = await db.from("employee_days_off").select("leave_date,reason,leave_type").eq("employee_id",employeeId).order("leave_date",{ascending:false});
   if (error) throw error;
