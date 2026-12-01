@@ -10593,7 +10593,9 @@ $("addDayOffButton").addEventListener("click", async () => {
     $("dayOffDate").min = cairoToday; $("dayOffDate").value = cairoToday;
     status.textContent = "تم اعتماد جميع أيام الإجازة بنجاح.";
     showMessage("تم اعتماد جميع أيام الإجازة بنجاح.");
-    await loadDayOffRecords(); await renderDayOffHistory();
+    await loadDayOffRecords();
+    await renderDayOffHistory();
+    await loadDayOffBalance(employeeId);
   } catch (error) {
     console.error(error); status.textContent = "تعذر اعتماد الإجازة: " + error.message; showMessage(error.message || "حدث خطأ أثناء اعتماد الإجازة.");
   } finally { button.disabled = false; }
@@ -10623,6 +10625,9 @@ $("dayOffTableBody").addEventListener("click", async event => {
 
     showMessage("تم إلغاء الإجازة بنجاح.");
     await loadDayOffRecords();
+    await renderDayOffHistory();
+    const selectedEmployeeId = $("dayOffEmployee")?.value;
+    if (selectedEmployeeId) await loadDayOffBalance(selectedEmployeeId);
 
   } catch (error) {
     console.error(error);
