@@ -3018,6 +3018,17 @@ html[dir="ltr"] .terms-commission-note{border-right:0;border-left:4px solid #176
 
 </div>
 
+<div id="employeeLeaveSettingsCard" style="margin:18px 0;padding:18px;background:#f1f7fa;border:1px solid #dce4eb;border-radius:14px">
+  <h3 style="margin-top:0">إعدادات رصيد الإجازات</h3>
+  <p>حدد الحد الشهري للإجازة الأسبوعية والرصيد السنوي لكل موظف.</p>
+  <label for="employeeMonthlyLeaveLimit">الحد الشهري للإجازة الأسبوعية</label>
+  <input id="employeeMonthlyLeaveLimit" type="number" min="0" max="31" value="4" style="width:100%;padding:12px;margin:6px 0 12px">
+  <label for="employeeAnnualLeaveAllowance">الرصيد السنوي (يوم)</label>
+  <input id="employeeAnnualLeaveAllowance" type="number" min="0" max="366" value="9" style="width:100%;padding:12px;margin:6px 0 12px">
+  <button id="saveEmployeeLeaveSettings" type="button">حفظ إعدادات الإجازات</button>
+  <p id="employeeLeaveSettingsStatus" aria-live="polite">اختر موظفًا بالأعلى لتعديل رصيد إجازاته.</p>
+</div>
+
 <div id="empEditCard" class="hide-me" style="margin:14px 0;padding:18px;background:#fff;border:1px solid #dce4eb;border-radius:14px">
   <h3 style="margin-top:0">تعديل بيانات الموظف</h3>
   <label for="empEditName">الاسم</label><input id="empEditName" type="text">
@@ -3049,11 +3060,18 @@ html[dir="ltr"] .terms-commission-note{border-right:0;border-left:4px solid #176
         <option value="">جارٍ تحميل الموظفين...</option>
       </select>
 
-      <label for="dayOffDate">تاريخ الإجازة</label>
-      <input type="date" id="dayOffDate" style="padding:12px;border-radius:8px">
+      <label for="dayOffReason">نوع الإجازة</label>
+      <select id="dayOffReason" style="padding:12px;border-radius:8px">
+        <option value="weekly_day_off">الإجازة الأسبوعية — Weekly Day Off</option>
+        <option value="annual_leave">الإجازة السنوية — Annual Leave</option>
+        <option value="public_holiday">الإجازة الرسمية — Public Holiday</option>
+      </select>
 
-      <label for="dayOffReason">سبب الإجازة (اختياري)</label>
-      <input type="text" id="dayOffReason" placeholder="مثلاً: إجازة شخصية" style="padding:12px;border-radius:8px">
+      <label>تواريخ الإجازة</label>
+      <div id="dayOffDatesContainer" style="display:grid;gap:8px">
+        <input type="date" id="dayOffDate" class="day-off-date-input" style="padding:12px;border-radius:8px">
+      </div>
+      <button id="addDayOffDateButton" type="button" style="background:#e8f1f6;color:#173449">＋ إضافة تاريخ آخر</button>
 
       <button id="addDayOffButton" type="button">
         اعتماد الإجازة
@@ -5820,6 +5838,10 @@ async function loadEmployeeList() {
         previewButton.disabled = true;
         return;
       }
+      loadEmployeeLeaveSettings(selectedEmployee.id).catch(error => {
+        console.error(error);
+        $("employeeLeaveSettingsStatus").textContent = "تعذر تحميل إعدادات الإجازات: " + error.message;
+      });
 
       nameElement.textContent = selectedEmployee.full_name;
       codeElement.textContent =
@@ -10274,6 +10296,50 @@ async function loadDayOffEmployees() {
   });
 }
 
+// إعدادات حصص الإجازات لكل موظف
+async function loadEmployeeLeaveSettings(employeeId) {
+  const status = $("employeeLeaveSettingsStatus");
+  if (!employeeId) { status.textContent = "اختر موظفًا بالأعلى لتعديل رصيد إجازاته."; return; }
+  status.textContent = "جارٍ تحميل إعدادات الإجازات...";
+  const { data, error } = await db.from("employee_leave_settings")
+    .select("monthly_leave_limit,annual_leave_allowance")
+    .eq("employee_id", employeeId).maybeSingle();
+  if (error) throw error;
+  $("employeeMonthlyLeaveLimit").value = data?.monthly_leave_limit ?? 4;
+  $("employeeAnnualLeaveAllowance").value = data?.annual_leave_allowance ?? 9;
+  status.textContent = "تم تحميل الحدود الحالية للموظف.";
+}
+
+$("saveEmployeeLeaveSettings")?.addEventListener("click", async () => {
+  const employeeId = $("selectedEmployee")?.value;
+  const monthly = Number($("employeeMonthlyLeaveLimit").value);
+  const annual = Number($("employeeAnnualLeaveAllowance").value);
+  const status = $("employeeLeaveSettingsStatus");
+  const button = $("saveEmployeeLeaveSettings");
+  if (!employeeId) { showMessage("اختر الموظف أولاً من قائمة إدارة الموظفين."); return; }
+  if (!Number.isInteger(monthly) || monthly < 0 || monthly > 31 ||
+      !Number.isInteger(annual) || annual < 0 || annual > 366) {
+    showMessage("أدخل أرقامًا صحيحة ضمن الحدود المسموح بها."); return;
+  }
+  button.disabled = true;
+  try {
+    const { data: userData } = await db.auth.getUser();
+    const { error } = await db.from("employee_leave_settings").upsert({
+      employee_id: employeeId,
+      monthly_leave_limit: monthly,
+      annual_leave_allowance: annual,
+      updated_by: userData?.user?.id || null,
+      updated_at: new Date().toISOString()
+    }, { onConflict: "employee_id" });
+    if (error) throw error;
+    status.textContent = "تم حفظ إعدادات الإجازات بنجاح.";
+    await renderDayOffHistory();
+    showMessage("تم حفظ إعدادات الإجازات بنجاح.");
+  } catch (error) {
+    console.error(error); status.textContent = "تعذر الحفظ: " + error.message; showMessage(error.message);
+  } finally { button.disabled = false; }
+});
+
 // سجل الإجازات المعتمدة التي انتهى يومها فقط
 async function loadDayOffHistory() {
   const select = $("dayOffHistoryEmployee");
@@ -10293,11 +10359,18 @@ async function renderDayOffHistory() {
   if (!body || !summary) return;
   if (!employeeId) { body.innerHTML = '<tr><td colspan="3">اختر موظفاً لعرض سجله.</td></tr>'; summary.textContent = 'يعرض السجل الإجازات المعتمدة التي انتهى يومها فقط.'; return; }
   const today = new Intl.DateTimeFormat("en-CA", {timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-  const { data, error } = await db.from("employee_days_off").select("leave_date,reason").eq("employee_id",employeeId).lt("leave_date",today).order("leave_date",{ascending:false});
+  const { data, error } = await db.from("employee_days_off").select("leave_date,reason,leave_type").eq("employee_id",employeeId).order("leave_date",{ascending:false});
   if (error) throw error;
   const rows = data || [];
-  summary.textContent = `إجمالي الإجازات السابقة: ${rows.length} يوم`;
-  body.innerHTML = rows.length ? rows.map(r => `<tr><td>${escapeDayOffText(r.leave_date)}</td><td>${escapeDayOffText(r.reason || '—')}</td><td><span class="pill p-green">معتمدة ومنتهية</span></td></tr>`).join("") : '<tr><td colspan="3">لا توجد إجازات معتمدة سابقة لهذا الموظف.</td></tr>';
+  const year = today.slice(0,4), month = today.slice(0,7);
+  const { data: settings, error: settingsError } = await db.from("employee_leave_settings").select("monthly_leave_limit,annual_leave_allowance").eq("employee_id",employeeId).maybeSingle();
+  if (settingsError) throw settingsError;
+  const monthlyLimit = settings?.monthly_leave_limit ?? 4, annualLimit = settings?.annual_leave_allowance ?? 9;
+  const annualUsed = rows.filter(r => r.leave_type === "annual_leave" && String(r.leave_date).startsWith(year)).length;
+  const monthlyUsed = rows.filter(r => r.leave_type === "weekly_day_off" && String(r.leave_date).startsWith(month)).length;
+  summary.textContent = `الإجازة الأسبوعية هذا الشهر: ${monthlyUsed}/${monthlyLimit} — المتبقي: ${Math.max(0,monthlyLimit-monthlyUsed)} | السنوية هذا العام: ${annualUsed}/${annualLimit} — المتبقي: ${Math.max(0,annualLimit-annualUsed)} | إجمالي السجل: ${rows.length} يوم`;
+  const typeLabels = {weekly_day_off:"إجازة أسبوعية",annual_leave:"إجازة سنوية",public_holiday:"إجازة رسمية"};
+  body.innerHTML = rows.length ? rows.map(r => `<tr><td>${escapeDayOffText(r.leave_date)}</td><td>${escapeDayOffText(typeLabels[r.leave_type] || r.reason || '—')}</td><td><span class="pill p-green">${r.leave_date < today ? "معتمدة ومنتهية" : "معتمدة"}</span></td></tr>`).join("") : '<tr><td colspan="3">لا توجد إجازات مسجلة لهذا الموظف.</td></tr>';
 }
 
 async function loadManagerSmartMessageReplies(hostId = "managerSmartMessageReplies") {
@@ -10378,61 +10451,52 @@ async function loadDayOffRecords() {
 }
 
 // اعتماد إجازة جديدة
+// إضافة حقول تواريخ متعددة مع الاحتفاظ بسجل مستقل لكل يوم
+$("addDayOffDateButton")?.addEventListener("click", () => {
+  const wrap = $("dayOffDatesContainer");
+  const input = document.createElement("input");
+  input.type = "date"; input.className = "day-off-date-input";
+  input.style.cssText = "padding:12px;border-radius:8px";
+  const line = document.createElement("div");
+  line.style.cssText = "display:flex;gap:8px;align-items:center";
+  const remove = document.createElement("button");
+  remove.type = "button"; remove.textContent = "إزالة";
+  remove.style.cssText = "width:auto;background:#fbe9e8;color:#9b2c2c;padding:8px 12px";
+  remove.addEventListener("click", () => line.remove());
+  line.append(input, remove); wrap.appendChild(line);
+});
+
 $("addDayOffButton").addEventListener("click", async () => {
   const button = $("addDayOffButton");
   const employeeId = $("dayOffEmployee").value;
-  const leaveDate = $("dayOffDate").value;
-  const reason = $("dayOffReason").value.trim();
+  const leaveType = $("dayOffReason").value;
+  const dates = [...document.querySelectorAll(".day-off-date-input")].map(x => x.value).filter(Boolean);
+  const uniqueDates = [...new Set(dates)];
   const status = $("dayOffStatus");
-
-  if (!employeeId) {
-    showMessage("من فضلك اختر الموظف.");
-    return;
-  }
-
-  if (!leaveDate) {
-    showMessage("من فضلك اختر تاريخ الإجازة.");
-    return;
-  }
-
-  button.disabled = true;
-  status.textContent = "جارٍ اعتماد الإجازة...";
-
+  if (!employeeId) { showMessage("من فضلك اختر الموظف."); return; }
+  if (!uniqueDates.length) { showMessage("من فضلك اختر تاريخًا واحدًا على الأقل."); return; }
+  if (uniqueDates.length !== dates.length) { showMessage("يوجد تاريخ مكرر، راجع التواريخ."); return; }
+  button.disabled = true; status.textContent = "جارٍ اعتماد الإجازات...";
   try {
-    const { data: userData, error: userError } =
-      await db.auth.getUser();
-
+    const { data: userData, error: userError } = await db.auth.getUser();
     if (userError) throw userError;
-
-    const { error } = await db
-      .from("employee_days_off")
-      .insert({
-        employee_id: employeeId,
-        leave_date: leaveDate,
-        reason: reason || null,
-        created_by: userData.user.id
-      });
-
+    const rows = uniqueDates.map(leaveDate => ({
+      employee_id: employeeId, leave_date: leaveDate, leave_type: leaveType,
+      reason: leaveType, created_by: userData.user.id
+    }));
+    const { error } = await db.from("employee_days_off").insert(rows);
     if (error) {
-      if (error.code === "23505") {
-        throw new Error("هذا الموظف لديه إجازة مسجلة في هذا التاريخ بالفعل.");
-      }
+      if (error.code === "23505") throw new Error("يوجد تاريخ مسجل بالفعل لهذا الموظف.");
       throw error;
     }
-
-    $("dayOffReason").value = "";
-    status.textContent = "تم اعتماد الإجازة بنجاح.";
-    showMessage("تم اعتماد الإجازة بنجاح.");
-
-    await loadDayOffRecords();
-
+    $("dayOffDatesContainer").innerHTML = '<input type="date" id="dayOffDate" class="day-off-date-input" style="padding:12px;border-radius:8px">';
+    $("dayOffDate").min = cairoToday; $("dayOffDate").value = cairoToday;
+    status.textContent = "تم اعتماد جميع أيام الإجازة بنجاح.";
+    showMessage("تم اعتماد جميع أيام الإجازة بنجاح.");
+    await loadDayOffRecords(); await renderDayOffHistory();
   } catch (error) {
-    console.error(error);
-    status.textContent = "تعذر اعتماد الإجازة: " + error.message;
-    showMessage(error.message || "حدث خطأ أثناء اعتماد الإجازة.");
-  } finally {
-    button.disabled = false;
-  }
+    console.error(error); status.textContent = "تعذر اعتماد الإجازة: " + error.message; showMessage(error.message || "حدث خطأ أثناء اعتماد الإجازة.");
+  } finally { button.disabled = false; }
 });
 
 // إلغاء إجازة
