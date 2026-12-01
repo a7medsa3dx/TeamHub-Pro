@@ -13924,10 +13924,6 @@ Owner.renderHome = async function () {
   }
   const timeOnly = value => value ? new Date(value).toLocaleTimeString((document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' }) : '—';
   const dashboardIsEnglish = document.documentElement.lang === 'en';
-  const employeeCountJoiner = dashboardIsEnglish ? 'of' : 'من';
-  const breakCountLabel = dashboardIsEnglish ? 'On Break' : 'في فترة راحة';
-  const leaveCountLabel = dashboardIsEnglish ? 'On Leave' : 'في إجازة';
-  html += '<div class="grid g-auto" style="margin:12px 0">' + kpi('c-green','clock','الحاضرون الآن',here+' <small>'+employeeCountJoiner+' '+E.length+'</small>',onBreak+' '+breakCountLabel+' · '+onLeave+' '+leaveCountLabel) + '</div>';
   const attendanceRows = E.slice().sort((a, b) => String(a.employee_code || '').localeCompare(String(b.employee_code || ''), 'en', { numeric: true })).map(emp => {
     const r = rec.get(emp.id);
     const leave = dayOffByEmployee.get(emp.id);
