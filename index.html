@@ -9798,7 +9798,7 @@ let leaves = [];
 try {
   const { data: employeeLeaves, error: leavesError } = await db
     .from("employee_days_off")
-    .select("leave_date, reason")
+    .select("leave_date, reason, leave_type")
     .eq("employee_id", profile.id)
     .gte("leave_date", new Intl.DateTimeFormat("en-CA", {
       timeZone: "Africa/Cairo",
@@ -9831,7 +9831,7 @@ if (!leaves || leaves.length === 0) {
 
     const reason = document.createElement("p");
     reason.style.cssText = "margin:7px 0 0;color:#64748b";
-    reason.textContent = leave.reason || "إجازة معتمدة";
+    reason.textContent = ({weekly_day_off:"إجازة أسبوعية",annual_leave:"إجازة سنوية",public_holiday:"إجازة رسمية"}[leave.leave_type]) || leave.reason || "إجازة معتمدة";
 
     item.append(date, reason);
     leavesList.appendChild(item);
