@@ -18360,11 +18360,13 @@ async function renderMessages(){
       const parent=m.reply_to?byId.get(m.reply_to):null;
       const ownerSenderId=state.ownerProfile?.id||(state.isOwner?currentUserId():null);
       const isOwnerMessage=!!ownerSenderId&&String(m.sender_id)===String(ownerSenderId);
-      const isRightMessage=state.isOwner?isOwnerMessage:!isOwnerMessage;
+      const isMyMessage=String(m.sender_id)===String(currentUserId());
+      // In employee view, align the employee's own messages right and the owner's left.
+      // In owner view, align the owner's messages right and the employee's left.
+      const isRightMessage=state.isOwner?isOwnerMessage:isMyMessage;
       const sideClass=isRightMessage?'mine':'theirs';
       const rowStyle='display:flex!important;flex:0 0 auto!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;justify-content:'+(isRightMessage?'flex-end':'flex-start')+'!important;direction:ltr!important;';
       const lineStyle='display:flex!important;flex:0 1 auto!important;width:auto!important;max-width:94%!important;min-width:0!important;flex-direction:column!important;align-items:'+(isRightMessage?'flex-end':'flex-start')+'!important;margin-left:0!important;margin-right:0!important;';
-      const isMyMessage=String(m.sender_id)===String(currentUserId());
       const readStatus=isMyMessage?(m.read_at?'تمت القراءة':'لم يتم القراءة'):'';
       return '<div class="el-chat-row '+sideClass+'" data-sender-role="'+(isOwnerMessage?'owner':'employee')+'" data-message-id="'+esc(m.id)+'" style="'+rowStyle+'"><div class="el-chat-message-line" style="'+lineStyle+'"><div class="el-chat-message-content" style="display:flex!important;flex:0 1 auto!important;flex-direction:column!important;min-width:0!important;max-width:min(78vw,330px)!important;align-items:'+(isRightMessage?'flex-end':'flex-start')+'!important;text-align:'+(isRightMessage?'right':'left')+'!important"><div class="el-chat-bubble">'+(parent?'<div class="el-chat-reply-quote">'+esc(parent.body||parent.attachment_name||'مرفق')+'</div>':'')+(m.body?esc(m.body):'')+file+'</div><div class="el-chat-meta" style="align-self:'+(isRightMessage?'flex-end':'flex-start')+'!important;text-align:'+(isRightMessage?'right':'left')+'!important">'+(readStatus?'<span>'+formatTime(m.created_at)+' · '+readStatus+'</span>':'<span>'+formatTime(m.created_at)+'</span>')+'</div></div></div></div>';
     });
