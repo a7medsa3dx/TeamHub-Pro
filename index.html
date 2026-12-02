@@ -2813,6 +2813,36 @@ body[data-theme="dark"] #employeeNotebookCard,body[data-theme="dark"] .el-note-b
 body[data-theme="dark"] .el-nb-item{background:var(--surface,#192d3c);border-color:var(--line,#294252)}
 body[data-theme="dark"] .el-nb-form input,body[data-theme="dark"] .el-nb-form select,body[data-theme="dark"] .el-nb-form textarea,body[data-theme="dark"] .el-nb-reply textarea,body[data-theme="dark"] .el-nb-sale input,body[data-theme="dark"] .el-nb-sale select,body[data-theme="dark"] .el-nb-sale textarea{background:var(--input,#10202c);border-color:var(--line,#30495a);color:var(--ink,#e6eef3)}
 .el-nb-item:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--brand,#176b78) 34%,var(--line,#e2eaf0));box-shadow:0 5px 14px rgba(23,65,82,.07)}.el-nb-item>.el-nb-head{margin-bottom:5px;gap:6px}.el-nb-share-state{font-size:9px}.el-nb-item .el-nb-actions{gap:5px}.el-nb-item .el-nb-btn.danger{background:color-mix(in srgb,#d65b5b 8%,var(--surface,#fff));border-color:color-mix(in srgb,#d65b5b 18%,var(--line,#e2eaf0))}html[data-el-theme="dark"] .el-nb-item,body[data-theme="dark"] .el-nb-item{background:linear-gradient(135deg,color-mix(in srgb,var(--brand,#176b78) 13%,var(--surface,#192d3c)),var(--surface,#192d3c));border-color:color-mix(in srgb,var(--brand,#5ab8b0) 24%,var(--line,#294252))}@media(max-width:600px){.el-nb-list{grid-template-columns:1fr}.el-nb-form,.el-nb-sale{grid-template-columns:1fr}.el-nb-form textarea,.el-nb-sale textarea{grid-column:auto}.el-note-board #elMgrNotes{max-height:420px}}
+/* Notebook cards: explicit light/dark palettes and compact overflow actions */
+#employeeNotebookCard .el-nb-item{position:relative;display:flex;flex-direction:column;gap:5px;padding:11px 12px;border-radius:13px;background:#fff;border:1px solid #e4eaf0;color:#243746;box-shadow:0 2px 7px rgba(25,45,65,.045)}
+#employeeNotebookCard .el-nb-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#employeeNotebookCard .el-nb-item h4{margin:1px 0;font-size:12px;line-height:1.45;color:inherit}
+#employeeNotebookCard .el-nb-item .el-nb-body{font-size:11px;line-height:1.6;color:inherit;opacity:.9}
+#employeeNotebookCard .el-nb-share-state{display:inline-flex;align-items:center;gap:4px;font-size:9px;color:#637b89}
+#employeeNotebookCard .el-nb-tag{background:#edf4f6;color:#426573}
+#employeeNotebookCard .el-nb-card-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:3px}
+#employeeNotebookCard .el-nb-date{font-size:9px;line-height:1.3;color:#7b8994}
+#employeeNotebookCard .el-nb-more{position:relative;margin-inline-start:auto}
+#employeeNotebookCard .el-nb-more>summary{list-style:none;display:grid;place-items:center;width:27px;height:25px;border-radius:8px;color:#71818b;font-size:20px;line-height:1;cursor:pointer;user-select:none}
+#employeeNotebookCard .el-nb-more>summary::-webkit-details-marker{display:none}
+#employeeNotebookCard .el-nb-more>summary:hover,#employeeNotebookCard .el-nb-more[open]>summary{background:#edf2f5;color:#334d5c}
+#employeeNotebookCard .el-nb-menu{position:absolute;z-index:30;inset-inline-end:0;bottom:calc(100% + 4px);min-width:112px;padding:4px;background:#fff;border:1px solid #e1e7ec;border-radius:10px;box-shadow:0 8px 24px rgba(15,35,50,.16);display:grid;gap:2px}
+#employeeNotebookCard .el-nb-menu button{border:0;background:transparent;color:#314653;text-align:start;padding:8px 10px;border-radius:7px;font:inherit;font-size:11px;cursor:pointer}
+#employeeNotebookCard .el-nb-menu button:hover{background:#edf4f6}
+#employeeNotebookCard .el-nb-menu button.danger{color:#bd4c4c}
+#employeeNotebookCard .el-nb-task-action{margin-top:3px}
+html[data-el-theme="dark"] #employeeNotebookCard .el-nb-item,body[data-theme="dark"] #employeeNotebookCard .el-nb-item{background:#1b2a36!important;border-color:#344754!important;color:#e6edf2!important;box-shadow:none}
+html[data-el-theme="dark"] #employeeNotebookCard .el-nb-share-state,body[data-theme="dark"] #employeeNotebookCard .el-nb-share-state{color:#a8bac5}
+html[data-el-theme="dark"] #employeeNotebookCard .el-nb-tag,body[data-theme="dark"] #employeeNotebookCard .el-nb-tag{background:#293d49;color:#c1d5df}
+html[data-el-theme="dark"] #employeeNotebookCard .el-nb-date,body[data-theme="dark"] #employeeNotebookCard .el-nb-date{color:#9aabb6}
+html[data-el-theme="dark"] #employeeNotebookCard .el-nb-more>summary,body[data-theme="dark"] #employeeNotebookCard .el-nb-more>summary{color:#b4c3cc}
+html[data-el-theme="dark"] #employeeNotebookCard .el-nb-more>summary:hover,html[data-el-theme="dark"] #employeeNotebookCard .el-nb-more[open]>summary,body[data-theme="dark"] #employeeNotebookCard .el-nb-more>summary:hover,body[data-theme="dark"] #employeeNotebookCard .el-nb-more[open]>summary{background:#304653;color:#fff}
+html[data-el-theme="dark"] #employeeNotebookCard .el-nb-menu,body[data-theme="dark"] #employeeNotebookCard .el-nb-menu{background:#223541;border-color:#405563;box-shadow:0 8px 24px rgba(0,0,0,.38)}
+html[data-el-theme="dark"] #employeeNotebookCard .el-nb-menu button,body[data-theme="dark"] #employeeNotebookCard .el-nb-menu button{color:#e3edf2}
+html[data-el-theme="dark"] #employeeNotebookCard .el-nb-menu button:hover,body[data-theme="dark"] #employeeNotebookCard .el-nb-menu button:hover{background:#314957}
+#employeeNotebookCard .el-nb-more summary:focus-visible,#employeeNotebookCard .el-nb-menu button:focus-visible{outline:2px solid var(--brand,#4b9da2);outline-offset:2px}
+@media(hover:hover){#employeeNotebookCard .el-nb-item:hover{transform:translateY(-1px)}}
+@media(max-width:600px){#employeeNotebookCard .el-nb-item{padding:10px 11px}#employeeNotebookCard .el-nb-menu{min-width:120px}}
 </style>
 <style id="el-notebook-details">.el-nb-detail{padding:0;overflow:hidden}.el-nb-detail>summary{list-style:none;cursor:pointer;padding:12px}.el-nb-detail>summary::-webkit-details-marker{display:none}.el-nb-preview{font-size:12px;line-height:1.65;color:var(--muted,#718391);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere}.el-nb-open-hint{display:block;margin-top:7px;font-size:10px;color:var(--brand,#176b78)}.el-nb-detail[open]>summary{border-bottom:1px solid var(--line,#e2eaf0)}.el-nb-detail-content{padding:12px}.el-nb-detail>summary h4{margin:0 0 7px}</style>
 <style id="el-notebook-eye-icons">.el-nb-eye-icon{display:inline-block;width:14px;height:14px;vertical-align:-2px;flex:none}.el-nb-share-state{display:inline-flex;align-items:center;gap:5px}</style>
@@ -18658,9 +18688,9 @@ async function sendSale(){
 function editSaleRequest(x){if(x.status!=='pending')return;editingSale=x.id;$('elNbPhone').value=x.customer_phone;$('elNbApp').value=x.application;$('elNbAmount').value=x.amount;$('elNbSaleNote').value=x.note||'';$('elNbSaleSend').textContent=tr('حفظ تعديلات طلب البيع','Save sale request changes');$('elNbSaleStatus').textContent=tr('تعديل طلب بيع قيد المراجعة','Editing a pending sale request');}
 async function deleteSaleRequest(id){if(!confirm(tr('حذف طلب البيع؟','Delete this sale request?')))return;const {error}=await db.from('employee_sale_requests').delete().eq('id',id);if(error)alert(error.message);else await renderEmployee();}
 function noteCard(n,replies){
- return '<article class="el-nb-item"><div class="el-nb-head"><span class="el-nb-tag">'+(n.kind==='task'?tr('مهمة','Task'):tr('ملاحظة','Note'))+'</span><span class="el-nb-tag">'+(n.is_shared?'<span class="el-nb-share-state">'+eyeIcon(true)+' '+tr('مرئية للمدير','Shared')+'</span>':'<span class="el-nb-share-state">'+eyeIcon(false)+' '+tr('خاصة','Private')+'</span>')+'</span></div><h4>'+esc(n.title||tr('بدون عنوان','Untitled'))+'</h4><div class="el-nb-body" data-no-translate="true">'+esc(n.body)+'</div>'+(n.kind==='task'?'<div class="el-nb-actions" style="margin-top:8px"><button class="el-nb-btn" data-task="'+n.id+'">'+(n.is_completed?'✓ '+tr('مكتملة','Completed'):tr('تحديد كمكتملة','Mark complete'))+'</button></div>':'')+
+ return '<article class="el-nb-item"><div class="el-nb-card-top"><span class="el-nb-tag">'+(n.kind==='task'?tr('مهمة','Task'):tr('ملاحظة','Note'))+'</span><span class="el-nb-share-state">'+(n.is_shared?eyeIcon(true)+' '+tr('مرئية للمدير','Shared'):eyeIcon(false)+' '+tr('خاصة','Private'))+'</span></div><h4>'+esc(n.title||tr('بدون عنوان','Untitled'))+'</h4><div class="el-nb-body" data-no-translate="true">'+esc(n.body)+'</div>'+(n.kind==='task'?'<div class="el-nb-task-action"><button class="el-nb-btn" data-task="'+n.id+'">'+(n.is_completed?'✓ '+tr('مكتملة','Completed'):tr('تحديد كمكتملة','Mark complete'))+'</button></div>':'')+
  (replies||[]).map(r=>'<div class="el-nb-reply"><div class="el-nb-tag">'+tr('رد الإدارة','Team reply')+' · '+fmt(r.created_at)+'</div><div class="el-nb-body">'+esc(r.body)+'</div></div>').join('')+
- '<div class="el-nb-meta"><span>'+fmt(n.updated_at||n.created_at)+'</span><div class="el-nb-actions"><button class="el-nb-btn" data-edit="'+n.id+'">'+tr('تعديل','Edit')+'</button><button class="el-nb-btn danger" data-delete="'+n.id+'">'+tr('حذف','Delete')+'</button></div></div></article>';
+ '<div class="el-nb-card-foot"><span class="el-nb-date">'+fmt(n.updated_at||n.created_at)+'</span><details class="el-nb-more"><summary aria-label="'+tr('خيارات الملاحظة','Note options')+'" title="'+tr('خيارات','Options')+'">⋯</summary><div class="el-nb-menu"><button type="button" data-edit="'+n.id+'">'+tr('تعديل','Edit')+'</button><button type="button" class="danger" data-delete="'+n.id+'">'+tr('حذف','Delete')+'</button></div></details></div></article>';
 }
 async function renderEmployee(){
  if(!uid()||owner())return;const host=employeeHost();if(!host)return;if(!host.dataset.ready)noteForm(host);
