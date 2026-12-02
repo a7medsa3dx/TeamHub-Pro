@@ -19577,6 +19577,24 @@ body[data-mode="employee"] #elChatEmployeeStrip{
   margin:0!important;padding:0!important;border:0!important;overflow:hidden!important;
 }
 </style>
+
+<!-- Employee chat dark-mode bubble palette refinement -->
+<style id="wanees-employee-chat-bubble-palette">
+:root[data-el-theme="dark"] body[data-mode="employee"] #employeeDashboardSection #employeeChatPageHost #elChatPanel.employee-chat-page #elChatMessages .el-chat-row.mine .el-chat-bubble,
+body[data-theme="dark"][data-mode="employee"] #employeeDashboardSection #employeeChatPageHost #elChatPanel.employee-chat-page #elChatMessages .el-chat-row.mine .el-chat-bubble{
+  background:#285b55!important;
+  color:#f1fbf8!important;
+  border:1px solid #3b756d!important;
+  box-shadow:0 2px 7px rgba(0,0,0,.12)!important;
+}
+:root[data-el-theme="dark"] body[data-mode="employee"] #employeeDashboardSection #employeeChatPageHost #elChatPanel.employee-chat-page #elChatMessages .el-chat-row.theirs .el-chat-bubble,
+body[data-theme="dark"][data-mode="employee"] #employeeDashboardSection #employeeChatPageHost #elChatPanel.employee-chat-page #elChatMessages .el-chat-row.theirs .el-chat-bubble{
+  background:#344b5b!important;
+  color:#f2f6fa!important;
+  border:1px solid #496477!important;
+  box-shadow:0 2px 7px rgba(0,0,0,.10)!important;
+}
+</style>
 </body>
 </html>
 
