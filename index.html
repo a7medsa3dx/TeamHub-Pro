@@ -18513,12 +18513,12 @@ async function renderMessages(){
       let file='';
       if(m.attachment_path){const c=state.signedUrls?.get(m.attachment_path),url=c&&c.expiresAt>Date.now()?c.url:null;if(url){if((m.attachment_mime||'').startsWith('image/'))file='<a class="el-chat-file" href="'+esc(url)+'" target="_blank" rel="noopener"><img loading="lazy" decoding="async" src="'+esc(url)+'" alt="'+esc(m.attachment_name||(isEn?'Image':'صورة'))+'"></a>';else file='<a class="el-chat-file" href="'+esc(url)+'" target="_blank" rel="noopener" download="'+esc(m.attachment_name||'File')+'">📎 '+esc(m.attachment_name||'File')+'</a>';}else file='<span class="el-chat-file el-chat-file-pending">📎 '+esc(m.attachment_name||'Attachment')+'</span>';}
       const parent=m.reply_to?byId.get(m.reply_to):null,ownerSenderId=state.ownerProfile?.id||(state.isOwner?currentUserId():null),isOwnerMessage=!!ownerSenderId&&String(m.sender_id)===String(ownerSenderId),isMyMessage=String(m.sender_id)===String(currentUserId()),isRightMessage=state.isOwner?isOwnerMessage:isMyMessage,sideClass=isRightMessage?'mine':'theirs';
-      const meta=m.message_kind==='notice'?(isEn?'ADMIN NOTICE':'إشعار من الإدارة'):m.source_kind==='report'?(isEn?'REPORT UPDATE':'رد على تقرير'):m.source_kind==='customer'?(isEn?'CUSTOMER NOTE':'ملاحظة عميل'):isOwnerMessage?(isEn?'ADMIN':'الإدارة'):(isEn?'EMPLOYEE REPLY':'رد الموظف');
+      const senderName=isOwnerMessage?'Ahmed':(state.employees.find(e=>String(e.id)===String(m.sender_id))?.full_name||'');
       const react=reactionMap.get(m.id)||{count:0,mine:false};
       const readStatus=isMyMessage?(m.read_at?(isEn?'Seen':'تمت القراءة'):(isEn?'Sent':'لم يتم القراءة')):'';
       const bubbleStyle=m.message_kind==='notice'?'notice':isRightMessage?'mine':'reply';
       const reactionButton='<button type="button" class="el-chat-like '+(react.mine?'is-active':'')+'" data-chat-like="'+esc(m.id)+'" aria-label="'+(isEn?'Like message':'إعجاب بالرسالة')+'" aria-pressed="'+(react.mine?'true':'false')+'"><span>👍</span><b>'+react.count+'</b></button>';
-      const stamp=(meta?'<div class="el-chat-kind">'+esc(meta)+' · '+formatTime(m.created_at)+'</div>':'<div class="el-chat-kind">'+formatTime(m.created_at)+'</div>');
+      const stamp='<div class="el-chat-kind">'+(senderName?esc(senderName)+' · ':'')+formatTime(m.created_at)+'</div>';
       const rowStyle='display:flex!important;flex:0 0 auto!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;justify-content:'+(isRightMessage?'flex-end':'flex-start')+'!important;direction:ltr!important;';
       const lineStyle='display:flex!important;flex:0 1 auto!important;width:auto!important;max-width:94%!important;min-width:0!important;flex-direction:column!important;align-items:'+(isRightMessage?'flex-end':'flex-start')+'!important;margin-left:0!important;margin-right:0!important;';
       return '<div class="el-chat-row '+sideClass+' '+(m.message_kind==='notice'?'is-notice':'')+'" data-sender-role="'+(isOwnerMessage?'owner':'employee')+'" data-message-id="'+esc(m.id)+'" style="'+rowStyle+'"><div class="el-chat-message-line" style="'+lineStyle+'"><div class="el-chat-message-content" style="display:flex!important;flex:0 1 auto!important;flex-direction:column!important;min-width:0!important;max-width:min(92vw,620px)!important;align-items:'+(isRightMessage?'flex-end':'flex-start')+'!important;text-align:'+(isRightMessage?'right':'left')+'!important"><div class="el-chat-bubble el-chat-bubble-'+bubbleStyle+'">'+stamp+(parent?'<div class="el-chat-reply-quote">'+esc(parent.body||parent.attachment_name||'Attachment')+'</div>':'')+(m.body?'<div class="el-chat-body">'+esc(m.body).replace(/\\n/g,'<br>')+'</div>':'')+file+'</div><div class="el-chat-reactions">'+reactionButton+'<span class="el-chat-read">'+esc(readStatus)+'</span></div></div></div></div>';
@@ -19643,3 +19643,35 @@ body[data-theme="dark"] #elChatMessages .el-chat-message-content > .el-chat-reac
 }
 </style>
 
+
+
+<style id="wanees-chat-sender-name-compact">
+/* Minimal sender identity and timestamp above each bubble. */
+#elChatMessages .el-chat-kind{
+  display:flex!important;
+  align-items:center!important;
+  gap:3px!important;
+  width:auto!important;
+  max-width:100%!important;
+  margin:0 2px 3px!important;
+  padding:0!important;
+  color:#82939d!important;
+  font-size:9px!important;
+  font-weight:600!important;
+  line-height:1.2!important;
+  letter-spacing:0!important;
+  white-space:nowrap!important;
+}
+#elChatMessages .el-chat-row.mine .el-chat-kind{
+  justify-content:flex-end!important;
+  text-align:right!important;
+}
+#elChatMessages .el-chat-row.theirs .el-chat-kind{
+  justify-content:flex-start!important;
+  text-align:left!important;
+}
+:root[data-el-theme="dark"] #elChatMessages .el-chat-kind,
+body[data-theme="dark"] #elChatMessages .el-chat-kind{
+  color:#a9bbc6!important;
+}
+</style>
