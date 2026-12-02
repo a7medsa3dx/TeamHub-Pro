@@ -21106,3 +21106,41 @@ body[data-mode="employee"] #employeeChatPageHost #elChatPanel.employee-chat-page
   }
 }
 </style>
+
+
+<style id="teamhub-chat-composer-touching-nav-v1">
+/* No gap between the message composer and the employee bottom navigation. */
+@media(max-width:600px){
+  body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on){
+    bottom:calc(64px + env(safe-area-inset-bottom))!important;
+    padding-bottom:0!important;
+  }
+  body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) .emp-tab[data-tab="chat"].on{
+    margin:0!important;
+    padding:0!important;
+  }
+  body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #employeeChatPageHost,
+  body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatPanel.employee-chat-page{
+    margin-bottom:0!important;
+    padding-bottom:0!important;
+    border-bottom:0!important;
+    border-bottom-left-radius:0!important;
+    border-bottom-right-radius:0!important;
+  }
+  body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatComposer,
+  body[data-mode="employee"] #employeeChatPageHost #elChatPanel.employee-chat-page #elChatComposer{
+    margin:0!important;
+    padding-bottom:0!important;
+    border-bottom:0!important;
+    border-radius:0!important;
+  }
+  body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatComposeRow{
+    margin:0!important;
+    padding:0!important;
+  }
+  body[data-mode="employee"] #empNav{
+    bottom:0!important;
+    margin:0!important;
+  }
+}
+</style>
