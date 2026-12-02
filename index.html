@@ -8,17 +8,20 @@
   <script>
     (function(){try{var t=localStorage.getItem("el_lithy_theme_last");if(t==="dark"||t==="light")document.documentElement.dataset.elTheme=t;else if(t==="system")document.documentElement.dataset.elTheme=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";var l=localStorage.getItem("el_lithy_locale_last")||localStorage.getItem("el_lithy_locale_guest")||localStorage.getItem("el_lithy_locale");if(l==="en"||l==="ar"){document.documentElement.lang=l;document.documentElement.dir=l==="en"?"ltr":"rtl";}}catch(_){}})();
   </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900;1000&display=swap" rel="stylesheet">
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" type="image/svg+xml" href="/wanees-logo.svg">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <title>WANEES | WANEES</title>
+  <title>TEAMHUB | Your Work. One Place.</title>
   <style>
     * { box-sizing: border-box; }
     /* Keep a branded startup screen visible until the saved account locale/theme are applied. */
     #elStartupSplash{display:flex;position:fixed;inset:0;z-index:99999;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#102b3f;color:#fff}
     body.el-app-ready #elStartupSplash{display:none!important}
     #elStartupSplash img{width:76px;height:76px;object-fit:contain}
-    #elStartupSplash .el-startup-name{font:800 17px Arial,sans-serif;letter-spacing:.08em}
+    #elStartupSplash .el-startup-name{font:900 24px Nunito,"Arial Rounded MT Bold","Trebuchet MS",sans-serif;letter-spacing:.045em}
     #elStartupSplash .el-startup-spinner{width:22px;height:22px;border:2px solid #ffffff55;border-top-color:#fff;border-radius:50%;animation:elStartupSpin .7s linear infinite}
     @keyframes elStartupSpin{to{transform:rotate(360deg)}}
     /* Do not expose login/dashboard content before startup preferences are ready. */
@@ -511,7 +514,7 @@
 }
 
     
-/* Modern WANEES Employment Document */
+/* Modern TEAMHUB Employment Document */
 .terms-preview-window {
   background: #edf2f7;
   padding: 24px;
@@ -740,7 +743,7 @@
 }
 
     
-/* ===== WANEES Modern Employment Design ===== */
+/* ===== TEAMHUB Modern Employment Design ===== */
 
 .employment-page-header {
   display: flex;
@@ -1346,7 +1349,7 @@
     font-size: 16px;
   }
 }
-/* ===== WANEES Modern Employee Performance Table ===== */
+/* ===== TEAMHUB Modern Employee Performance Table ===== */
 
 #monthlyEmployeePerformanceTable {
   width: 100% !important;
@@ -1536,7 +1539,7 @@
   }
 }
 
-    /* ===== WANEES Employee Message Responsive Design ===== */
+    /* ===== TEAMHUB Employee Message Responsive Design ===== */
 
 #smartEmployeeMessageOverlay {
   box-sizing: border-box;
@@ -1606,7 +1609,7 @@
 }
     
 
-/* ===== WANEES Dashboard Refresh ===== */
+/* ===== TEAMHUB Dashboard Refresh ===== */
 #dashboardSection > .notice {
   position:relative; overflow:hidden; padding:23px 26px !important;
   border:1px solid rgba(255,255,255,.14);
@@ -1756,7 +1759,7 @@
 }
 
 
-/* WANEES laptop layout: keep all manager sections inside the visible viewport */
+/* TEAMHUB laptop layout: keep all manager sections inside the visible viewport */
 @media (min-width:981px){
   /* Keep vertical page scrolling on the document viewport, not on body.
      overflow-x:hidden on body can create a separate scroll container and
@@ -1859,7 +1862,7 @@ body[data-theme="dark"] [style*="color:#243746"],
 body[data-theme="dark"] [style*="color: #243746"] { color: var(--ink) !important; }
 
 
-/* ===== WANEES: Dark theme contrast and employee layout refinement ===== */
+/* ===== TEAMHUB: Dark theme contrast and employee layout refinement ===== */
 body[data-theme="dark"]{
   --bg:#0D1722;
   --card:#172635;
@@ -2194,7 +2197,7 @@ body.el-chat-scroll-locked{
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
 <style id="newDesign">
 /* =====================================================================
-   WANEES : الطبقة الجديدة للتصميم (تُحمَّل بعد التنسيق القديم)
+   TEAMHUB : الطبقة الجديدة للتصميم (تُحمَّل بعد التنسيق القديم)
    ===================================================================== */
 :root{
   --bg:#F1F5F8; --card:#fff; --ink:#0F2A3D; --muted:#5B7080; --line:#E1EAF0;
@@ -2466,7 +2469,7 @@ body[data-mode="employee"]:not([data-preview="1"]) #empNav{display:grid}
 @media print{#mgrSidebar,#mgrTopbar,#empNav{display:none !important}body[data-mode="manager"] main.container{margin:0}}
 
 
-/* WANEES responsive refinement and department color accents */
+/* TEAMHUB responsive refinement and department color accents */
 :root{--sidebar:288px;--page-gutter:clamp(14px,2.2vw,32px)}
 #mgrContent{padding-inline:var(--page-gutter);min-width:0}
 #mgrContent>section,#mgrContent .card,#mgrContent .admin-card{min-width:0;max-width:100%}
@@ -2893,7 +2896,7 @@ body[data-theme="dark"] #employeeNotebookCard .el-nb-btn:disabled{opacity:.55!im
 </style>
 
 <style id="wanees-premium-brand-identity">
-/* Unified WANEES identity: bold wordmark and softly dimensional app mark */
+/* Unified TEAMHUB identity: bold wordmark and softly dimensional app mark */
 #elStartupSplash .el-startup-name{
   font-family:Inter,Manrope,Arial,sans-serif!important;
   font-size:clamp(25px,5vw,30px)!important;
@@ -2930,11 +2933,28 @@ body[data-mode="auth"] main.container>h1{
 .sb-brand .sb-logo img{display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;border-radius:inherit!important}
 #elManagerNotebook{scroll-margin-top:90px}
 </style>
+
+<style id="teamhub-rounded-brand">
+#elStartupSplash .el-startup-name,body[data-mode="auth"] main.container>h1,.sb-brand .sb-brand-name,.teamhub-wordmark{
+  font-family:Nunito,"Arial Rounded MT Bold","Trebuchet MS",Arial,sans-serif!important;
+  font-weight:1000!important;letter-spacing:.035em!important;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+}
+#elStartupSplash .el-startup-name{font-size:clamp(29px,6vw,34px)!important;line-height:1.05!important}
+#elStartupSplash .el-startup-tagline,.teamhub-tagline{
+  margin:0!important;font-family:Nunito,"Trebuchet MS",Arial,sans-serif!important;
+  font-size:12px!important;font-weight:700!important;letter-spacing:.025em!important;
+  color:rgba(255,255,255,.78)!important;text-align:center!important;line-height:1.4!important;
+}
+body[data-mode="auth"] main.container>h1{font-size:clamp(28px,6vw,33px)!important;line-height:1.05!important;margin-bottom:5px!important}
+body[data-mode="auth"] main.container>.teamhub-tagline{color:#6b7f8d!important;font-size:12px!important;margin-top:0!important;margin-bottom:18px!important}
+</style>
 </head>
 <body data-mode="auth">
-  <div id="elStartupSplash" role="status" aria-label="Loading WANEES">
+  <div id="elStartupSplash" role="status" aria-label="Loading TEAMHUB">
     <img src="/wanees-logo.svg" alt="">
-    <div class="el-startup-name">WANEES</div>
+    <div class="el-startup-name">TEAMHUB</div>
+    <div class="el-startup-tagline">Your Work. One Place.</div>
     <div class="el-startup-spinner" aria-hidden="true"></div>
   </div>
   <aside id="mgrSidebar" aria-label="القائمة الرئيسية"></aside>
@@ -2942,11 +2962,11 @@ body[data-mode="auth"] main.container>h1{
   <main class="container">
     <div class="logo">
       <img src="/wanees-logo.svg"
-           alt="WANEES Logo">
+           alt="TEAMHUB Logo">
     </div>
 
-    <h1>WANEES</h1>
-    <p class="subtitle">Internal Operations</p>
+    <h1>TEAMHUB</h1>
+    <p class="subtitle teamhub-tagline">Your Work. One Place.</p>
 
     <section id="loginSection">
       <form id="loginForm">
@@ -2989,7 +3009,7 @@ body[data-mode="auth"] main.container>h1{
 
 
   <div class="notice">
-    مرحبًا بك في نظام WANEES
+    مرحبًا بك في نظام TEAMHUB
   </div>
 
   <section class="profile-card manager-profile-card" aria-label="بيانات المدير">
@@ -3116,7 +3136,7 @@ body[data-mode="auth"] main.container>h1{
   <h2 style="text-align:center">إدارة الموظفين</h2>
 
   <div class="notice">
-    إضافة ومتابعة بيانات موظفي WANEES
+    إضافة ومتابعة بيانات موظفي TEAMHUB
   </div>
 
   <div style="margin-top:20px;padding:18px;border:1px solid #dce4eb;border-radius:12px">
@@ -3325,7 +3345,7 @@ body[data-mode="auth"] main.container>h1{
       <h2>العقود والاتفاقات الوظيفية</h2>
       <p>إدارة عقود الموظفين ومراجعة التعديلات والاعتمادات</p>
     </div>
-    <span class="employment-header-tag">WANEES</span>
+    <span class="employment-header-tag">TEAMHUB</span>
   </div>
 
   <div class="employment-intro-card">
@@ -3600,7 +3620,7 @@ body[data-mode="auth"] main.container>h1{
   <h2 style="text-align:center">إدارة المبيعات</h2>
 
  <div class="notice">
-  تسجيل ومتابعة مبيعات موظفي WANEES
+  تسجيل ومتابعة مبيعات موظفي TEAMHUB
 </div>
 
 
@@ -3959,7 +3979,7 @@ body[data-mode="auth"] main.container>h1{
 </section>
 
     <!-- ===================================== -->
-<!-- WANEES SMART MESSAGES MANAGEMENT -->
+<!-- TEAMHUB SMART MESSAGES MANAGEMENT -->
 <!-- ===================================== -->
 
 <section id="smartMessagesSection" class="hidden"
@@ -3993,7 +4013,7 @@ body[data-mode="auth"] main.container>h1{
       font-size:11px;
       color:#e3f1f4;
     ">
-      WANEES · SMART MESSAGES
+      TEAMHUB · SMART MESSAGES
     </div>
   </div>
 
@@ -4481,7 +4501,7 @@ body[data-mode="auth"] main.container>h1{
 </div>
 <section id="employeeDashboardSection" class="hidden">
 
-    <!-- WANEES Employee Smart Message -->
+    <!-- TEAMHUB Employee Smart Message -->
 <div id="smartEmployeeMessageOverlay"
      class="hidden"
      role="dialog"
@@ -4597,7 +4617,7 @@ body[data-mode="auth"] main.container>h1{
         font-size:11px;
         letter-spacing:1px;
       ">
-        WANEES
+        TEAMHUB
       </div>
 
     </div>
@@ -4614,7 +4634,7 @@ body[data-mode="auth"] main.container>h1{
 
   </div>
 </div>
-<!-- End WANEES Employee Smart Message -->
+<!-- End TEAMHUB Employee Smart Message -->
 
   <section class="profile-card employee-profile-card hide-me" aria-label="بيانات الموظف">
     <div class="profile-card-top">
@@ -4887,10 +4907,10 @@ body[data-mode="auth"] main.container>h1{
 <nav id="empNav" aria-label="تنقل الموظف"></nav>
 </section>
     <div class="notice" id="message">
-      مرحبًا بك في نظام WANEES.
+      مرحبًا بك في نظام TEAMHUB.
     </div>
 
-    <footer>WANEES © 2026</footer>
+    <footer>TEAMHUB © 2026</footer>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -5307,7 +5327,7 @@ function showSection(section) {
 
 
 // ==========================================
-// WANEES SMART MESSAGES - ADMIN CONTROLS
+// TEAMHUB SMART MESSAGES - ADMIN CONTROLS
 // ==========================================
 
 let smartMessageAudioContext = null;
@@ -6806,7 +6826,7 @@ function previewEmploymentTerms() {
     <div class="terms-document">
 
       <div class="terms-document-header">
-        <h2>WANEES</h2>
+        <h2>TEAMHUB</h2>
         <p>الملف الوظيفي والاتفاق المالي</p>
         <p>مستند معاينة - غير منشور</p>
       </div>
@@ -8740,7 +8760,7 @@ if (employmentBackButton) {
 }
     
 // ==========================================
-// WANEES SMART MESSAGES - BUTTON EVENTS
+// TEAMHUB SMART MESSAGES - BUTTON EVENTS
 // ==========================================
 
 // مركز الرسائل: زر واحد للتبديل بين الفتح والإغلاق دون زر X منفصل.
@@ -11003,7 +11023,7 @@ if (document.readyState === "loading") {
   </script>
   <script>
 // =====================================================================
-// WANEES : الطبقة الجديدة (الشكل، التنقل، الإدارات الجديدة)
+// TEAMHUB : الطبقة الجديدة (الشكل، التنقل، الإدارات الجديدة)
 // تعمل فوق الكود القديم بدون تعديل منطقه.
 // =====================================================================
 (function () {
@@ -11083,10 +11103,10 @@ const EN_LABELS = {
   'nav.alerts':'Notifications','nav.settings':'Settings',
   'emp.today':'Today','emp.sales':'Sales','emp.report':'Report','emp.customers':'Customers','emp.chat':'Messages','emp.account':'My Account',
   'cat.interested':'Interested','cat.noreply':'No Reply','cat.notinterested':'Not Interested','cat.withthem':'With Them',
-  'brand.name':'WANEES','brand.sub':'Company Dashboard'
+  'brand.name':'TEAMHUB','brand.sub':'Company Dashboard'
 };
 const EN_TEXT = {
-  'WANEES':'WANEES',
+  'TEAMHUB':'TEAMHUB',
   'إعدادات إجازات الموظف':'Employee Leave Settings',
   'حدد حدود الإجازات لهذا الموظف فقط. إدارة الإجازات تطبق القيم المحفوظة تلقائيًا.':'Set leave limits for this employee only. Leave Management applies the saved values automatically.',
   'عدد الإجازات الأسبوعية المسموح بها شهريًا':'Allowed Weekly Leave Days per Month',
@@ -11137,7 +11157,7 @@ const EN_TEXT = {
   'الانصراف':'Check-out','التأخير':'Lateness','الراحة':'Break','ساعات العمل':'Working Hours',
   'إعدادات الحساب':'Account Settings','إدارة إعدادات الأمان والبيانات الخاصة بحساب المدير.':'Manage security settings and administrator account details.',
   'فتح إعدادات الحساب':'Open Account Settings','تسجيل الخروج':'Log Out','العودة إلى لوحة الموظف':'Back to Employee Dashboard',
-  'إضافة ومتابعة بيانات موظفي WANEES':'Add and manage WANEES employee records',
+  'إضافة ومتابعة بيانات موظفي TEAMHUB':'Add and manage TEAMHUB employee records',
   'اكتب اسم الموظف':'Enter employee name','8 أحرف على الأقل':'At least 8 characters',
   'لم يتم تحميل الملخص...':'Loading summary...','جارٍ تحميل الملخص...':'Loading summary...',
   'تعذر فتح الصفحة الرئيسية':'Unable to open the dashboard','حدث خطأ أثناء تجهيز لوحة التحكم.':'An error occurred while preparing the dashboard.',
@@ -11218,14 +11238,14 @@ const EN_TEXT = {
   'تجربة النغمة':'Preview Sound','نغمة التنبيهات':'Alert Sound','تفعيل أصوات الإشعارات':'Enable Notification Sounds','إشعارات الهاتف':'Push Notifications',
   'تفعيل الإشعارات على هذا الجهاز':'Enable Notifications on This Device','إيقاف على هذا الجهاز':'Disable on This Device',
   'تصل الرسائل حتى عند إغلاق التطبيق بعد السماح بالإشعارات.':'Messages can arrive while the app is closed after notifications are allowed.',
-  'حفظ الإعدادات':'Save Settings','رسائل WANEES':'WANEES Messages','تواصل مباشر وآمن':'Direct and Secure Communication',
+  'حفظ الإعدادات':'Save Settings','رسائل TEAMHUB':'TEAMHUB Messages','تواصل مباشر وآمن':'Direct and Secure Communication',
   'اختيار الموظف':'Select Employee','إغلاق':'Close','إرفاق صورة أو ملف':'Attach an Image or File','اكتب رسالتك...':'Type your message...',
   'جاري تحميل الرسائل...':'Loading messages...','لا يوجد موظفون نشطون لعرض الرسائل.':'No active employees are available to view messages.',
   'ابدأ أول رسالة بينك وبين الإدارة 👋':'Send your first message to management 👋','تمت القراءة':'Read','تم الإرسال':'Sent',
   'رد':'Reply','رد على:':'Replying to:','مرفق':'Attachment','صورة':'Image'
 
   ,'كود الموظف':'Employee Code','تسجيل الدخول':'Sign In','تعيين كلمة مرور جديدة':'Set a New Password','كلمة المرور الجديدة':'New Password','تأكيد كلمة المرور':'Confirm Password','حفظ كلمة المرور':'Save Password',
-  'مرحبًا بك في نظام WANEES':'Welcome to WANEES','بيانات المدير':'Manager Details','إدارة الشركة':'Company Management',
+  'مرحبًا بك في نظام TEAMHUB':'Welcome to TEAMHUB','بيانات المدير':'Manager Details','إدارة الشركة':'Company Management',
   'إضافة الموظفين وتعديل بياناتهم وحساباتهم.':'Add employees and manage their details and accounts.','فتح إدارة الموظفين':'Open Employee Management',
   'إدارة الإجازات':'Leave Management','إضافة إجازات الموظفين ومراجعة الإجازات المسجلة وإلغاؤها.':'Add employee leave, review recorded leave, and cancel entries.','فتح إدارة الإجازات':'Open Leave Management',
   'إدارة المبيعات وأهداف الشركة':'Sales & Company Targets','تحديد هدف الشركة ومتابعة مبيعات الموظفين ونسب تحقيق التارجت والعمولات.':'Set the company target and track employee sales, target achievement, and commissions.','فتح إدارة المبيعات':'Open Sales Management',
@@ -11254,7 +11274,7 @@ const EN_TEXT = {
   '📚 سجل إصدارات العقود والاتفاقات':'📚 Contract & Agreement Version History','يمكنك مراجعة جميع إصدارات العقد السابقة وحالة كل إصدار.':'Review all previous contract versions and their status.',
   'اختر موظفًا لعرض سجل إصداراته.':'Select an employee to view version history.','طباعة الملف':'Print File','إغلاق المعاينة':'Close Preview',
   'تحديث كلمة مرور مدير النظام':'Update Administrator Password','أدخل كلمة المرور الجديدة ثم أكدها.':'Enter the new password and confirm it.','حفظ كلمة المرور الجديدة':'Save New Password',
-  'إدارة المبيعات':'Sales Management','تسجيل ومتابعة مبيعات موظفي WANEES':'Record and track WANEES employee sales','الأداء والمبيعات الشهرية':'Monthly Performance & Sales',
+  'إدارة المبيعات':'Sales Management','تسجيل ومتابعة مبيعات موظفي TEAMHUB':'Record and track TEAMHUB employee sales','الأداء والمبيعات الشهرية':'Monthly Performance & Sales',
   'الشهر':'Month','إجمالي المبيعات':'Total Sales','مبيعات Plus':'Plus Sales','مبيعات Triple Zero':'Triple Zero Sales','الهدف':'Target','نسبة التحقيق':'Achievement','العمولة':'Commission',
   'جارٍ تحميل الأداء الشهري...':'Loading monthly performance...','🎯 هدف الشركة الشهري':'🎯 Monthly Company Target','💰 إجمالي مبيعات الشركة':'💰 Total Company Sales',
   'إجمالي مبيعات جميع الموظفين':'Total sales from all employees','💳 إجمالي مبيعات Plus الشهرية':'💳 Monthly Plus Sales','0% من إجمالي مبيعات الشركة':'0% of total company sales',
@@ -11300,7 +11320,7 @@ const EN_TEXT = {
   'مسح التوقيع':'Clear Signature','وضّح سبب الاعتراض أو الرفض':'Explain the reason for objection or rejection','قبول وتوقيع':'Accept & Sign',
   'اعتراض':'Object','رفض':'Reject','إرسال الرد للإدارة':'Send Response to Management'
 
-  ,'↻ تحديث':'↻ Refresh','0 جنيه':'EGP 0','مرحبًا بك في نظام WANEES.':'Welcome to WANEES.',
+  ,'↻ تحديث':'↻ Refresh','0 جنيه':'EGP 0','مرحبًا بك في نظام TEAMHUB.':'Welcome to TEAMHUB.',
   'حفظ البيانات كمسودة لا يجعلها اتفاقًا رسميًا.\n          يجب مراجعة الملف ومعاينته قبل نشره للموظف.':'Saving as a draft does not make this an official agreement.\n          Review and preview the file before publishing it to the employee.'
 
 
@@ -11429,7 +11449,7 @@ const EN_TEXT = {
   ,'بعد النشر لن يمكن تعديل هذا الإصدار.':'This version cannot be edited after publication.'
   ,'جارٍ نشر الاتفاق...':'Publishing agreement...'
 };
-Object.keys(EN_TEXT).forEach(key => { if (typeof EN_TEXT[key] === 'string') EN_TEXT[key] = EN_TEXT[key].replace(/WANEES/g, 'WANEES'); });
+Object.keys(EN_TEXT).forEach(key => { if (typeof EN_TEXT[key] === 'string') EN_TEXT[key] = EN_TEXT[key].replace(/TEAMHUB/g, 'TEAMHUB'); });
 Object.assign(EN_TEXT, {
   "القائمة الرئيسية": "Main Menu",
   "كود الموظف": "Employee Code",
@@ -11454,7 +11474,7 @@ Object.assign(EN_TEXT, {
   "تحديث بيانات الشاشة الحالية": "Refresh Current Screen",
   "تحديث البيانات": "Refresh Data",
   "التنبيهات": "Notifications",
-  "مرحبًا بك في نظام WANEES": "Welcome to WANEES",
+  "مرحبًا بك في نظام TEAMHUB": "Welcome to TEAMHUB",
   "بيانات المدير": "Manager Details",
   "حساب المدير": "Manager Account",
   "الاسم": "Name",
@@ -11492,7 +11512,7 @@ Object.assign(EN_TEXT, {
   "إدارة إعدادات الأمان والبيانات الخاصة بحساب المدير.": "Manage your account security and personal details.",
   "فتح إعدادات الحساب": "Open Account Settings",
   "تسجيل الخروج": "Sign Out",
-  "إضافة ومتابعة بيانات موظفي WANEES": "Add and manage WANEES employee records",
+  "إضافة ومتابعة بيانات موظفي TEAMHUB": "Add and manage TEAMHUB employee records",
   "إضافة موظف جديد": "Add New Employee",
   "اسم الموظف": "Employee Name",
   "اكتب اسم الموظف": "Enter employee name",
@@ -11570,7 +11590,7 @@ Object.assign(EN_TEXT, {
   "أدخل كلمة المرور الجديدة ثم أكدها.": "Enter your new password and confirm it.",
   "حفظ كلمة المرور الجديدة": "Save New Password",
   "إدارة المبيعات": "Sales Management",
-  "تسجيل ومتابعة مبيعات موظفي WANEES": "Record and track WANEES employee sales",
+  "تسجيل ومتابعة مبيعات موظفي TEAMHUB": "Record and track TEAMHUB employee sales",
   "الأداء والمبيعات الشهرية": "Monthly Performance & Sales",
   "تحديد شهر الأداء": "Select Performance Month",
   "الشهر": "Month",
@@ -11724,7 +11744,7 @@ Object.assign(EN_TEXT, {
   "رفض": "Reject",
   "إرسال الرد للإدارة": "Send Response to Management",
   "تنقل الموظف": "Employee Navigation",
-  "مرحبًا بك في نظام WANEES.": "Welcome to WANEES."
+  "مرحبًا بك في نظام TEAMHUB.": "Welcome to TEAMHUB."
 });
 Object.assign(EN_TEXT, {
   "تم تحميل الرسالة المحفوظة بنجاح.": "Saved message loaded successfully.",
@@ -12657,7 +12677,7 @@ Object.assign(EN_TEXT, {
   "تعذر الحفظ:": "Unable to save:",
   "تم حفظ إعداداتك.": "Your settings have been saved.",
   "تعذر رفع الخلفية:": "Unable to upload wallpaper:",
-  "رسالة جديدة من WANEES": "New message from WANEES",
+  "رسالة جديدة من TEAMHUB": "New message from TEAMHUB",
   "لديك رسالة جديدة في رسائل الإدارة.": "You have a new message from Management.",
   "تعذر حفظ القبول:": "Unable to save acceptance:",
   "أدخل الرمز السري الجديد للموظف": "Enter the new password for employee",
@@ -12699,7 +12719,7 @@ Object.assign(EN_TEXT, {
   "تعذر الحفظ:": "Unable to save:",
   "تم حفظ إعداداتك.": "Your settings have been saved.",
   "تعذر رفع الخلفية:": "Unable to upload wallpaper:",
-  "رسالة جديدة من WANEES": "New message from WANEES",
+  "رسالة جديدة من TEAMHUB": "New message from TEAMHUB",
   "لديك رسالة جديدة في رسائل الإدارة.": "You have a new message from Management."
 });
 const EN_TEXT_PREFIX = {
@@ -13213,7 +13233,7 @@ Object.assign(EN_TEXT, {
   'تفعيل إشعارات الهاتف والساعة':'Activate Push Notifications',
   'تفعيل الإشعارات على هذا الجهاز':'Activate Push Notifications on This Device',
   'إيقاف على هذا الجهاز':'Disable on This Device',
-  'فعّل الإشعارات على كل جهاز تستخدمه. إذا كانت ساعتك متصلة بالهاتف ومسموح لها بإظهار إشعارات WANEES، فستظهر عليها الرسائل أيضًا. على iPhone افتح التطبيق من أيقونته على الشاشة الرئيسية.':'Enable notifications on every device you use. If your watch is connected to your phone and allowed to show WANEES notifications, messages will appear on it too. On iPhone, open the app from its Home Screen icon.',
+  'فعّل الإشعارات على كل جهاز تستخدمه. إذا كانت ساعتك متصلة بالهاتف ومسموح لها بإظهار إشعارات TEAMHUB، فستظهر عليها الرسائل أيضًا. على iPhone افتح التطبيق من أيقونته على الشاشة الرئيسية.':'Enable notifications on every device you use. If your watch is connected to your phone and allowed to show TEAMHUB notifications, messages will appear on it too. On iPhone, open the app from its Home Screen icon.',
   'حفظ الإعدادات':'Save Settings',
   'إعدادات الرسائل':'Message Settings',
   'تخصيص شكل الرسائل والنغمات وإشعارات الهاتف.':'Customize message appearance, sounds, and phone notifications.',
@@ -13451,16 +13471,16 @@ function applyAppLocale(locale, persist=true){
         localStorage.setItem('el_lithy_locale_pending_' + uid, '1');
       } else localStorage.setItem('el_lithy_locale_guest', next);
     } catch (storageError) {
-      console.warn('[WANEES] Could not persist language preference:', storageError);
+      console.warn('[TEAMHUB] Could not persist language preference:', storageError);
     }
     if(uid) {
       db.auth.updateUser({ data: { el_lithy_locale: next } }).then(({data,error}) => {
-        if(error) console.error('[WANEES] Language cloud sync failed; local change queued:', error);
+        if(error) console.error('[TEAMHUB] Language cloud sync failed; local change queued:', error);
         else {
           try { localStorage.removeItem('el_lithy_locale_pending_' + uid); } catch (_) {}
           if(A.authUser && data?.user) A.authUser = data.user;
         }
-      }).catch(error => console.error('[WANEES] Language cloud sync failed; local change queued:', error));
+      }).catch(error => console.error('[TEAMHUB] Language cloud sync failed; local change queued:', error));
     }
   }
   document.documentElement.lang = next;
@@ -13508,7 +13528,7 @@ const LABELS = {
   'nav.apptypes': 'أنواع الأبلكيشن', 'nav.monthly': 'التقرير الشهري', 'nav.smart': 'الرسائل الذكية', 'nav.contracts': 'العقود والعمولات', 'nav.alerts': 'التنبيهات', 'nav.settings': 'الإعدادات',
   'emp.today': 'اليوم', 'emp.sales': 'المبيعات', 'emp.report': 'التقرير', 'emp.customers': 'العملاء', 'emp.chat': 'الرسائل', 'emp.account': 'حسابي',
   'cat.interested': 'مهتم', 'cat.noreply': 'لم يرد', 'cat.notinterested': 'غير مهتم', 'cat.withthem': 'معاهم',
-  'brand.name': 'WANEES', 'brand.sub': 'لوحة إدارة الشركة'
+  'brand.name': 'TEAMHUB', 'brand.sub': 'لوحة إدارة الشركة'
 };
 const lab = k => {
   const custom = A.labels && A.labels[k];
@@ -13556,13 +13576,13 @@ async function safe(p, label = 'تحميل البيانات') {
     });
     const r = await Promise.race([Promise.resolve(p), timeout]);
     if (r && r.error) {
-      console.warn('[WANEES] ' + label + ':', r.error.message || r.error);
+      console.warn('[TEAMHUB] ' + label + ':', r.error.message || r.error);
       if (/PGRST20[25]|schema cache|does not exist/i.test(r.error.message || '')) A.sqlOk = false;
       return { data: null, count: null, error: r.error };
     }
     return r;
   } catch (e) {
-    console.warn('[WANEES] ' + label + ':', e);
+    console.warn('[TEAMHUB] ' + label + ':', e);
     return { data: null, count: null, error: e };
   } finally {
     if (timer) clearTimeout(timer);
@@ -13745,7 +13765,7 @@ function buildSidebar() {
   const sb = $('mgrSidebar'); if (!sb) return;
   const hidden = A.nav.hidden || [];
   const name = A.profile ? A.profile.full_name : '';
-  let html = '<div class="sb-brand"><div class="sb-logo"><img src="/wanees-logo.svg" alt="WANEES"></div><div><div class="sb-name">' + esc(lab('brand.name')) + '</div><div class="sb-sub">' + esc(lab('brand.sub')) + '</div></div></div>';
+  let html = '<div class="sb-brand"><div class="sb-logo"><img src="/wanees-logo.svg" alt="TEAMHUB"></div><div><div class="sb-name">' + esc(lab('brand.name')) + '</div><div class="sb-sub">' + esc(lab('brand.sub')) + '</div></div></div>';
   html += '<div class="sb-user"><div class="sb-avatar">' + esc((name || 'م').trim().charAt(0)) + '</div><div class="sp"><b>' + esc(name || 'المدير') + '</b><small>حساب المدير</small></div>' +
     '<button type="button" class="icon-btn" id="sbAccount" aria-label="إعدادات الحساب" style="width:38px !important;height:38px;background:rgba(255,255,255,.1) !important;color:#fff !important;border:0 !important">' + icon('user', 18) + '</button>' +
     '<button type="button" class="icon-btn" id="sbLogout" aria-label="تسجيل الخروج" style="width:38px !important;height:38px;background:rgba(255,255,255,.1) !important;color:#fff !important;border:0 !important">' + icon('logout', 18) + '</button></div>';
@@ -13830,16 +13850,16 @@ async function afterLogin() {
   if (A.isOwner) {
     document.body.dataset.mode = 'manager';
     try { buildSidebar(); }
-    catch (error) { console.error('[WANEES] Initial sidebar render failed:', error); }
+    catch (error) { console.error('[TEAMHUB] Initial sidebar render failed:', error); }
     try { Owner.renderHome(); }
-    catch (error) { console.error('[WANEES] Initial home render failed:', error); }
+    catch (error) { console.error('[TEAMHUB] Initial home render failed:', error); }
     try {
       Owner.refreshBell();
       clearInterval(A.bellTimer);
       A.bellTimer = setInterval(() => {
-        Promise.resolve(Owner.refreshBell()).catch(error => console.warn('[WANEES] Bell refresh failed:', error));
+        Promise.resolve(Owner.refreshBell()).catch(error => console.warn('[TEAMHUB] Bell refresh failed:', error));
       }, 60000);
-    } catch (error) { console.warn('[WANEES] Initial notifications failed:', error); }
+    } catch (error) { console.warn('[TEAMHUB] Initial notifications failed:', error); }
   }
 
   applyAppLocale(getAppLocale(), false);
@@ -13870,7 +13890,7 @@ async function afterLogin() {
       try {
         db.auth.updateUser({ data: pendingMetadata }).then(sync => {
           if (sync.error) {
-            console.warn('[WANEES] Queued account preferences will retry next time:', sync.error);
+            console.warn('[TEAMHUB] Queued account preferences will retry next time:', sync.error);
           } else {
             try {
               if (pendingMetadata.el_lithy_locale) localStorage.removeItem('el_lithy_locale_pending_' + authUser.id);
@@ -13878,9 +13898,9 @@ async function afterLogin() {
             } catch (_) {}
             if (sync.data?.user) A.authUser = sync.data.user;
           }
-        }).catch(syncError => console.warn('[WANEES] Queued account preferences will retry next time:', syncError));
+        }).catch(syncError => console.warn('[TEAMHUB] Queued account preferences will retry next time:', syncError));
       } catch (syncError) {
-        console.warn('[WANEES] Queued account preferences will retry next time:', syncError);
+        console.warn('[TEAMHUB] Queued account preferences will retry next time:', syncError);
       }
     }
   } catch (e) {
@@ -13907,7 +13927,7 @@ async function afterLogin() {
     // labels and menu items without hiding or rebuilding the visible dashboard.
     Promise.allSettled([settingsLoad, loadEmployees()]).then(() => {
       try { buildSidebar(); }
-      catch (error) { console.warn('[WANEES] Sidebar refresh failed:', error); }
+      catch (error) { console.warn('[TEAMHUB] Sidebar refresh failed:', error); }
     });
   } else {
     clearInterval(A.bellTimer);
@@ -14110,7 +14130,7 @@ Owner.renderHome = async function () {
     try {
       cs = (await campaignStatsWithoutExcludedEmployee([camp.data]))[0] || null;
     } catch (campaignStatsError) {
-      console.error('[WANEES] campaign dashboard stats failed:', campaignStatsError);
+      console.error('[TEAMHUB] campaign dashboard stats failed:', campaignStatsError);
       homeErrors.push('إحصائيات الحملة: ' + (campaignStatsError?.message || 'تعذر تحميل الإحصائيات'));
       // Keep the dashboard available and show campaign identity without exposing unfiltered totals.
       cs = Object.assign({}, camp.data, { stats_unavailable: true });
@@ -14119,7 +14139,7 @@ Owner.renderHome = async function () {
   const plus = sales.reduce((s, r) => s + Number(r.plus_sales || 0), 0), triple = sales.reduce((s, r) => s + Number(r.triple_zero_sales || 0), 0);
   const pct = Number(c.achievement_percentage || 0);
 
-  const homeDateLabel = (() => { try { return new Date().toLocaleDateString(document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn'), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' }); } catch (dateError) { console.warn('[WANEES] dashboard date formatting fallback:', dateError); return new Date().toISOString().slice(0, 10); } })();
+  const homeDateLabel = (() => { try { return new Date().toLocaleDateString(document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn'), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' }); } catch (dateError) { console.warn('[TEAMHUB] dashboard date formatting fallback:', dateError); return new Date().toISOString().slice(0, 10); } })();
   let html = '<div class="page-head"><div class="sp"><h2>مركز العمليات</h2><p>' + homeDateLabel + '</p></div></div>';
   if (homeErrors.length) {
     html += '<div class="card" style="margin:12px 0;border:1px solid #f0c36d;background:#fff9e9;color:#76520a"><b>بعض بيانات لوحة التحكم لم تُحمّل</b><ul style="margin:8px 0 0;padding-right:20px">' + homeErrors.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><p class="small" style="margin:8px 0 0">باقي اللوحة سيظل متاحًا. افحص اتصال الإنترنت أو صلاحيات الجدول المذكور ثم اضغط تحديث.</p></div>';
@@ -14204,7 +14224,7 @@ Owner.renderHome = async function () {
   const box = $('homeWidgets');
   try { return await _renderHome(); }
   catch (error) {
-    console.error('[WANEES] dashboard render failed:', error);
+    console.error('[TEAMHUB] dashboard render failed:', error);
     if (box) box.innerHTML = '<div class="card" style="border:1px solid #e5a1a1;background:#fff5f5;color:#8b2525;padding:18px"><h3 style="margin-top:0">تعذر فتح الصفحة الرئيسية</h3><p>حدث خطأ أثناء تجهيز لوحة التحكم.</p><pre style="white-space:pre-wrap;direction:ltr;text-align:left;font-size:12px"></pre><button type="button" class="btn sec" id="homeRetryRender">إعادة المحاولة</button></div>';
     const pre = box && box.querySelector('pre'); if (pre) pre.textContent = error && (error.stack || error.message) || String(error);
     const retry = $('homeRetryRender'); if (retry) retry.onclick = () => Owner.renderHome();
@@ -15289,7 +15309,7 @@ Owner.renderMonthlyReport = async function () {
   const now=cairoToday(), month=now.slice(0,7);
   sec.innerHTML=pageHead('التقرير الشهري الشامل','الحضور والانصراف والتأخير والاستراحات والمبيعات والتارجت — للمدير فقط.')+
     '<div class="card monthly-report-controls"><div class="monthly-report-filters">'+field('الشهر','<input type="month" id="mrMonth" value="'+month+'">')+field('الموظف','<select id="mrEmp">'+empOptions('',true)+'</select>')+'</div><div class="monthly-report-actions"><button class="btn" id="mrLoad">عرض التقرير</button><button class="btn sec" id="mrExcel">تصدير Excel</button><button class="btn sec" id="mrPdf">طباعة / حفظ PDF</button></div></div><div id="mrResult" class="monthly-report-results" style="margin-top:16px"></div>';
-  $('mrLoad').onclick=e=>guard(e.currentTarget,loadMonthlyReport); $('mrExcel').onclick=()=>{if(!Owner.monthlyRows)return toast('اعرض التقرير أولاً.','err');const rows=Owner.monthlyRows, daily=Owner.monthlyAttendanceRows||[];const escX=v=>String(v??'').replace(/[&<>]/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[x]));const tableX=a=>'<table dir="rtl">'+a.map((r,i)=>'<tr>'+r.map(c=>'<'+(i?'td':'th')+'>'+escX(c)+'</'+(i?'td':'th')+'>').join('')+'</tr>').join('')+'</table>';const html='<html><meta charset="utf-8"><h2>ملخص الموظفين</h2>'+tableX(rows)+'<h2>تفاصيل الحضور والانصراف</h2>'+tableX(daily)+'</html>';const blob=new Blob(['\ufeff',html],{type:'application/vnd.ms-excel;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='WANEES-monthly-report.xls';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}; $('mrPdf').onclick=()=>{if(!Owner.monthlyPrint)return toast('اعرض التقرير أولاً.','err');const w=window.open('','_blank');if(!w)return toast('اسمح بالنوافذ المنبثقة لحفظ PDF.','err');w.document.write(Owner.monthlyPrint);w.document.close();w.focus();w.print();};
+  $('mrLoad').onclick=e=>guard(e.currentTarget,loadMonthlyReport); $('mrExcel').onclick=()=>{if(!Owner.monthlyRows)return toast('اعرض التقرير أولاً.','err');const rows=Owner.monthlyRows, daily=Owner.monthlyAttendanceRows||[];const escX=v=>String(v??'').replace(/[&<>]/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[x]));const tableX=a=>'<table dir="rtl">'+a.map((r,i)=>'<tr>'+r.map(c=>'<'+(i?'td':'th')+'>'+escX(c)+'</'+(i?'td':'th')+'>').join('')+'</tr>').join('')+'</table>';const html='<html><meta charset="utf-8"><h2>ملخص الموظفين</h2>'+tableX(rows)+'<h2>تفاصيل الحضور والانصراف</h2>'+tableX(daily)+'</html>';const blob=new Blob(['\ufeff',html],{type:'application/vnd.ms-excel;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='TEAMHUB-monthly-report.xls';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}; $('mrPdf').onclick=()=>{if(!Owner.monthlyPrint)return toast('اعرض التقرير أولاً.','err');const w=window.open('','_blank');if(!w)return toast('اسمح بالنوافذ المنبثقة لحفظ PDF.','err');w.document.write(Owner.monthlyPrint);w.document.close();w.focus();w.print();};
   await loadMonthlyReport();
 };
 async function loadMonthlyReport(){
@@ -15317,7 +15337,7 @@ async function loadMonthlyReport(){
   $('mrResult').innerHTML='<div class="grid g-auto" style="margin-bottom:14px">'+[['أيام الحضور',totals[1]||0],['إجمالي التأخير',formatLateDuration(detail.reduce((sum,r,i)=>sum+Number((att.get(ids[i])||{}).late||0),0))],['المبيعات',money(totals[7]||0)],['التارجت',money(totals[8]||0)]].map(x=>'<div class="stat"><div class="t muted">'+x[0]+'</div><div class="n">'+x[1]+'</div></div>').join('')+'</div>'+summaryHtml+dailyHtml;
   const escPrint=v=>String(v??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
   const printTable=(head,data)=>'<table><thead><tr>'+head.map(x=>'<th>'+escPrint(x)+'</th>').join('')+'</tr></thead><tbody>'+data.map(r=>'<tr>'+r.map(x=>'<td>'+escPrint(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
-  Owner.monthlyPrint='<html dir="rtl" lang="ar"><meta charset="utf-8"><title>التقرير الشهري</title><style>body{font-family:Arial;padding:20px}h2,h3{text-align:center}table{border-collapse:collapse;width:100%;margin:12px 0 24px}td,th{border:1px solid #bbb;padding:7px;text-align:center;font-size:10px}th{background:#edf3f6}h3{margin-top:24px}</style><h2>WANEES — التقرير الشهري '+month+'</h2><h3>ملخص الموظفين</h3>'+printTable(rows[0],detail)+'<h3>تفاصيل الحضور والانصراف</h3>'+printTable(dailyHead,daily)+'</html>';
+  Owner.monthlyPrint='<html dir="rtl" lang="ar"><meta charset="utf-8"><title>التقرير الشهري</title><style>body{font-family:Arial;padding:20px}h2,h3{text-align:center}table{border-collapse:collapse;width:100%;margin:12px 0 24px}td,th{border:1px solid #bbb;padding:7px;text-align:center;font-size:10px}th{background:#edf3f6}h3{margin-top:24px}</style><h2>TEAMHUB — التقرير الشهري '+month+'</h2><h3>ملخص الموظفين</h3>'+printTable(rows[0],detail)+'<h3>تفاصيل الحضور والانصراف</h3>'+printTable(dailyHead,daily)+'</html>';
 }
 
 // =====================================================================
@@ -15333,7 +15353,7 @@ Owner.renderSettings = async function () {
   qa('[data-stab]', sec).forEach(b => b.onclick = async () => {
     Owner.sTab = b.dataset.stab;
     try { await Owner.renderSettings(); }
-    catch (error) { console.error('[WANEES] Settings tab failed:', error); toast(errMsg(error), 'err'); }
+    catch (error) { console.error('[TEAMHUB] Settings tab failed:', error); toast(errMsg(error), 'err'); }
   });
   if (Owner.sTab === 'tasks') await stEmployeeTasks(); else if (Owner.sTab === 'deductions') await stDeductions(); else if (Owner.sTab === 'labels') stLabels(); else if (Owner.sTab === 'nav') stNav(); else if (Owner.sTab === 'custom') stCustom(); 
 else if (Owner.sTab === 'apps') {
@@ -16027,12 +16047,12 @@ function normalizeEgyptPhoneInput(raw) {
 /* بطاقات عملاء «معاهم» — تستخدم نفس محرر الأبلكيشنات وحقول تسجيل العميل */
 function createReportWithThemCards(host, initialCount, employeeId, reportDate, onChange, initialRows, getReportId) {
   const countryCodes = [
-    ['مصر','+20'],['السعودية','+966'],['الإمارات','+971'],['الكويت','+965'],['قطر','+974'],['البحرين','+973'],['عمان','+968'],['الأردن','+962'],['لبنان','+961'],['العراق','+964'],['فلسطين','+970'],['اليمن','+967'],['ليبيا','+218'],['السودان','+249'],['المغرب','+212'],['الجزائر','+213'],['تونس','+216'],['موريتانيا','+222'],['تركيا','+90'],['الولايات المتحدة','+1'],['كندا','+1'],['المملكة المتحدة','+44'],['ألمانيا','+49'],['فرنسا','+33'],['إيطاليا','+39'],['إسبانيا','+34'],['هولندا','+31'],['بلجيكا','+32'],['سويسرا','+41'],['النمسا','+43'],['السويد','+46'],['النرويج','+47'],['الدنمارك','+45'],['فنلندا','+358'],['أيرلندا','+353'],['اليونان','+30'],['قبرص','+357'],['روسيا','+7'],['أوكرانيا','+380'],['بولندا','+48'],['رومانيا','+40'],['التشيك','+420'],['المجر','+36'],['البرتغال','+351'],['أستراليا','+61'],['نيوزيلندا','+64'],['الصين','+86'],['اليابان','+81'],['كوريا الجنوبية','+82'],['الهند','+91'],['باكستان','+92'],['بنغلاديش','+880'],['سريلانكا','+94'],['نيبال','+977'],['إندWANEESيا','+62'],['ماليزيا','+60'],['سنغافورة','+65'],['تايلاند','+66'],['فيتنام','+84'],['الفلبين','+63'],['هونغ كونغ','+852'],['تايوان','+886'],['إيران','+98'],['أفغانستان','+93'],['جنوب أفريقيا','+27'],['نيجيريا','+234'],['غانا','+233'],['كينيا','+254'],['إثيوبيا','+251'],['أوغندا','+256'],['تنزانيا','+255'],['السنغال','+221'],['ساحل العاج','+225'],['الكاميرون','+237'],['الصومال','+252'],['البرازيل','+55'],['الأرجنتين','+54'],['المكسيك','+52'],['تشيلي','+56'],['كولومبيا','+57'],['بيرو','+51'],['فنزويلا','+58'],['أوروغواي','+598'],['باراغواي','+595'],['بوليفيا','+591'],['كوستاريكا','+506'],['بنما','+507'],['جامايكا','+1-876'],['جمهورية الدومينيكان','+1-809'],['آيسلندا','+354'],['لوكسمبورغ','+352'],['مالطا','+356'],['بلغاريا','+359'],['كرواتيا','+385'],['صربيا','+381'],['سلوفاكيا','+421'],['سلوفينيا','+386'],['ليتوانيا','+370'],['لاتفيا','+371'],['إستونيا','+372'],['جورجيا','+995'],['أرمينيا','+374'],['أذربيجان','+994'],['كازاخستان','+7'],['أوزبكستان','+998'],['قرغيزستان','+996'],['طاجيكستان','+992'],['تركمانستان','+993'],['منغوليا','+976'],['كمبوديا','+855'],['لاوس','+856'],['ميانمار','+95'],['المالديف','+960'],['موريشيوس','+230'],['سيشل','+248'],['زيمبابوي','+263'],['زامبيا','+260'],['رواندا','+250'],['الكونغو','+242'],['الكونغو الديمقراطية','+243'],['أنغولا','+244'],['موزمبيق','+258'],['مدغشقر','+261'],['ناميبيا','+264'],['بوتسوانا','+267'],['السلفادور','+503'],['غواتيمالا','+502'],['هندوراس','+504'],['نيكاراغوا','+505'],['الإكوادور','+593'],['غيانا','+592'],['سورينام','+597'],
+    ['مصر','+20'],['السعودية','+966'],['الإمارات','+971'],['الكويت','+965'],['قطر','+974'],['البحرين','+973'],['عمان','+968'],['الأردن','+962'],['لبنان','+961'],['العراق','+964'],['فلسطين','+970'],['اليمن','+967'],['ليبيا','+218'],['السودان','+249'],['المغرب','+212'],['الجزائر','+213'],['تونس','+216'],['موريتانيا','+222'],['تركيا','+90'],['الولايات المتحدة','+1'],['كندا','+1'],['المملكة المتحدة','+44'],['ألمانيا','+49'],['فرنسا','+33'],['إيطاليا','+39'],['إسبانيا','+34'],['هولندا','+31'],['بلجيكا','+32'],['سويسرا','+41'],['النمسا','+43'],['السويد','+46'],['النرويج','+47'],['الدنمارك','+45'],['فنلندا','+358'],['أيرلندا','+353'],['اليونان','+30'],['قبرص','+357'],['روسيا','+7'],['أوكرانيا','+380'],['بولندا','+48'],['رومانيا','+40'],['التشيك','+420'],['المجر','+36'],['البرتغال','+351'],['أستراليا','+61'],['نيوزيلندا','+64'],['الصين','+86'],['اليابان','+81'],['كوريا الجنوبية','+82'],['الهند','+91'],['باكستان','+92'],['بنغلاديش','+880'],['سريلانكا','+94'],['نيبال','+977'],['إندTEAMHUBيا','+62'],['ماليزيا','+60'],['سنغافورة','+65'],['تايلاند','+66'],['فيتنام','+84'],['الفلبين','+63'],['هونغ كونغ','+852'],['تايوان','+886'],['إيران','+98'],['أفغانستان','+93'],['جنوب أفريقيا','+27'],['نيجيريا','+234'],['غانا','+233'],['كينيا','+254'],['إثيوبيا','+251'],['أوغندا','+256'],['تنزانيا','+255'],['السنغال','+221'],['ساحل العاج','+225'],['الكاميرون','+237'],['الصومال','+252'],['البرازيل','+55'],['الأرجنتين','+54'],['المكسيك','+52'],['تشيلي','+56'],['كولومبيا','+57'],['بيرو','+51'],['فنزويلا','+58'],['أوروغواي','+598'],['باراغواي','+595'],['بوليفيا','+591'],['كوستاريكا','+506'],['بنما','+507'],['جامايكا','+1-876'],['جمهورية الدومينيكان','+1-809'],['آيسلندا','+354'],['لوكسمبورغ','+352'],['مالطا','+356'],['بلغاريا','+359'],['كرواتيا','+385'],['صربيا','+381'],['سلوفاكيا','+421'],['سلوفينيا','+386'],['ليتوانيا','+370'],['لاتفيا','+371'],['إستونيا','+372'],['جورجيا','+995'],['أرمينيا','+374'],['أذربيجان','+994'],['كازاخستان','+7'],['أوزبكستان','+998'],['قرغيزستان','+996'],['طاجيكستان','+992'],['تركمانستان','+993'],['منغوليا','+976'],['كمبوديا','+855'],['لاوس','+856'],['ميانمار','+95'],['المالديف','+960'],['موريشيوس','+230'],['سيشل','+248'],['زيمبابوي','+263'],['زامبيا','+260'],['رواندا','+250'],['الكونغو','+242'],['الكونغو الديمقراطية','+243'],['أنغولا','+244'],['موزمبيق','+258'],['مدغشقر','+261'],['ناميبيا','+264'],['بوتسوانا','+267'],['السلفادور','+503'],['غواتيمالا','+502'],['هندوراس','+504'],['نيكاراغوا','+505'],['الإكوادور','+593'],['غيانا','+592'],['سورينام','+597'],
     ['ألبانيا','+355'],['أندورا','+376'],['البوسنة والهرسك','+387'],['الجبل الأسود','+382'],['مقدونيا الشمالية','+389'],['مولدوفا','+373'],['بيلاروس','+375'],['ليختنشتاين','+423'],['موناكو','+377'],['سان مارينو','+378'],['جزر فارو','+298'],['جرينلاند','+299'],['جبل طارق','+350'],['كوسوفو','+383'],
     ['جزر البهاما','+1-242'],['بربادوس','+1-246'],['أنغويلا','+1-264'],['أنتيغوا وبربودا','+1-268'],['جزر العذراء البريطانية','+1-284'],['جزر كايمان','+1-345'],['برمودا','+1-441'],['غرينادا','+1-473'],['جزر تركس وكايكوس','+1-649'],['مونتسرات','+1-664'],['سانت لوسيا','+1-758'],['دومينيكا','+1-767'],['سانت فنسنت والغرينادين','+1-784'],['بورتوريكو','+1-787'],['ترينيداد وتوباغو','+1-868'],['سانت كيتس ونيفيس','+1-869'],['هايتي','+509'],['أروبا','+297'],['كوراساو','+599'],['سينت مارتن','+1-721'],['غوادلوب','+590'],['مارتينيك','+596'],['غيانا الفرنسية','+594'],
     ['بنين','+229'],['بوركينا فاسو','+226'],['بوروندي','+257'],['الرأس الأخضر','+238'],['جمهورية أفريقيا الوسطى','+236'],['تشاد','+235'],['جزر القمر','+269'],['جيبوتي','+253'],['غينيا الاستوائية','+240'],['إريتريا','+291'],['الغابون','+241'],['غامبيا','+220'],['غينيا','+224'],['غينيا بيساو','+245'],['ليسوتو','+266'],['ليبيريا','+231'],['ملاوي','+265'],['مالي','+223'],['النيجر','+227'],['ساو تومي وبرينسيب','+239'],['سيراليون','+232'],['جنوب السودان','+211'],['توغو','+228'],['إسواتيني','+268'],
     ['بوتان','+975'],['بروناي','+673'],['تيمور الشرقية','+670'],['كوريا الشمالية','+850'],['ماكاو','+853'],['سوريا','+963'],['إسرائيل','+972'],
-    ['فيجي','+679'],['بابوا غينيا الجديدة','+675'],['ساموا','+685'],['تونغا','+676'],['فانواتو','+678'],['جزر سليمان','+677'],['كيريباتي','+686'],['ولايات ميكرWANEESيا المتحدة','+691'],['جزر مارشال','+692'],['بالاو','+680'],['ناورو','+674'],['توفالو','+688'],['جزر كوك','+682'],['نيوي','+683'],['كاليدونيا الجديدة','+687'],['بولينيزيا الفرنسية','+689']
+    ['فيجي','+679'],['بابوا غينيا الجديدة','+675'],['ساموا','+685'],['تونغا','+676'],['فانواتو','+678'],['جزر سليمان','+677'],['كيريباتي','+686'],['ولايات ميكرTEAMHUBيا المتحدة','+691'],['جزر مارشال','+692'],['بالاو','+680'],['ناورو','+674'],['توفالو','+688'],['جزر كوك','+682'],['نيوي','+683'],['كاليدونيا الجديدة','+687'],['بولينيزيا الفرنسية','+689']
   ];
   const states = [];
   let add = null;
@@ -16358,12 +16378,12 @@ Emp.buildAddForm = function () {
     '<button type="button" class="btn" id="ecSave" style="width:100%">حفظ العميل</button></div>';
 
   const countryCodes = [
-    ['مصر','+20'],['السعودية','+966'],['الإمارات','+971'],['الكويت','+965'],['قطر','+974'],['البحرين','+973'],['عمان','+968'],['الأردن','+962'],['لبنان','+961'],['العراق','+964'],['فلسطين','+970'],['اليمن','+967'],['ليبيا','+218'],['السودان','+249'],['المغرب','+212'],['الجزائر','+213'],['تونس','+216'],['موريتانيا','+222'],['تركيا','+90'],['الولايات المتحدة','+1'],['كندا','+1'],['المملكة المتحدة','+44'],['ألمانيا','+49'],['فرنسا','+33'],['إيطاليا','+39'],['إسبانيا','+34'],['هولندا','+31'],['بلجيكا','+32'],['سويسرا','+41'],['النمسا','+43'],['السويد','+46'],['النرويج','+47'],['الدنمارك','+45'],['فنلندا','+358'],['أيرلندا','+353'],['اليونان','+30'],['قبرص','+357'],['روسيا','+7'],['أوكرانيا','+380'],['بولندا','+48'],['رومانيا','+40'],['التشيك','+420'],['المجر','+36'],['البرتغال','+351'],['أستراليا','+61'],['نيوزيلندا','+64'],['الصين','+86'],['اليابان','+81'],['كوريا الجنوبية','+82'],['الهند','+91'],['باكستان','+92'],['بنغلاديش','+880'],['سريلانكا','+94'],['نيبال','+977'],['إندWANEESيا','+62'],['ماليزيا','+60'],['سنغافورة','+65'],['تايلاند','+66'],['فيتنام','+84'],['الفلبين','+63'],['هونغ كونغ','+852'],['تايوان','+886'],['إيران','+98'],['أفغانستان','+93'],['جنوب أفريقيا','+27'],['نيجيريا','+234'],['غانا','+233'],['كينيا','+254'],['إثيوبيا','+251'],['أوغندا','+256'],['تنزانيا','+255'],['السنغال','+221'],['ساحل العاج','+225'],['الكاميرون','+237'],['الصومال','+252'],['البرازيل','+55'],['الأرجنتين','+54'],['المكسيك','+52'],['تشيلي','+56'],['كولومبيا','+57'],['بيرو','+51'],['فنزويلا','+58'],['أوروغواي','+598'],['باراغواي','+595'],['بوليفيا','+591'],['كوستاريكا','+506'],['بنما','+507'],['جامايكا','+1-876'],['جمهورية الدومينيكان','+1-809'],['آيسلندا','+354'],['لوكسمبورغ','+352'],['مالطا','+356'],['بلغاريا','+359'],['كرواتيا','+385'],['صربيا','+381'],['سلوفاكيا','+421'],['سلوفينيا','+386'],['ليتوانيا','+370'],['لاتفيا','+371'],['إستونيا','+372'],['جورجيا','+995'],['أرمينيا','+374'],['أذربيجان','+994'],['كازاخستان','+7'],['أوزبكستان','+998'],['قرغيزستان','+996'],['طاجيكستان','+992'],['تركمانستان','+993'],['منغوليا','+976'],['كمبوديا','+855'],['لاوس','+856'],['ميانمار','+95'],['المالديف','+960'],['موريشيوس','+230'],['سيشل','+248'],['زيمبابوي','+263'],['زامبيا','+260'],['رواندا','+250'],['الكونغو','+242'],['الكونغو الديمقراطية','+243'],['أنغولا','+244'],['موزمبيق','+258'],['مدغشقر','+261'],['ناميبيا','+264'],['بوتسوانا','+267'],['السلفادور','+503'],['غواتيمالا','+502'],['هندوراس','+504'],['نيكاراغوا','+505'],['الإكوادور','+593'],['غيانا','+592'],['سورينام','+597'],
+    ['مصر','+20'],['السعودية','+966'],['الإمارات','+971'],['الكويت','+965'],['قطر','+974'],['البحرين','+973'],['عمان','+968'],['الأردن','+962'],['لبنان','+961'],['العراق','+964'],['فلسطين','+970'],['اليمن','+967'],['ليبيا','+218'],['السودان','+249'],['المغرب','+212'],['الجزائر','+213'],['تونس','+216'],['موريتانيا','+222'],['تركيا','+90'],['الولايات المتحدة','+1'],['كندا','+1'],['المملكة المتحدة','+44'],['ألمانيا','+49'],['فرنسا','+33'],['إيطاليا','+39'],['إسبانيا','+34'],['هولندا','+31'],['بلجيكا','+32'],['سويسرا','+41'],['النمسا','+43'],['السويد','+46'],['النرويج','+47'],['الدنمارك','+45'],['فنلندا','+358'],['أيرلندا','+353'],['اليونان','+30'],['قبرص','+357'],['روسيا','+7'],['أوكرانيا','+380'],['بولندا','+48'],['رومانيا','+40'],['التشيك','+420'],['المجر','+36'],['البرتغال','+351'],['أستراليا','+61'],['نيوزيلندا','+64'],['الصين','+86'],['اليابان','+81'],['كوريا الجنوبية','+82'],['الهند','+91'],['باكستان','+92'],['بنغلاديش','+880'],['سريلانكا','+94'],['نيبال','+977'],['إندTEAMHUBيا','+62'],['ماليزيا','+60'],['سنغافورة','+65'],['تايلاند','+66'],['فيتنام','+84'],['الفلبين','+63'],['هونغ كونغ','+852'],['تايوان','+886'],['إيران','+98'],['أفغانستان','+93'],['جنوب أفريقيا','+27'],['نيجيريا','+234'],['غانا','+233'],['كينيا','+254'],['إثيوبيا','+251'],['أوغندا','+256'],['تنزانيا','+255'],['السنغال','+221'],['ساحل العاج','+225'],['الكاميرون','+237'],['الصومال','+252'],['البرازيل','+55'],['الأرجنتين','+54'],['المكسيك','+52'],['تشيلي','+56'],['كولومبيا','+57'],['بيرو','+51'],['فنزويلا','+58'],['أوروغواي','+598'],['باراغواي','+595'],['بوليفيا','+591'],['كوستاريكا','+506'],['بنما','+507'],['جامايكا','+1-876'],['جمهورية الدومينيكان','+1-809'],['آيسلندا','+354'],['لوكسمبورغ','+352'],['مالطا','+356'],['بلغاريا','+359'],['كرواتيا','+385'],['صربيا','+381'],['سلوفاكيا','+421'],['سلوفينيا','+386'],['ليتوانيا','+370'],['لاتفيا','+371'],['إستونيا','+372'],['جورجيا','+995'],['أرمينيا','+374'],['أذربيجان','+994'],['كازاخستان','+7'],['أوزبكستان','+998'],['قرغيزستان','+996'],['طاجيكستان','+992'],['تركمانستان','+993'],['منغوليا','+976'],['كمبوديا','+855'],['لاوس','+856'],['ميانمار','+95'],['المالديف','+960'],['موريشيوس','+230'],['سيشل','+248'],['زيمبابوي','+263'],['زامبيا','+260'],['رواندا','+250'],['الكونغو','+242'],['الكونغو الديمقراطية','+243'],['أنغولا','+244'],['موزمبيق','+258'],['مدغشقر','+261'],['ناميبيا','+264'],['بوتسوانا','+267'],['السلفادور','+503'],['غواتيمالا','+502'],['هندوراس','+504'],['نيكاراغوا','+505'],['الإكوادور','+593'],['غيانا','+592'],['سورينام','+597'],
     ['ألبانيا','+355'],['أندورا','+376'],['البوسنة والهرسك','+387'],['الجبل الأسود','+382'],['مقدونيا الشمالية','+389'],['مولدوفا','+373'],['بيلاروس','+375'],['ليختنشتاين','+423'],['موناكو','+377'],['سان مارينو','+378'],['جزر فارو','+298'],['جرينلاند','+299'],['جبل طارق','+350'],['كوسوفو','+383'],
     ['جزر البهاما','+1-242'],['بربادوس','+1-246'],['أنغويلا','+1-264'],['أنتيغوا وبربودا','+1-268'],['جزر العذراء البريطانية','+1-284'],['جزر كايمان','+1-345'],['برمودا','+1-441'],['غرينادا','+1-473'],['جزر تركس وكايكوس','+1-649'],['مونتسرات','+1-664'],['سانت لوسيا','+1-758'],['دومينيكا','+1-767'],['سانت فنسنت والغرينادين','+1-784'],['بورتوريكو','+1-787'],['ترينيداد وتوباغو','+1-868'],['سانت كيتس ونيفيس','+1-869'],['هايتي','+509'],['أروبا','+297'],['كوراساو','+599'],['سينت مارتن','+1-721'],['غوادلوب','+590'],['مارتينيك','+596'],['غيانا الفرنسية','+594'],
     ['بنين','+229'],['بوركينا فاسو','+226'],['بوروندي','+257'],['الرأس الأخضر','+238'],['جمهورية أفريقيا الوسطى','+236'],['تشاد','+235'],['جزر القمر','+269'],['جيبوتي','+253'],['غينيا الاستوائية','+240'],['إريتريا','+291'],['الغابون','+241'],['غامبيا','+220'],['غينيا','+224'],['غينيا بيساو','+245'],['ليسوتو','+266'],['ليبيريا','+231'],['ملاوي','+265'],['مالي','+223'],['النيجر','+227'],['ساو تومي وبرينسيب','+239'],['سيراليون','+232'],['جنوب السودان','+211'],['توغو','+228'],['إسواتيني','+268'],
     ['بوتان','+975'],['بروناي','+673'],['تيمور الشرقية','+670'],['كوريا الشمالية','+850'],['ماكاو','+853'],['سوريا','+963'],['إسرائيل','+972'],
-    ['فيجي','+679'],['بابوا غينيا الجديدة','+675'],['ساموا','+685'],['تونغا','+676'],['فانواتو','+678'],['جزر سليمان','+677'],['كيريباتي','+686'],['ولايات ميكرWANEESيا المتحدة','+691'],['جزر مارشال','+692'],['بالاو','+680'],['ناورو','+674'],['توفالو','+688'],['جزر كوك','+682'],['نيوي','+683'],['كاليدونيا الجديدة','+687'],['بولينيزيا الفرنسية','+689']
+    ['فيجي','+679'],['بابوا غينيا الجديدة','+675'],['ساموا','+685'],['تونغا','+676'],['فانواتو','+678'],['جزر سليمان','+677'],['كيريباتي','+686'],['ولايات ميكرTEAMHUBيا المتحدة','+691'],['جزر مارشال','+692'],['بالاو','+680'],['ناورو','+674'],['توفالو','+688'],['جزر كوك','+682'],['نيوي','+683'],['كاليدونيا الجديدة','+687'],['بولينيزيا الفرنسية','+689']
   ];
 
   const codeSel = $('ecCountryCode');
@@ -16569,7 +16589,7 @@ Emp.loadAssignments = async function () {
 
 
 <style>
-/* WANEES 2026 enhancement layer */
+/* TEAMHUB 2026 enhancement layer */
 #employeeSalesAllList{scrollbar-width:thin;scrollbar-color:#b8cbd5 transparent}
 #employeeSalesAllList::-webkit-scrollbar{width:8px}
 #employeeSalesAllList::-webkit-scrollbar-thumb{background:#b8cbd5;border-radius:10px}
@@ -16663,7 +16683,7 @@ Emp.loadAssignments = async function () {
       window.scrollTo(0, y);
       showIndicator('تم تحديث البيانات', true);
     } catch (e) {
-      console.error('[WANEES] Pull refresh failed:', e);
+      console.error('[TEAMHUB] Pull refresh failed:', e);
       showIndicator('تعذر التحديث، تحقق من الإنترنت', true);
     } finally {
       refreshButtons.forEach(button => {
@@ -16728,7 +16748,7 @@ Emp.loadAssignments = async function () {
 
 
 <style id="el-dark-palette-final">
-/* WANEES — لوحة ألوان داكنة موحّدة وواضحة */
+/* TEAMHUB — لوحة ألوان داكنة موحّدة وواضحة */
 body[data-theme="dark"]{
   color-scheme:dark;
   --bg:#101923;
@@ -18005,7 +18025,7 @@ body[data-theme="dark"] #employeeDashboardSection #employeeSalesHistory .sale-hi
 }
 
 
-/* WANEES attendance card refresh */
+/* TEAMHUB attendance card refresh */
 #employeeDashboardSection .att-card{
   position:relative!important;overflow:hidden!important;
   padding:20px!important;border:1px solid #cfe2e8!important;
@@ -18055,7 +18075,7 @@ body[data-theme="dark"] #employeeDashboardSection .att-card #attendanceLocationS
 
 
 <style id="el-lithy-floating-chat-styles">
-/* WANEES FLOATING CHAT V1 */
+/* TEAMHUB FLOATING CHAT V1 */
 #elChatBubble{position:fixed;z-index:999990;right:18px;bottom:calc(22px + env(safe-area-inset-bottom));width:58px;height:58px;border:0;border-radius:50%;background:linear-gradient(145deg,#176477,#102b3f);color:#fff;box-shadow:0 8px 24px rgba(16,43,63,.32);display:none;align-items:center;justify-content:center;font-size:25px;touch-action:none;cursor:grab}
 #elChatBubble:active{cursor:grabbing}
 #elChatBubble .el-chat-count{position:absolute;top:-4px;left:-4px;min-width:19px;height:19px;padding:0 4px;border-radius:20px;background:#e34e59;color:white;border:2px solid #fff;font:700 11px Arial;display:none;align-items:center;justify-content:center}
@@ -18394,12 +18414,12 @@ body[data-theme="dark"] #employeeChatPageHost #elChatPanel.employee-chat-page{bo
     
     
     
-    <div class="el-chat-setting"><label>إشعارات الهاتف</label><button id="elChatEnablePush" type="button">تفعيل إشعارات الهاتف والساعة</button><button id="elChatDisablePush" type="button" style="margin-right:6px;background:#64748b">إيقاف على هذا الجهاز</button><div id="elChatPushStatus" style="font-size:11px;margin-top:7px;color:var(--muted)">فعّل الإشعارات على كل جهاز تستخدمه. إذا كانت ساعتك متصلة بالهاتف ومسموح لها بإظهار إشعارات WANEES، فستظهر عليها الرسائل أيضًا. على iPhone افتح التطبيق من أيقونته على الشاشة الرئيسية.</div></div>
+    <div class="el-chat-setting"><label>إشعارات الهاتف</label><button id="elChatEnablePush" type="button">تفعيل إشعارات الهاتف والساعة</button><button id="elChatDisablePush" type="button" style="margin-right:6px;background:#64748b">إيقاف على هذا الجهاز</button><div id="elChatPushStatus" style="font-size:11px;margin-top:7px;color:var(--muted)">فعّل الإشعارات على كل جهاز تستخدمه. إذا كانت ساعتك متصلة بالهاتف ومسموح لها بإظهار إشعارات TEAMHUB، فستظهر عليها الرسائل أيضًا. على iPhone افتح التطبيق من أيقونته على الشاشة الرئيسية.</div></div>
     <button id="elChatSaveSettings" type="button">حفظ الإعدادات</button>
     <div id="elChatSettingsStatus" style="font-size:11px;color:var(--muted)"></div>
   </div>
 <div id="elChatBubble" aria-label="فتح رسائل الإدارة" title="الرسائل" role="button" tabindex="0">💬<span class="el-chat-count" id="elChatUnread"></span></div>
-<section id="elChatPanel" aria-label="رسائل WANEES">
+<section id="elChatPanel" aria-label="رسائل TEAMHUB">
   <header id="elChatHeader" aria-label="الرسائل">
     <select id="elChatEmployeeSelect" aria-label="اختيار الموظف" style="display:none"></select>
     <button id="elChatClose" type="button" aria-label="إغلاق">×</button>
@@ -18581,14 +18601,14 @@ function setReply(m){if(!m)return;state.replyTo=m.id;$('elChatReplyText').textCo
 async function refreshUnread(){const uid=currentUserId();if(!uid)return;let q=db.from('employee_chat_messages').select('id,employee_id',{count:'exact'}).is('read_at',null).neq('sender_id',uid);if(!state.isOwner)q=q.eq('employee_id',uid);const {data,error}=await q;if(error)return;const rows=data||[],count=rows.length;const badge=$('elChatUnread');badge.textContent=count>99?'99+':String(count||'');badge.style.display=count?'flex':'none';const navBadge=$('empChatDot');if(navBadge){navBadge.textContent=count>99?'99+':String(count);navBadge.classList.toggle('hide-me',!count);}if(state.isOwner){const grouped={};rows.forEach(m=>{grouped[m.employee_id]=(grouped[m.employee_id]||0)+1;});state.unreadByEmployee=grouped;renderEmployeeStrip();}}
 async function sendMessage(){if(state.loading)return;const composer=$('elChatText'),keepKeyboard=!!(state.keepChatKeyboardOnSend||(state.open&&composer&&(document.activeElement===composer||$('elChatPanel')?.dataset.keyboardOpen==='true')));state.keepChatKeyboardOnSend=false;const body=composer.value.trim(),file=$('elChatFile').files[0],thread=activeEmployeeId();if(!thread||(!body&&!file))return;if(body.length>5000){if(keepKeyboard&&state.open)requestAnimationFrame(()=>{composer.focus({preventScroll:true});positionChatPanel();});return alert('الرسالة أطول من الحد المسموح.');}if(file&&file.size>15728640)return alert('الحد الأقصى لحجم الملف 15 ميجابايت.');state.loading=true;$('elChatSend').disabled=true;try{let attachment={};if(file){const safe=file.name.replace(/[^\p{L}\p{N}._-]/gu,'_').slice(0,100)||'attachment';const path=thread+'/'+crypto.randomUUID()+'/'+safe;const up=await db.storage.from('employee-chat-files').upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false});if(up.error)throw up.error;attachment={attachment_path:up.data.path,attachment_name:file.name,attachment_mime:file.type||'application/octet-stream',attachment_size:file.size};}const {data:sentMessage,error}=await db.from('employee_chat_messages').insert({employee_id:thread,sender_id:currentUserId(),body:body||null,reply_to:state.replyTo,...attachment}).select('id').single();if(error)throw error;db.functions.invoke('send-chat-push',{body:{message_id:sentMessage.id}}).then(r=>{if(r.error)console.warn('Push delivery deferred',r.error);}).catch(e=>console.warn('Push delivery deferred',e));$('elChatText').value='';$('elChatFile').value='';$('elChatReplyPreview').style.display='none';state.replyTo=null;await renderMessages();}catch(e){alert('تعذر إرسال الرسالة: '+(e.message||e));}finally{state.loading=false;$('elChatSend').disabled=false;if(keepKeyboard&&state.open&&composer){try{composer.focus({preventScroll:true});}catch(_){composer.focus();}positionChatPanel();requestAnimationFrame(()=>{if(state.open){try{composer.focus({preventScroll:true});}catch(_){}positionChatPanel();}});}}}
 
-async function enablePush(){const status=$('elChatPushStatus');try{if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window))throw new Error('هذا المتصفح لا يدعم إشعارات الويب.');const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent),standalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone;if(ios&&!standalone)throw new Error('على الآيفون: أضف التطبيق إلى الشاشة الرئيسية وافتحه منها أولاً، ثم فعّل الإشعارات.');let permission=Notification.permission;if(permission!=='granted')permission=await Notification.requestPermission();if(permission!=='granted')throw new Error('لم يتم السماح بالإشعارات من إعدادات الجهاز.');const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:(()=>{const b='BPnDJivmT3RNUqM0s3n1v7hRc4Qi0qymeQA3eFCfBuPcnvH53aQ3bHPveviXJEmSMY1UU6B8rPNQFoRPZa0Cjro'.replace(/-/g,'+').replace(/_/g,'/');const raw=atob(b+'='.repeat((4-b.length%4)%4));return Uint8Array.from(raw,c=>c.charCodeAt(0));})()});const json=sub.toJSON();if(!json.keys?.p256dh||!json.keys?.auth)throw new Error('تعذر قراءة بيانات اشتراك الإشعارات.');const {error}=await db.from('employee_push_subscriptions').upsert({user_id:currentUserId(),endpoint:json.endpoint,p256dh:json.keys.p256dh,auth_secret:json.keys.auth,user_agent:navigator.userAgent,updated_at:new Date().toISOString()},{onConflict:'endpoint'});if(error)throw error;const pref=await db.from('employee_chat_preferences').upsert({user_id:currentUserId(),push_enabled:true,updated_at:new Date().toISOString()},{onConflict:'user_id'});if(pref.error)throw pref.error;state.preferences={...state.preferences,push_enabled:true};status.textContent='تم تسجيل هذا الجهاز لاستقبال إشعارات WANEES. ظهورها على الساعة يعتمد على إعدادات الساعة والهاتف.';}catch(e){status.textContent=e.message||'تعذر تفعيل الإشعارات.';}}
+async function enablePush(){const status=$('elChatPushStatus');try{if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window))throw new Error('هذا المتصفح لا يدعم إشعارات الويب.');const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent),standalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone;if(ios&&!standalone)throw new Error('على الآيفون: أضف التطبيق إلى الشاشة الرئيسية وافتحه منها أولاً، ثم فعّل الإشعارات.');let permission=Notification.permission;if(permission!=='granted')permission=await Notification.requestPermission();if(permission!=='granted')throw new Error('لم يتم السماح بالإشعارات من إعدادات الجهاز.');const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:(()=>{const b='BPnDJivmT3RNUqM0s3n1v7hRc4Qi0qymeQA3eFCfBuPcnvH53aQ3bHPveviXJEmSMY1UU6B8rPNQFoRPZa0Cjro'.replace(/-/g,'+').replace(/_/g,'/');const raw=atob(b+'='.repeat((4-b.length%4)%4));return Uint8Array.from(raw,c=>c.charCodeAt(0));})()});const json=sub.toJSON();if(!json.keys?.p256dh||!json.keys?.auth)throw new Error('تعذر قراءة بيانات اشتراك الإشعارات.');const {error}=await db.from('employee_push_subscriptions').upsert({user_id:currentUserId(),endpoint:json.endpoint,p256dh:json.keys.p256dh,auth_secret:json.keys.auth,user_agent:navigator.userAgent,updated_at:new Date().toISOString()},{onConflict:'endpoint'});if(error)throw error;const pref=await db.from('employee_chat_preferences').upsert({user_id:currentUserId(),push_enabled:true,updated_at:new Date().toISOString()},{onConflict:'user_id'});if(pref.error)throw pref.error;state.preferences={...state.preferences,push_enabled:true};status.textContent='تم تسجيل هذا الجهاز لاستقبال إشعارات TEAMHUB. ظهورها على الساعة يعتمد على إعدادات الساعة والهاتف.';}catch(e){status.textContent=e.message||'تعذر تفعيل الإشعارات.';}}
 async function disablePush(){const status=$('elChatPushStatus');try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub){const endpoint=sub.endpoint;await db.from('employee_push_subscriptions').delete().eq('endpoint',endpoint);await sub.unsubscribe();}const {count,error}=await db.from('employee_push_subscriptions').select('id',{count:'exact',head:true}).eq('user_id',currentUserId());if(error)throw error;if(!count){await db.from('employee_chat_preferences').upsert({user_id:currentUserId(),push_enabled:false,updated_at:new Date().toISOString()},{onConflict:'user_id'});state.preferences={...state.preferences,push_enabled:false};}status.textContent='تم إيقاف إشعارات هذا الجهاز.';}catch(e){status.textContent='تعذر إيقاف الإشعارات: '+(e.message||e);}}
 async function saveSettings(){const p={user_id:currentUserId(),theme_mode:$('elChatThemeMode').value,wallpaper:$('elChatWallpaper').value,wallpaper_path:state.preferences?.wallpaper_path||null,updated_at:new Date().toISOString()};const {error}=await db.from('employee_chat_preferences').upsert(p,{onConflict:'user_id'});if(error){$('elChatSettingsStatus').textContent='تعذر الحفظ: '+error.message;return;}state.preferences={...state.preferences,...p};await window.ELTheme?.setChoice(p.theme_mode);applyChatTheme();$('elChatSettingsStatus').textContent='تم حفظ إعداداتك.';}
 async function uploadWallpaper(file){if(!file)return;if(!file.type.startsWith('image/'))return alert('اختر صورة فقط.');if(file.size>5*1024*1024)return alert('حجم الخلفية يجب ألا يتجاوز 5 ميجابايت.');const path=currentUserId()+'/wallpapers/'+crypto.randomUUID()+'-'+file.name.replace(/[^\p{L}\p{N}._-]/gu,'_');const {data,error}=await db.storage.from('employee-chat-files').upload(path,file,{contentType:file.type,upsert:false});if(error)return alert('تعذر رفع الخلفية: '+error.message);$('elChatWallpaper').value='custom';state.preferences={...state.preferences,wallpaper:'custom',wallpaper_path:data.path};const signed=await db.storage.from('employee-chat-files').createSignedUrl(data.path,3600);if(!signed.error)state.wallpaperUrl=signed.data.signedUrl;applyChatTheme();}
 function openPanel(){if(state.employeePage&&!document.querySelector('.emp-tab[data-tab="chat"]')?.classList.contains('on')){window.Emp?.tab('chat');return;}if(state.open)return;state.forceScrollBottom=true;if(!state.employeePage)lockPageScroll();state.open=true;bindChatBackgroundGuard();if(!state.employeePage){positionChatPanel();$('elChatBubble').style.visibility='hidden';}$('elChatPanel').classList.add('open');$('elChatMessages').style.display='flex';$('elChatSettings').classList.remove('visible');$('elChatComposer').style.display='block';renderMessages();if(!state.employeePage)requestAnimationFrame(positionChatPanel);}
 function closePanel(){state.open=false;$('elChatPanel').classList.remove('open');if(!state.employeePage){$('elChatBubble').style.visibility='visible';unlockPageScroll();}}
 async function switchThread(){state.forceScrollBottom=true;if(state.channel){db.removeChannel(state.channel);state.channel=null;}const host=$('elChatMessages'),thread=activeEmployeeId(),cached=state.threadCache.get(thread);if(host){host.dataset.threadCacheShown=thread;if(cached?.html){host.innerHTML=cached.html;host.scrollTop=host.scrollHeight;}else host.innerHTML='<div id="elChatEmpty">جاري فتح الرسائل…</div>';}await renderMessages();subscribe();}
-function subscribe(){if(!state.profile)return;let ch=db.channel('el-chat-'+currentUserId()+'-'+(state.isOwner?'owner':'employee')+'-'+(state.isOwner?'all':activeEmployeeId()));let cfg={event:'INSERT',schema:'public',table:'employee_chat_messages'};if(!state.isOwner)cfg.filter='employee_id=eq.'+currentUserId();ch=ch.on('postgres_changes',cfg,payload=>{const row=payload.new;if(row&&row.employee_id===activeEmployeeId()){renderMessages();if(row.sender_id!==currentUserId()){beep('message');if(!state.open&&'Notification'in window&&Notification.permission==='granted'){navigator.serviceWorker?.ready.then(reg=>reg.showNotification('رسالة جديدة من WANEES',{body:'لديك رسالة جديدة في رسائل الإدارة.',icon:'/icon-192.png',tag:'el-chat-'+row.id,data:{url:'/'}})).catch(()=>{});}}}else refreshUnread();});let readCfg={event:'UPDATE',schema:'public',table:'employee_chat_messages'};if(!state.isOwner)readCfg.filter='employee_id=eq.'+currentUserId();ch=ch.on('postgres_changes',readCfg,payload=>{const row=payload.new;if(row&&row.employee_id===activeEmployeeId())renderMessages();});ch=ch.on('postgres_changes',{event:'*',schema:'public',table:'employee_chat_reactions'},()=>{state.threadCache.delete(activeEmployeeId());renderMessages();});ch=ch.subscribe();state.channel=ch;}
+function subscribe(){if(!state.profile)return;let ch=db.channel('el-chat-'+currentUserId()+'-'+(state.isOwner?'owner':'employee')+'-'+(state.isOwner?'all':activeEmployeeId()));let cfg={event:'INSERT',schema:'public',table:'employee_chat_messages'};if(!state.isOwner)cfg.filter='employee_id=eq.'+currentUserId();ch=ch.on('postgres_changes',cfg,payload=>{const row=payload.new;if(row&&row.employee_id===activeEmployeeId()){renderMessages();if(row.sender_id!==currentUserId()){beep('message');if(!state.open&&'Notification'in window&&Notification.permission==='granted'){navigator.serviceWorker?.ready.then(reg=>reg.showNotification('رسالة جديدة من TEAMHUB',{body:'لديك رسالة جديدة في رسائل الإدارة.',icon:'/icon-192.png',tag:'el-chat-'+row.id,data:{url:'/'}})).catch(()=>{});}}}else refreshUnread();});let readCfg={event:'UPDATE',schema:'public',table:'employee_chat_messages'};if(!state.isOwner)readCfg.filter='employee_id=eq.'+currentUserId();ch=ch.on('postgres_changes',readCfg,payload=>{const row=payload.new;if(row&&row.employee_id===activeEmployeeId())renderMessages();});ch=ch.on('postgres_changes',{event:'*',schema:'public',table:'employee_chat_reactions'},()=>{state.threadCache.delete(activeEmployeeId());renderMessages();});ch=ch.subscribe();state.channel=ch;}
 function bubbleBounds(){const size=58,topBar=document.querySelector('#mgrTopbar, #employeeTermsIntro'),bottomBar=document.querySelector('#empNav');let top=12,bottom=innerHeight-12-size;try{if(topBar){const r=topBar.getBoundingClientRect();if(r.height&&r.bottom>0&&r.top<innerHeight)top=Math.max(top,r.bottom+10);}if(bottomBar){const r=bottomBar.getBoundingClientRect();if(r.height&&r.top<innerHeight&&r.bottom>0)bottom=Math.min(bottom,r.top-size-10);}}catch(_){}top=Math.min(top,innerHeight-size-12);bottom=Math.max(top,Math.min(bottom,innerHeight-size-8));return{size,minX:8,maxX:Math.max(8,innerWidth-size-8),minY:top,maxY:bottom};}
 function clampBubble(x,y){const b=bubbleBounds();return{x:Math.max(b.minX,Math.min(b.maxX,x)),y:Math.max(b.minY,Math.min(b.maxY,y))};}
 function placeBubble(x,y,snap=true){const bubble=$('elChatBubble'),b=bubbleBounds();let p=clampBubble(x,y);if(snap)p.x=(p.x+b.size/2<innerWidth/2)?b.minX:b.maxX;bubble.style.left=p.x+'px';bubble.style.top=p.y+'px';bubble.style.right='auto';bubble.style.bottom='auto';return p;}
@@ -18756,7 +18776,7 @@ body[data-theme="dark"] #employeeDaysOffSection th {
   #employeeDaysOffSection table {font-size:12px}
 }
 
-/* Unified WANEES message cards: reference-matched proportions, reactions and themes */
+/* Unified TEAMHUB message cards: reference-matched proportions, reactions and themes */
 #elChatMessages{gap:18px!important;padding:18px 14px!important;background:var(--bg)!important}
 #elChatMessages .el-chat-row{margin:0!important}
 #elChatMessages .el-chat-bubble{border-radius:20px!important;padding:15px 18px!important;line-height:1.65!important;box-shadow:none!important;border:1px solid var(--line)!important;max-width:min(92vw,620px)!important}
