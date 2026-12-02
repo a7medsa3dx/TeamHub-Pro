@@ -19000,6 +19000,31 @@ window.ELNotebook={refresh:()=>owner()?refreshManager():renderEmployee()};
 })();
 </script>
 
+
+<style id="wanees-employee-tab-top-alignment">
+/* Keep every employee tab aligned to the same top edge as the sticky employee header. */
+body[data-mode="employee"] #employeeDashboardSection{
+  padding-top:0!important;
+  margin-top:0!important;
+  scroll-padding-top:0!important;
+}
+body[data-mode="employee"] #employeeDashboardSection .emp-hero{
+  top:0!important;
+  margin-top:0!important;
+}
+body[data-mode="employee"] #employeeDashboardSection .emp-tab,
+body[data-mode="employee"] #employeeDashboardSection .emp-tab.on{
+  margin-top:0!important;
+  scroll-margin-top:0!important;
+  padding-top:0!important;
+}
+body[data-mode="employee"] #employeeDashboardSection .emp-tab:not(.on){
+  margin-top:0!important;
+}
+body[data-mode="employee"] #employeeDashboardSection #empNav{
+  margin-top:0!important;
+}
+</style>
 <style id="wanees-sticky-scroll-fix">
 /* Correct the logged-in page scroll root: flex-centering the body can destabilize sticky headers on mobile Safari. */
 html{min-height:100%;scroll-padding-top:0}
