@@ -19803,3 +19803,72 @@ body[data-theme="dark"] #elChatMessages .el-chat-kind{
   color:#a9bbc6!important;
 }
 </style>
+
+
+<style id="wanees-employee-chat-surface-final-override">
+/* Final employee-only frame override: neutralize older edge-to-edge rules. */
+body[data-mode="employee"] #employeeDashboardSection #employeeChatPageHost{
+  width:100%!important;max-width:100%!important;margin:0!important;padding:0!important;
+  box-sizing:border-box!important;border:0!important;background:transparent!important;
+}
+body[data-mode="employee"] #employeeDashboardSection #employeeChatPageHost #elChatPanel.employee-chat-page{
+  width:100%!important;max-width:100%!important;height:calc(100dvh - 220px)!important;
+  min-height:330px!important;max-height:740px!important;margin:0!important;
+  border:1px solid #dce7eb!important;border-radius:18px!important;
+  box-shadow:0 5px 22px rgba(24,57,72,.07)!important;
+  overflow:hidden!important;background:#fff!important;
+}
+body[data-mode="employee"] #employeeDashboardSection #employeeChatPageHost #elChatPanel.employee-chat-page #elChatHeader{
+  min-height:52px!important;padding:9px 13px!important;border:0!important;
+  border-radius:0!important;
+}
+body[data-mode="employee"] #employeeDashboardSection #employeeChatPageHost #elChatPanel.employee-chat-page #elChatEmployeeStrip{
+  display:flex!important;flex-direction:row!important;align-items:center!important;
+  flex-wrap:nowrap!important;gap:9px!important;max-height:none!important;
+  overflow-x:auto!important;overflow-y:hidden!important;padding:8px 10px!important;
+  border:0!important;border-bottom:1px solid #edf1f3!important;background:#fff!important;
+}
+body[data-mode="employee"] #employeeDashboardSection #employeeChatPageHost #elChatPanel.employee-chat-page #elChatMessages{
+  height:auto!important;min-height:0!important;flex:1 1 0!important;
+  padding:13px 11px!important;gap:10px!important;
+  background:#f7f9fa!important;background-image:none!important;
+}
+body[data-mode="employee"] #employeeDashboardSection #employeeChatPageHost #elChatPanel.employee-chat-page #elChatComposer{
+  padding:9px 10px max(9px,env(safe-area-inset-bottom))!important;
+  border:0!important;border-top:1px solid #e9eff1!important;background:#fff!important;
+}
+body[data-mode="employee"] #employeeDashboardSection #employeeChatPageHost #elChatPanel.employee-chat-page #elChatText{
+  border:1px solid #dce6e9!important;border-radius:14px!important;background:#f7f9fa!important;
+}
+body[data-mode="employee"] #employeeDashboardSection #employeeChatPageHost #elChatPanel.employee-chat-page #elChatClose{
+  display:none!important;
+}
+:root[data-el-theme="dark"] body[data-mode="employee"] #employeeDashboardSection #employeeChatPageHost #elChatPanel.employee-chat-page,
+body[data-theme="dark"][data-mode="employee"] #employeeDashboardSection #employeeChatPageHost #elChatPanel.employee-chat-page{
+  background:#182733!important;border-color:#344653!important;
+  box-shadow:0 5px 22px rgba(0,0,0,.18)!important;
+}
+:root[data-el-theme="dark"] body[data-mode="employee"] #employeeDashboardSection #employeeChatPageHost #elChatPanel.employee-chat-page #elChatMessages,
+body[data-theme="dark"][data-mode="employee"] #employeeDashboardSection #employeeChatPageHost #elChatPanel.employee-chat-page #elChatMessages{
+  background:#14232f!important;background-image:none!important;
+}
+:root[data-el-theme="dark"] body[data-mode="employee"] #employeeDashboardSection #employeeChatPageHost #elChatPanel.employee-chat-page #elChatEmployeeStrip,
+body[data-theme="dark"][data-mode="employee"] #employeeDashboardSection #employeeChatPageHost #elChatPanel.employee-chat-page #elChatEmployeeStrip{
+  background:#1b2c39!important;border-color:#304451!important;
+}
+:root[data-el-theme="dark"] body[data-mode="employee"] #employeeDashboardSection #employeeChatPageHost #elChatPanel.employee-chat-page #elChatComposer,
+body[data-theme="dark"][data-mode="employee"] #employeeDashboardSection #employeeChatPageHost #elChatPanel.employee-chat-page #elChatComposer{
+  background:#1b2c39!important;border-color:#304451!important;
+}
+:root[data-el-theme="dark"] body[data-mode="employee"] #employeeDashboardSection #employeeChatPageHost #elChatPanel.employee-chat-page #elChatText,
+body[data-theme="dark"][data-mode="employee"] #employeeDashboardSection #employeeChatPageHost #elChatPanel.employee-chat-page #elChatText{
+  background:#14232f!important;border-color:#405564!important;color:#e7eef3!important;
+}
+@media(max-width:600px){
+  body[data-mode="employee"] #employeeDashboardSection #employeeChatPageHost #elChatPanel.employee-chat-page{
+    width:100%!important;height:calc(100dvh - 205px)!important;
+    min-height:310px!important;max-height:720px!important;border-radius:16px!important;
+  }
+}
+</style>
+
