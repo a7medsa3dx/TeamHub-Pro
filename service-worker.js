@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "el-lithy-group-v10";
+const CACHE_NAME = "wanees-v1";
 
 const FILES_TO_CACHE = [
   "/",
@@ -9,7 +9,7 @@ const FILES_TO_CACHE = [
   "/icon-192.png",
   "/icon-512.png",
   "/icon-maskable-512.png",
-  "/EL-LITHY%20HR%20Attendance%20Logo.png"
+  "/wanees-logo.svg"
 ];
 
 self.addEventListener("install", (event) => {
@@ -27,7 +27,7 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames
-          .filter((name) => name.startsWith("el-lithy-group-") && name !== CACHE_NAME)
+          .filter((name) => (name.startsWith("el-lithy-group-") || name.startsWith("wanees-")) && name !== CACHE_NAME)
           .map((name) => caches.delete(name))
       );
     })
@@ -83,12 +83,12 @@ self.addEventListener("push", (event) => {
   } catch (_) {
     payload = { body: event.data ? event.data.text() : "" };
   }
-  const title = payload.title || "EL-LITHY GROUP";
+  const title = payload.title || "WANEES";
   const options = {
     body: payload.body || "لديك رسالة أو تنبيه جديد.",
     icon: "/icon-192.png",
     badge: "/icon-192.png",
-    tag: payload.tag || "el-lithy-message",
+    tag: payload.tag || "wanees-message",
     renotify: true,
     data: { url: payload.url || "/" },
     dir: "rtl",
