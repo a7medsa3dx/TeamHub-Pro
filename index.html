@@ -19655,6 +19655,92 @@ body[data-theme="dark"] .el-refresh-button.is-refresh-done{
 }
 @media(prefers-reduced-motion:reduce){#mgrTopbar #mgrBell,.el-refresh-button{transition:none!important}}
 </style>
+
+<style id="teamhub-attendance-buttons-3d-v1">
+/* Clear, opaque attendance controls in both themes. */
+#employeeDashboardSection .att-card #checkInButton,
+#employeeDashboardSection .att-card #breakStartButton,
+#employeeDashboardSection .att-card #breakEndButton,
+#employeeDashboardSection .att-card #checkOutButton{
+  position:relative!important;
+  isolation:isolate;
+  overflow:hidden;
+  min-height:54px!important;
+  border:1px solid rgba(255,255,255,.22)!important;
+  border-radius:14px!important;
+  color:#fff!important;
+  font-weight:850!important;
+  letter-spacing:.1px;
+  text-shadow:0 1px 2px rgba(0,0,0,.28);
+  opacity:1!important;
+  filter:none!important;
+  transform:translateY(0);
+  transition:transform .16s ease,box-shadow .16s ease,filter .16s ease;
+  -webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;
+}
+#employeeDashboardSection .att-card #checkInButton{
+  background:linear-gradient(180deg,#20a982 0%,#087b62 100%)!important;
+  box-shadow:0 5px 0 #075b49,0 8px 16px rgba(0,0,0,.20),inset 0 1px 0 rgba(255,255,255,.28)!important;
+}
+#employeeDashboardSection .att-card #breakStartButton{
+  background:linear-gradient(180deg,#e6a936 0%,#b66b0b 100%)!important;
+  box-shadow:0 5px 0 #85500a,0 8px 16px rgba(0,0,0,.20),inset 0 1px 0 rgba(255,255,255,.28)!important;
+}
+#employeeDashboardSection .att-card #breakEndButton{
+  background:linear-gradient(180deg,#3998e8 0%,#1763b6 100%)!important;
+  box-shadow:0 5px 0 #10477f,0 8px 16px rgba(0,0,0,.20),inset 0 1px 0 rgba(255,255,255,.28)!important;
+}
+#employeeDashboardSection .att-card #checkOutButton{
+  background:linear-gradient(180deg,#e36b70 0%,#b83243 100%)!important;
+  box-shadow:0 5px 0 #842533,0 8px 16px rgba(0,0,0,.20),inset 0 1px 0 rgba(255,255,255,.28)!important;
+}
+#employeeDashboardSection .att-card #checkInButton:active,
+#employeeDashboardSection .att-card #breakStartButton:active,
+#employeeDashboardSection .att-card #breakEndButton:active,
+#employeeDashboardSection .att-card #checkOutButton:active,
+#employeeDashboardSection .att-card #checkInButton.is-pressed-feedback,
+#employeeDashboardSection .att-card #breakStartButton.is-pressed-feedback,
+#employeeDashboardSection .att-card #breakEndButton.is-pressed-feedback,
+#employeeDashboardSection .att-card #checkOutButton.is-pressed-feedback{
+  transform:translateY(3px) scale(.992)!important;
+  filter:brightness(1.12)!important;
+}
+#employeeDashboardSection .att-card #checkInButton.is-pressed-feedback{box-shadow:0 2px 0 #075b49,0 3px 9px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.3)!important}
+#employeeDashboardSection .att-card #breakStartButton.is-pressed-feedback{box-shadow:0 2px 0 #85500a,0 3px 9px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.3)!important}
+#employeeDashboardSection .att-card #breakEndButton.is-pressed-feedback{box-shadow:0 2px 0 #10477f,0 3px 9px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.3)!important}
+#employeeDashboardSection .att-card #checkOutButton.is-pressed-feedback{box-shadow:0 2px 0 #842533,0 3px 9px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.3)!important}
+#employeeDashboardSection .att-card #checkInButton:disabled,
+#employeeDashboardSection .att-card #breakStartButton:disabled,
+#employeeDashboardSection .att-card #breakEndButton:disabled,
+#employeeDashboardSection .att-card #checkOutButton:disabled{
+  opacity:1!important;
+  color:#fff!important;
+  cursor:wait;
+}
+@media(prefers-reduced-motion:reduce){
+  #employeeDashboardSection .att-card #checkInButton,
+  #employeeDashboardSection .att-card #breakStartButton,
+  #employeeDashboardSection .att-card #breakEndButton,
+  #employeeDashboardSection .att-card #checkOutButton{transition:none}
+}
+</style>
+<script id="teamhub-attendance-press-feedback-v1">
+(function(){
+  ["checkInButton","breakStartButton","breakEndButton","checkOutButton"].forEach(function(id){
+    var button=document.getElementById(id);
+    if(!button || button.dataset.pressFeedbackBound==="1") return;
+    button.dataset.pressFeedbackBound="1";
+    button.addEventListener("click",function(){
+      button.classList.remove("is-pressed-feedback");
+      void button.offsetWidth;
+      button.classList.add("is-pressed-feedback");
+      window.setTimeout(function(){button.classList.remove("is-pressed-feedback");},650);
+    });
+  });
+})();
+</script>
+
 </body>
 </html>
 
