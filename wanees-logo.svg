@@ -1,33 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="WANEES">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="EL-LITHY GROUP analytics logo">
   <defs>
-    <linearGradient id="bg" x1="64" y1="36" x2="448" y2="480" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#193F57"/><stop offset=".55" stop-color="#102B3F"/><stop offset="1" stop-color="#081C2C"/>
+    <linearGradient id="tile" x1="42" y1="28" x2="470" y2="490" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#173E55"/><stop offset=".58" stop-color="#102B3F"/><stop offset="1" stop-color="#091C2A"/>
     </linearGradient>
-    <linearGradient id="teal" x1="130" y1="135" x2="370" y2="370" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#7BE5DF"/><stop offset=".42" stop-color="#32C0C2"/><stop offset="1" stop-color="#087B91"/>
+    <linearGradient id="bar" x1="125" y1="150" x2="386" y2="378" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#75E2DD"/><stop offset=".52" stop-color="#32BEC2"/><stop offset="1" stop-color="#147D91"/>
     </linearGradient>
-    <linearGradient id="gold" x1="126" y1="344" x2="397" y2="394" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#FFE6A0"/><stop offset=".5" stop-color="#D9B86C"/><stop offset="1" stop-color="#A77A35"/>
+    <linearGradient id="gold" x1="112" y1="385" x2="404" y2="385" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F3D994"/><stop offset=".55" stop-color="#D8B66C"/><stop offset="1" stop-color="#A77B3B"/>
     </linearGradient>
-    <linearGradient id="shine" x1="0" y1="0" x2="1" y2="1">
-      <stop stop-color="#fff" stop-opacity=".48"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
-    </linearGradient>
-    <filter id="shadow" x="70" y="70" width="372" height="372" color-interpolation-filters="sRGB">
-      <feGaussianBlur in="SourceAlpha" stdDeviation="9"/><feOffset dy="9"/><feComponentTransfer><feFuncA type="linear" slope=".28"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    <filter id="softShadow" x="60" y="60" width="392" height="392" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="8"/><feOffset dy="8"/><feComponentTransfer><feFuncA type="linear" slope=".22"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
   </defs>
-  <rect x="12" y="12" width="488" height="488" rx="128" fill="url(#bg)"/>
-  <rect x="13.5" y="13.5" width="485" height="485" rx="126.5" fill="none" stroke="#A9E7E8" stroke-opacity=".16" stroke-width="3"/>
-  <g filter="url(#shadow)">
-    <rect x="105" y="250" width="76" height="130" rx="24" fill="#075C70" opacity=".75"/>
-    <rect x="101" y="240" width="76" height="130" rx="23" fill="url(#teal)"/>
-    <rect x="216" y="177" width="76" height="193" rx="24" fill="#075C70" opacity=".75"/>
-    <rect x="212" y="167" width="76" height="193" rx="23" fill="url(#teal)"/>
-    <rect x="327" y="105" width="76" height="265" rx="24" fill="#075C70" opacity=".75"/>
-    <rect x="323" y="95" width="76" height="265" rx="23" fill="url(#teal)"/>
-    <path d="M116 263v77M227 190v125M338 118v185" stroke="url(#shine)" stroke-width="9" stroke-linecap="round" opacity=".75"/>
+  <rect x="12" y="12" width="488" height="488" rx="126" fill="url(#tile)"/>
+  <rect x="13.5" y="13.5" width="485" height="485" rx="124.5" fill="none" stroke="#A8E7E7" stroke-opacity=".18" stroke-width="3"/>
+  <g filter="url(#softShadow)">
+    <rect x="91" y="278" width="82" height="116" rx="22" fill="#0B6375"/>
+    <rect x="207" y="214" width="82" height="180" rx="22" fill="#0B6375"/>
+    <rect x="323" y="144" width="82" height="250" rx="22" fill="#0B6375"/>
+    <rect x="86" y="270" width="82" height="116" rx="22" fill="url(#bar)"/>
+    <rect x="202" y="206" width="82" height="180" rx="22" fill="url(#bar)"/>
+    <rect x="318" y="136" width="82" height="250" rx="22" fill="url(#bar)"/>
+    <path d="M103 286v67M219 222v119M335 152v174" stroke="#E9FFFF" stroke-opacity=".34" stroke-width="8" stroke-linecap="round"/>
   </g>
-  <path d="M91 407h330" fill="none" stroke="#071C2B" stroke-width="25" stroke-linecap="round" opacity=".6"/>
-  <path d="M91 397h330" fill="none" stroke="url(#gold)" stroke-width="17" stroke-linecap="round"/>
-  <path d="M106 392h280" fill="none" stroke="#FFF0C8" stroke-opacity=".62" stroke-width="3" stroke-linecap="round"/>
+  <path d="M112 241L214 174L298 187L390 94" fill="none" stroke="#F1D58D" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M350 94h40v40" fill="none" stroke="#F1D58D" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M91 415h330" fill="none" stroke="#061A28" stroke-width="24" stroke-linecap="round" opacity=".62"/>
+  <path d="M91 405h330" fill="none" stroke="url(#gold)" stroke-width="13" stroke-linecap="round"/>
+  <path d="M108 401h270" fill="none" stroke="#FFF4D7" stroke-opacity=".48" stroke-width="2.5" stroke-linecap="round"/>
 </svg>
