@@ -1,9 +1,8 @@
-
 {
   "id": "/",
-  "name": "EL-LITHY GROUP",
-  "short_name": "EL-LITHY",
-  "description": "EL-LITHY GROUP Attendance System",
+  "name": "WANEES – ونيس",
+  "short_name": "WANEES",
+  "description": "WANEES Business Management Platform",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "/",
@@ -13,6 +12,12 @@
   "background_color": "#102b3f",
   "theme_color": "#102b3f",
   "icons": [
+    {
+      "src": "/wanees-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
     {
       "src": "/icon-192.png",
       "sizes": "192x192",
