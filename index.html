@@ -18398,6 +18398,12 @@ html[dir="ltr"] .terms-document { direction: ltr; text-align: left; }
 html[dir="ltr"] .terms-document-value { text-align: left; }
 html[dir="rtl"] body { direction: rtl; text-align: right; }
 </style>
+
+<style id="teamhub-employee-chat-strip-fix">
+/* The employee chat has no employee-switcher; prevent the manager-only strip from appearing over the conversation. */
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatEmployeeStrip{display:none!important;height:0!important;max-height:0!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;overflow:hidden!important}
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatMessages{flex:1 1 0!important;min-height:0!important}
+</style>
 <style id="wanees-employee-chat-page-styles">
 #employeeChatPageHost{width:100%;min-width:0}
 #employeeChatPageHost #elChatPanel.employee-chat-page{position:relative!important;inset:auto!important;top:auto!important;right:auto!important;bottom:auto!important;left:auto!important;transform:none!important;width:100%!important;height:calc(100dvh - 250px)!important;min-height:360px!important;max-height:760px!important;display:flex!important;flex-direction:column;overflow:hidden;border:1px solid var(--line,#dce6ef);border-radius:18px;box-shadow:0 8px 28px rgba(15,42,61,.10);z-index:1!important}
