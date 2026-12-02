@@ -6,9 +6,9 @@ const FILES_TO_CACHE = [
   "/index.html",
   "/manifest.json",
   "/apple-touch-icon.png",
-  "/icon-192.png",
-  "/icon-512.png",
-  "/icon-maskable-512.png",
+  "/wanees-logo.svg",
+  "/wanees-logo.svg",
+  "/wanees-logo.svg",
   "/wanees-logo.svg"
 ];
 
@@ -86,8 +86,8 @@ self.addEventListener("push", (event) => {
   const title = payload.title || "WANEES";
   const options = {
     body: payload.body || "لديك رسالة أو تنبيه جديد.",
-    icon: "/icon-192.png",
-    badge: "/icon-192.png",
+    icon: "/wanees-logo.svg",
+    badge: "/wanees-logo.svg",
     tag: payload.tag || "wanees-message",
     renotify: true,
     data: { url: payload.url || "/" },
