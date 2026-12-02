@@ -18732,6 +18732,56 @@ body[data-theme="dark"] #employeeChatPageHost #elChatPanel.employee-chat-page #e
  #employeeChatPageHost #elChatPanel.employee-chat-page #elChatMessages{padding-left:clamp(20px,3vw,42px)!important;padding-right:clamp(20px,3vw,42px)!important}
  #employeeChatPageHost #elChatPanel.employee-chat-page #elChatComposer{padding-left:clamp(20px,3vw,42px)!important;padding-right:clamp(20px,3vw,42px)!important}
 }
+
+/* Correct full-height employee chat viewport: remove dashboard hero from chat layout */
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on){
+ position:fixed!important;inset:0 0 calc(64px + env(safe-area-inset-bottom)) 0!important;
+ z-index:65!important;display:flex!important;flex-direction:column!important;
+ width:100%!important;max-width:820px!important;height:auto!important;min-height:0!important;
+ margin:0 auto!important;padding:env(safe-area-inset-top) 0 0!important;
+ overflow:hidden!important;background:var(--bg)!important;box-sizing:border-box!important
+}
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on)>.emp-hero,
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on)>#employeePreviewBar{
+ display:none!important
+}
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) .emp-tab[data-tab="chat"].on{
+ display:flex!important;flex:1 1 0!important;flex-direction:column!important;
+ width:100%!important;height:100%!important;min-height:0!important;
+ margin:0!important;padding:0!important;overflow:hidden!important;box-sizing:border-box!important
+}
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #employeeChatPageHost{
+ display:flex!important;flex:1 1 0!important;min-height:0!important;height:100%!important;
+ width:100%!important;overflow:hidden!important
+}
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatPanel.employee-chat-page{
+ flex:1 1 0!important;min-height:0!important;height:100%!important;max-height:none!important
+}
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatMessages{
+ flex:1 1 0!important;min-height:0!important;height:0!important;overflow-y:auto!important;
+ overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important
+}
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatComposer{
+ flex:0 0 auto!important;max-height:42%!important
+}
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on)~.notice,
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on)~footer{display:none!important}
+#elChatQuickLike{
+ display:grid!important;place-items:center!important;align-content:center!important;justify-content:center!important;
+ box-sizing:border-box!important;padding:0!important;margin:0!important;line-height:1!important;
+ text-align:center!important;vertical-align:middle!important;overflow:hidden!important
+}
+#elChatQuickLike span,#elChatQuickLike svg{display:block!important;margin:0!important;line-height:1!important}
+@media(max-width:600px){
+ #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on){
+  inset:0 0 calc(62px + env(safe-area-inset-bottom)) 0!important;
+  padding-top:env(safe-area-inset-top)!important
+ }
+ #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatComposer{
+  padding-bottom:max(8px,env(safe-area-inset-bottom))!important
+ }
+ #elChatQuickLike{width:40px!important;height:40px!important;flex-basis:40px!important}
+}
 </style>
 
 
