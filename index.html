@@ -3064,6 +3064,51 @@ body[data-mode="auth"] main.container>.logo img{width:100%!important;height:100%
   #elSaleRevisionModal input,#elSaleRevisionModal select{height:46px!important;min-height:46px!important}
 }
 </style>
+
+<style id="employee-sale-date-mobile-overflow-fix">
+/* إصلاح خروج خانة التاريخ خارج صندوق مشاركة البيع على الهواتف */
+#employeeNotebookCard,
+#employeeNotebookCard #elNbSalePanel,
+#employeeNotebookCard #elNbSalePanel .el-nb-section,
+#employeeNotebookCard .el-nb-sale{
+  min-width:0!important;
+  max-width:100%!important;
+  box-sizing:border-box!important;
+}
+#employeeNotebookCard .el-nb-sale{
+  width:100%!important;
+  grid-template-columns:minmax(0,1fr)!important;
+}
+#employeeNotebookCard .el-nb-sale #elNbSaleDate{
+  display:block!important;
+  appearance:none!important;
+  -webkit-appearance:none!important;
+  inline-size:100%!important;
+  width:100%!important;
+  min-inline-size:0!important;
+  min-width:0!important;
+  max-inline-size:100%!important;
+  max-width:100%!important;
+  box-sizing:border-box!important;
+  overflow:hidden!important;
+  padding-inline:8px!important;
+  font-size:16px!important;
+}
+#employeeNotebookCard .el-nb-sale>*{
+  min-width:0!important;
+  max-width:100%!important;
+  box-sizing:border-box!important;
+}
+@media(max-width:600px){
+  #employeeNotebookCard #elNbSalePanel .el-nb-section{padding:12px!important}
+  #employeeNotebookCard .el-nb-sale #elNbSaleDate{
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%!important;
+    font-size:16px!important;
+  }
+}
+</style>
 </head>
 <body data-mode="auth">
   <div id="elStartupSplash" role="status" aria-label="Loading TEAMHUB">
