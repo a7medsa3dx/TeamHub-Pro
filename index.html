@@ -2986,8 +2986,8 @@ body[data-mode="auth"] main.container>.logo img{width:100%!important;height:100%
 
     <section id="loginSection">
       <form id="loginForm">
-        <label for="username">كود الموظف</label>
-        <input id="username" type="text" placeholder="مثال: EMP001"
+        <label for="username" id="loginUsernameLabel">اسم المستخدم</label>
+        <input id="username" type="text" placeholder="مثال: ahmed.tarek"
           autocomplete="username" required>
 
         <label for="password">كلمة المرور</label>
@@ -7572,7 +7572,7 @@ showMessage("تم تسجيل الدخول بنجاح.");
     $("loginForm").addEventListener("submit", async event => {
   event.preventDefault();
 
-  const employee_code = $("username").value.trim().toUpperCase();
+  const username = $("username").value.trim().toLowerCase();
   const password = $("password").value;
 
   $("loginButton").disabled = true;
@@ -7581,7 +7581,7 @@ showMessage("تم تسجيل الدخول بنجاح.");
   try {
     const { data, error } = await db.functions.invoke(
       "employee-login",
-      { body: { employee_code, password } }
+      { body: { username, password } }
     );
 
     if (error || !data || !data.success || !data.session) {
@@ -19027,15 +19027,31 @@ function employeeHost(){
 }
 function noteForm(host){
  host.innerHTML='<div class="el-nb-inbox" id="elNbInbox"><div class="el-nb-inbox-title">'+tr('آخر التحديثات','Latest updates')+'</div><div class="el-nb-empty">'+tr('جاري التحميل...','Loading...')+'</div></div>'+'<div class="el-nb-head"><div><div class="el-nb-title">✎ '+tr('مفكرتي اليومية','My Daily Notebook')+'</div><div class="el-nb-sub">'+tr('ملاحظاتك ومهامك وطلبات تسجيل البيع في مكان واحد','Your notes, tasks and sale requests in one place')+'</div></div><span class="el-nb-tag">'+tr('خاصية يومية','Daily tool')+'</span></div>'+
- '<div class="el-nb-launchers"><button type="button" class="el-nb-launch" id="elNbNotesToggle" aria-expanded="false">'+tr('ملاحظاتي ومهامي','My notes and tasks')+'</button><button type="button" class="el-nb-launch" id="elNbSaleToggle" aria-expanded="false">💰 '+tr('مشاركة عملية بيع','Share a sale')+'</button></div>'+
+ '<div class="el-nb-launchers"><button type="button" class="el-nb-launch" id="elNbNotesToggle" aria-expanded="false">'+tr('ملاحظاتي ومهامي','My notes and tasks')+'</button><button type="button" class="el-nb-launch" id="elNbSaleToggle" aria-expanded="false">💰 '+tr('مشاركة عملية بيع','Share a sale')+'</button><button type="button" class="el-nb-launch" id="elNbAccountToggle" aria-expanded="false">⚙️ '+tr('إعدادات حسابي','My account settings')+'</button></div>'+
  '<div class="el-nb-panel" id="elNbNotesPanel" hidden><div class="el-nb-section"><h4>'+tr('ملاحظاتي ومهامي','My notes and tasks')+'</h4><div id="elNbList" class="el-nb-list"><div class="el-nb-empty">'+tr('جاري التحميل...','Loading...')+'</div></div></div>'+
  '<div class="el-nb-form"><select id="elNbKind"><option value="note">'+tr('ملاحظة','Note')+'</option><option value="task">'+tr('مهمة','Task')+'</option></select><input id="elNbTitle" maxlength="140" placeholder="'+tr('عنوان مختصر (اختياري)','Short title (optional)')+'"><textarea id="elNbBody" maxlength="5000" placeholder="'+tr('اكتب ملاحظتك أو تفاصيل المهمة...','Write a note or task details...')+'"></textarea><label class="el-nb-share el-nb-wide"><input id="elNbShared" type="checkbox" style="width:auto"> <span id="elNbEye">'+eyeIcon(false)+'</span> '+tr('مشاركة مع أحمد','Share with Ahmed')+'</label><div class="el-nb-actions el-nb-wide"><button class="el-nb-btn primary" id="elNbSave">'+tr('حفظ الملاحظة','Save note')+'</button><button class="el-nb-btn" id="elNbCancel" style="display:none">'+tr('إلغاء التعديل','Cancel edit')+'</button><span id="elNbStatus" class="el-nb-sub" role="status"></span></div></div>'+
  '</div>'+
- '<div class="el-nb-panel" id="elNbSalePanel" hidden><div class="el-nb-section"><h4>💰 '+tr('مشاركة عملية بيع','Share a sale')+'</h4><div class="el-nb-sub">'+tr('ستراجع الإدارة التفاصيل، ولن تُضاف العملية للمبيعات إلا بعد تسجيلها.','Management will review the details. The sale is not added until it is recorded.')+'</div><div class="el-nb-sale"><input id="elNbSaleDate" type="date" aria-label="'+tr('تاريخ البيع','Sale date')+'"><select id="elNbSaleType"><option value="">'+tr('اختر العرض','Choose offer')+'</option><option value="plus">Plus</option><option value="triple_zero">Triple Zero</option></select><input id="elNbAmount" inputmode="decimal" placeholder="'+tr('مبلغ العملية بالجنيه','Sale amount (EGP)')+'"><button class="el-nb-btn primary el-nb-wide" id="elNbSaleSend">'+tr('إرسال','Send')+'</button><span id="elNbSaleStatus" class="el-nb-sub el-nb-wide"></span></div><div id="elNbSaleList" class="el-nb-list" style="margin-top:10px"></div></div></div>';
+ '<div class="el-nb-panel" id="elNbSalePanel" hidden><div class="el-nb-section"><h4>💰 '+tr('مشاركة عملية بيع','Share a sale')+'</h4><div class="el-nb-sub">'+tr('ستراجع الإدارة التفاصيل، ولن تُضاف العملية للمبيعات إلا بعد تسجيلها.','Management will review the details. The sale is not added until it is recorded.')+'</div><div class="el-nb-sale"><input id="elNbSaleDate" type="date" aria-label="'+tr('تاريخ البيع','Sale date')+'"><select id="elNbSaleType"><option value="">'+tr('اختر العرض','Choose offer')+'</option><option value="plus">Plus</option><option value="triple_zero">Triple Zero</option></select><input id="elNbAmount" inputmode="decimal" placeholder="'+tr('مبلغ العملية بالجنيه','Sale amount (EGP)')+'"><button class="el-nb-btn primary el-nb-wide" id="elNbSaleSend">'+tr('إرسال','Send')+'</button><span id="elNbSaleStatus" class="el-nb-sub el-nb-wide"></span></div><div id="elNbSaleList" class="el-nb-list" style="margin-top:10px"></div></div></div>'+
+ '<div class="el-nb-panel" id="elNbAccountPanel" hidden><div class="el-nb-section"><h4>⚙️ '+tr('إعدادات حسابي','My account settings')+'</h4><div class="el-nb-sub">'+tr('غيّر اسم المستخدم أو كلمة المرور الخاصة بحسابك.','Change your account username or password.')+'</div><label for="elNbUsername">'+tr('اسم المستخدم','Username')+'</label><input id="elNbUsername" type="text" maxlength="30" autocomplete="username" placeholder="username"><div class="el-nb-sub">'+tr('من 3 إلى 30 حرفًا أو رقمًا بالإنجليزية، ويمكن استخدام النقطة والشرطة.','3–30 letters or numbers; dots and hyphens are allowed.')+'</div><label for="elNbNewPassword">'+tr('كلمة المرور الجديدة (اختياري)','New password (optional)')+'</label><input id="elNbNewPassword" type="password" minlength="8" autocomplete="new-password" placeholder="'+tr('اتركها فارغة إذا لم ترد تغييرها','Leave blank to keep your current password')+'"><label for="elNbConfirmPassword">'+tr('تأكيد كلمة المرور الجديدة','Confirm new password')+'</label><input id="elNbConfirmPassword" type="password" minlength="8" autocomplete="new-password"><div class="el-nb-actions"><button type="button" class="el-nb-btn primary" id="elNbAccountSave">'+tr('حفظ التغييرات','Save changes')+'</button><span id="elNbAccountStatus" class="el-nb-sub" role="status"></span></div></div></div>';
  $('elNbSaleDate').value=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());$('elNbShared').addEventListener('change',()=>{$('elNbEye').innerHTML=eyeIcon($('elNbShared').checked);});
- const setPanel=which=>{const notes=$('elNbNotesPanel'),sale=$('elNbSalePanel'),nb=$('elNbNotesToggle'),sb=$('elNbSaleToggle');const showNotes=which==='notes'&&notes.hidden,showSale=which==='sale'&&sale.hidden;notes.hidden=!showNotes;sale.hidden=!showSale;nb.classList.toggle('is-active',showNotes);sb.classList.toggle('is-active',showSale);nb.setAttribute('aria-expanded',String(showNotes));sb.setAttribute('aria-expanded',String(showSale));};
- $('elNbNotesToggle').onclick=()=>setPanel('notes');$('elNbSaleToggle').onclick=()=>setPanel('sale');
- $('elNbSave').onclick=saveNote;$('elNbCancel').onclick=resetForm;$('elNbSaleSend').onclick=sendSale;
+ const panelMap={notes:['elNbNotesPanel','elNbNotesToggle'],sale:['elNbSalePanel','elNbSaleToggle'],account:['elNbAccountPanel','elNbAccountToggle']};
+ const setPanel=which=>{const shouldOpen=!!panelMap[which]&&$(panelMap[which][0]).hidden;Object.entries(panelMap).forEach(([key,ids])=>{const open=key===which&&shouldOpen;$(ids[0]).hidden=!open;$(ids[1]).classList.toggle('is-active',open);$(ids[1]).setAttribute('aria-expanded',String(open));});};
+ Object.keys(panelMap).forEach(key=>$(panelMap[key][1]).onclick=()=>setPanel(key));
+ $('elNbSave').onclick=saveNote;$('elNbCancel').onclick=resetForm;$('elNbSaleSend').onclick=sendSale;$('elNbAccountSave').onclick=saveAccountSettings;
+}
+async function saveAccountSettings(){
+ const username=$('elNbUsername').value.trim().toLowerCase(),password=$('elNbNewPassword').value,confirmPassword=$('elNbConfirmPassword').value,status=$('elNbAccountStatus'),button=$('elNbAccountSave');
+ if(!/^[a-z0-9._-]{3,30}$/.test(username)){status.textContent=tr('اسم المستخدم يجب أن يكون من 3 إلى 30 حرفًا أو رقمًا بالإنجليزية.','Username must be 3–30 English letters or numbers.');return;}
+ if(password&&password.length<8){status.textContent=tr('كلمة المرور يجب ألا تقل عن 8 أحرف.','Password must be at least 8 characters.');return;}
+ if(password!==confirmPassword){status.textContent=tr('تأكيد كلمة المرور غير متطابق.','Password confirmation does not match.');return;}
+ button.disabled=true;status.textContent=tr('جارٍ حفظ التغييرات...','Saving changes...');
+ try{
+  const current=(window.EL?.A?.profile?.username||'').toLowerCase();
+  if(username!==current){const {data,error}=await db.functions.invoke('employee-account-update',{body:{username}});if(error||!data?.success)throw new Error(data?.error||error?.message||tr('تعذر تحديث اسم المستخدم.','Could not update username.'));if(window.EL?.A?.profile)window.EL.A.profile.username=username;}
+  if(password){const {error}=await db.auth.updateUser({password});if(error)throw error;}
+  $('elNbNewPassword').value='';$('elNbConfirmPassword').value='';status.textContent=tr('تم حفظ إعدادات الحساب بنجاح.','Account settings saved successfully.');
+  $('elNbAccountPanel').hidden=true;$('elNbAccountToggle').classList.remove('is-active');$('elNbAccountToggle').setAttribute('aria-expanded','false');
+ }catch(e){status.textContent=tr('تعذر الحفظ: ','Could not save: ')+(e.message||'');}finally{button.disabled=false;}
 }
 function resetForm(){editing=null;$('elNbKind').value='note';$('elNbTitle').value='';$('elNbBody').value='';$('elNbShared').checked=false;$('elNbEye').innerHTML=eyeIcon(false);$('elNbSave').textContent=tr('حفظ الملاحظة','Save note');$('elNbCancel').style.display='none';}
 async function saveNote(){
@@ -19062,6 +19078,8 @@ function noteCard(n,replies){
 }
 async function renderEmployee(){
  if(!uid()||owner())return;const host=employeeHost();if(!host)return;if(!host.dataset.ready)noteForm(host);
+ const {data:accountProfile}=await db.from('profiles').select('username').eq('id',uid()).maybeSingle();
+ if(accountProfile?.username&&$('elNbUsername')&&!$('elNbUsername').matches(':focus'))$('elNbUsername').value=accountProfile.username;
  const [nr,rr,sr]=await Promise.all([db.from('employee_daily_notes').select('*').eq('employee_id',uid()).order('updated_at',{ascending:false}).limit(60),db.from('employee_note_replies').select('*').eq('employee_id',uid()).order('created_at',{ascending:false}).limit(60),db.from('employee_sale_requests').select('*').eq('employee_id',uid()).eq('status','pending').order('created_at',{ascending:false}).limit(20)]);
  if(nr.error){$('elNbList').innerHTML='<div class="el-nb-empty">'+tr('تعذر تحميل المفكرة: ','Could not load notes: ')+esc(nr.error.message)+'</div>';return;}
  host.dataset.ready='1';const replies=rr.data||[];
