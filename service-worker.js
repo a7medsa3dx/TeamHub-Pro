@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "wanees-v1";
+const CACHE_NAME = "wanees-v2";
 
 const FILES_TO_CACHE = [
   "/",
