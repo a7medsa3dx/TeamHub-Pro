@@ -11,7 +11,7 @@
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" type="image/svg+xml" href="/wanees-logo.svg">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <title>WANEES | ونيس</title>
+  <title>WANEES | WANEES</title>
   <style>
     * { box-sizing: border-box; }
     /* Keep a branded startup screen visible until the saved account locale/theme are applied. */
@@ -2194,7 +2194,7 @@ body.el-chat-scroll-locked{
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
 <style id="newDesign">
 /* =====================================================================
-   ونيس : الطبقة الجديدة للتصميم (تُحمَّل بعد التنسيق القديم)
+   WANEES : الطبقة الجديدة للتصميم (تُحمَّل بعد التنسيق القديم)
    ===================================================================== */
 :root{
   --bg:#F1F5F8; --card:#fff; --ink:#0F2A3D; --muted:#5B7080; --line:#E1EAF0;
@@ -2891,11 +2891,45 @@ body[data-theme="dark"] #employeeNotebookCard .el-nb-btn:disabled{opacity:.55!im
  #mgrMessagesClose{width:36px!important;height:38px!important}
 }
 </style>
+
+<style id="wanees-premium-brand-identity">
+/* Unified WANEES identity: bold wordmark and softly dimensional app mark */
+#elStartupSplash .el-startup-name{
+  font-family:Inter,Manrope,Arial,sans-serif!important;
+  font-size:clamp(25px,5vw,30px)!important;
+  line-height:1.1!important;
+  font-weight:900!important;
+  letter-spacing:.13em!important;
+  color:#fff!important;
+  text-shadow:0 3px 16px rgba(0,0,0,.24)!important;
+}
+#elStartupSplash img{
+  width:94px!important;height:94px!important;
+  filter:drop-shadow(0 12px 18px rgba(0,0,0,.34));
+}
+body[data-mode="auth"] main.container>.logo img{
+  filter:drop-shadow(0 9px 14px rgba(13,37,52,.22));
+}
+body[data-mode="auth"] main.container>h1{
+  font-family:Inter,Manrope,Arial,sans-serif!important;
+  font-size:clamp(25px,5vw,29px)!important;
+  font-weight:900!important;
+  letter-spacing:.11em!important;
+  color:#102B3F!important;
+}
+.sb-logo{
+  border-radius:15px!important;
+  background:linear-gradient(145deg,#35C4C6 0%,#168A9B 55%,#0D5268 100%)!important;
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.55),inset 0 -4px 8px rgba(3,37,52,.3),0 5px 12px rgba(0,0,0,.2)!important;
+  transform:translateZ(0);
+}
+</style>
+
 </head>
 <body data-mode="auth">
-  <div id="elStartupSplash" role="status" aria-label="Loading ونيس">
+  <div id="elStartupSplash" role="status" aria-label="Loading WANEES">
     <img src="/wanees-logo.svg" alt="">
-    <div class="el-startup-name">ونيس</div>
+    <div class="el-startup-name">WANEES</div>
     <div class="el-startup-spinner" aria-hidden="true"></div>
   </div>
   <aside id="mgrSidebar" aria-label="القائمة الرئيسية"></aside>
@@ -2903,10 +2937,10 @@ body[data-theme="dark"] #employeeNotebookCard .el-nb-btn:disabled{opacity:.55!im
   <main class="container">
     <div class="logo">
       <img src="/wanees-logo.svg"
-           alt="ونيس Logo">
+           alt="WANEES Logo">
     </div>
 
-    <h1>ونيس</h1>
+    <h1>WANEES</h1>
     <p class="subtitle">Internal Operations</p>
 
     <section id="loginSection">
@@ -2950,7 +2984,7 @@ body[data-theme="dark"] #employeeNotebookCard .el-nb-btn:disabled{opacity:.55!im
 
 
   <div class="notice">
-    مرحبًا بك في نظام ونيس
+    مرحبًا بك في نظام WANEES
   </div>
 
   <section class="profile-card manager-profile-card" aria-label="بيانات المدير">
@@ -3077,7 +3111,7 @@ body[data-theme="dark"] #employeeNotebookCard .el-nb-btn:disabled{opacity:.55!im
   <h2 style="text-align:center">إدارة الموظفين</h2>
 
   <div class="notice">
-    إضافة ومتابعة بيانات موظفي ونيس
+    إضافة ومتابعة بيانات موظفي WANEES
   </div>
 
   <div style="margin-top:20px;padding:18px;border:1px solid #dce4eb;border-radius:12px">
@@ -3286,7 +3320,7 @@ body[data-theme="dark"] #employeeNotebookCard .el-nb-btn:disabled{opacity:.55!im
       <h2>العقود والاتفاقات الوظيفية</h2>
       <p>إدارة عقود الموظفين ومراجعة التعديلات والاعتمادات</p>
     </div>
-    <span class="employment-header-tag">ونيس</span>
+    <span class="employment-header-tag">WANEES</span>
   </div>
 
   <div class="employment-intro-card">
@@ -3561,7 +3595,7 @@ body[data-theme="dark"] #employeeNotebookCard .el-nb-btn:disabled{opacity:.55!im
   <h2 style="text-align:center">إدارة المبيعات</h2>
 
  <div class="notice">
-  تسجيل ومتابعة مبيعات موظفي ونيس
+  تسجيل ومتابعة مبيعات موظفي WANEES
 </div>
 
 
@@ -3954,7 +3988,7 @@ body[data-theme="dark"] #employeeNotebookCard .el-nb-btn:disabled{opacity:.55!im
       font-size:11px;
       color:#e3f1f4;
     ">
-      ونيس · SMART MESSAGES
+      WANEES · SMART MESSAGES
     </div>
   </div>
 
@@ -4558,7 +4592,7 @@ body[data-theme="dark"] #employeeNotebookCard .el-nb-btn:disabled{opacity:.55!im
         font-size:11px;
         letter-spacing:1px;
       ">
-        ونيس
+        WANEES
       </div>
 
     </div>
@@ -4848,10 +4882,10 @@ body[data-theme="dark"] #employeeNotebookCard .el-nb-btn:disabled{opacity:.55!im
 <nav id="empNav" aria-label="تنقل الموظف"></nav>
 </section>
     <div class="notice" id="message">
-      مرحبًا بك في نظام ونيس.
+      مرحبًا بك في نظام WANEES.
     </div>
 
-    <footer>ونيس © 2026</footer>
+    <footer>WANEES © 2026</footer>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -6767,7 +6801,7 @@ function previewEmploymentTerms() {
     <div class="terms-document">
 
       <div class="terms-document-header">
-        <h2>ونيس</h2>
+        <h2>WANEES</h2>
         <p>الملف الوظيفي والاتفاق المالي</p>
         <p>مستند معاينة - غير منشور</p>
       </div>
@@ -10964,7 +10998,7 @@ if (document.readyState === "loading") {
   </script>
   <script>
 // =====================================================================
-// ونيس : الطبقة الجديدة (الشكل، التنقل، الإدارات الجديدة)
+// WANEES : الطبقة الجديدة (الشكل، التنقل، الإدارات الجديدة)
 // تعمل فوق الكود القديم بدون تعديل منطقه.
 // =====================================================================
 (function () {
@@ -11047,7 +11081,7 @@ const EN_LABELS = {
   'brand.name':'WANEES','brand.sub':'Company Dashboard'
 };
 const EN_TEXT = {
-  'ونيس':'WANEES',
+  'WANEES':'WANEES',
   'إعدادات إجازات الموظف':'Employee Leave Settings',
   'حدد حدود الإجازات لهذا الموظف فقط. إدارة الإجازات تطبق القيم المحفوظة تلقائيًا.':'Set leave limits for this employee only. Leave Management applies the saved values automatically.',
   'عدد الإجازات الأسبوعية المسموح بها شهريًا':'Allowed Weekly Leave Days per Month',
@@ -11098,7 +11132,7 @@ const EN_TEXT = {
   'الانصراف':'Check-out','التأخير':'Lateness','الراحة':'Break','ساعات العمل':'Working Hours',
   'إعدادات الحساب':'Account Settings','إدارة إعدادات الأمان والبيانات الخاصة بحساب المدير.':'Manage security settings and administrator account details.',
   'فتح إعدادات الحساب':'Open Account Settings','تسجيل الخروج':'Log Out','العودة إلى لوحة الموظف':'Back to Employee Dashboard',
-  'إضافة ومتابعة بيانات موظفي ونيس':'Add and manage ونيس employee records',
+  'إضافة ومتابعة بيانات موظفي WANEES':'Add and manage WANEES employee records',
   'اكتب اسم الموظف':'Enter employee name','8 أحرف على الأقل':'At least 8 characters',
   'لم يتم تحميل الملخص...':'Loading summary...','جارٍ تحميل الملخص...':'Loading summary...',
   'تعذر فتح الصفحة الرئيسية':'Unable to open the dashboard','حدث خطأ أثناء تجهيز لوحة التحكم.':'An error occurred while preparing the dashboard.',
@@ -11179,14 +11213,14 @@ const EN_TEXT = {
   'تجربة النغمة':'Preview Sound','نغمة التنبيهات':'Alert Sound','تفعيل أصوات الإشعارات':'Enable Notification Sounds','إشعارات الهاتف':'Push Notifications',
   'تفعيل الإشعارات على هذا الجهاز':'Enable Notifications on This Device','إيقاف على هذا الجهاز':'Disable on This Device',
   'تصل الرسائل حتى عند إغلاق التطبيق بعد السماح بالإشعارات.':'Messages can arrive while the app is closed after notifications are allowed.',
-  'حفظ الإعدادات':'Save Settings','رسائل ونيس':'WANEES Messages','تواصل مباشر وآمن':'Direct and Secure Communication',
+  'حفظ الإعدادات':'Save Settings','رسائل WANEES':'WANEES Messages','تواصل مباشر وآمن':'Direct and Secure Communication',
   'اختيار الموظف':'Select Employee','إغلاق':'Close','إرفاق صورة أو ملف':'Attach an Image or File','اكتب رسالتك...':'Type your message...',
   'جاري تحميل الرسائل...':'Loading messages...','لا يوجد موظفون نشطون لعرض الرسائل.':'No active employees are available to view messages.',
   'ابدأ أول رسالة بينك وبين الإدارة 👋':'Send your first message to management 👋','تمت القراءة':'Read','تم الإرسال':'Sent',
   'رد':'Reply','رد على:':'Replying to:','مرفق':'Attachment','صورة':'Image'
 
   ,'كود الموظف':'Employee Code','تسجيل الدخول':'Sign In','تعيين كلمة مرور جديدة':'Set a New Password','كلمة المرور الجديدة':'New Password','تأكيد كلمة المرور':'Confirm Password','حفظ كلمة المرور':'Save Password',
-  'مرحبًا بك في نظام ونيس':'Welcome to ونيس','بيانات المدير':'Manager Details','إدارة الشركة':'Company Management',
+  'مرحبًا بك في نظام WANEES':'Welcome to WANEES','بيانات المدير':'Manager Details','إدارة الشركة':'Company Management',
   'إضافة الموظفين وتعديل بياناتهم وحساباتهم.':'Add employees and manage their details and accounts.','فتح إدارة الموظفين':'Open Employee Management',
   'إدارة الإجازات':'Leave Management','إضافة إجازات الموظفين ومراجعة الإجازات المسجلة وإلغاؤها.':'Add employee leave, review recorded leave, and cancel entries.','فتح إدارة الإجازات':'Open Leave Management',
   'إدارة المبيعات وأهداف الشركة':'Sales & Company Targets','تحديد هدف الشركة ومتابعة مبيعات الموظفين ونسب تحقيق التارجت والعمولات.':'Set the company target and track employee sales, target achievement, and commissions.','فتح إدارة المبيعات':'Open Sales Management',
@@ -11215,7 +11249,7 @@ const EN_TEXT = {
   '📚 سجل إصدارات العقود والاتفاقات':'📚 Contract & Agreement Version History','يمكنك مراجعة جميع إصدارات العقد السابقة وحالة كل إصدار.':'Review all previous contract versions and their status.',
   'اختر موظفًا لعرض سجل إصداراته.':'Select an employee to view version history.','طباعة الملف':'Print File','إغلاق المعاينة':'Close Preview',
   'تحديث كلمة مرور مدير النظام':'Update Administrator Password','أدخل كلمة المرور الجديدة ثم أكدها.':'Enter the new password and confirm it.','حفظ كلمة المرور الجديدة':'Save New Password',
-  'إدارة المبيعات':'Sales Management','تسجيل ومتابعة مبيعات موظفي ونيس':'Record and track ونيس employee sales','الأداء والمبيعات الشهرية':'Monthly Performance & Sales',
+  'إدارة المبيعات':'Sales Management','تسجيل ومتابعة مبيعات موظفي WANEES':'Record and track WANEES employee sales','الأداء والمبيعات الشهرية':'Monthly Performance & Sales',
   'الشهر':'Month','إجمالي المبيعات':'Total Sales','مبيعات Plus':'Plus Sales','مبيعات Triple Zero':'Triple Zero Sales','الهدف':'Target','نسبة التحقيق':'Achievement','العمولة':'Commission',
   'جارٍ تحميل الأداء الشهري...':'Loading monthly performance...','🎯 هدف الشركة الشهري':'🎯 Monthly Company Target','💰 إجمالي مبيعات الشركة':'💰 Total Company Sales',
   'إجمالي مبيعات جميع الموظفين':'Total sales from all employees','💳 إجمالي مبيعات Plus الشهرية':'💳 Monthly Plus Sales','0% من إجمالي مبيعات الشركة':'0% of total company sales',
@@ -11261,7 +11295,7 @@ const EN_TEXT = {
   'مسح التوقيع':'Clear Signature','وضّح سبب الاعتراض أو الرفض':'Explain the reason for objection or rejection','قبول وتوقيع':'Accept & Sign',
   'اعتراض':'Object','رفض':'Reject','إرسال الرد للإدارة':'Send Response to Management'
 
-  ,'↻ تحديث':'↻ Refresh','0 جنيه':'EGP 0','مرحبًا بك في نظام ونيس.':'Welcome to ونيس.',
+  ,'↻ تحديث':'↻ Refresh','0 جنيه':'EGP 0','مرحبًا بك في نظام WANEES.':'Welcome to WANEES.',
   'حفظ البيانات كمسودة لا يجعلها اتفاقًا رسميًا.\n          يجب مراجعة الملف ومعاينته قبل نشره للموظف.':'Saving as a draft does not make this an official agreement.\n          Review and preview the file before publishing it to the employee.'
 
 
@@ -11390,7 +11424,7 @@ const EN_TEXT = {
   ,'بعد النشر لن يمكن تعديل هذا الإصدار.':'This version cannot be edited after publication.'
   ,'جارٍ نشر الاتفاق...':'Publishing agreement...'
 };
-Object.keys(EN_TEXT).forEach(key => { if (typeof EN_TEXT[key] === 'string') EN_TEXT[key] = EN_TEXT[key].replace(/ونيس/g, 'WANEES'); });
+Object.keys(EN_TEXT).forEach(key => { if (typeof EN_TEXT[key] === 'string') EN_TEXT[key] = EN_TEXT[key].replace(/WANEES/g, 'WANEES'); });
 Object.assign(EN_TEXT, {
   "القائمة الرئيسية": "Main Menu",
   "كود الموظف": "Employee Code",
@@ -11415,7 +11449,7 @@ Object.assign(EN_TEXT, {
   "تحديث بيانات الشاشة الحالية": "Refresh Current Screen",
   "تحديث البيانات": "Refresh Data",
   "التنبيهات": "Notifications",
-  "مرحبًا بك في نظام ونيس": "Welcome to ونيس",
+  "مرحبًا بك في نظام WANEES": "Welcome to WANEES",
   "بيانات المدير": "Manager Details",
   "حساب المدير": "Manager Account",
   "الاسم": "Name",
@@ -11453,7 +11487,7 @@ Object.assign(EN_TEXT, {
   "إدارة إعدادات الأمان والبيانات الخاصة بحساب المدير.": "Manage your account security and personal details.",
   "فتح إعدادات الحساب": "Open Account Settings",
   "تسجيل الخروج": "Sign Out",
-  "إضافة ومتابعة بيانات موظفي ونيس": "Add and manage ونيس employee records",
+  "إضافة ومتابعة بيانات موظفي WANEES": "Add and manage WANEES employee records",
   "إضافة موظف جديد": "Add New Employee",
   "اسم الموظف": "Employee Name",
   "اكتب اسم الموظف": "Enter employee name",
@@ -11531,7 +11565,7 @@ Object.assign(EN_TEXT, {
   "أدخل كلمة المرور الجديدة ثم أكدها.": "Enter your new password and confirm it.",
   "حفظ كلمة المرور الجديدة": "Save New Password",
   "إدارة المبيعات": "Sales Management",
-  "تسجيل ومتابعة مبيعات موظفي ونيس": "Record and track ونيس employee sales",
+  "تسجيل ومتابعة مبيعات موظفي WANEES": "Record and track WANEES employee sales",
   "الأداء والمبيعات الشهرية": "Monthly Performance & Sales",
   "تحديد شهر الأداء": "Select Performance Month",
   "الشهر": "Month",
@@ -11685,7 +11719,7 @@ Object.assign(EN_TEXT, {
   "رفض": "Reject",
   "إرسال الرد للإدارة": "Send Response to Management",
   "تنقل الموظف": "Employee Navigation",
-  "مرحبًا بك في نظام ونيس.": "Welcome to ونيس."
+  "مرحبًا بك في نظام WANEES.": "Welcome to WANEES."
 });
 Object.assign(EN_TEXT, {
   "تم تحميل الرسالة المحفوظة بنجاح.": "Saved message loaded successfully.",
@@ -12618,7 +12652,7 @@ Object.assign(EN_TEXT, {
   "تعذر الحفظ:": "Unable to save:",
   "تم حفظ إعداداتك.": "Your settings have been saved.",
   "تعذر رفع الخلفية:": "Unable to upload wallpaper:",
-  "رسالة جديدة من ونيس": "New message from WANEES",
+  "رسالة جديدة من WANEES": "New message from WANEES",
   "لديك رسالة جديدة في رسائل الإدارة.": "You have a new message from Management.",
   "تعذر حفظ القبول:": "Unable to save acceptance:",
   "أدخل الرمز السري الجديد للموظف": "Enter the new password for employee",
@@ -12660,7 +12694,7 @@ Object.assign(EN_TEXT, {
   "تعذر الحفظ:": "Unable to save:",
   "تم حفظ إعداداتك.": "Your settings have been saved.",
   "تعذر رفع الخلفية:": "Unable to upload wallpaper:",
-  "رسالة جديدة من ونيس": "New message from WANEES",
+  "رسالة جديدة من WANEES": "New message from WANEES",
   "لديك رسالة جديدة في رسائل الإدارة.": "You have a new message from Management."
 });
 const EN_TEXT_PREFIX = {
@@ -13469,7 +13503,7 @@ const LABELS = {
   'nav.apptypes': 'أنواع الأبلكيشن', 'nav.monthly': 'التقرير الشهري', 'nav.smart': 'الرسائل الذكية', 'nav.contracts': 'العقود والعمولات', 'nav.alerts': 'التنبيهات', 'nav.settings': 'الإعدادات',
   'emp.today': 'اليوم', 'emp.sales': 'المبيعات', 'emp.report': 'التقرير', 'emp.customers': 'العملاء', 'emp.chat': 'الرسائل', 'emp.account': 'حسابي',
   'cat.interested': 'مهتم', 'cat.noreply': 'لم يرد', 'cat.notinterested': 'غير مهتم', 'cat.withthem': 'معاهم',
-  'brand.name': 'ونيس', 'brand.sub': 'لوحة إدارة الشركة'
+  'brand.name': 'WANEES', 'brand.sub': 'لوحة إدارة الشركة'
 };
 const lab = k => {
   const custom = A.labels && A.labels[k];
@@ -15278,7 +15312,7 @@ async function loadMonthlyReport(){
   $('mrResult').innerHTML='<div class="grid g-auto" style="margin-bottom:14px">'+[['أيام الحضور',totals[1]||0],['إجمالي التأخير',formatLateDuration(detail.reduce((sum,r,i)=>sum+Number((att.get(ids[i])||{}).late||0),0))],['المبيعات',money(totals[7]||0)],['التارجت',money(totals[8]||0)]].map(x=>'<div class="stat"><div class="t muted">'+x[0]+'</div><div class="n">'+x[1]+'</div></div>').join('')+'</div>'+summaryHtml+dailyHtml;
   const escPrint=v=>String(v??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
   const printTable=(head,data)=>'<table><thead><tr>'+head.map(x=>'<th>'+escPrint(x)+'</th>').join('')+'</tr></thead><tbody>'+data.map(r=>'<tr>'+r.map(x=>'<td>'+escPrint(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
-  Owner.monthlyPrint='<html dir="rtl" lang="ar"><meta charset="utf-8"><title>التقرير الشهري</title><style>body{font-family:Arial;padding:20px}h2,h3{text-align:center}table{border-collapse:collapse;width:100%;margin:12px 0 24px}td,th{border:1px solid #bbb;padding:7px;text-align:center;font-size:10px}th{background:#edf3f6}h3{margin-top:24px}</style><h2>ونيس — التقرير الشهري '+month+'</h2><h3>ملخص الموظفين</h3>'+printTable(rows[0],detail)+'<h3>تفاصيل الحضور والانصراف</h3>'+printTable(dailyHead,daily)+'</html>';
+  Owner.monthlyPrint='<html dir="rtl" lang="ar"><meta charset="utf-8"><title>التقرير الشهري</title><style>body{font-family:Arial;padding:20px}h2,h3{text-align:center}table{border-collapse:collapse;width:100%;margin:12px 0 24px}td,th{border:1px solid #bbb;padding:7px;text-align:center;font-size:10px}th{background:#edf3f6}h3{margin-top:24px}</style><h2>WANEES — التقرير الشهري '+month+'</h2><h3>ملخص الموظفين</h3>'+printTable(rows[0],detail)+'<h3>تفاصيل الحضور والانصراف</h3>'+printTable(dailyHead,daily)+'</html>';
 }
 
 // =====================================================================
@@ -15988,12 +16022,12 @@ function normalizeEgyptPhoneInput(raw) {
 /* بطاقات عملاء «معاهم» — تستخدم نفس محرر الأبلكيشنات وحقول تسجيل العميل */
 function createReportWithThemCards(host, initialCount, employeeId, reportDate, onChange, initialRows, getReportId) {
   const countryCodes = [
-    ['مصر','+20'],['السعودية','+966'],['الإمارات','+971'],['الكويت','+965'],['قطر','+974'],['البحرين','+973'],['عمان','+968'],['الأردن','+962'],['لبنان','+961'],['العراق','+964'],['فلسطين','+970'],['اليمن','+967'],['ليبيا','+218'],['السودان','+249'],['المغرب','+212'],['الجزائر','+213'],['تونس','+216'],['موريتانيا','+222'],['تركيا','+90'],['الولايات المتحدة','+1'],['كندا','+1'],['المملكة المتحدة','+44'],['ألمانيا','+49'],['فرنسا','+33'],['إيطاليا','+39'],['إسبانيا','+34'],['هولندا','+31'],['بلجيكا','+32'],['سويسرا','+41'],['النمسا','+43'],['السويد','+46'],['النرويج','+47'],['الدنمارك','+45'],['فنلندا','+358'],['أيرلندا','+353'],['اليونان','+30'],['قبرص','+357'],['روسيا','+7'],['أوكرانيا','+380'],['بولندا','+48'],['رومانيا','+40'],['التشيك','+420'],['المجر','+36'],['البرتغال','+351'],['أستراليا','+61'],['نيوزيلندا','+64'],['الصين','+86'],['اليابان','+81'],['كوريا الجنوبية','+82'],['الهند','+91'],['باكستان','+92'],['بنغلاديش','+880'],['سريلانكا','+94'],['نيبال','+977'],['إندونيسيا','+62'],['ماليزيا','+60'],['سنغافورة','+65'],['تايلاند','+66'],['فيتنام','+84'],['الفلبين','+63'],['هونغ كونغ','+852'],['تايوان','+886'],['إيران','+98'],['أفغانستان','+93'],['جنوب أفريقيا','+27'],['نيجيريا','+234'],['غانا','+233'],['كينيا','+254'],['إثيوبيا','+251'],['أوغندا','+256'],['تنزانيا','+255'],['السنغال','+221'],['ساحل العاج','+225'],['الكاميرون','+237'],['الصومال','+252'],['البرازيل','+55'],['الأرجنتين','+54'],['المكسيك','+52'],['تشيلي','+56'],['كولومبيا','+57'],['بيرو','+51'],['فنزويلا','+58'],['أوروغواي','+598'],['باراغواي','+595'],['بوليفيا','+591'],['كوستاريكا','+506'],['بنما','+507'],['جامايكا','+1-876'],['جمهورية الدومينيكان','+1-809'],['آيسلندا','+354'],['لوكسمبورغ','+352'],['مالطا','+356'],['بلغاريا','+359'],['كرواتيا','+385'],['صربيا','+381'],['سلوفاكيا','+421'],['سلوفينيا','+386'],['ليتوانيا','+370'],['لاتفيا','+371'],['إستونيا','+372'],['جورجيا','+995'],['أرمينيا','+374'],['أذربيجان','+994'],['كازاخستان','+7'],['أوزبكستان','+998'],['قرغيزستان','+996'],['طاجيكستان','+992'],['تركمانستان','+993'],['منغوليا','+976'],['كمبوديا','+855'],['لاوس','+856'],['ميانمار','+95'],['المالديف','+960'],['موريشيوس','+230'],['سيشل','+248'],['زيمبابوي','+263'],['زامبيا','+260'],['رواندا','+250'],['الكونغو','+242'],['الكونغو الديمقراطية','+243'],['أنغولا','+244'],['موزمبيق','+258'],['مدغشقر','+261'],['ناميبيا','+264'],['بوتسوانا','+267'],['السلفادور','+503'],['غواتيمالا','+502'],['هندوراس','+504'],['نيكاراغوا','+505'],['الإكوادور','+593'],['غيانا','+592'],['سورينام','+597'],
+    ['مصر','+20'],['السعودية','+966'],['الإمارات','+971'],['الكويت','+965'],['قطر','+974'],['البحرين','+973'],['عمان','+968'],['الأردن','+962'],['لبنان','+961'],['العراق','+964'],['فلسطين','+970'],['اليمن','+967'],['ليبيا','+218'],['السودان','+249'],['المغرب','+212'],['الجزائر','+213'],['تونس','+216'],['موريتانيا','+222'],['تركيا','+90'],['الولايات المتحدة','+1'],['كندا','+1'],['المملكة المتحدة','+44'],['ألمانيا','+49'],['فرنسا','+33'],['إيطاليا','+39'],['إسبانيا','+34'],['هولندا','+31'],['بلجيكا','+32'],['سويسرا','+41'],['النمسا','+43'],['السويد','+46'],['النرويج','+47'],['الدنمارك','+45'],['فنلندا','+358'],['أيرلندا','+353'],['اليونان','+30'],['قبرص','+357'],['روسيا','+7'],['أوكرانيا','+380'],['بولندا','+48'],['رومانيا','+40'],['التشيك','+420'],['المجر','+36'],['البرتغال','+351'],['أستراليا','+61'],['نيوزيلندا','+64'],['الصين','+86'],['اليابان','+81'],['كوريا الجنوبية','+82'],['الهند','+91'],['باكستان','+92'],['بنغلاديش','+880'],['سريلانكا','+94'],['نيبال','+977'],['إندWANEESيا','+62'],['ماليزيا','+60'],['سنغافورة','+65'],['تايلاند','+66'],['فيتنام','+84'],['الفلبين','+63'],['هونغ كونغ','+852'],['تايوان','+886'],['إيران','+98'],['أفغانستان','+93'],['جنوب أفريقيا','+27'],['نيجيريا','+234'],['غانا','+233'],['كينيا','+254'],['إثيوبيا','+251'],['أوغندا','+256'],['تنزانيا','+255'],['السنغال','+221'],['ساحل العاج','+225'],['الكاميرون','+237'],['الصومال','+252'],['البرازيل','+55'],['الأرجنتين','+54'],['المكسيك','+52'],['تشيلي','+56'],['كولومبيا','+57'],['بيرو','+51'],['فنزويلا','+58'],['أوروغواي','+598'],['باراغواي','+595'],['بوليفيا','+591'],['كوستاريكا','+506'],['بنما','+507'],['جامايكا','+1-876'],['جمهورية الدومينيكان','+1-809'],['آيسلندا','+354'],['لوكسمبورغ','+352'],['مالطا','+356'],['بلغاريا','+359'],['كرواتيا','+385'],['صربيا','+381'],['سلوفاكيا','+421'],['سلوفينيا','+386'],['ليتوانيا','+370'],['لاتفيا','+371'],['إستونيا','+372'],['جورجيا','+995'],['أرمينيا','+374'],['أذربيجان','+994'],['كازاخستان','+7'],['أوزبكستان','+998'],['قرغيزستان','+996'],['طاجيكستان','+992'],['تركمانستان','+993'],['منغوليا','+976'],['كمبوديا','+855'],['لاوس','+856'],['ميانمار','+95'],['المالديف','+960'],['موريشيوس','+230'],['سيشل','+248'],['زيمبابوي','+263'],['زامبيا','+260'],['رواندا','+250'],['الكونغو','+242'],['الكونغو الديمقراطية','+243'],['أنغولا','+244'],['موزمبيق','+258'],['مدغشقر','+261'],['ناميبيا','+264'],['بوتسوانا','+267'],['السلفادور','+503'],['غواتيمالا','+502'],['هندوراس','+504'],['نيكاراغوا','+505'],['الإكوادور','+593'],['غيانا','+592'],['سورينام','+597'],
     ['ألبانيا','+355'],['أندورا','+376'],['البوسنة والهرسك','+387'],['الجبل الأسود','+382'],['مقدونيا الشمالية','+389'],['مولدوفا','+373'],['بيلاروس','+375'],['ليختنشتاين','+423'],['موناكو','+377'],['سان مارينو','+378'],['جزر فارو','+298'],['جرينلاند','+299'],['جبل طارق','+350'],['كوسوفو','+383'],
     ['جزر البهاما','+1-242'],['بربادوس','+1-246'],['أنغويلا','+1-264'],['أنتيغوا وبربودا','+1-268'],['جزر العذراء البريطانية','+1-284'],['جزر كايمان','+1-345'],['برمودا','+1-441'],['غرينادا','+1-473'],['جزر تركس وكايكوس','+1-649'],['مونتسرات','+1-664'],['سانت لوسيا','+1-758'],['دومينيكا','+1-767'],['سانت فنسنت والغرينادين','+1-784'],['بورتوريكو','+1-787'],['ترينيداد وتوباغو','+1-868'],['سانت كيتس ونيفيس','+1-869'],['هايتي','+509'],['أروبا','+297'],['كوراساو','+599'],['سينت مارتن','+1-721'],['غوادلوب','+590'],['مارتينيك','+596'],['غيانا الفرنسية','+594'],
     ['بنين','+229'],['بوركينا فاسو','+226'],['بوروندي','+257'],['الرأس الأخضر','+238'],['جمهورية أفريقيا الوسطى','+236'],['تشاد','+235'],['جزر القمر','+269'],['جيبوتي','+253'],['غينيا الاستوائية','+240'],['إريتريا','+291'],['الغابون','+241'],['غامبيا','+220'],['غينيا','+224'],['غينيا بيساو','+245'],['ليسوتو','+266'],['ليبيريا','+231'],['ملاوي','+265'],['مالي','+223'],['النيجر','+227'],['ساو تومي وبرينسيب','+239'],['سيراليون','+232'],['جنوب السودان','+211'],['توغو','+228'],['إسواتيني','+268'],
     ['بوتان','+975'],['بروناي','+673'],['تيمور الشرقية','+670'],['كوريا الشمالية','+850'],['ماكاو','+853'],['سوريا','+963'],['إسرائيل','+972'],
-    ['فيجي','+679'],['بابوا غينيا الجديدة','+675'],['ساموا','+685'],['تونغا','+676'],['فانواتو','+678'],['جزر سليمان','+677'],['كيريباتي','+686'],['ولايات ميكرونيسيا المتحدة','+691'],['جزر مارشال','+692'],['بالاو','+680'],['ناورو','+674'],['توفالو','+688'],['جزر كوك','+682'],['نيوي','+683'],['كاليدونيا الجديدة','+687'],['بولينيزيا الفرنسية','+689']
+    ['فيجي','+679'],['بابوا غينيا الجديدة','+675'],['ساموا','+685'],['تونغا','+676'],['فانواتو','+678'],['جزر سليمان','+677'],['كيريباتي','+686'],['ولايات ميكرWANEESيا المتحدة','+691'],['جزر مارشال','+692'],['بالاو','+680'],['ناورو','+674'],['توفالو','+688'],['جزر كوك','+682'],['نيوي','+683'],['كاليدونيا الجديدة','+687'],['بولينيزيا الفرنسية','+689']
   ];
   const states = [];
   let add = null;
@@ -16319,12 +16353,12 @@ Emp.buildAddForm = function () {
     '<button type="button" class="btn" id="ecSave" style="width:100%">حفظ العميل</button></div>';
 
   const countryCodes = [
-    ['مصر','+20'],['السعودية','+966'],['الإمارات','+971'],['الكويت','+965'],['قطر','+974'],['البحرين','+973'],['عمان','+968'],['الأردن','+962'],['لبنان','+961'],['العراق','+964'],['فلسطين','+970'],['اليمن','+967'],['ليبيا','+218'],['السودان','+249'],['المغرب','+212'],['الجزائر','+213'],['تونس','+216'],['موريتانيا','+222'],['تركيا','+90'],['الولايات المتحدة','+1'],['كندا','+1'],['المملكة المتحدة','+44'],['ألمانيا','+49'],['فرنسا','+33'],['إيطاليا','+39'],['إسبانيا','+34'],['هولندا','+31'],['بلجيكا','+32'],['سويسرا','+41'],['النمسا','+43'],['السويد','+46'],['النرويج','+47'],['الدنمارك','+45'],['فنلندا','+358'],['أيرلندا','+353'],['اليونان','+30'],['قبرص','+357'],['روسيا','+7'],['أوكرانيا','+380'],['بولندا','+48'],['رومانيا','+40'],['التشيك','+420'],['المجر','+36'],['البرتغال','+351'],['أستراليا','+61'],['نيوزيلندا','+64'],['الصين','+86'],['اليابان','+81'],['كوريا الجنوبية','+82'],['الهند','+91'],['باكستان','+92'],['بنغلاديش','+880'],['سريلانكا','+94'],['نيبال','+977'],['إندونيسيا','+62'],['ماليزيا','+60'],['سنغافورة','+65'],['تايلاند','+66'],['فيتنام','+84'],['الفلبين','+63'],['هونغ كونغ','+852'],['تايوان','+886'],['إيران','+98'],['أفغانستان','+93'],['جنوب أفريقيا','+27'],['نيجيريا','+234'],['غانا','+233'],['كينيا','+254'],['إثيوبيا','+251'],['أوغندا','+256'],['تنزانيا','+255'],['السنغال','+221'],['ساحل العاج','+225'],['الكاميرون','+237'],['الصومال','+252'],['البرازيل','+55'],['الأرجنتين','+54'],['المكسيك','+52'],['تشيلي','+56'],['كولومبيا','+57'],['بيرو','+51'],['فنزويلا','+58'],['أوروغواي','+598'],['باراغواي','+595'],['بوليفيا','+591'],['كوستاريكا','+506'],['بنما','+507'],['جامايكا','+1-876'],['جمهورية الدومينيكان','+1-809'],['آيسلندا','+354'],['لوكسمبورغ','+352'],['مالطا','+356'],['بلغاريا','+359'],['كرواتيا','+385'],['صربيا','+381'],['سلوفاكيا','+421'],['سلوفينيا','+386'],['ليتوانيا','+370'],['لاتفيا','+371'],['إستونيا','+372'],['جورجيا','+995'],['أرمينيا','+374'],['أذربيجان','+994'],['كازاخستان','+7'],['أوزبكستان','+998'],['قرغيزستان','+996'],['طاجيكستان','+992'],['تركمانستان','+993'],['منغوليا','+976'],['كمبوديا','+855'],['لاوس','+856'],['ميانمار','+95'],['المالديف','+960'],['موريشيوس','+230'],['سيشل','+248'],['زيمبابوي','+263'],['زامبيا','+260'],['رواندا','+250'],['الكونغو','+242'],['الكونغو الديمقراطية','+243'],['أنغولا','+244'],['موزمبيق','+258'],['مدغشقر','+261'],['ناميبيا','+264'],['بوتسوانا','+267'],['السلفادور','+503'],['غواتيمالا','+502'],['هندوراس','+504'],['نيكاراغوا','+505'],['الإكوادور','+593'],['غيانا','+592'],['سورينام','+597'],
+    ['مصر','+20'],['السعودية','+966'],['الإمارات','+971'],['الكويت','+965'],['قطر','+974'],['البحرين','+973'],['عمان','+968'],['الأردن','+962'],['لبنان','+961'],['العراق','+964'],['فلسطين','+970'],['اليمن','+967'],['ليبيا','+218'],['السودان','+249'],['المغرب','+212'],['الجزائر','+213'],['تونس','+216'],['موريتانيا','+222'],['تركيا','+90'],['الولايات المتحدة','+1'],['كندا','+1'],['المملكة المتحدة','+44'],['ألمانيا','+49'],['فرنسا','+33'],['إيطاليا','+39'],['إسبانيا','+34'],['هولندا','+31'],['بلجيكا','+32'],['سويسرا','+41'],['النمسا','+43'],['السويد','+46'],['النرويج','+47'],['الدنمارك','+45'],['فنلندا','+358'],['أيرلندا','+353'],['اليونان','+30'],['قبرص','+357'],['روسيا','+7'],['أوكرانيا','+380'],['بولندا','+48'],['رومانيا','+40'],['التشيك','+420'],['المجر','+36'],['البرتغال','+351'],['أستراليا','+61'],['نيوزيلندا','+64'],['الصين','+86'],['اليابان','+81'],['كوريا الجنوبية','+82'],['الهند','+91'],['باكستان','+92'],['بنغلاديش','+880'],['سريلانكا','+94'],['نيبال','+977'],['إندWANEESيا','+62'],['ماليزيا','+60'],['سنغافورة','+65'],['تايلاند','+66'],['فيتنام','+84'],['الفلبين','+63'],['هونغ كونغ','+852'],['تايوان','+886'],['إيران','+98'],['أفغانستان','+93'],['جنوب أفريقيا','+27'],['نيجيريا','+234'],['غانا','+233'],['كينيا','+254'],['إثيوبيا','+251'],['أوغندا','+256'],['تنزانيا','+255'],['السنغال','+221'],['ساحل العاج','+225'],['الكاميرون','+237'],['الصومال','+252'],['البرازيل','+55'],['الأرجنتين','+54'],['المكسيك','+52'],['تشيلي','+56'],['كولومبيا','+57'],['بيرو','+51'],['فنزويلا','+58'],['أوروغواي','+598'],['باراغواي','+595'],['بوليفيا','+591'],['كوستاريكا','+506'],['بنما','+507'],['جامايكا','+1-876'],['جمهورية الدومينيكان','+1-809'],['آيسلندا','+354'],['لوكسمبورغ','+352'],['مالطا','+356'],['بلغاريا','+359'],['كرواتيا','+385'],['صربيا','+381'],['سلوفاكيا','+421'],['سلوفينيا','+386'],['ليتوانيا','+370'],['لاتفيا','+371'],['إستونيا','+372'],['جورجيا','+995'],['أرمينيا','+374'],['أذربيجان','+994'],['كازاخستان','+7'],['أوزبكستان','+998'],['قرغيزستان','+996'],['طاجيكستان','+992'],['تركمانستان','+993'],['منغوليا','+976'],['كمبوديا','+855'],['لاوس','+856'],['ميانمار','+95'],['المالديف','+960'],['موريشيوس','+230'],['سيشل','+248'],['زيمبابوي','+263'],['زامبيا','+260'],['رواندا','+250'],['الكونغو','+242'],['الكونغو الديمقراطية','+243'],['أنغولا','+244'],['موزمبيق','+258'],['مدغشقر','+261'],['ناميبيا','+264'],['بوتسوانا','+267'],['السلفادور','+503'],['غواتيمالا','+502'],['هندوراس','+504'],['نيكاراغوا','+505'],['الإكوادور','+593'],['غيانا','+592'],['سورينام','+597'],
     ['ألبانيا','+355'],['أندورا','+376'],['البوسنة والهرسك','+387'],['الجبل الأسود','+382'],['مقدونيا الشمالية','+389'],['مولدوفا','+373'],['بيلاروس','+375'],['ليختنشتاين','+423'],['موناكو','+377'],['سان مارينو','+378'],['جزر فارو','+298'],['جرينلاند','+299'],['جبل طارق','+350'],['كوسوفو','+383'],
     ['جزر البهاما','+1-242'],['بربادوس','+1-246'],['أنغويلا','+1-264'],['أنتيغوا وبربودا','+1-268'],['جزر العذراء البريطانية','+1-284'],['جزر كايمان','+1-345'],['برمودا','+1-441'],['غرينادا','+1-473'],['جزر تركس وكايكوس','+1-649'],['مونتسرات','+1-664'],['سانت لوسيا','+1-758'],['دومينيكا','+1-767'],['سانت فنسنت والغرينادين','+1-784'],['بورتوريكو','+1-787'],['ترينيداد وتوباغو','+1-868'],['سانت كيتس ونيفيس','+1-869'],['هايتي','+509'],['أروبا','+297'],['كوراساو','+599'],['سينت مارتن','+1-721'],['غوادلوب','+590'],['مارتينيك','+596'],['غيانا الفرنسية','+594'],
     ['بنين','+229'],['بوركينا فاسو','+226'],['بوروندي','+257'],['الرأس الأخضر','+238'],['جمهورية أفريقيا الوسطى','+236'],['تشاد','+235'],['جزر القمر','+269'],['جيبوتي','+253'],['غينيا الاستوائية','+240'],['إريتريا','+291'],['الغابون','+241'],['غامبيا','+220'],['غينيا','+224'],['غينيا بيساو','+245'],['ليسوتو','+266'],['ليبيريا','+231'],['ملاوي','+265'],['مالي','+223'],['النيجر','+227'],['ساو تومي وبرينسيب','+239'],['سيراليون','+232'],['جنوب السودان','+211'],['توغو','+228'],['إسواتيني','+268'],
     ['بوتان','+975'],['بروناي','+673'],['تيمور الشرقية','+670'],['كوريا الشمالية','+850'],['ماكاو','+853'],['سوريا','+963'],['إسرائيل','+972'],
-    ['فيجي','+679'],['بابوا غينيا الجديدة','+675'],['ساموا','+685'],['تونغا','+676'],['فانواتو','+678'],['جزر سليمان','+677'],['كيريباتي','+686'],['ولايات ميكرونيسيا المتحدة','+691'],['جزر مارشال','+692'],['بالاو','+680'],['ناورو','+674'],['توفالو','+688'],['جزر كوك','+682'],['نيوي','+683'],['كاليدونيا الجديدة','+687'],['بولينيزيا الفرنسية','+689']
+    ['فيجي','+679'],['بابوا غينيا الجديدة','+675'],['ساموا','+685'],['تونغا','+676'],['فانواتو','+678'],['جزر سليمان','+677'],['كيريباتي','+686'],['ولايات ميكرWANEESيا المتحدة','+691'],['جزر مارشال','+692'],['بالاو','+680'],['ناورو','+674'],['توفالو','+688'],['جزر كوك','+682'],['نيوي','+683'],['كاليدونيا الجديدة','+687'],['بولينيزيا الفرنسية','+689']
   ];
 
   const codeSel = $('ecCountryCode');
@@ -18360,7 +18394,7 @@ body[data-theme="dark"] #employeeChatPageHost #elChatPanel.employee-chat-page{bo
     <div id="elChatSettingsStatus" style="font-size:11px;color:var(--muted)"></div>
   </div>
 <div id="elChatBubble" aria-label="فتح رسائل الإدارة" title="الرسائل" role="button" tabindex="0">💬<span class="el-chat-count" id="elChatUnread"></span></div>
-<section id="elChatPanel" aria-label="رسائل ونيس">
+<section id="elChatPanel" aria-label="رسائل WANEES">
   <header id="elChatHeader" aria-label="الرسائل">
     <select id="elChatEmployeeSelect" aria-label="اختيار الموظف" style="display:none"></select>
     <button id="elChatClose" type="button" aria-label="إغلاق">×</button>
@@ -18549,7 +18583,7 @@ async function uploadWallpaper(file){if(!file)return;if(!file.type.startsWith('i
 function openPanel(){if(state.employeePage&&!document.querySelector('.emp-tab[data-tab="chat"]')?.classList.contains('on')){window.Emp?.tab('chat');return;}if(state.open)return;state.forceScrollBottom=true;if(!state.employeePage)lockPageScroll();state.open=true;bindChatBackgroundGuard();if(!state.employeePage){positionChatPanel();$('elChatBubble').style.visibility='hidden';}$('elChatPanel').classList.add('open');$('elChatMessages').style.display='flex';$('elChatSettings').classList.remove('visible');$('elChatComposer').style.display='block';renderMessages();if(!state.employeePage)requestAnimationFrame(positionChatPanel);}
 function closePanel(){state.open=false;$('elChatPanel').classList.remove('open');if(!state.employeePage){$('elChatBubble').style.visibility='visible';unlockPageScroll();}}
 async function switchThread(){state.forceScrollBottom=true;if(state.channel){db.removeChannel(state.channel);state.channel=null;}const host=$('elChatMessages'),thread=activeEmployeeId(),cached=state.threadCache.get(thread);if(host){host.dataset.threadCacheShown=thread;if(cached?.html){host.innerHTML=cached.html;host.scrollTop=host.scrollHeight;}else host.innerHTML='<div id="elChatEmpty">جاري فتح الرسائل…</div>';}await renderMessages();subscribe();}
-function subscribe(){if(!state.profile)return;let ch=db.channel('el-chat-'+currentUserId()+'-'+(state.isOwner?'owner':'employee')+'-'+(state.isOwner?'all':activeEmployeeId()));let cfg={event:'INSERT',schema:'public',table:'employee_chat_messages'};if(!state.isOwner)cfg.filter='employee_id=eq.'+currentUserId();ch=ch.on('postgres_changes',cfg,payload=>{const row=payload.new;if(row&&row.employee_id===activeEmployeeId()){renderMessages();if(row.sender_id!==currentUserId()){beep('message');if(!state.open&&'Notification'in window&&Notification.permission==='granted'){navigator.serviceWorker?.ready.then(reg=>reg.showNotification('رسالة جديدة من ونيس',{body:'لديك رسالة جديدة في رسائل الإدارة.',icon:'/icon-192.png',tag:'el-chat-'+row.id,data:{url:'/'}})).catch(()=>{});}}}else refreshUnread();});let readCfg={event:'UPDATE',schema:'public',table:'employee_chat_messages'};if(!state.isOwner)readCfg.filter='employee_id=eq.'+currentUserId();ch=ch.on('postgres_changes',readCfg,payload=>{const row=payload.new;if(row&&row.employee_id===activeEmployeeId())renderMessages();});ch=ch.on('postgres_changes',{event:'*',schema:'public',table:'employee_chat_reactions'},()=>{state.threadCache.delete(activeEmployeeId());renderMessages();});ch=ch.subscribe();state.channel=ch;}
+function subscribe(){if(!state.profile)return;let ch=db.channel('el-chat-'+currentUserId()+'-'+(state.isOwner?'owner':'employee')+'-'+(state.isOwner?'all':activeEmployeeId()));let cfg={event:'INSERT',schema:'public',table:'employee_chat_messages'};if(!state.isOwner)cfg.filter='employee_id=eq.'+currentUserId();ch=ch.on('postgres_changes',cfg,payload=>{const row=payload.new;if(row&&row.employee_id===activeEmployeeId()){renderMessages();if(row.sender_id!==currentUserId()){beep('message');if(!state.open&&'Notification'in window&&Notification.permission==='granted'){navigator.serviceWorker?.ready.then(reg=>reg.showNotification('رسالة جديدة من WANEES',{body:'لديك رسالة جديدة في رسائل الإدارة.',icon:'/icon-192.png',tag:'el-chat-'+row.id,data:{url:'/'}})).catch(()=>{});}}}else refreshUnread();});let readCfg={event:'UPDATE',schema:'public',table:'employee_chat_messages'};if(!state.isOwner)readCfg.filter='employee_id=eq.'+currentUserId();ch=ch.on('postgres_changes',readCfg,payload=>{const row=payload.new;if(row&&row.employee_id===activeEmployeeId())renderMessages();});ch=ch.on('postgres_changes',{event:'*',schema:'public',table:'employee_chat_reactions'},()=>{state.threadCache.delete(activeEmployeeId());renderMessages();});ch=ch.subscribe();state.channel=ch;}
 function bubbleBounds(){const size=58,topBar=document.querySelector('#mgrTopbar, #employeeTermsIntro'),bottomBar=document.querySelector('#empNav');let top=12,bottom=innerHeight-12-size;try{if(topBar){const r=topBar.getBoundingClientRect();if(r.height&&r.bottom>0&&r.top<innerHeight)top=Math.max(top,r.bottom+10);}if(bottomBar){const r=bottomBar.getBoundingClientRect();if(r.height&&r.top<innerHeight&&r.bottom>0)bottom=Math.min(bottom,r.top-size-10);}}catch(_){}top=Math.min(top,innerHeight-size-12);bottom=Math.max(top,Math.min(bottom,innerHeight-size-8));return{size,minX:8,maxX:Math.max(8,innerWidth-size-8),minY:top,maxY:bottom};}
 function clampBubble(x,y){const b=bubbleBounds();return{x:Math.max(b.minX,Math.min(b.maxX,x)),y:Math.max(b.minY,Math.min(b.maxY,y))};}
 function placeBubble(x,y,snap=true){const bubble=$('elChatBubble'),b=bubbleBounds();let p=clampBubble(x,y);if(snap)p.x=(p.x+b.size/2<innerWidth/2)?b.minX:b.maxX;bubble.style.left=p.x+'px';bubble.style.top=p.y+'px';bubble.style.right='auto';bubble.style.bottom='auto';return p;}
