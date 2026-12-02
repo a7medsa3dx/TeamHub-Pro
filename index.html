@@ -19587,106 +19587,7 @@ body[data-theme="dark"] #employeeNotebookCard #elNbAccountPanel input,
 html[data-el-theme="dark"] #employeeNotebookCard #elNbAccountPanel input{background:#10202c!important;border-color:#344b5a!important;color:#f1f6fa!important;color-scheme:dark}
 </style>
 
-<style id="wanees-responsive-viewport-and-theme-baseline">
-/* One natural page scroll root: no artificial overflow from the login body's old padding/margins. */
-html{
-  min-height:100%;
-  overflow-x:hidden;
-  overflow-y:auto;
-  -webkit-text-size-adjust:100%;
-  text-size-adjust:100%;
-}
-body[data-mode="manager"],
-body[data-mode="employee"]{
-  display:block!important;
-  width:100%!important;
-  min-width:0!important;
-  min-height:100vh!important;
-  min-height:100svh!important;
-  height:auto!important;
-  margin:0!important;
-  padding:0!important;
-  overflow-x:clip!important;
-  overflow-y:visible!important;
-  overscroll-behavior-y:auto;
-}
-body[data-mode="manager"] main.container,
-body[data-mode="employee"] main.container{
-  min-height:0!important;
-  height:auto!important;
-  margin-top:0!important;
-  margin-bottom:0!important;
-  overscroll-behavior:contain;
-}
-body[data-mode="manager"] #mgrContent,
-body[data-mode="manager"] #mgrContent>section,
-body[data-mode="employee"] #employeeDashboardSection{
-  min-height:0!important;
-  height:auto!important;
-  overflow-x:clip!important;
-  overflow-y:visible!important;
-}
-/* The sidebar is an independent overlay: it can scroll only when its own menu is taller than the viewport. */
-body[data-mode="manager"] #mgrSidebar{
-  position:fixed!important;
-  max-height:100vh!important;
-  max-height:100dvh!important;
-  overflow-x:hidden!important;
-  overflow-y:auto!important;
-  overscroll-behavior:contain!important;
-  -webkit-overflow-scrolling:touch;
-  scrollbar-gutter:stable;
-}
-body[data-mode="manager"] #mgrScrim{
-  position:fixed!important;
-  overscroll-behavior:contain!important;
-}
-/* Keep controls legible and native widgets matched to the selected account theme. */
-html[data-el-theme="dark"],
-body[data-theme="dark"]{color-scheme:dark}
-html[data-el-theme="light"],
-body[data-theme="light"]{color-scheme:light}
-body[data-theme="dark"] input,
-body[data-theme="dark"] select,
-body[data-theme="dark"] textarea{
-  color-scheme:dark;
-}
-body[data-theme="dark"] input::placeholder,
-body[data-theme="dark"] textarea::placeholder{color:#9fb1bf;opacity:1}
-body[data-theme="dark"] select option{
-  background:#1b2936;
-  color:#e7eef5;
-}
-body[data-theme="light"] input,
-body[data-theme="light"] select,
-body[data-theme="light"] textarea{color-scheme:light}
-body[data-theme="light"] input::placeholder,
-body[data-theme="light"] textarea::placeholder{color:#82919d;opacity:1}
-@media(max-width:980px){
-  body[data-mode="manager"] main.container,
-  body[data-mode="employee"] main.container{
-    width:100%!important;
-    max-width:100%!important;
-  }
-  body[data-mode="manager"] #mgrSidebar{
-    max-height:calc(100dvh - 69px)!important;
-    top:69px!important;
-    bottom:0!important;
-  }
-}
-@media(max-width:600px){
-  body[data-mode="manager"] main.container,
-  body[data-mode="employee"] main.container{
-    border-radius:0!important;
-  }
-}
-@media(prefers-reduced-motion:reduce){
-  body[data-mode="manager"] *,
-  body[data-mode="employee"] *{
-    scroll-behavior:auto!important;
-  }
-}
-</style>
+
 
 </body>
 </html>
@@ -20323,4 +20224,105 @@ body[data-theme="dark"] .el-note-board .el-nb-meta,
 body[data-theme="dark"] #employeeNotebookCard .el-nb-meta{color:#bdcbd5!important}
 #elMgrSales .el-mgr-sale-reject .el-mgr-sale-actions{display:flex;flex-direction:row;gap:7px}
 @media(max-width:600px){#elMgrSales .el-mgr-sale-person{font-size:16px}#elMgrSales .el-mgr-sale-main strong{font-size:15px}}
+</style>
+
+<style id="wanees-responsive-viewport-and-theme-baseline">
+/* One natural page scroll root: no artificial overflow from the login body's old padding/margins. */
+html{
+  min-height:100%;
+  overflow-x:hidden;
+  overflow-y:auto;
+  -webkit-text-size-adjust:100%;
+  text-size-adjust:100%;
+}
+body[data-mode="manager"],
+body[data-mode="employee"]{
+  display:block!important;
+  width:100%!important;
+  min-width:0!important;
+  min-height:100vh!important;
+  min-height:100svh!important;
+  height:auto!important;
+  margin:0!important;
+  padding:0!important;
+  overflow-x:clip!important;
+  overflow-y:visible!important;
+  overscroll-behavior-y:auto;
+}
+body[data-mode="manager"] main.container,
+body[data-mode="employee"] main.container{
+  min-height:0!important;
+  height:auto!important;
+  margin-top:0!important;
+  margin-bottom:0!important;
+  overscroll-behavior:contain;
+}
+body[data-mode="manager"] #mgrContent,
+body[data-mode="manager"] #mgrContent>section,
+body[data-mode="employee"] #employeeDashboardSection{
+  min-height:0!important;
+  height:auto!important;
+  overflow-x:clip!important;
+  overflow-y:visible!important;
+}
+/* The sidebar is an independent overlay: it can scroll only when its own menu is taller than the viewport. */
+body[data-mode="manager"] #mgrSidebar{
+  position:fixed!important;
+  max-height:100vh!important;
+  max-height:100dvh!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  overscroll-behavior:contain!important;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-gutter:stable;
+}
+body[data-mode="manager"] #mgrScrim{
+  position:fixed!important;
+  overscroll-behavior:contain!important;
+}
+/* Keep controls legible and native widgets matched to the selected account theme. */
+html[data-el-theme="dark"],
+body[data-theme="dark"]{color-scheme:dark}
+html[data-el-theme="light"],
+body[data-theme="light"]{color-scheme:light}
+body[data-theme="dark"] input,
+body[data-theme="dark"] select,
+body[data-theme="dark"] textarea{
+  color-scheme:dark;
+}
+body[data-theme="dark"] input::placeholder,
+body[data-theme="dark"] textarea::placeholder{color:#9fb1bf;opacity:1}
+body[data-theme="dark"] select option{
+  background:#1b2936;
+  color:#e7eef5;
+}
+body[data-theme="light"] input,
+body[data-theme="light"] select,
+body[data-theme="light"] textarea{color-scheme:light}
+body[data-theme="light"] input::placeholder,
+body[data-theme="light"] textarea::placeholder{color:#82919d;opacity:1}
+@media(max-width:980px){
+  body[data-mode="manager"] main.container,
+  body[data-mode="employee"] main.container{
+    width:100%!important;
+    max-width:100%!important;
+  }
+  body[data-mode="manager"] #mgrSidebar{
+    max-height:calc(100dvh - 69px)!important;
+    top:69px!important;
+    bottom:0!important;
+  }
+}
+@media(max-width:600px){
+  body[data-mode="manager"] main.container,
+  body[data-mode="employee"] main.container{
+    border-radius:0!important;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  body[data-mode="manager"] *,
+  body[data-mode="employee"] *{
+    scroll-behavior:auto!important;
+  }
+}
 </style>
