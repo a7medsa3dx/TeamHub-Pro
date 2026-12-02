@@ -1,12 +1,15 @@
 
-const CACHE_NAME = "teamhub-v2";
+const CACHE_NAME = "teamhub-v3";
 
 const FILES_TO_CACHE = [
   "/",
   "/index.html",
   "/manifest.json",
-  "/teamhub-logo.svg",
-  "/teamhub-icon.svg"
+  "/teamhub-logo.png",
+  "/teamhub-icon-192.png",
+  "/teamhub-icon-512.png",
+  "/apple-touch-icon.png",
+  "/favicon.ico"
 ];
 
 self.addEventListener("install", (event) => {
@@ -83,8 +86,8 @@ self.addEventListener("push", (event) => {
   const title = payload.title || "TEAMHUB";
   const options = {
     body: payload.body || "لديك رسالة أو تنبيه جديد.",
-    icon: "/teamhub-icon.svg",
-    badge: "/teamhub-icon.svg",
+    icon: "/teamhub-icon-192.png",
+    badge: "/favicon-48.png",
     tag: payload.tag || "teamhub-message",
     renotify: true,
     data: { url: payload.url || "/" },
@@ -104,7 +107,7 @@ self.addEventListener("notificationclick", (event) => {
     for (const client of windows) {
       if ("focus" in client) {
         await client.focus();
-        client.postMessage({ type: "EL_LITHY_OPEN_CHAT" });
+        client.postMessage({ type: "TEAMHUB_OPEN_CHAT" });
         return;
       }
     }
