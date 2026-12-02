@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "wanees-v2";
+const CACHE_NAME = "el-lithy-group-v3";
 
 const FILES_TO_CACHE = [
   "/",
