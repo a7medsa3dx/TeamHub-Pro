@@ -20324,3 +20324,14 @@ body[data-theme="light"] textarea::placeholder{color:#82919d;opacity:1}
   }
 }
 </style>
+
+<style id="wanees-task-settings-accordion-state">
+.task-setting-accordion{border:1px solid var(--line)!important;background:var(--card)!important;border-radius:14px!important}
+.task-setting-accordion>summary{background:transparent;color:var(--ink)!important;transition:background .18s ease,color .18s ease}
+.task-setting-accordion>summary::-webkit-details-marker{display:none}
+.task-setting-accordion[open]{border-color:var(--green)!important}
+.task-setting-accordion[open]>summary{background:var(--green-l)!important;color:var(--green-t,var(--green))!important;border-bottom:1px solid var(--line)}
+.task-setting-accordion[open] .task-accordion-chevron{transform:rotate(180deg);color:var(--green)!important}
+body[data-theme="light"] .task-setting-accordion[open]>summary{color:var(--green)!important}
+@media(prefers-reduced-motion:reduce){.task-setting-accordion>summary,.task-accordion-chevron{transition:none!important}}
+</style>
