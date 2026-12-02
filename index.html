@@ -19305,3 +19305,34 @@ body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat
   #mgrTopbar #mgrMessagesBtn{min-width:82px!important;font-size:11px!important}
 }
 </style>
+
+<style id="wanees-employee-header-separated-layout">
+/* Restore a calm, inset employee identity header and separate it from every tab's content. */
+body[data-mode="employee] #employeeDashboardSection .emp-hero{
+  box-sizing:border-box!important;
+  width:auto!important;
+  margin:8px 0 0!important;
+  border-radius:16px!important;
+  padding-bottom:22px!important;
+  overflow:hidden!important;
+}
+body[data-mode="employee"] #employeeDashboardSection .emp-tab,
+body[data-mode="employee"] #employeeDashboardSection .emp-tab.on,
+body[data-mode="employee"] #employeeDashboardSection .emp-tab:not(.on){
+  margin-top:14px!important;
+  padding-top:0!important;
+}
+@media(max-width:600px){
+  body[data-mode="employee"] #employeeDashboardSection .emp-hero{
+    margin-inline:0!important;
+    border-radius:14px!important;
+    padding-inline:14px!important;
+    padding-bottom:20px!important;
+  }
+  body[data-mode="employee"] #employeeDashboardSection .emp-tab,
+  body[data-mode="employee"] #employeeDashboardSection .emp-tab.on,
+  body[data-mode="employee"] #employeeDashboardSection .emp-tab:not(.on){
+    margin-top:12px!important;
+  }
+}
+</style>
