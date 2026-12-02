@@ -2925,6 +2925,11 @@ body[data-mode="auth"] main.container>h1{
 }
 </style>
 
+<style id="wanees-owner-logo-and-live-panel-fix">
+.sb-brand .sb-logo{width:46px!important;height:46px!important;min-width:46px!important;flex:0 0 46px!important;padding:0!important;overflow:hidden!important;border-radius:14px!important;background:#102b3f!important;display:grid!important;place-items:center!important}
+.sb-brand .sb-logo img{display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;border-radius:inherit!important}
+#elManagerNotebook{scroll-margin-top:90px}
+</style>
 </head>
 <body data-mode="auth">
   <div id="elStartupSplash" role="status" aria-label="Loading WANEES">
@@ -13740,7 +13745,7 @@ function buildSidebar() {
   const sb = $('mgrSidebar'); if (!sb) return;
   const hidden = A.nav.hidden || [];
   const name = A.profile ? A.profile.full_name : '';
-  let html = '<div class="sb-brand"><div class="sb-logo">EL</div><div><div class="sb-name">' + esc(lab('brand.name')) + '</div><div class="sb-sub">' + esc(lab('brand.sub')) + '</div></div></div>';
+  let html = '<div class="sb-brand"><div class="sb-logo"><img src="/wanees-logo.svg" alt="WANEES"></div><div><div class="sb-name">' + esc(lab('brand.name')) + '</div><div class="sb-sub">' + esc(lab('brand.sub')) + '</div></div></div>';
   html += '<div class="sb-user"><div class="sb-avatar">' + esc((name || 'م').trim().charAt(0)) + '</div><div class="sp"><b>' + esc(name || 'المدير') + '</b><small>حساب المدير</small></div>' +
     '<button type="button" class="icon-btn" id="sbAccount" aria-label="إعدادات الحساب" style="width:38px !important;height:38px;background:rgba(255,255,255,.1) !important;color:#fff !important;border:0 !important">' + icon('user', 18) + '</button>' +
     '<button type="button" class="icon-btn" id="sbLogout" aria-label="تسجيل الخروج" style="width:38px !important;height:38px;background:rgba(255,255,255,.1) !important;color:#fff !important;border:0 !important">' + icon('logout', 18) + '</button></div>';
@@ -19077,6 +19082,24 @@ const oldOnShow=window.Emp?.onShow;if(oldOnShow)window.Emp.onShow=function(){old
  // Also initialize when a restored employee session is already active at script startup.
  if(uid()&&!owner()&&document.body.dataset.preview!=='1')initEmployee();
 const oldOwnerRender=window.Owner?.renderHome;if(oldOwnerRender)window.Owner.renderHome=async function(){const r=await oldOwnerRender.apply(this,arguments);if(owner()){refreshManager();setupRealtime();}return r;};
+// Owner cold-start: wait briefly for the profile/session to hydrate, then load shared notes and sale requests.
+let __elOwnerBootAttempts=0;
+function __elBootOwnerNotebook(){
+ if(!uid()||document.body.dataset.preview==='1')return;
+ if(owner()){setupRealtime();refreshManager();return;}
+ if(__elOwnerBootAttempts++<24)setTimeout(__elBootOwnerNotebook,250);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',__elBootOwnerNotebook,{once:true});
+else setTimeout(__elBootOwnerNotebook,0);
+// Refresh after returning to the app and recover realtime after mobile Safari suspends it.
+let __elOwnerPoll=null;
+function __elEnsureOwnerLive(){
+ if(!owner())return;
+ setupRealtime();refreshManager();
+ if(!__elOwnerPoll)__elOwnerPoll=setInterval(()=>{if(owner())refreshManager();},12000);
+}
+window.addEventListener('pageshow',__elEnsureOwnerLive);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)__elEnsureOwnerLive();});
 // The locale function is lexical in the main application script; observe the actual language attribute.
 let lastLocale=document.documentElement.lang;const localeObserver=new MutationObserver(()=>{const next=document.documentElement.lang;if(next===lastLocale)return;lastLocale=next;setTimeout(()=>{if(owner())refreshManager();else if(uid()){const h=$('employeeNotebookCard');if(h)delete h.dataset.ready;initEmployee();}},0);});localeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
 db.auth.onAuthStateChange((event,session)=>{
