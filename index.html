@@ -18602,6 +18602,7 @@ function renderEmployeeStrip(){
 function formatTime(value){try{return new Intl.DateTimeFormat((document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG'),{hour:'2-digit',minute:'2-digit'}).format(new Date(value));}catch(_){return '';}}
 async function renderMessages(){
   const host=$('elChatMessages'),thread=activeEmployeeId();
+  if(host&&!host.dataset.saleEditHandler){host.dataset.saleEditHandler='1';host.addEventListener('click',ev=>{const btn=ev.target.closest('[data-edit-rejected-sale]');if(btn)document.dispatchEvent(new CustomEvent('el-edit-rejected-sale',{detail:{id:btn.dataset.editRejectedSale}}));});}
   if(!host||!thread){if(host)host.innerHTML='<div id="elChatEmpty">لا يوجد موظفون نشطون لعرض الرسائل.</div>';return;}
   if(state.rendering){state.renderQueued=true;return;}
   const cached=state.threadCache.get(thread);
@@ -18647,7 +18648,6 @@ async function renderMessages(){
     const html=rendered.join('')||'<div id="elChatEmpty">'+(isEn?'No messages yet':'لا توجد رسائل حتى الآن')+'</div>';
     const keepReadingHistory=(host.scrollHeight-host.scrollTop-host.clientHeight)>80,previousScrollTop=host.scrollTop;
     host.innerHTML=html;host.dataset.threadCacheShown=thread;state.threadCache.set(thread,{html,signature,rows});
-    host.querySelectorAll('[data-edit-rejected-sale]').forEach(btn=>btn.addEventListener('click',()=>document.dispatchEvent(new CustomEvent('el-edit-rejected-sale',{detail:{id:btn.dataset.editRejectedSale}}))));
     if(state.forceScrollBottom){host.scrollTop=host.scrollHeight;state.forceScrollBottom=false;}else if(keepReadingHistory)host.scrollTop=Math.min(previousScrollTop,host.scrollHeight-host.clientHeight);else host.scrollTop=host.scrollHeight;
     if(unread.length)db.from('employee_chat_messages').update({read_at:new Date().toISOString()}).in('id',unread.map(m=>m.id)).then(({error})=>{if(error)console.warn('Chat read receipt failed',error);});
     refreshUnread();
