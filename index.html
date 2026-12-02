@@ -2915,6 +2915,7 @@ body[data-theme="dark"] #employeeNotebookCard .el-nb-btn:disabled{opacity:.55!im
   
 <header id="mgrTopbar"><button type="button" class="icon-btn" id="mgrMenuBtn" aria-label="القائمة"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><h2 id="mgrTitle"></h2>
 <button type="button" class="el-refresh-button" id="mgrRefreshBtn" aria-label="تحديث بيانات الشاشة الحالية" title="تحديث البيانات">↻ تحديث</button>
+<button type="button" class="el-refresh-button" id="mgrMessagesBtn" aria-label="الرسائل" title="الرسائل">✉ الرسائل</button>
 <button type="button" class="icon-btn" id="mgrBell" aria-label="التنبيهات"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z"/><path d="M10 21h4"/></svg><span class="dot hide-me" id="bellDot"></span></button>
 </header>
 <div id="mgrContent">
@@ -8675,6 +8676,17 @@ if (employmentBackButton) {
 // WANEES SMART MESSAGES - BUTTON EVENTS
 // ==========================================
 
+// مركز رسائل الإدارة: فتح وإغلاق من الشريط العلوي
+(() => {
+ const btn=$('mgrMessagesBtn'),top=$('mgrTopbar');
+ if(!btn||!top)return;
+ const close=$('mgrMessagesClose');
+ if(close)return;
+ const x=document.createElement('button');x.type='button';x.id='mgrMessagesClose';x.className='icon-btn';x.textContent='×';x.setAttribute('aria-label','إغلاق الرسائل');x.style.display='none';top.insertBefore(x,$('mgrBell'));
+ const open=()=>{if(window.ELChat?.open){window.ELChat.open();btn.style.display='none';x.style.display='inline-flex';document.querySelectorAll('#dashboardSection .grid.g-2>.card').forEach((el,i)=>{if(i===0)el.dataset.messagesHidden='1';});}};
+ const shut=()=>{window.ELChat?.close?.();btn.style.display='inline-flex';x.style.display='none';document.querySelectorAll('[data-messages-hidden="1"]').forEach(el=>delete el.dataset.messagesHidden);};
+ btn.addEventListener('click',open);x.addEventListener('click',shut);
+})();
 // فتح إدارة الرسائل الذكية
 $("openSmartMessagesButton").addEventListener("click", async () => {
 
@@ -18854,6 +18866,12 @@ body[data-theme="dark"] #empNav{background:#142331!important;border-top-color:#3
  #empNav{height:calc(64px + env(safe-area-inset-bottom))!important}
  #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on){inset:0 0 calc(64px + env(safe-area-inset-bottom)) 0!important}
 }
+
+#mgrMessagesBtn{white-space:nowrap!important}
+#mgrMessagesClose{font-size:25px!important;line-height:1!important;width:40px!important;height:40px!important;align-items:center!important;justify-content:center!important;border-radius:12px!important}
+#dashboardSection .grid.g-2>.card[data-messages-hidden="1"]{display:none!important}
+#elChatPanel.open{border-radius:0!important;box-shadow:none!important}
+@media(max-width:600px){#mgrTopbar{gap:6px!important}#mgrMessagesBtn{padding-inline:9px!important;font-size:12px!important}}
 </style>
 
 
