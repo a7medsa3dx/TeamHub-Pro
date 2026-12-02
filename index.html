@@ -2876,13 +2876,18 @@ body[data-theme="dark"] #employeeNotebookCard .el-nb-btn:disabled{opacity:.55!im
  border-radius:0!important;box-shadow:none!important;z-index:10060!important;
 }
 #elChatHeader{display:none!important}
-#elChatEmployeeStrip{padding:10px 14px!important;border-bottom:1px solid var(--line,#dce5eb)!important;gap:9px!important}
+#elChatEmployeeStrip{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:7px!important;max-height:32dvh!important;overflow-y:auto!important;overflow-x:hidden!important;padding:10px 14px!important;border-bottom:1px solid var(--line,#dce5eb)!important}
+#elChatEmployeeStrip .el-chat-employee{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;width:100%!important;min-height:48px!important;padding:7px 10px!important;border:1px solid var(--line,#dce5eb)!important;border-radius:12px!important;background:var(--card,#fff)!important;text-align:start!important}
+#elChatEmployeeStrip .el-chat-employee.active{border-color:var(--teal,#23869a)!important;background:rgba(35,134,154,.09)!important}
+#elChatEmployeeStrip .el-chat-employee-name{flex:1!important;text-align:start!important}
+#elChatBubble{display:none!important}
 #elChatMessages{padding:14px!important}
 #elChatComposer{padding:10px 14px max(10px,env(safe-area-inset-bottom))!important;border-top:1px solid var(--line,#dce5eb)!important;max-height:38%!important}
 @media(max-width:600px){
  #elChatPanel.open{top:60px!important}
  #mgrTopbar{gap:5px!important}
  #mgrMessagesBtn{padding-inline:9px!important;font-size:12px!important}
+ #elChatEmployeeStrip{max-height:26dvh!important}
  #mgrMessagesClose{width:36px!important;height:38px!important}
 }
 </style>
