@@ -8713,7 +8713,7 @@ if (employmentBackButton) {
  x.style.display='none';top.insertBefore(x,$('mgrBell'));
  const sync=()=>{const opened=!!document.getElementById('elChatPanel')?.classList.contains('open');btn.style.display=opened?'none':'inline-flex';x.style.display=opened?'inline-flex':'none';};
  btn.addEventListener('click',()=>{if(window.ELChat?.open){window.ELChat.open();requestAnimationFrame(sync);setTimeout(sync,120);}});
- x.addEventListener('click',()=>{window.ELChat?.close?.();sync();});
+ x.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();window.ELChat?.close?.();requestAnimationFrame(sync);setTimeout(sync,80);});
  $('elChatClose')?.addEventListener('click',()=>setTimeout(sync,0));
 })();
 // فتح إدارة الرسائل الذكية
@@ -19165,3 +19165,60 @@ body[data-theme="dark"] #employeeDashboardSection .emp-hero::after{
 </style>
 </body>
 </html>
+
+<style id="wanees-employee-chat-header-cleanup">
+/* Employee messages: keep the employee identity header, but remove the extra empty band before the conversation. */
+body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on){
+  padding-top:0!important;
+  row-gap:0!important;
+}
+body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) .emp-tab[data-tab="chat"].on{
+  display:block!important;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  background:transparent!important;
+}
+body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #employeeChatPageHost{
+  display:block!important;
+  margin:0!important;
+  padding:0!important;
+  min-height:0!important;
+  border:0!important;
+  background:transparent!important;
+}
+body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatPanel.employee-chat-page{
+  margin:0!important;
+  border-top:0!important;
+  border-radius:0 0 14px 14px!important;
+  box-shadow:none!important;
+}
+body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatEmployeeStrip{
+  display:grid!important;
+  grid-template-columns:repeat(5,minmax(0,1fr))!important;
+  grid-auto-flow:row!important;
+  gap:4px!important;
+  max-height:none!important;
+  overflow:visible!important;
+  padding:7px 9px!important;
+  border:0!important;
+  border-bottom:1px solid var(--line,#dce5eb)!important;
+  background:var(--card,#fff)!important;
+}
+body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatEmployeeStrip .el-chat-employee{
+  min-height:0!important;
+  padding:4px 2px!important;
+  border:1px solid transparent!important;
+  background:transparent!important;
+}
+body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatMessages{
+  padding:10px!important;
+}
+@media(max-width:600px){
+  body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatPanel.employee-chat-page{
+    height:calc(100dvh - 185px)!important;
+    min-height:300px!important;
+    max-height:none!important;
+  }
+}
+</style>
