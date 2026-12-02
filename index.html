@@ -20022,6 +20022,50 @@ body[data-theme="dark"] #salesManagementSection #monthlyEmployeePerformanceTable
 body[data-theme="dark"] #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td::before{color:#aebfca!important}
 </style>
 
+
+<style id="teamhub-employee-chat-compact-composer">
+/* Compact message composer: keep the existing control sizes, remove excess vertical padding. */
+body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatComposer,
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatComposer{
+  box-sizing:border-box!important;
+  flex:0 0 auto!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  padding:4px clamp(10px,2vw,22px) 5px!important;
+  margin:0!important;
+  overflow:visible!important;
+}
+body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatComposeRow,
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatComposeRow{
+  display:flex!important;
+  align-items:center!important;
+  gap:6px!important;
+  min-height:0!important;
+  margin:0!important;
+}
+body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatText,
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatText{
+  box-sizing:border-box!important;
+  min-height:42px!important;
+  max-height:112px!important;
+  padding:8px 12px!important;
+  line-height:1.45!important;
+}
+body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatReplyPreview,
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatReplyPreview{
+  margin:0 0 4px!important;
+  padding:5px 8px!important;
+}
+@media(max-width:600px){
+  body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatComposer,
+  #employeeChatPageHost #elChatPanel.employee-chat-page #elChatComposer{
+    padding:3px 9px 4px!important;
+  }
+  body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatComposeRow,
+  #employeeChatPageHost #elChatPanel.employee-chat-page #elChatComposeRow{gap:5px!important}
+}
+</style>
 </body>
 </html>
 
