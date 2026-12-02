@@ -3121,6 +3121,38 @@ body[data-mode="auth"] main.container>.logo img{width:100%!important;height:100%
 html[data-el-theme="dark"] #employeeNotebookCard .el-nb-daily-status{background:#26343d!important;color:#75848d!important}
 html[data-el-theme="dark"] #employeeNotebookCard .el-nb-daily-status.is-active{background:#123b2a!important;color:#4ade80!important;box-shadow:0 0 0 1px rgba(74,222,128,.2),0 0 10px rgba(34,197,94,.16)}
 </style>
+
+<style id="teamhub-chat-compose-nav-seam-v2">
+/* Flush composer above employee navigation; conversation expands to fill all space above it. */
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #employeeChatPageHost,
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatPanel.employee-chat-page{min-height:0!important;height:100%!important;max-height:none!important;gap:0!important}
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatMessages,
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatMessages{flex:1 1 0!important;min-height:0!important;height:0!important;margin:0!important}
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatComposer,
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatComposer{
+ display:flex!important;flex:0 0 auto!important;flex-direction:column!important;justify-content:center!important;gap:0!important;
+ height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;margin:0!important;
+ padding:2px 8px max(2px,env(safe-area-inset-bottom))!important;border:0!important;border-top:1px solid #344653!important;
+ border-bottom:0!important;border-radius:0!important;box-shadow:none!important
+}
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatComposeRow,
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatComposeRow{display:flex!important;flex:0 0 auto!important;align-items:center!important;gap:6px!important;margin:0!important;padding:0!important;min-height:0!important}
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatText,
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatText{min-height:40px!important;height:40px!important;max-height:88px!important;margin:0!important;padding-top:8px!important;padding-bottom:8px!important}
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatAttach,
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatQuickLike,
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatSend,
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatAttach,
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatQuickLike,
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatSend{flex:0 0 38px!important;width:38px!important;height:38px!important;min-height:38px!important;margin:0!important}
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatReplyPreview,
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatReplyPreview{flex:0 0 auto!important;margin:0 0 3px!important;padding:5px 8px!important}
+@media(max-width:600px){
+ #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on){bottom:calc(64px + env(safe-area-inset-bottom))!important}
+ #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatComposer,
+ #employeeChatPageHost #elChatPanel.employee-chat-page #elChatComposer{padding:2px 7px 2px!important}
+}
+</style>
 </head>
 <body data-mode="auth">
   <div id="elStartupSplash" role="status" aria-label="Loading TEAMHUB">
