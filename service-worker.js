@@ -6,9 +6,6 @@ const FILES_TO_CACHE = [
   "/index.html",
   "/manifest.json",
   "/apple-touch-icon.png",
-  "/wanees-logo.svg",
-  "/wanees-logo.svg",
-  "/wanees-logo.svg",
   "/wanees-logo.svg"
 ];
 
