@@ -13788,7 +13788,11 @@ function buildSidebar() {
   const hidden = A.nav.hidden || [];
   const name = A.profile ? A.profile.full_name : '';
   let html = '<div class="sb-brand"><div class="sb-logo"><img src="/wanees-logo.svg" alt="TEAMHUB"></div><div><div class="sb-name">' + esc(lab('brand.name')) + '</div><div class="sb-sub">' + esc(lab('brand.sub')) + '</div></div></div>';
-  html += '<div class="sb-user"><div class="sb-avatar">' + esc((name || 'م').trim().charAt(0)) + '</div><div class="sp"><b>' + esc(name || 'المدير') + '</b><small>حساب المدير</small></div>' +
+  const sidebarInitial = esc((name || 'م').trim().charAt(0));
+  const sidebarAvatar = A.profile && A.profile.avatar_url
+    ? '<img src="' + esc(A.profile.avatar_url) + '" alt="الصورة الشخصية" style="width:100%;height:100%;object-fit:cover;border-radius:12px" onerror="this.remove();this.parentNode.textContent=\'' + sidebarInitial + '\'">'
+    : sidebarInitial;
+  html += '<div class="sb-user"><div class="sb-avatar" style="overflow:hidden">' + sidebarAvatar + '</div><div class="sp"><b>' + esc(name || 'المدير') + '</b><small>حساب المدير</small></div>' +
     '<button type="button" class="icon-btn" id="sbAccount" aria-label="إعدادات الحساب" style="width:38px !important;height:38px;background:rgba(255,255,255,.1) !important;color:#fff !important;border:0 !important">' + icon('user', 18) + '</button>' +
     '<button type="button" class="icon-btn" id="sbLogout" aria-label="تسجيل الخروج" style="width:38px !important;height:38px;background:rgba(255,255,255,.1) !important;color:#fff !important;border:0 !important">' + icon('logout', 18) + '</button></div>';
   navItems().forEach(it => {
