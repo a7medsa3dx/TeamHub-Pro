@@ -21013,3 +21013,96 @@ body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat
 }
 </style>
 
+
+
+<style id="teamhub-final-employee-scroll-and-compact-composer-v2">
+/* Final override: this block is intentionally after older sticky/chat rules. */
+body[data-mode="employee"] #employeeDashboardSection .emp-hero{
+  position:static!important;
+  top:auto!important;
+  z-index:auto!important;
+  align-self:stretch!important;
+  transform:none!important;
+  -webkit-transform:none!important;
+  will-change:auto!important;
+  backface-visibility:visible!important;
+}
+/* In the full-screen chat shell, the identity strip is a normal flex row,
+   not a viewport-sticky bar; only the message list scrolls. */
+body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on)>.emp-hero{
+  position:relative!important;
+  top:auto!important;
+  z-index:1!important;
+  flex:0 0 auto!important;
+}
+/* Remove the oversized composer band and keep controls compact and aligned. */
+body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatComposer,
+body[data-mode="employee"] #employeeChatPageHost #elChatPanel.employee-chat-page #elChatComposer{
+  box-sizing:border-box!important;
+  display:flex!important;
+  flex:0 0 auto!important;
+  flex-direction:column!important;
+  justify-content:center!important;
+  gap:2px!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  margin:0!important;
+  padding:3px 8px 4px!important;
+  border:0!important;
+  border-top:1px solid color-mix(in srgb,var(--line) 78%,transparent)!important;
+  border-bottom:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  overflow:visible!important;
+}
+body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatComposeRow,
+body[data-mode="employee"] #employeeChatPageHost #elChatPanel.employee-chat-page #elChatComposeRow{
+  display:flex!important;
+  flex:0 0 auto!important;
+  align-items:center!important;
+  gap:5px!important;
+  min-height:0!important;
+  margin:0!important;
+  padding:0!important;
+}
+body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatText,
+body[data-mode="employee"] #employeeChatPageHost #elChatPanel.employee-chat-page #elChatText{
+  box-sizing:border-box!important;
+  flex:1 1 auto!important;
+  min-width:0!important;
+  height:38px!important;
+  min-height:38px!important;
+  max-height:88px!important;
+  margin:0!important;
+  padding:7px 10px!important;
+  line-height:1.4!important;
+}
+body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatAttach,
+body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatQuickLike,
+body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatSend,
+body[data-mode="employee"] #employeeChatPageHost #elChatPanel.employee-chat-page #elChatAttach,
+body[data-mode="employee"] #employeeChatPageHost #elChatPanel.employee-chat-page #elChatQuickLike,
+body[data-mode="employee"] #employeeChatPageHost #elChatPanel.employee-chat-page #elChatSend{
+  box-sizing:border-box!important;
+  flex:0 0 36px!important;
+  width:36px!important;
+  height:36px!important;
+  min-height:36px!important;
+  max-height:36px!important;
+  margin:0!important;
+  padding:0!important;
+}
+body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatReplyPreview,
+body[data-mode="employee"] #employeeChatPageHost #elChatPanel.employee-chat-page #elChatReplyPreview{
+  flex:0 0 auto!important;
+  margin:0 0 2px!important;
+  padding:4px 7px!important;
+}
+@media(max-width:600px){
+  body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatComposer,
+  body[data-mode="employee"] #employeeChatPageHost #elChatPanel.employee-chat-page #elChatComposer{
+    padding:3px 7px 4px!important;
+  }
+}
+</style>
