@@ -7586,7 +7586,7 @@ showMessage("تم تسجيل الدخول بنجاح.");
 
     if (error || !data || !data.success || !data.session) {
       throw new Error(
-        data?.error || error?.message || "كود الموظف أو كلمة المرور غير صحيحة."
+        data?.error || error?.message || "اسم المستخدم أو كلمة المرور غير صحيحة."
       );
     }
 
@@ -11469,6 +11469,9 @@ Object.keys(EN_TEXT).forEach(key => { if (typeof EN_TEXT[key] === 'string') EN_T
 Object.assign(EN_TEXT, {
   "القائمة الرئيسية": "Main Menu",
   "كود الموظف": "Employee Code",
+  "اسم المستخدم": "Username",
+  "مثال: ahmed.tarek": "e.g. ahmed.tarek",
+  "اسم المستخدم أو كلمة المرور غير صحيحة": "Incorrect username or password",
   "مثال: EMP001": "e.g. EMP001",
   "كلمة المرور": "Password",
   "تسجيل الدخول": "Sign In",
@@ -13848,7 +13851,7 @@ async function afterLogin() {
   // Reuse the verified identity and profile fetched by showDashboard.
   let profile = A.profile?.id === authUser.id ? A.profile : null;
   if (!profile) {
-    const p = await db.from('profiles').select('id,full_name,employee_code,role,job_title,avatar_url,active').eq('id', authUser.id).maybeSingle();
+    const p = await db.from('profiles').select('id,full_name,employee_code,username,role,job_title,avatar_url,active').eq('id', authUser.id).maybeSingle();
     if (p.error || !p.data) {
       console.error('afterLogin profile load error:', p.error);
       throw new Error('تعذر تحميل بيانات الحساب. تحقق من اتصال الإنترنت ثم أعد المحاولة.');
