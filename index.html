@@ -14,7 +14,7 @@
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" type="image/svg+xml" href="/wanees-logo.svg">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <title>TEAMHUB | Your Work. One Place</title>
+  <title>TEAMHUB | Your Work.. One Place</title>
   <style>
     * { box-sizing: border-box; }
     /* Keep a branded startup screen visible until the saved account locale/theme are applied. */
@@ -2970,7 +2970,7 @@ body[data-mode="auth"] main.container>.logo img{width:100%!important;height:100%
   <div id="elStartupSplash" role="status" aria-label="Loading TEAMHUB">
     <img src="/wanees-logo.svg" alt="">
     <div class="el-startup-name">TEAMHUB</div>
-    <div class="el-startup-tagline">Your Work. One Place</div>
+    <div class="el-startup-tagline">Your Work.. One Place</div>
     <div class="el-startup-spinner" aria-hidden="true"></div>
   </div>
   <aside id="mgrSidebar" aria-label="القائمة الرئيسية"></aside>
@@ -2982,7 +2982,7 @@ body[data-mode="auth"] main.container>.logo img{width:100%!important;height:100%
     </div>
 
     <h1>TEAMHUB</h1>
-    <p class="subtitle teamhub-tagline">Your Work. One Place</p>
+    <p class="subtitle teamhub-tagline">Your Work.. One Place</p>
 
     <section id="loginSection">
       <form id="loginForm">
@@ -19018,7 +19018,7 @@ const eyeIcon=visible=>visible?'<svg class="el-nb-eye-icon" viewBox="0 0 24 24" 
 const uid=()=>window.EL?.A?.profile?.id||null;
 const owner=()=>window.EL?.A?.profile?.role==='owner';
 const fmt=v=>{try{return new Date(v).toLocaleString(en()?'en-US':'ar-EG',{timeZone:'Africa/Cairo',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});}catch(_){return '';}};
-let channel=null,refreshing=false,editing=null,editingSale=null;
+let channel=null,refreshing=false,refreshAgain=false,editing=null,editingSale=null;
 const apps=['Valu','Souhoola','Tru','Contact','Halan','Forsa','Klivvr','Aman','Seven','Mylo','Mogo','Fawry'];
 function employeeHost(){
  // The notebook has a permanent HTML slot directly below attendance and above leaves.
@@ -19113,7 +19113,13 @@ function peopleForEmployee(id){
 }
 function peopleForSale(x){return peopleForEmployee(x.employee_id);}
 async function refreshManager(){
- if(refreshing)return;refreshing=true;try{await renderManager();}catch(e){console.warn('[EL Notebook] manager refresh',e);}finally{refreshing=false;}
+ if(!owner())return;
+ if(refreshing){refreshAgain=true;return;}
+ refreshing=true;
+ try{
+  do{refreshAgain=false;await renderManager();}while(refreshAgain&&owner());
+ }catch(e){console.warn('[EL Notebook] manager refresh',e);}
+ finally{refreshing=false;}
 }
 function setupRealtime(){
  if(!uid()||channel)return;
@@ -19124,12 +19130,17 @@ const oldOnShow=window.Emp?.onShow;if(oldOnShow)window.Emp.onShow=function(){old
  // Also initialize when a restored employee session is already active at script startup.
  if(uid()&&!owner()&&document.body.dataset.preview!=='1')initEmployee();
 const oldOwnerRender=window.Owner?.renderHome;if(oldOwnerRender)window.Owner.renderHome=async function(){const r=await oldOwnerRender.apply(this,arguments);if(owner()){refreshManager();setupRealtime();}return r;};
-// Owner cold-start: wait briefly for the profile/session to hydrate, then load shared notes and sale requests.
-let __elOwnerBootAttempts=0;
+// Owner cold-start: start after auth AND owner profile hydration; retry if the profile arrives after DOMContentLoaded.
+let __elOwnerBootAttempts=0,__elOwnerBootTimer=null,__elOwnerBootDone=false;
 function __elBootOwnerNotebook(){
- if(!uid()||document.body.dataset.preview==='1')return;
- if(owner()){setupRealtime();refreshManager();return;}
- if(__elOwnerBootAttempts++<24)setTimeout(__elBootOwnerNotebook,250);
+ if(__elOwnerBootDone||document.body.dataset.preview==='1')return;
+ if(owner()&&uid()){
+  __elOwnerBootDone=true;
+  setupRealtime();
+  refreshManager();
+  return;
+ }
+ if(__elOwnerBootAttempts++<120)__elOwnerBootTimer=setTimeout(__elBootOwnerNotebook,250);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',__elBootOwnerNotebook,{once:true});
 else setTimeout(__elBootOwnerNotebook,0);
@@ -19145,10 +19156,18 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)__elEnsure
 // The locale function is lexical in the main application script; observe the actual language attribute.
 let lastLocale=document.documentElement.lang;const localeObserver=new MutationObserver(()=>{const next=document.documentElement.lang;if(next===lastLocale)return;lastLocale=next;setTimeout(()=>{if(owner())refreshManager();else if(uid()){const h=$('employeeNotebookCard');if(h)delete h.dataset.ready;initEmployee();}},0);});localeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
 db.auth.onAuthStateChange((event,session)=>{
-  if(!session){if(channel){db.removeChannel(channel);channel=null;}return;}
-  // Restore the notebook after Supabase and the employee profile finish initializing.
+  if(!session){
+   if(channel){db.removeChannel(channel);channel=null;}
+   __elOwnerBootDone=false;__elOwnerBootAttempts=0;
+   if(__elOwnerBootTimer)clearTimeout(__elOwnerBootTimer);
+   return;
+  }
   if(['INITIAL_SESSION','SIGNED_IN','TOKEN_REFRESHED','USER_UPDATED'].includes(event)){
-   let attempt=0;const boot=()=>{if(uid()&&!owner()&&document.body.dataset.preview!=='1'){initEmployee();return;}if(attempt++<12)setTimeout(boot,250);};boot();
+   // Both roles are restored after their profile is hydrated; owners load notes immediately on first sign-in.
+   __elOwnerBootAttempts=0;__elOwnerBootDone=false;
+   if(__elOwnerBootTimer)clearTimeout(__elOwnerBootTimer);
+   __elBootOwnerNotebook();
+   let attempt=0;const bootEmployee=()=>{if(uid()&&!owner()&&document.body.dataset.preview!=='1'){initEmployee();return;}if(attempt++<40)setTimeout(bootEmployee,250);};bootEmployee();
   }
  });
 window.ELNotebook={refresh:()=>owner()?refreshManager():renderEmployee()};
