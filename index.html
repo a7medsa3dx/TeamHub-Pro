@@ -14060,11 +14060,15 @@ document.addEventListener('touchmove', e => {
 const bell = $('mgrBell'); if (bell) bell.addEventListener('click', () => {
   const alertsOpen = A.activeNav === 'alerts' || !$('alertsSection')?.classList.contains('hidden');
   if (alertsOpen) {
+    bell.classList.remove('is-alerts-open');
+    bell.setAttribute('aria-pressed','false');
     A.activeNav = 'home';
     window.showSection('dashboardSection');
     Promise.resolve(Owner.renderHome()).catch(error => console.warn('[TEAMHUB] Home render after closing alerts failed:', error));
     return;
   }
+  bell.classList.add('is-alerts-open');
+  bell.setAttribute('aria-pressed','true');
   const it = BUILTIN.find(x => x.key === 'alerts');
   if (it) it.go();
 });
@@ -16693,7 +16697,7 @@ Emp.loadAssignments = async function () {
     }
     refreshing = true;
     const refreshButtons = Array.from(document.querySelectorAll('.el-refresh-button'));
-    refreshButtons.forEach(button => { button.disabled = true; button.textContent = button.id === 'empRefreshBtn' ? '…' : 'جارٍ التحديث…'; });
+    refreshButtons.forEach(button => { button.classList.remove('is-refresh-done'); button.classList.add('is-refreshing'); button.disabled = true; button.textContent = button.id === 'empRefreshBtn' ? '…' : 'جارٍ التحديث…'; });
     showIndicator('جارٍ تحديث البيانات...', true);
     const y = window.scrollY;
     try {
@@ -16734,7 +16738,10 @@ Emp.loadAssignments = async function () {
     } finally {
       refreshButtons.forEach(button => {
         button.disabled = false;
+        button.classList.remove('is-refreshing');
+        button.classList.add('is-refresh-done');
         button.textContent = button.id === 'empRefreshBtn' ? '↻' : button.id === 'mgrRefreshBtn' ? '↻ تحديث' : '↻ تحديث البيانات';
+        setTimeout(() => button.classList.remove('is-refresh-done'), 1000);
       });
       setTimeout(() => showIndicator('', false), 1400);
       refreshing = false;
@@ -19623,6 +19630,39 @@ body[data-theme="dark"][data-mode="employee"] #employeeDashboardSection #employe
 </style>
 
 
+
+<style id="teamhub-header-feedback-states">
+/* Keep the bell lit while the alerts panel is open, matching the messages toggle. */
+#mgrTopbar #mgrBell{
+  transition:background-color .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease,transform .18s ease!important;
+}
+#mgrTopbar #mgrBell.is-alerts-open{
+  color:#176b4b!important;background:#e2f5e9!important;
+  border-color:#8bc9a5!important;
+  box-shadow:inset 0 0 0 1px rgba(35,132,83,.08),0 0 0 2px rgba(35,132,83,.07)!important;
+}
+body[data-theme="dark"] #mgrTopbar #mgrBell.is-alerts-open,
+html[data-el-theme="dark"] body #mgrTopbar #mgrBell.is-alerts-open{
+  color:#a8edc2!important;background:#173d30!important;
+  border-color:#397b5b!important;
+  box-shadow:inset 0 0 0 1px rgba(115,213,155,.12),0 0 0 2px rgba(115,213,155,.08)!important;
+}
+/* Refresh button gives a brief success glow after the refresh finishes. */
+.el-refresh-button{transition:background-color .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease,transform .18s ease!important}
+.el-refresh-button.is-refreshing{
+  color:#087b60!important;background:#e4f6ee!important;border-color:#8bd5b8!important;
+  box-shadow:0 0 0 3px rgba(16,185,129,.12)!important;
+}
+.el-refresh-button.is-refresh-done{
+  color:#087b60!important;background:#d9f3e7!important;border-color:#72cba5!important;
+  box-shadow:0 0 0 3px rgba(16,185,129,.13)!important;
+}
+body[data-theme="dark"] .el-refresh-button.is-refreshing,
+body[data-theme="dark"] .el-refresh-button.is-refresh-done{
+  color:#75e0b6!important;background:#123d35!important;border-color:#287e68!important;
+}
+@media(prefers-reduced-motion:reduce){#mgrTopbar #mgrBell,.el-refresh-button{transition:none!important}}
+</style>
 </body>
 </html>
 
