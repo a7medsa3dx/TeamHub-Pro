@@ -1,9 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#102B3F"/>
-  <g fill="#FFFFFF">
-    <path d="M112 336V176h64v160z"/>
-    <path d="M224 336V128h64v208z"/>
-    <path d="M336 336V80h64v256z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="WANEES">
+  <defs>
+    <linearGradient id="bg" x1="64" y1="36" x2="448" y2="480" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#193F57"/><stop offset=".55" stop-color="#102B3F"/><stop offset="1" stop-color="#081C2C"/>
+    </linearGradient>
+    <linearGradient id="teal" x1="130" y1="135" x2="370" y2="370" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7BE5DF"/><stop offset=".42" stop-color="#32C0C2"/><stop offset="1" stop-color="#087B91"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="126" y1="344" x2="397" y2="394" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFE6A0"/><stop offset=".5" stop-color="#D9B86C"/><stop offset="1" stop-color="#A77A35"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#fff" stop-opacity=".48"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="shadow" x="70" y="70" width="372" height="372" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="9"/><feOffset dy="9"/><feComponentTransfer><feFuncA type="linear" slope=".28"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect x="12" y="12" width="488" height="488" rx="128" fill="url(#bg)"/>
+  <rect x="13.5" y="13.5" width="485" height="485" rx="126.5" fill="none" stroke="#A9E7E8" stroke-opacity=".16" stroke-width="3"/>
+  <g filter="url(#shadow)">
+    <rect x="105" y="250" width="76" height="130" rx="24" fill="#075C70" opacity=".75"/>
+    <rect x="101" y="240" width="76" height="130" rx="23" fill="url(#teal)"/>
+    <rect x="216" y="177" width="76" height="193" rx="24" fill="#075C70" opacity=".75"/>
+    <rect x="212" y="167" width="76" height="193" rx="23" fill="url(#teal)"/>
+    <rect x="327" y="105" width="76" height="265" rx="24" fill="#075C70" opacity=".75"/>
+    <rect x="323" y="95" width="76" height="265" rx="23" fill="url(#teal)"/>
+    <path d="M116 263v77M227 190v125M338 118v185" stroke="url(#shine)" stroke-width="9" stroke-linecap="round" opacity=".75"/>
   </g>
-  <path d="M106 392h300" fill="none" stroke="#D6B66A" stroke-width="18" stroke-linecap="round"/>
+  <path d="M91 407h330" fill="none" stroke="#071C2B" stroke-width="25" stroke-linecap="round" opacity=".6"/>
+  <path d="M91 397h330" fill="none" stroke="url(#gold)" stroke-width="17" stroke-linecap="round"/>
+  <path d="M106 392h280" fill="none" stroke="#FFF0C8" stroke-opacity=".62" stroke-width="3" stroke-linecap="round"/>
 </svg>
