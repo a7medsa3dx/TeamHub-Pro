@@ -1,11 +1,12 @@
 
-const CACHE_NAME = "el-lithy-group-v5";
+const CACHE_NAME = "teamhub-v1";
 
 const FILES_TO_CACHE = [
   "/",
   "/index.html",
   "/manifest.json",
-  "/wanees-logo.svg"
+  "/teamhub-logo.svg",
+  "/teamhub-icon.svg"
 ];
 
 self.addEventListener("install", (event) => {
@@ -79,12 +80,12 @@ self.addEventListener("push", (event) => {
   } catch (_) {
     payload = { body: event.data ? event.data.text() : "" };
   }
-  const title = payload.title || "WANEES";
+  const title = payload.title || "TEAMHUB";
   const options = {
     body: payload.body || "لديك رسالة أو تنبيه جديد.",
-    icon: "/wanees-logo.svg",
-    badge: "/wanees-logo.svg",
-    tag: payload.tag || "wanees-message",
+    icon: "/teamhub-icon.svg",
+    badge: "/teamhub-icon.svg",
+    tag: payload.tag || "teamhub-message",
     renotify: true,
     data: { url: payload.url || "/" },
     dir: "rtl",
