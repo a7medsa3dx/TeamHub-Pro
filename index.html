@@ -2843,6 +2843,25 @@ html[data-el-theme="dark"] #employeeNotebookCard .el-nb-menu button:hover,body[d
 #employeeNotebookCard .el-nb-more summary:focus-visible,#employeeNotebookCard .el-nb-menu button:focus-visible{outline:2px solid var(--brand,#4b9da2);outline-offset:2px}
 @media(hover:hover){#employeeNotebookCard .el-nb-item:hover{transform:translateY(-1px)}}
 @media(max-width:600px){#employeeNotebookCard .el-nb-item{padding:10px 11px}#employeeNotebookCard .el-nb-menu{min-width:120px}}
+/* Notebook action buttons: balanced contrast in dark mode */
+html[data-el-theme="dark"] #employeeNotebookCard .el-nb-btn,
+body[data-theme="dark"] #employeeNotebookCard .el-nb-btn,
+html[data-el-theme="dark"] .el-note-board .el-nb-btn,
+body[data-theme="dark"] .el-note-board .el-nb-btn{background:#293b49!important;border:1px solid #435866!important;color:#e3edf2!important;box-shadow:none!important}
+html[data-el-theme="dark"] #employeeNotebookCard .el-nb-btn.primary,
+body[data-theme="dark"] #employeeNotebookCard .el-nb-btn.primary,
+html[data-el-theme="dark"] .el-note-board .el-nb-btn.primary,
+body[data-theme="dark"] .el-note-board .el-nb-btn.primary{background:#247b78!important;border-color:#328f89!important;color:#fff!important}
+html[data-el-theme="dark"] #employeeNotebookCard .el-nb-btn.danger,
+body[data-theme="dark"] #employeeNotebookCard .el-nb-btn.danger,
+html[data-el-theme="dark"] .el-note-board .el-nb-btn.danger,
+body[data-theme="dark"] .el-note-board .el-nb-btn.danger{background:#422f37!important;border-color:#68434d!important;color:#ffc4c8!important}
+html[data-el-theme="dark"] #employeeNotebookCard .el-nb-btn:hover,
+body[data-theme="dark"] #employeeNotebookCard .el-nb-btn:hover,
+html[data-el-theme="dark"] .el-note-board .el-nb-btn:hover,
+body[data-theme="dark"] .el-note-board .el-nb-btn:hover{filter:brightness(1.12)}
+html[data-el-theme="dark"] #employeeNotebookCard .el-nb-btn:disabled,
+body[data-theme="dark"] #employeeNotebookCard .el-nb-btn:disabled{opacity:.55!important}
 </style>
 <style id="el-notebook-details">.el-nb-detail{padding:0;overflow:hidden}.el-nb-detail>summary{list-style:none;cursor:pointer;padding:12px}.el-nb-detail>summary::-webkit-details-marker{display:none}.el-nb-preview{font-size:12px;line-height:1.65;color:var(--muted,#718391);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere}.el-nb-open-hint{display:block;margin-top:7px;font-size:10px;color:var(--brand,#176b78)}.el-nb-detail[open]>summary{border-bottom:1px solid var(--line,#e2eaf0)}.el-nb-detail-content{padding:12px}.el-nb-detail>summary h4{margin:0 0 7px}</style>
 <style id="el-notebook-eye-icons">.el-nb-eye-icon{display:inline-block;width:14px;height:14px;vertical-align:-2px;flex:none}.el-nb-share-state{display:inline-flex;align-items:center;gap:5px}</style>
