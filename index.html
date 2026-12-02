@@ -2977,6 +2977,89 @@ body[data-mode="auth"] main.container>.logo img{width:100%!important;height:100%
 #elSaleRevisionModal #elSaleRevisionCancel{flex:0 0 auto!important;width:auto!important;min-width:76px!important;padding-inline:16px!important}
 @media(max-width:380px){#elSaleRevisionModal section{padding:15px!important}#elSaleRevisionModal .el-sale-revision-actions{gap:7px!important}#elSaleRevisionModal #elSaleRevisionCancel{min-width:68px!important}}
 </style>
+
+<style id="employee-sale-form-uniform-fields">
+/* مشاركة عملية بيع: موحّد المقاس والمحاذاة لكل الحقول والأزرار */
+#employeeNotebookCard .el-nb-sale{
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  align-items:stretch!important;
+  gap:10px!important;
+  width:100%!important;
+  overflow:visible!important;
+}
+#employeeNotebookCard .el-nb-sale input,
+#employeeNotebookCard .el-nb-sale select{
+  display:block!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  height:48px!important;
+  min-height:48px!important;
+  margin:0!important;
+  padding:0 11px!important;
+  box-sizing:border-box!important;
+  border:1px solid var(--line,#dce5eb)!important;
+  border-radius:11px!important;
+  font:inherit!important;
+  font-size:13px!important;
+  line-height:normal!important;
+  justify-self:stretch!important;
+}
+#employeeNotebookCard .el-nb-sale #elNbSaleDate{
+  direction:ltr!important;
+  text-align:left!important;
+  padding-inline:8px!important;
+}
+#employeeNotebookCard .el-nb-sale #elNbSaleSend{
+  grid-column:1/-1!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  width:100%!important;
+  min-width:0!important;
+  height:46px!important;
+  min-height:46px!important;
+  margin:0!important;
+  padding:8px 12px!important;
+  box-sizing:border-box!important;
+}
+#employeeNotebookCard .el-nb-sale .el-nb-wide{grid-column:1/-1!important}
+#employeeNotebookCard .el-nb-sale #elNbSaleStatus{
+  min-height:18px;
+  margin:0!important;
+  text-align:center;
+}
+#elSaleRevisionModal section{box-sizing:border-box!important}
+#elSaleRevisionModal label{
+  display:block!important;
+  margin:12px 0 6px!important;
+  line-height:1.4!important;
+}
+#elSaleRevisionModal input,
+#elSaleRevisionModal select{
+  display:block!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  height:48px!important;
+  min-height:48px!important;
+  margin:0!important;
+  padding:0 12px!important;
+  box-sizing:border-box!important;
+  border:1px solid var(--line,#dce5eb)!important;
+  border-radius:11px!important;
+  font:inherit!important;
+  font-size:14px!important;
+}
+#elSaleRevisionModal #elSaleRevisionDate{direction:ltr!important;text-align:left!important}
+@media(max-width:380px){
+  #employeeNotebookCard .el-nb-sale{gap:8px!important}
+  #employeeNotebookCard .el-nb-sale input,
+  #employeeNotebookCard .el-nb-sale select{height:46px!important;min-height:46px!important;font-size:12px!important}
+  #elSaleRevisionModal input,#elSaleRevisionModal select{height:46px!important;min-height:46px!important}
+}
+</style>
 </head>
 <body data-mode="auth">
   <div id="elStartupSplash" role="status" aria-label="Loading TEAMHUB">
