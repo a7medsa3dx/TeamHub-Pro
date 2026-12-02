@@ -18999,5 +18999,61 @@ db.auth.onAuthStateChange((_event,session)=>{if(!session&&channel){db.removeChan
 window.ELNotebook={refresh:()=>owner()?refreshManager():renderEmployee()};
 })();
 </script>
+
+<style id="wanees-unified-sticky-topbar">
+/* Unified fixed-feel header across owner and employee workspaces */
+#mgrTopbar{
+  position:sticky!important;top:0!important;z-index:120!important;
+  isolation:isolate;
+  background:linear-gradient(105deg,rgba(255,255,255,.97) 0%,rgba(238,247,249,.94) 48%,rgba(255,255,255,.97) 100%)!important;
+  -webkit-backdrop-filter:blur(18px) saturate(1.12)!important;
+  backdrop-filter:blur(18px) saturate(1.12)!important;
+  border:0!important;
+  box-shadow:0 3px 12px rgba(23,61,78,.035)!important;
+}
+#mgrTopbar::after{
+  content:"";position:absolute;inset-inline:0;bottom:-1px;height:2px;pointer-events:none;
+  background:linear-gradient(90deg,rgba(36,145,163,.025),rgba(36,145,163,.16),rgba(36,145,163,.025));
+  opacity:.7;
+}
+body[data-mode="employee"] #employeeDashboardSection .emp-hero{
+  position:sticky!important;top:0!important;z-index:120!important;
+  margin-top:0!important;margin-inline:-16px!important;
+  border-radius:0 0 19px 19px!important;
+  padding-top:calc(14px + env(safe-area-inset-top))!important;
+  padding-bottom:17px!important;
+  background:linear-gradient(108deg,#0E2636 0%,#123D50 48%,#176477 100%)!important;
+  box-shadow:0 3px 12px rgba(13,48,64,.055)!important;
+  isolation:isolate;
+}
+body[data-mode="employee"] #employeeDashboardSection .emp-hero::after{
+  content:"";position:absolute;inset-inline:0;bottom:-1px;height:2px;pointer-events:none;
+  background:linear-gradient(90deg,rgba(77,190,199,.02),rgba(117,205,210,.2),rgba(77,190,199,.02));
+  opacity:.75;
+}
+body[data-mode="employee"] #employeeDashboardSection .emp-tab{margin-top:12px!important}
+body[data-mode="employee"] #employeeDashboardSection .emp-tab.on{scroll-margin-top:14px!important}
+body[data-theme="dark"] #mgrTopbar{
+  background:linear-gradient(105deg,rgba(18,35,49,.97) 0%,rgba(24,51,66,.95) 50%,rgba(18,35,49,.97) 100%)!important;
+  box-shadow:0 3px 14px rgba(0,0,0,.10)!important;
+}
+body[data-theme="dark"] #mgrTopbar::after{
+  background:linear-gradient(90deg,rgba(83,190,201,.02),rgba(83,190,201,.18),rgba(83,190,201,.02));
+}
+body[data-theme="dark"] #employeeDashboardSection .emp-hero{
+  background:linear-gradient(108deg,#102638 0%,#153F52 48%,#1A596A 100%)!important;
+  box-shadow:0 3px 14px rgba(0,0,0,.12)!important;
+}
+body[data-theme="dark"] #employeeDashboardSection .emp-hero::after{
+  background:linear-gradient(90deg,rgba(83,190,201,.015),rgba(83,190,201,.15),rgba(83,190,201,.015));
+}
+@media(max-width:600px){
+  #mgrTopbar{padding-top:calc(10px + env(safe-area-inset-top))!important;padding-bottom:10px!important}
+  body[data-mode="employee"] #employeeDashboardSection .emp-hero{padding-inline:18px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  #mgrTopbar,#employeeDashboardSection .emp-hero{scroll-behavior:auto!important}
+}
+</style>
 </body>
 </html>
