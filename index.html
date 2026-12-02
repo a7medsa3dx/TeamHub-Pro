@@ -18943,7 +18943,7 @@ function employeeHost(){
  attendance.insertAdjacentElement('afterend',host);return host;
 }
 function noteForm(host){
- host.innerHTML='<div class="el-nb-head"><div><div class="el-nb-title">✎ '+tr('مفكرتي اليومية','My Daily Notebook')+'</div><div class="el-nb-sub">'+tr('ملاحظاتك ومهامك وطلبات تسجيل البيع في مكان واحد','Your notes, tasks and sale requests in one place')+'</div></div><span class="el-nb-tag">'+tr('خاصية يومية','Daily tool')+'</span></div>'+
+ host.innerHTML='<div class="el-nb-inbox" id="elNbInbox"><div class="el-nb-inbox-title">'+tr('آخر التحديثات','Latest updates')+'</div><div class="el-nb-empty">'+tr('جاري التحميل...','Loading...')+'</div></div>'+'<div class="el-nb-head"><div><div class="el-nb-title">✎ '+tr('مفكرتي اليومية','My Daily Notebook')+'</div><div class="el-nb-sub">'+tr('ملاحظاتك ومهامك وطلبات تسجيل البيع في مكان واحد','Your notes, tasks and sale requests in one place')+'</div></div><span class="el-nb-tag">'+tr('خاصية يومية','Daily tool')+'</span></div>'+
  '<div class="el-nb-launchers"><button type="button" class="el-nb-launch" id="elNbNotesToggle" aria-expanded="false">'+tr('ملاحظاتي ومهامي','My notes and tasks')+'</button><button type="button" class="el-nb-launch" id="elNbSaleToggle" aria-expanded="false">💰 '+tr('مشاركة عملية بيع','Share a sale')+'</button></div>'+
  '<div class="el-nb-panel" id="elNbNotesPanel" hidden><div class="el-nb-section"><h4>'+tr('ملاحظاتي ومهامي','My notes and tasks')+'</h4><div id="elNbList" class="el-nb-list"><div class="el-nb-empty">'+tr('جاري التحميل...','Loading...')+'</div></div></div>'+
  '<div class="el-nb-form"><select id="elNbKind"><option value="note">'+tr('ملاحظة','Note')+'</option><option value="task">'+tr('مهمة','Task')+'</option></select><input id="elNbTitle" maxlength="140" placeholder="'+tr('عنوان مختصر (اختياري)','Short title (optional)')+'"><textarea id="elNbBody" maxlength="5000" placeholder="'+tr('اكتب ملاحظتك أو تفاصيل المهمة...','Write a note or task details...')+'"></textarea><label class="el-nb-share el-nb-wide"><input id="elNbShared" type="checkbox" style="width:auto"> <span id="elNbEye">'+eyeIcon(false)+'</span> '+tr('مشاركة مع أحمد','Share with Ahmed')+'</label><div class="el-nb-actions el-nb-wide"><button class="el-nb-btn primary" id="elNbSave">'+tr('حفظ الملاحظة','Save note')+'</button><button class="el-nb-btn" id="elNbCancel" style="display:none">'+tr('إلغاء التعديل','Cancel edit')+'</button><span id="elNbStatus" class="el-nb-sub" role="status"></span></div></div>'+
@@ -18983,6 +18983,8 @@ async function renderEmployee(){
  if(nr.error){$('elNbList').innerHTML='<div class="el-nb-empty">'+tr('تعذر تحميل المفكرة: ','Could not load notes: ')+esc(nr.error.message)+'</div>';return;}
  host.dataset.ready='1';const replies=rr.data||[];
  $('elNbList').innerHTML=(nr.data||[]).length?(nr.data||[]).map(n=>noteCard(n,replies.filter(r=>r.note_id===n.id))).join(''):'<div class="el-nb-empty">'+tr('لا توجد ملاحظات بعد. ابدأ بكتابة أول ملاحظة.','No notes yet. Add your first note.')+'</div>';
+ const inboxItems=[...(nr.data||[]).map(n=>({type:'note',date:n.updated_at||n.created_at,item:n})),...(sr.data||[]).map(x=>({type:'sale',date:x.created_at,item:x}))].sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
+ $('elNbInbox').innerHTML='<div class="el-nb-inbox-title">'+tr('آخر التحديثات','Latest updates')+'</div>'+(inboxItems.length?inboxItems.map(v=>{if(v.type==='note'){const n=v.item;return '<article class="el-nb-inbox-item"><div class="el-nb-inbox-line"><strong>'+(n.kind==='task'?tr('مهمة محفوظة','Saved task'):tr('ملاحظة محفوظة','Saved note'))+'</strong><span class="el-nb-inbox-state">'+(n.is_completed?tr('مكتملة','Completed'):tr('محفوظة','Saved'))+'</span></div><div class="el-nb-inbox-body">'+esc(n.title||n.body)+'</div><small>'+fmt(v.date)+'</small></article>';}const x=v.item,st=x.status==='pending'?'pending':x.status==='recorded'?'recorded':'rejected';return '<article class="el-nb-inbox-item sale-'+st+'"><div class="el-nb-inbox-line"><strong>'+tr('عملية بيع مرسلة','Submitted sale')+'</strong><span class="el-nb-inbox-state">'+(st==='pending'?tr('بانتظار اعتماد الإدارة','Awaiting approval'):st==='recorded'?tr('تم اعتمادها وتسجيلها','Approved and recorded'):tr('مرفوضة','Rejected'))+'</span></div><div class="el-nb-inbox-body">'+esc(x.application)+' · '+esc(x.amount)+' EGP · '+esc(x.customer_phone)+'</div><small>'+fmt(v.date)+'</small></article>';}).join(''):'<div class="el-nb-empty">'+tr('لا توجد تحديثات بعد.','No updates yet.')+'</div>');
  (nr.data||[]).forEach(n=>{const e=host.querySelector('[data-edit="'+n.id+'"]'),d=host.querySelector('[data-delete="'+n.id+'"]'),t=host.querySelector('[data-task="'+n.id+'"]');if(e)e.onclick=()=>editNote(n);if(d)d.onclick=()=>removeNote(n.id);if(t)t.onclick=()=>toggleTask(n);});
  $('elNbSaleList').innerHTML=(sr.data||[]).map(x=>'<article class="el-nb-item"><h4>'+esc(x.application)+' · '+esc(x.amount)+' EGP</h4><div class="el-nb-body" data-no-translate="true">'+esc(x.customer_phone)+'</div><div class="el-nb-meta"><span>'+fmt(x.created_at)+'</span><span class="el-nb-tag">'+(x.status==='pending'?tr('قيد المراجعة','Pending'):x.status==='recorded'?tr('تم التسجيل','Recorded'):tr('مرفوض','Rejected'))+'</span></div>'+(x.manager_comment?'<div class="el-nb-body" style="margin-top:7px" data-no-translate="true">'+esc(x.manager_comment)+'</div>':'')+(x.status==='pending'?'<div class="el-nb-actions" style="margin-top:8px"><button class="el-nb-btn" data-sale-edit="'+x.id+'">'+tr('تعديل','Edit')+'</button><button class="el-nb-btn danger" data-sale-delete="'+x.id+'">'+tr('حذف','Delete')+'</button></div>':'')+'</article>').join('')||'<div class="el-nb-empty">'+tr('لا توجد طلبات بيع مرسلة.','No sale requests sent.')+'</div>';
  (sr.data||[]).filter(x=>x.status==='pending').forEach(x=>{const e=host.querySelector('[data-sale-edit="'+x.id+'"]'),d=host.querySelector('[data-sale-delete="'+x.id+'"]');if(e)e.onclick=()=>editSaleRequest(x);if(d)d.onclick=()=>deleteSaleRequest(x.id);});
@@ -19002,7 +19004,17 @@ async function renderManager(){
  }
  if(sr.error)$('elMgrSales').innerHTML='<div class="el-nb-empty">'+esc(sr.error.message)+'</div>';
  else $('elMgrSales').innerHTML=(sr.data||[]).map(x=>{const p=peopleForSale(x);return '<article class="el-nb-item"><h4>'+esc(x.application)+' · '+esc(x.amount)+' EGP</h4><div class="el-nb-body">'+esc(x.customer_phone)+(x.note?'<br>'+esc(x.note):'')+'</div><div class="el-nb-meta"><span>'+esc(p.name)+' · '+esc(p.code)+'</span><span>'+fmt(x.created_at)+'</span></div>'+(x.status==='pending'?'<div class="el-nb-reply"><textarea id="elMgrSaleComment_'+x.id+'" placeholder="'+tr('تعليق للموظف (اختياري)','Optional comment to employee')+'"></textarea><div class="el-nb-actions"><button class="el-nb-btn primary" data-sale-status="recorded" data-id="'+x.id+'">'+tr('تم التسجيل','Mark recorded')+'</button><button class="el-nb-btn danger" data-sale-status="rejected" data-id="'+x.id+'">'+tr('رفض الطلب','Reject')+'</button></div></div>':'<div class="el-nb-meta"><span>'+esc(x.manager_comment||'')+'</span><span class="el-nb-tag">'+(x.status==='recorded'?tr('تم التسجيل','Recorded'):tr('مرفوض','Rejected'))+'</span></div>')+'</article>';}).join('')||'<div class="el-nb-empty">'+tr('لا توجد طلبات بيع.','No sale requests.')+'</div>';
- $('elMgrSales').querySelectorAll('[data-sale-status]').forEach(b=>b.onclick=async()=>{const comment=$('elMgrSaleComment_'+b.dataset.id)?.value.trim()||'';b.disabled=true;const {error}=await db.from('employee_sale_requests').update({status:b.dataset.saleStatus,manager_comment:comment,reviewed_by:uid(),reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',b.dataset.id);if(error)alert(error.message);else await renderManager();});
+ $('elMgrSales').querySelectorAll('[data-sale-status]').forEach(b=>b.onclick=async()=>{const comment=$('elMgrSaleComment_'+b.dataset.id)?.value.trim()||'';b.disabled=true;try{
+ if(b.dataset.saleStatus==='recorded'){
+  const {data:req,error:readError}=await db.from('employee_sale_requests').select('id,employee_id,application,amount,status').eq('id',b.dataset.id).maybeSingle();
+  if(readError)throw readError;if(!req||req.status!=='pending')throw new Error(tr('تمت مراجعة الطلب بالفعل.','This request has already been reviewed.'));
+  const saleDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const {error:saleError}=await db.from('sales_transactions').insert({employee_id:req.employee_id,sale_date:saleDate,sale_type:req.application,amount:Number(req.amount),created_by:uid()});
+  if(saleError)throw saleError;
+ }
+ const {error}=await db.from('employee_sale_requests').update({status:b.dataset.saleStatus,manager_comment:comment,reviewed_by:uid(),reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',b.dataset.id).eq('status','pending');
+ if(error)throw error;await renderManager();
+ }catch(e){alert(tr('تعذر اعتماد الطلب: ','Could not approve request: ')+(e.message||''));b.disabled=false;}});
 }
 let peopleCache=new Map();
 function peopleForEmployee(id){
@@ -19360,6 +19372,29 @@ html[data-el-theme="dark"] #employeeNotebookCard .el-nb-panel,body[data-theme="d
 @keyframes elNbPanelIn{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:380px){#employeeNotebookCard .el-nb-launchers{gap:7px}#employeeNotebookCard .el-nb-launch{min-height:41px!important;padding:8px 6px!important;font-size:12px!important}}
 @media(prefers-reduced-motion:reduce){#employeeNotebookCard .el-nb-launch,#employeeNotebookCard .el-nb-panel{animation:none!important;transition:none!important}}
+</style>
+
+<style id="wanees-employee-notebook-inbox">
+#employeeNotebookCard .el-nb-inbox{display:grid;gap:8px;margin:0 0 15px;padding:12px;border:1px solid var(--line,#dce5eb);border-radius:14px;background:var(--surface,#fff)}
+#employeeNotebookCard .el-nb-inbox-title{font-size:13px;font-weight:800;color:var(--ink,#173449);margin-bottom:2px}
+#employeeNotebookCard .el-nb-inbox-item{min-width:0;padding:10px 11px;border:1px solid var(--line,#dce5eb);border-radius:11px;background:var(--card,#fff)}
+#employeeNotebookCard .el-nb-inbox-line{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
+#employeeNotebookCard .el-nb-inbox-state{font-size:10px;font-weight:700;color:#64748b;white-space:nowrap}
+#employeeNotebookCard .el-nb-inbox-body{margin-top:5px;font-size:12px;line-height:1.65;overflow-wrap:anywhere;color:var(--ink,#173449)}
+#employeeNotebookCard .el-nb-inbox-item small{display:block;margin-top:5px;color:var(--muted,#82919c);font-size:10px}
+#employeeNotebookCard .el-nb-inbox-item.sale-pending{border-color:#e4a0a0;background:#fff5f5}
+#employeeNotebookCard .el-nb-inbox-item.sale-pending .el-nb-inbox-state{color:#b42318}
+#employeeNotebookCard .el-nb-inbox-item.sale-recorded{border-color:#83c6a2;background:#effaf3}
+#employeeNotebookCard .el-nb-inbox-item.sale-recorded .el-nb-inbox-state{color:#167044}
+#employeeNotebookCard .el-nb-inbox-item.sale-rejected{border-color:#d6dce2;background:#f5f6f7}
+html[data-el-theme="dark"] #employeeNotebookCard .el-nb-inbox,body[data-theme="dark"] #employeeNotebookCard .el-nb-inbox{background:#172733;border-color:#344754}
+html[data-el-theme="dark"] #employeeNotebookCard .el-nb-inbox-title,body[data-theme="dark"] #employeeNotebookCard .el-nb-inbox-title{color:#e5edf2}
+html[data-el-theme="dark"] #employeeNotebookCard .el-nb-inbox-item,body[data-theme="dark"] #employeeNotebookCard .el-nb-inbox-item{background:#1a2b37;border-color:#354957}
+html[data-el-theme="dark"] #employeeNotebookCard .el-nb-inbox-item.sale-pending,body[data-theme="dark"] #employeeNotebookCard .el-nb-inbox-item.sale-pending{background:#3b2225;border-color:#87484c}
+html[data-el-theme="dark"] #employeeNotebookCard .el-nb-inbox-item.sale-pending .el-nb-inbox-state,body[data-theme="dark"] #employeeNotebookCard .el-nb-inbox-item.sale-pending .el-nb-inbox-state{color:#ffaaaa}
+html[data-el-theme="dark"] #employeeNotebookCard .el-nb-inbox-item.sale-recorded,body[data-theme="dark"] #employeeNotebookCard .el-nb-inbox-item.sale-recorded{background:#18392d;border-color:#397b5b}
+html[data-el-theme="dark"] #employeeNotebookCard .el-nb-inbox-item.sale-recorded .el-nb-inbox-state,body[data-theme="dark"] #employeeNotebookCard .el-nb-inbox-item.sale-recorded .el-nb-inbox-state{color:#a8edc2}
+@media(max-width:600px){#employeeNotebookCard .el-nb-inbox{padding:10px;gap:7px}#employeeNotebookCard .el-nb-inbox-item{padding:9px}}
 </style>
 </body>
 </html>
