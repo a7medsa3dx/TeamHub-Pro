@@ -9818,7 +9818,9 @@ if (employeeTargetsTotal === companyTarget) {
     
 employees.forEach(employee => {
   const row = body.insertRow();
+  row.classList.add("monthly-performance-employee-row");
 
+  const performanceLabels = ["الموظف","إجمالي المبيعات","مبيعات Plus","مبيعات Triple Zero","الهدف","نسبة التحقيق","العمولة"];
   const values = [
     employee.full_name,
     formatMoney(employee.total_sales),
@@ -9840,6 +9842,7 @@ employees.forEach(employee => {
 
   values.forEach((value, index) => {
     const cell = row.insertCell();
+    cell.dataset.label = performanceLabels[index];
 
     cell.style.padding = "12px";
     cell.style.textAlign = "center";
@@ -19740,6 +19743,110 @@ body[data-theme="dark"] .el-refresh-button.is-refresh-done{
   });
 })();
 </script>
+
+
+<style id="teamhub-monthly-performance-mobile-cards-v1">
+/* Desktop keeps the original wide performance table. On phones, each employee becomes a compact, readable card. */
+@media(max-width:600px){
+  #salesManagementSection #monthlyEmployeePerformanceTable{
+    width:100%!important;min-width:0!important;table-layout:fixed!important;
+    border-collapse:separate!important;border-spacing:0 7px!important;
+    overflow:visible!important;
+  }
+  #salesManagementSection #monthlyEmployeePerformanceTable thead{display:none!important}
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody{
+    display:block!important;width:100%!important;
+  }
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row{
+    display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    width:100%!important;margin:0 0 7px!important;padding:7px 6px 5px!important;
+    border:1px solid var(--line,#dce6ec)!important;border-radius:11px!important;
+    background:var(--card,#fff)!important;box-shadow:0 2px 7px rgba(16,43,63,.045)!important;
+  }
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td{
+    display:flex!important;flex-direction:column!important;align-items:center!important;
+    justify-content:center!important;gap:2px!important;min-width:0!important;width:auto!important;
+    padding:5px 3px!important;margin:0!important;border:0!important;
+    border-bottom:1px solid var(--line,#edf1f4)!important;
+    text-align:center!important;white-space:normal!important;overflow-wrap:anywhere!important;
+    font-size:10px!important;line-height:1.25!important;font-weight:750!important;
+    color:var(--ink,#173449)!important;
+  }
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td::before{
+    content:attr(data-label);display:block;width:100%;margin:0 0 2px;
+    color:var(--muted,#718096)!important;font-size:8px!important;font-weight:650!important;
+    line-height:1.2!important;white-space:normal!important;
+  }
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td:first-child{
+    grid-column:1/-1!important;align-items:flex-start!important;
+    padding:3px 5px 6px!important;margin-bottom:2px!important;
+    border-bottom:1px solid var(--line,#e7eef3)!important;
+    color:var(--brand,#176477)!important;font-size:12px!important;font-weight:850!important;
+    text-align:start!important;
+  }
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td:first-child::before{
+    display:none!important;
+  }
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td:nth-child(2),
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td:nth-child(3),
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td:nth-child(4){
+    min-height:39px!important;
+  }
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td:nth-child(5),
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td:nth-child(6),
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td:nth-child(7){
+    min-height:37px!important;border-bottom:0!important;
+  }
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td:nth-child(6)>div:first-child{
+    margin:0!important;font-size:10px!important;line-height:1.2!important;
+  }
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td:nth-child(6)>div:last-child{
+    width:100%!important;min-width:0!important;height:4px!important;
+  }
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr:not(.monthly-performance-employee-row) td{
+    display:table-cell!important;width:auto!important;min-width:0!important;
+    padding:9px!important;font-size:11px!important;
+  }
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr:not(.monthly-performance-employee-row){
+    display:table-row!important;
+  }
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr:not(.monthly-performance-employee-row) td::before{display:none!important}
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td[colspan]{
+    grid-column:1/-1!important;
+  }
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td:nth-child(3),
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td:nth-child(4){
+    font-size:9px!important;
+  }
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td:nth-child(3)::before,
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td:nth-child(4)::before{
+    font-size:8px!important;
+  }
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td:nth-child(5){font-size:9px!important}
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td:nth-child(7){font-size:9px!important}
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td:nth-child(6)>div{min-width:0!important}
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td:nth-child(6)>div:last-child{min-width:0!important}
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td:nth-child(6) div[style*="width"]{min-width:0!important}
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td:nth-child(6) div[style*="height"]{min-width:0!important}
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td:nth-child(6)>div:last-child>div{min-width:0!important}
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td:nth-child(6){gap:3px!important}
+  #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td:last-child{color:var(--ink,#173449)!important}
+  #salesManagementSection div:has(> #monthlyEmployeePerformanceTable){
+    overflow:visible!important;padding:0 5px!important;margin-bottom:15px!important;
+    border-radius:12px!important;background:transparent!important;border:0!important;
+  }
+}
+:root[data-el-theme="dark"] #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row,
+body[data-theme="dark"] #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row{
+  background:#192b39!important;border-color:#344b5a!important;box-shadow:0 2px 8px rgba(0,0,0,.14)!important;
+}
+:root[data-el-theme="dark"] #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td,
+body[data-theme="dark"] #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td{
+  color:#edf4f8!important;border-color:#344653!important;
+}
+:root[data-el-theme="dark"] #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td::before,
+body[data-theme="dark"] #salesManagementSection #monthlyEmployeePerformanceTable tbody tr.monthly-performance-employee-row td::before{color:#aebfca!important}
+</style>
 
 </body>
 </html>
