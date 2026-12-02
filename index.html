@@ -18997,7 +18997,7 @@ async function renderManager(){
  const ids=[...(nr.data||[]).map(x=>x.employee_id),...(sr.data||[]).map(x=>x.employee_id)],unique=[...new Set(ids)];
  const [pr,reply]=await Promise.all([unique.length?db.from('profiles').select('id,full_name,employee_code').in('id',unique):Promise.resolve({data:[]}),nr.data?.length?db.from('employee_note_replies').select('*').in('note_id',nr.data.map(x=>x.id)).order('created_at',{ascending:false}):Promise.resolve({data:[]})]);
  peopleCache=new Map((pr.data||[]).map(x=>[x.id,{name:x.full_name,code:x.employee_code}]));const people=peopleCache,replies=reply.data||[];
- $('elMgrNotes').innerHTML=(nr.data||[]).length?nr.data.map(n=>{const p=people.get(n.employee_id)||{},r=replies.filter(x=>x.note_id===n.id);return '<details class="el-nb-item el-nb-detail"><summary><h4>'+esc(n.title||tr('ملاحظة','Note'))+'</h4><div class="el-nb-preview">'+esc(n.body)+'</div><div class="el-nb-meta"><span>'+esc(p.full_name||'')+' · '+esc(p.employee_code||'')+'</span><span>'+fmt(n.updated_at)+'</span></div><span class="el-nb-open-hint">'+tr('اضغط لعرض التفاصيل والرد','Open to view details and reply')+'</span></summary><div class="el-nb-detail-content"><div class="el-nb-body">'+esc(n.body)+'</div>'+r.map(x=>'<div class="el-nb-reply"><div class="el-nb-tag">'+tr('رد الإدارة','Management reply')+'</div><div class="el-nb-body">'+esc(x.body)+'</div></div>').join('')+'<div class="el-nb-reply"><textarea id="elMgrReply_'+n.id+'" placeholder="'+tr('اكتب رسالة لطيفة للموظف...','Write a friendly message...')+'"></textarea><button class="el-nb-btn primary" data-reply="'+n.id+'" data-employee="'+n.employee_id+'">'+tr('إرسال الرد','Send reply')+'</button></div></div></details>';}).join(''):'<div class="el-nb-empty">'+tr('لا توجد ملاحظات مشتركة حاليًا.','No shared notes right now.')+'</div>';
+ $('elMgrNotes').innerHTML=(nr.data||[]).length?nr.data.map(n=>{const p=peopleForEmployee(n.employee_id),r=replies.filter(x=>x.note_id===n.id);return '<details class="el-nb-item el-nb-detail"><summary><h4>'+esc(n.title||tr('ملاحظة','Note'))+'</h4><div class="el-nb-preview">'+esc(n.body)+'</div><div class="el-nb-meta"><span>'+esc(p.name)+(p.code?' · '+esc(p.code):'')+'</span><span>'+fmt(n.updated_at)+'</span></div><span class="el-nb-open-hint">'+tr('اضغط لعرض التفاصيل والرد','Open to view details and reply')+'</span></summary><div class="el-nb-detail-content"><div class="el-nb-body">'+esc(n.body)+'</div>'+r.map(x=>'<div class="el-nb-reply"><div class="el-nb-tag">'+tr('رد الإدارة','Management reply')+'</div><div class="el-nb-body">'+esc(x.body)+'</div></div>').join('')+'<div class="el-nb-reply"><textarea id="elMgrReply_'+n.id+'" placeholder="'+tr('اكتب رسالة لطيفة للموظف...','Write a friendly message...')+'"></textarea><button class="el-nb-btn primary" data-reply="'+n.id+'" data-employee="'+n.employee_id+'">'+tr('إرسال الرد','Send reply')+'</button></div></div></details>';}).join(''):'<div class="el-nb-empty">'+tr('لا توجد ملاحظات مشتركة حاليًا.','No shared notes right now.')+'</div>';
  $('elMgrNotes').querySelectorAll('[data-reply]').forEach(b=>b.onclick=async()=>{const body=$('elMgrReply_'+b.dataset.reply).value.trim();if(!body)return; b.disabled=true;const {error}=await db.from('employee_note_replies').insert({note_id:b.dataset.reply,employee_id:b.dataset.employee,owner_id:uid(),body});if(error)alert(error.message);else await renderManager();});
  }
  if(sr.error)$('elMgrSales').innerHTML='<div class="el-nb-empty">'+esc(sr.error.message)+'</div>';
@@ -19005,7 +19005,14 @@ async function renderManager(){
  $('elMgrSales').querySelectorAll('[data-sale-status]').forEach(b=>b.onclick=async()=>{const comment=$('elMgrSaleComment_'+b.dataset.id)?.value.trim()||'';b.disabled=true;const {error}=await db.from('employee_sale_requests').update({status:b.dataset.saleStatus,manager_comment:comment,reviewed_by:uid(),reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',b.dataset.id);if(error)alert(error.message);else await renderManager();});
 }
 let peopleCache=new Map();
-function peopleForSale(x){return peopleCache.get(x.employee_id)||{name:tr('موظف','Employee'),code:''};}
+function peopleForEmployee(id){
+ const cached=peopleCache.get(id);if(cached?.name)return cached;
+ const list=Array.isArray(state?.employees)?state.employees:[];
+ const employee=list.find(e=>String(e.id)===String(id)||String(e.user_id)===String(id)||String(e.auth_user_id)===String(id));
+ const fallback=employee?{name:employee.full_name||employee.name||'',code:employee.employee_code||employee.code||''}:{name:'',code:''};
+ return {name:cached?.name||fallback.name||tr('موظف','Employee'),code:cached?.code||fallback.code||''};
+}
+function peopleForSale(x){return peopleForEmployee(x.employee_id);}
 async function refreshManager(){
  if(refreshing)return;refreshing=true;try{await renderManager();}catch(e){console.warn('[EL Notebook] manager refresh',e);}finally{refreshing=false;}
 }
