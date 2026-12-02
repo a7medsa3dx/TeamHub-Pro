@@ -4609,6 +4609,7 @@ body[data-theme="dark"] #employeeNotebookCard .el-nb-btn:disabled{opacity:.55!im
     <button id="checkOutButton" type="button">تسجيل الانصراف</button>
   </div>
 </div>
+<section id="employeeNotebookCard" class="el-notebook-pro" aria-label="مذكراتي ومهامي"></section>
 <div id="employeeLeavesSection" class="card" style="margin-top:14px;padding:18px;background:#fff;border:1px solid #dce4eb;border-radius:12px">
   <h3 style="color:#173b55;margin:0 0 12px">📅 الإجازات القادمة</h3>
   <div id="employeeLeavesList">جاري تحميل الإجازات...</div>
@@ -18939,16 +18940,9 @@ const fmt=v=>{try{return new Date(v).toLocaleString(en()?'en-US':'ar-EG',{timeZo
 let channel=null,refreshing=false,editing=null,editingSale=null;
 const apps=['Valu','Souhoola','Tru','Contact','Halan','Forsa','Klivvr','Aman','Seven','Mylo','Mogo','Fawry'];
 function employeeHost(){
- const today=document.querySelector('#employeeDashboardSection .emp-tab[data-tab="today"]');
- if(!today)return null;
- const attendance=today.querySelector('.att-card');
- let host=$('employeeNotebookCard');
- if(!host){host=document.createElement('section');host.id='employeeNotebookCard';host.className='el-notebook-pro';}
- // Keep the notebook as a direct, visible child of the Today tab, before attendance.
- // This prevents it from disappearing when the attendance card is hidden or rearranged.
- if(attendance){if(host.parentElement!==today||host.nextElementSibling!==attendance)today.insertBefore(host,attendance);}
- else if(host.parentElement!==today)today.appendChild(host);
- return host;
+ // The notebook has a permanent HTML slot directly below attendance and above leaves.
+ // Never recreate/move it around the attendance card: doing so caused it to disappear.
+ return $('employeeNotebookCard');
 }
 function noteForm(host){
  host.innerHTML='<div class="el-nb-inbox" id="elNbInbox" hidden></div>'+'<div class="el-nb-head"><div><div class="el-nb-title">✎ '+tr('مفكرتي اليومية','My Daily Notebook')+'</div><div class="el-nb-sub">'+tr('ملاحظاتك ومهامك وطلبات تسجيل البيع في مكان واحد','Your notes, tasks and sale requests in one place')+'</div></div><span class="el-nb-tag">'+tr('خاصية يومية','Daily tool')+'</span></div>'+
