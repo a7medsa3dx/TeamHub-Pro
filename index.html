@@ -2801,7 +2801,9 @@ html[dir="ltr"] .terms-commission-note{border-right:0;border-left:4px solid #176
 .el-nb-reply{margin-top:9px;display:grid;gap:7px}
 .el-nb-sale{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
 /* Keep the native date control aligned and the same width as its grid column. */
-.el-nb-sale #elNbSaleDate{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin:0;justify-self:stretch;direction:ltr;text-align:left}
+.el-nb-sale{grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;width:100%;max-width:100%;overflow:hidden;box-sizing:border-box}
+.el-nb-sale>*{min-width:0;max-width:100%;box-sizing:border-box}
+.el-nb-sale #elNbSaleDate{display:block;width:100%!important;inline-size:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;margin:0!important;padding-inline:8px!important;justify-self:stretch;direction:ltr;text-align:left;overflow:hidden}
 .el-nb-section{margin-top:16px}
 .el-nb-section>h4{font-size:13px;margin:0 0 9px}
 .el-nb-unread{border-inline-start:3px solid var(--brand,#168a75)}
@@ -13793,8 +13795,7 @@ function buildSidebar() {
     ? '<img src="' + esc(A.profile.avatar_url) + '" alt="الصورة الشخصية" style="width:100%;height:100%;object-fit:cover;border-radius:12px" onerror="this.remove();this.parentNode.textContent=\'' + sidebarInitial + '\'">'
     : sidebarInitial;
   html += '<div class="sb-user"><div class="sb-avatar" style="overflow:hidden">' + sidebarAvatar + '</div><div class="sp"><b>' + esc(name || 'المدير') + '</b><small>حساب المدير</small></div>' +
-    '<button type="button" class="icon-btn" id="sbAccount" aria-label="إعدادات الحساب" style="width:38px !important;height:38px;background:rgba(255,255,255,.1) !important;color:#fff !important;border:0 !important">' + icon('user', 18) + '</button>' +
-    '<button type="button" class="icon-btn" id="sbLogout" aria-label="تسجيل الخروج" style="width:38px !important;height:38px;background:rgba(255,255,255,.1) !important;color:#fff !important;border:0 !important">' + icon('logout', 18) + '</button></div>';
+    '<button type="button" class="icon-btn" id="sbLogout" aria-label="تسجيل الخروج" title="تسجيل الخروج" style="width:38px !important;height:38px;background:rgba(255,255,255,.1) !important;color:#fff !important;border:0 !important">' + icon('logout', 18) + '</button></div>';
   navItems().forEach(it => {
     if (hidden.includes(it.key) && it.key !== 'home' && it.key !== 'settings') return;
     html += '<button type="button" class="sb-item" data-nav="' + esc(it.key) + '">' + icon(it.icon, 20) + '<span>' + esc(it.label) + '</span>' + (it.key === 'alerts' ? '<span class="sb-badge hide-me" id="sbAlertBadge"></span>' : '') + '</button>';
@@ -13805,7 +13806,6 @@ function buildSidebar() {
     if (it) it.go();
     closeManagerSidebar();
   }));
-  $('sbAccount').addEventListener('click', () => { A.activeNav = 'account'; $('openAccountSettingsButton').click(); closeManagerSidebar(); });
   $('sbLogout').addEventListener('click', () => { $('logoutButton').click(); closeManagerSidebar(); });
   paintActive();
 }
@@ -15671,11 +15671,33 @@ function stIdentity() {
 }
 
 function stAccount() {
-  $('stBody').innerHTML = '<div class="grid g-2"><div class="card"><h3>المظهر</h3><p class="muted">اختار شكل التطبيق المفضل لديك.</p><div class="field"><label for="managerThemeChoice">وضع العرض</label><select id="managerThemeChoice"><option value="light">عادي</option><option value="dark">داكن</option><option value="system">حسب نظام الهاتف</option></select></div></div><div class="card"><h3>حسابك</h3><p class="muted">تغيير كلمة المرور وإعدادات الأمان لحساب المدير.</p><button class="btn" id="stAcc">فتح إعدادات الحساب</button></div>' +
-    '<div class="card"><h3>إدارة الموظفين</h3><p class="muted">تعديل الأسماء والمسميات الوظيفية وإيقاف الحسابات من صفحة الموظفين.</p><button class="btn sec" id="stEmp">فتح الموظفين</button></div></div>';
+  const currentUsername = A.profile?.username || A.profile?.employee_code || '';
+  $('stBody').innerHTML = '<div class="grid g-2"><div class="card" style="padding:18px"><h3 style="margin-top:0">المظهر</h3><p class="muted">اختار شكل التطبيق المفضل لديك.</p><div class="field"><label for="managerThemeChoice">وضع العرض</label><select id="managerThemeChoice"><option value="light">عادي</option><option value="dark">داكن</option><option value="system">حسب نظام الهاتف</option></select></div></div><div class="card" style="padding:18px"><h3 style="margin-top:0">إدارة الموظفين</h3><p class="muted">تعديل الأسماء والمسميات الوظيفية وإيقاف الحسابات من صفحة الموظفين.</p><button class="btn sec" id="stEmp">فتح الموظفين</button></div></div>' +
+  '<div class="card" style="margin-top:14px;padding:20px;border:1px solid var(--line);border-radius:16px"><div style="display:flex;align-items:center;gap:12px;margin-bottom:16px"><div style="width:44px;height:44px;display:grid;place-items:center;border-radius:13px;background:var(--brand-l);color:var(--brand);font-size:21px">👤</div><div><h3 style="margin:0">إعدادات حسابك</h3><p class="muted small" style="margin:4px 0 0">تحديث اسم المستخدم وكلمة المرور الخاصة بحساب الإدارة.</p></div></div><form id="ownerCredentialsForm" class="stack" style="gap:10px"><div class="field"><label for="ownerAccountUsername">اسم المستخدم</label><input id="ownerAccountUsername" type="text" maxlength="30" autocomplete="username" value="' + esc(currentUsername) + '" style="width:100%;min-width:0"></div><p class="muted small" style="margin:-4px 0 4px">من 3 إلى 30 حرفًا أو رقمًا بالإنجليزية، ويمكن استخدام النقطة والشرطة والشرطة السفلية.</p><div class="field"><label for="ownerAccountPassword">كلمة المرور الجديدة (اختياري)</label><input id="ownerAccountPassword" type="password" minlength="8" autocomplete="new-password" placeholder="اتركها فارغة إذا لا تريد تغييرها" style="width:100%;min-width:0"></div><div class="field"><label for="ownerAccountPasswordConfirm">تأكيد كلمة المرور الجديدة</label><input id="ownerAccountPasswordConfirm" type="password" minlength="8" autocomplete="new-password" style="width:100%;min-width:0"></div><div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" id="ownerCredentialsSave" type="submit" style="flex:0 0 auto;min-width:150px">حفظ التغييرات</button><span id="ownerCredentialsStatus" class="muted small" role="status"></span></div></form></div>';
   const managerTheme=$('managerThemeChoice'); if(managerTheme){managerTheme.value=window.ELTheme?.getChoice()||'light';managerTheme.onchange=()=>window.ELTheme?.setChoice(managerTheme.value);}
-  $('stAcc').onclick = () => { A.activeNav = 'account'; $('openAccountSettingsButton').click(); };
   $('stEmp').onclick = () => (BUILTIN.find(b => b.key === 'employees')).go();
+  $('ownerCredentialsForm').onsubmit = async event => {
+    event.preventDefault();
+    const btn=$('ownerCredentialsSave'),status=$('ownerCredentialsStatus');
+    const username=$('ownerAccountUsername').value.trim().toLowerCase();
+    const password=$('ownerAccountPassword').value,confirm=$('ownerAccountPasswordConfirm').value;
+    if(!/^[a-z0-9._-]{3,30}$/.test(username)){toast('اسم المستخدم يجب أن يكون من 3 إلى 30 حرفًا أو رقمًا بالإنجليزية.','err');return;}
+    if(password&&password.length<8){toast('كلمة المرور يجب ألا تقل عن 8 أحرف.','err');return;}
+    if(password!==confirm){toast('تأكيد كلمة المرور غير متطابق.','err');return;}
+    btn.disabled=true;status.textContent='جارٍ الحفظ...';
+    try{
+      const oldUsername=String(A.profile?.username||A.profile?.employee_code||'').toLowerCase();
+      if(username!==oldUsername){
+        const result=await db.functions.invoke('employee-account-update',{body:{username}});
+        if(result.error||!result.data?.success)throw new Error(result.data?.error||result.error?.message||'تعذر تحديث اسم المستخدم.');
+        A.profile.username=username;
+      }
+      if(password){const changed=await db.auth.updateUser({password});if(changed.error)throw changed.error;}
+      $('ownerAccountPassword').value='';$('ownerAccountPasswordConfirm').value='';
+      status.textContent='تم حفظ التغييرات بنجاح.';toast('تم حفظ بيانات الحساب بنجاح.','ok');
+    }catch(error){status.textContent=error.message||'تعذر حفظ التغييرات.';toast(status.textContent,'err');}
+    finally{btn.disabled=false;}
+  };
 }
 
 // ---- منشئ الإدارات المخصصة ----
