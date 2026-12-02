@@ -2982,11 +2982,15 @@ body[data-mode="auth"] main.container>.logo img{width:100%!important;height:100%
 /* مشاركة عملية بيع: موحّد المقاس والمحاذاة لكل الحقول والأزرار */
 #employeeNotebookCard .el-nb-sale{
   display:grid!important;
-  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  grid-template-columns:minmax(0,1fr)!important;
   align-items:stretch!important;
   gap:10px!important;
   width:100%!important;
   overflow:visible!important;
+}
+#employeeNotebookCard .el-nb-sale>*{
+  grid-column:1/-1!important;
+  justify-self:stretch!important;
 }
 #employeeNotebookCard .el-nb-sale input,
 #employeeNotebookCard .el-nb-sale select{
