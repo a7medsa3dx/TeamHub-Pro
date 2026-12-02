@@ -3237,7 +3237,7 @@ body[data-theme="dark"] #employeeNotebookCard .el-nb-btn:disabled{opacity:.55!im
       </button>
     </div>
 
-    <!-- إعدادات المحادثات موجودة ضمن الإعدادات الرئيسية للمدير -->
+    <!-- إعدادات الرسائل موجودة ضمن الإعدادات الرئيسية للمدير -->
 
   <button id="backFromAccountSettingsButton"
       type="button" style="margin-top:20px">
@@ -4815,7 +4815,7 @@ body[data-theme="dark"] #employeeNotebookCard .el-nb-btn:disabled{opacity:.55!im
 </button>
 
 </div>
-<div class="emp-tab" data-tab="chat"><div id="employeeChatPageHost" aria-label="المحادثات"></div></div>
+<div class="emp-tab" data-tab="chat"><div id="employeeChatPageHost" aria-label="الرسائل"></div></div>
 <nav id="empNav" aria-label="تنقل الموظف"></nav>
 </section>
     <div class="notice" id="message">
@@ -10976,7 +10976,7 @@ const EN_LABELS = {
   'nav.customers':'Customers','nav.campaigns':'Ad Campaigns','nav.apptypes':'Application Types',
   'nav.monthly':'Monthly Report','nav.smart':'Smart Messages','nav.contracts':'Contracts & Commissions',
   'nav.alerts':'Notifications','nav.settings':'Settings',
-  'emp.today':'Today','emp.sales':'Sales','emp.report':'Report','emp.customers':'Customers','emp.chat':'Chats','emp.account':'My Account',
+  'emp.today':'Today','emp.sales':'Sales','emp.report':'Report','emp.customers':'Customers','emp.chat':'Messages','emp.account':'My Account',
   'cat.interested':'Interested','cat.noreply':'No Reply','cat.notinterested':'Not Interested','cat.withthem':'With Them',
   'brand.name':'WANEES','brand.sub':'Company Dashboard'
 };
@@ -11004,8 +11004,8 @@ const EN_TEXT = {
   'عادي':'Light','داكن':'Dark','حسب نظام الهاتف':'Follow device settings',
   'صورتي الشخصية':'My profile photo','ارفع صورة تظهر بجوار اسمك على أجهزتك.':'Upload a photo to appear beside your name on your devices.',
   'حفظ الصورة':'Save photo','استعادة الصورة الافتراضية':'Restore default photo',
-  'إعدادات المحادثات والرسائل':'Chat & Message Settings','تخصيص شكل المحادثة والنغمات وإشعارات الهاتف.':'Customize chat appearance, sounds, and phone notifications.',
-  'فتح الإعدادات':'Open settings','إعدادات المحادثة غير جاهزة، حاول مرة أخرى.':'Chat settings are not ready. Please try again.',
+  'إعدادات الرسائل':'Message Settings','تخصيص شكل الرسائل والنغمات وإشعارات الهاتف.':'Customize message appearance, sounds, and phone notifications.',
+  'فتح الإعدادات':'Open settings','إعدادات الرسائل غير جاهزة، حاول مرة أخرى.':'Message settings are not ready. Please try again.',
   'تمت استعادة الصورة الافتراضية.':'Default photo restored.','تم حفظ صورتك الشخصية.':'Your profile photo has been saved.',
   'اختر صورة أولاً.':'Please choose a photo first.','اختر صورة لا تتجاوز 4 ميجابايت.':'Choose an image up to 4 MB.',
   'تغيير كلمة المرور':'Change Password','إعدادات الحساب':'Account Settings','إدارة بيانات وأمان حساب مدير النظام.':'Manage administrator account details and security.',
@@ -11107,15 +11107,15 @@ const EN_TEXT = {
   'التنبيهات غير المقروءة':'Unread Notifications','مبيعات الموظفين':'Employee Sales',
   'لا توجد حملة مفتوحة حاليًا.':'There is currently no open campaign.',
   'مرحباً':'Welcome','المدير':'Manager','الإدارة':'Management'
-  ,'مظهر التطبيق':'App Appearance','ثيم المحادثة':'Chat Theme','محيط':'Ocean','نعناع':'Mint','رملي':'Sand','وردي هادئ':'Soft Rose','ليلي':'Midnight',
-  'خلفية المحادثة':'Chat Wallpaper','بدون خلفية':'No Wallpaper','نقاط هادئة':'Soft Dots','موجات ناعمة':'Soft Waves','أشكال هندسية':'Geometric Shapes','أوراق':'Leaves','صورة مخصصة':'Custom Image',
+  ,'مظهر التطبيق':'App Appearance','ثيم الرسائل':'Message Theme','محيط':'Ocean','نعناع':'Mint','رملي':'Sand','وردي هادئ':'Soft Rose','ليلي':'Midnight',
+  'خلفية الرسائل':'Message Wallpaper','بدون خلفية':'No Wallpaper','نقاط هادئة':'Soft Dots','موجات ناعمة':'Soft Waves','أشكال هندسية':'Geometric Shapes','أوراق':'Leaves','صورة مخصصة':'Custom Image',
   'رفع خلفية من جهازك':'Upload Wallpaper from Device','نغمة الرسائل':'Message Sound','كلاسيكية':'Classic','رنين خفيف':'Light Chime','ناعمة':'Soft','بوب':'Pop','جرس':'Bell','بدون صوت':'Silent',
   'تجربة النغمة':'Preview Sound','نغمة التنبيهات':'Alert Sound','تفعيل أصوات الإشعارات':'Enable Notification Sounds','إشعارات الهاتف':'Push Notifications',
   'تفعيل الإشعارات على هذا الجهاز':'Enable Notifications on This Device','إيقاف على هذا الجهاز':'Disable on This Device',
   'تصل الرسائل حتى عند إغلاق التطبيق بعد السماح بالإشعارات.':'Messages can arrive while the app is closed after notifications are allowed.',
-  'حفظ الإعدادات':'Save Settings','محادثات ونيس':'WANEES Chats','تواصل مباشر وآمن':'Direct and Secure Communication',
+  'حفظ الإعدادات':'Save Settings','رسائل ونيس':'WANEES Messages','تواصل مباشر وآمن':'Direct and Secure Communication',
   'اختيار الموظف':'Select Employee','إغلاق':'Close','إرفاق صورة أو ملف':'Attach an Image or File','اكتب رسالتك...':'Type your message...',
-  'جاري تحميل المحادثة...':'Loading conversation...','لا يوجد موظفون نشطون لعرض المحادثات.':'No active employees are available for chat.',
+  'جاري تحميل الرسائل...':'Loading messages...','لا يوجد موظفون نشطون لعرض الرسائل.':'No active employees are available to view messages.',
   'ابدأ أول رسالة بينك وبين الإدارة 👋':'Send your first message to management 👋','تمت القراءة':'Read','تم الإرسال':'Sent',
   'رد':'Reply','رد على:':'Replying to:','مرفق':'Attachment','صورة':'Image'
 
@@ -12553,7 +12553,7 @@ Object.assign(EN_TEXT, {
   "تم حفظ إعداداتك.": "Your settings have been saved.",
   "تعذر رفع الخلفية:": "Unable to upload wallpaper:",
   "رسالة جديدة من ونيس": "New message from WANEES",
-  "لديك رسالة جديدة في محادثات الإدارة.": "You have a new message in Management Chats.",
+  "لديك رسالة جديدة في رسائل الإدارة.": "You have a new message from Management.",
   "تعذر حفظ القبول:": "Unable to save acceptance:",
   "أدخل الرمز السري الجديد للموظف": "Enter the new password for employee",
   "تعذر تحميل قائمة الموظفين:": "Unable to load employee list:",
@@ -12595,7 +12595,7 @@ Object.assign(EN_TEXT, {
   "تم حفظ إعداداتك.": "Your settings have been saved.",
   "تعذر رفع الخلفية:": "Unable to upload wallpaper:",
   "رسالة جديدة من ونيس": "New message from WANEES",
-  "لديك رسالة جديدة في محادثات الإدارة.": "You have a new message in Management Chats."
+  "لديك رسالة جديدة في رسائل الإدارة.": "You have a new message from Management."
 });
 const EN_TEXT_PREFIX = {
   'تعذر حفظ القبول: ':'Unable to save acceptance: ',
@@ -12676,7 +12676,7 @@ Object.assign(EN_TEXT, {
   'أنواع التطبيقات':'Application Types',
   'Manage أنواع التطبيقات':'Manage Application Types',
   'الهوية والصور':'Branding & Images',
-  'المحادثات والرسائل':'Chats & Messages',
+  'الرسائل':'Messages',
   'اللغة':'Language',
   'الحساب':'Account',
   'هوية الشركة وصور الحسابات':'Company Branding & Account Photos',
@@ -13086,17 +13086,17 @@ Object.assign(EN_TEXT, {
   'الإدارات المخصصة':'Custom Departments',
   'إدارة أنواع التطبيقات':'Manage Application Types',
   'الهوية والصور':'Branding & Images',
-  'المحادثات والرسائل':'Chats & Messages',
+  'الرسائل':'Messages',
   'اللغة':'Language',
   'الحساب':'Account',
-  'إعدادات المحادثات والرسائل':'Chat & Message Settings',
-  'خصص نغمات الرسائل والتنبيهات وثيم المحادثة وخلفيتها وإشعارات هذا الجهاز. الإعدادات دي خاصة بحسابك فقط ولا تغيّر إعدادات الموظفين.':'Customize message and alert sounds, chat theme and wallpaper, and notifications on this device. These settings apply only to your account and do not change employee settings.',
+  'إعدادات الرسائل':'Message Settings',
+  'خصص نغمات الرسائل والتنبيهات وثيم الرسائل وخلفيتها وإشعارات هذا الجهاز. الإعدادات دي خاصة بحسابك فقط ولا تغيّر إعدادات الموظفين.':'Customize message and alert sounds, message theme and wallpaper, and notifications on this device. These settings apply only to your account and do not change employee settings.',
   'مظهر التطبيق':'App Appearance',
   'عادي':'Light',
   'داكن':'Dark',
   'حسب نظام الجهاز':'Follow device settings',
   'حسب نظام الهاتف':'Follow device settings',
-  'خلفية المحادثة':'Chat Wallpaper',
+  'خلفية الرسائل':'Message Wallpaper',
   'بدون خلفية':'No Wallpaper',
   'نقاط هادئة':'Soft Dots',
   'موجات ناعمة':'Soft Waves',
@@ -13108,12 +13108,12 @@ Object.assign(EN_TEXT, {
   'تفعيل إشعارات الهاتف والساعة':'Activate Push Notifications',
   'تفعيل الإشعارات على هذا الجهاز':'Activate Push Notifications on This Device',
   'إيقاف على هذا الجهاز':'Disable on This Device',
-  'فعّل الإشعارات على كل جهاز تستخدمه. إذا كانت ساعتك متصلة بالهاتف ومسموح لها بإظهار إشعارات WANEES، فستظهر عليها رسائل المحادثة أيضًا. على iPhone افتح التطبيق من أيقونته على الشاشة الرئيسية.':'Enable notifications on every device you use. If your watch is connected to your phone and allowed to show WANEES notifications, chat messages will appear on it too. On iPhone, open the app from its Home Screen icon.',
+  'فعّل الإشعارات على كل جهاز تستخدمه. إذا كانت ساعتك متصلة بالهاتف ومسموح لها بإظهار إشعارات WANEES، فستظهر عليها الرسائل أيضًا. على iPhone افتح التطبيق من أيقونته على الشاشة الرئيسية.':'Enable notifications on every device you use. If your watch is connected to your phone and allowed to show WANEES notifications, messages will appear on it too. On iPhone, open the app from its Home Screen icon.',
   'حفظ الإعدادات':'Save Settings',
-  'إعدادات المحادثات والرسائل':'Chat & Message Settings',
-  'تخصيص شكل المحادثة والنغمات وإشعارات الهاتف.':'Customize chat appearance, sounds, and phone notifications.',
+  'إعدادات الرسائل':'Message Settings',
+  'تخصيص شكل الرسائل والنغمات وإشعارات الهاتف.':'Customize message appearance, sounds, and phone notifications.',
   'فتح الإعدادات':'Open Settings',
-  'إعدادات المحادثة غير جاهزة، حاول مرة أخرى.':'Chat settings are not ready. Please try again.'
+  'إعدادات الرسائل غير جاهزة، حاول مرة أخرى.':'Chat settings are not ready. Please try again.'
 });
 
 Object.assign(EN_TEXT, {
@@ -13401,7 +13401,7 @@ const LABELS = {
   'nav.dailycontrols': 'تأجيل وإعفاء التقارير',
   'nav.sales': 'المبيعات والأهداف', 'nav.reports': 'التقارير اليومية', 'nav.customers': 'لوحة العملاء', 'nav.campaigns': 'الحملات الإعلانية',
   'nav.apptypes': 'أنواع الأبلكيشن', 'nav.monthly': 'التقرير الشهري', 'nav.smart': 'الرسائل الذكية', 'nav.contracts': 'العقود والعمولات', 'nav.alerts': 'التنبيهات', 'nav.settings': 'الإعدادات',
-  'emp.today': 'اليوم', 'emp.sales': 'المبيعات', 'emp.report': 'التقرير', 'emp.customers': 'العملاء', 'emp.chat': 'المحادثات', 'emp.account': 'حسابي',
+  'emp.today': 'اليوم', 'emp.sales': 'المبيعات', 'emp.report': 'التقرير', 'emp.customers': 'العملاء', 'emp.chat': 'الرسائل', 'emp.account': 'حسابي',
   'cat.interested': 'مهتم', 'cat.noreply': 'لم يرد', 'cat.notinterested': 'غير مهتم', 'cat.withthem': 'معاهم',
   'brand.name': 'ونيس', 'brand.sub': 'لوحة إدارة الشركة'
 };
@@ -15227,7 +15227,7 @@ Owner.renderSettings = async function () {
   if (chatSettings) { let parking = $('elChatSettingsParking'); if (!parking) { parking = document.createElement('div'); parking.id = 'elChatSettingsParking'; parking.hidden = true; document.body.appendChild(parking); } parking.appendChild(chatSettings); }
   const sec = $('settingsSection');
   sec.innerHTML = pageHead(lab('nav.settings'), 'تحكم كامل في عناوين التطبيق وترتيب القائمة والإدارات الجديدة. هذه الصفحة للمدير فقط.') +
-    tabsHtml([['tasks', 'إدارة مهام الموظفين'], ['deductions', 'الخصومات'], ['labels', 'العناوين والأسماء'], ['nav', 'القائمة والترتيب'], ['custom', 'الإدارات المخصصة'], ['apps', 'إدارة أنواع التطبيقات'], ['identity', 'الهوية والصور'], ['chat', 'المحادثات والرسائل'], ['language', 'اللغة'], ['account', 'الحساب']], Owner.sTab, 'data-stab') + '<div id="stBody"></div>';
+    tabsHtml([['tasks', 'إدارة مهام الموظفين'], ['deductions', 'الخصومات'], ['labels', 'العناوين والأسماء'], ['nav', 'القائمة والترتيب'], ['custom', 'الإدارات المخصصة'], ['apps', 'إدارة أنواع التطبيقات'], ['identity', 'الهوية والصور'], ['chat', 'الرسائل'], ['language', 'اللغة'], ['account', 'الحساب']], Owner.sTab, 'data-stab') + '<div id="stBody"></div>';
   qa('[data-stab]', sec).forEach(b => b.onclick = async () => {
     Owner.sTab = b.dataset.stab;
     try { await Owner.renderSettings(); }
@@ -15245,7 +15245,7 @@ else if (Owner.sTab === 'apps') {
     target.appendChild(tmp.firstChild);
   }
 }
- else if (Owner.sTab === 'identity') stIdentity(); else if (Owner.sTab === 'language') { const en=getAppLocale()==='en'; $('stBody').innerHTML = '<div class="card" style="padding:18px"><h3 style="margin-top:0">'+(en?'App Language':'لغة التطبيق')+'</h3><p class="muted">'+(en?'Choose the interface language for your Management account. Your selection will be saved for this account and this device.':'اختر لغة واجهة حساب الإدارة. يتم حفظ الاختيار على هذا الحساب وهذا الجهاز.')+'</p>'+languagePickerHtml('ownerLanguageChoice')+'</div>'; bindLanguagePicker('ownerLanguageChoice'); } else if (Owner.sTab === 'chat') { $('stBody').innerHTML = '<div id="ownerChatSettingsCard" class="card" style="padding:18px"><h3 style="margin-top:0">إعدادات المحادثات والرسائل</h3><p class="muted small">خصص نغمات الرسائل والتنبيهات وثيم المحادثة وخلفيتها وإشعارات هذا الجهاز. الإعدادات دي خاصة بحسابك فقط ولا تغيّر إعدادات الموظفين.</p><div id="ownerChatSettingsHost"></div></div>'; const settings=$('elChatSettings'),host=$('ownerChatSettingsHost'); if(settings&&host){settings.classList.add('visible');host.appendChild(settings);} } else stAccount();
+ else if (Owner.sTab === 'identity') stIdentity(); else if (Owner.sTab === 'language') { const en=getAppLocale()==='en'; $('stBody').innerHTML = '<div class="card" style="padding:18px"><h3 style="margin-top:0">'+(en?'App Language':'لغة التطبيق')+'</h3><p class="muted">'+(en?'Choose the interface language for your Management account. Your selection will be saved for this account and this device.':'اختر لغة واجهة حساب الإدارة. يتم حفظ الاختيار على هذا الحساب وهذا الجهاز.')+'</p>'+languagePickerHtml('ownerLanguageChoice')+'</div>'; bindLanguagePicker('ownerLanguageChoice'); } else if (Owner.sTab === 'chat') { $('stBody').innerHTML = '<div id="ownerChatSettingsCard" class="card" style="padding:18px"><h3 style="margin-top:0">إعدادات الرسائل</h3><p class="muted small">خصص نغمات الرسائل والتنبيهات وثيم المحادثة وخلفيتها وإشعارات هذا الجهاز. الإعدادات دي خاصة بحسابك فقط ولا تغيّر إعدادات الموظفين.</p><div id="ownerChatSettingsHost"></div></div>'; const settings=$('elChatSettings'),host=$('ownerChatSettingsHost'); if(settings&&host){settings.classList.add('visible');host.appendChild(settings);} } else stAccount();
 };
 async function saveSetting(key, value) { const r = await db.from('app_settings').upsert({ key, value }, { onConflict: 'key' }); if (r.error) throw r.error; }
 
@@ -15826,8 +15826,8 @@ Emp.renderOwnProfileControls = async function(){
   panel.innerHTML=languagePickerHtml('employeeLanguageChoice')+'<div style="height:12px"></div><h3 style="margin-top:0">المظهر</h3><p class="muted">اختار شكل التطبيق المفضل لديك.</p><div class="field"><label for="employeeThemeChoice">وضع العرض</label><select id="employeeThemeChoice"><option value="light">عادي</option><option value="dark">داكن</option><option value="system">حسب نظام الهاتف</option></select></div><div style="height:16px"></div><h3 style="margin-top:0">صورتي الشخصية</h3><p class="muted small">ارفع صورة تظهر بجوار اسمك على أجهزتك.</p><input id="empAvatarFile" type="file" accept="image/*"><div id="empAvatarPreview" style="margin-top:10px"></div><div class="row"><button type="button" class="btn sp" id="empAvatarSave">حفظ الصورة</button><button type="button" class="btn sec" id="empAvatarReset">استعادة الصورة الافتراضية</button></div>';
   let chatPrefs=$('employeeChatPreferences');
   if(!chatPrefs){chatPrefs=document.createElement('div');chatPrefs.id='employeeChatPreferences';chatPrefs.className='card';chatPrefs.style.marginBottom='14px';tab.appendChild(chatPrefs);}
-  chatPrefs.innerHTML='<div style="display:flex;align-items:center;gap:12px"><div style="width:42px;height:42px;display:grid;place-items:center;flex:0 0 42px;border-radius:12px;background:var(--soft,#edf5f7);font-size:21px">💬</div><div style="flex:1;min-width:0"><h3 style="margin:0 0 5px">إعدادات المحادثات والرسائل</h3><p class="muted small" style="margin:0">تخصيص شكل المحادثة والنغمات وإشعارات الهاتف.</p></div><button type="button" class="btn sec" id="employeeChatSettingsOpen" style="width:auto;white-space:nowrap;margin:0">فتح الإعدادات</button></div>';
-  const openChatSettings=()=>{const modal=$('employeeChatSettingsModal');if(modal)modal.style.display='flex';else toast('إعدادات المحادثة غير جاهزة، حاول مرة أخرى.','warn');};
+  chatPrefs.innerHTML='<div style="display:flex;align-items:center;gap:12px"><div style="width:42px;height:42px;display:grid;place-items:center;flex:0 0 42px;border-radius:12px;background:var(--soft,#edf5f7);font-size:21px">💬</div><div style="flex:1;min-width:0"><h3 style="margin:0 0 5px">إعدادات الرسائل</h3><p class="muted small" style="margin:0">تخصيص شكل الرسائل والنغمات وإشعارات الهاتف.</p></div><button type="button" class="btn sec" id="employeeChatSettingsOpen" style="width:auto;white-space:nowrap;margin:0">فتح الإعدادات</button></div>';
+  const openChatSettings=()=>{const modal=$('employeeChatSettingsModal');if(modal)modal.style.display='flex';else toast('إعدادات الرسائل غير جاهزة، حاول مرة أخرى.','warn');};
   $('employeeChatSettingsOpen').onclick=openChatSettings;
   chatPrefs.onclick=e=>{if(!e.target.closest('button'))openChatSettings();};
   chatPrefs.style.cursor='pointer';
@@ -18296,16 +18296,16 @@ body[data-theme="dark"] #employeeChatPageHost #elChatPanel.employee-chat-page{bo
     <button id="elChatSaveSettings" type="button">حفظ الإعدادات</button>
     <div id="elChatSettingsStatus" style="font-size:11px;color:var(--muted)"></div>
   </div>
-<div id="elChatBubble" aria-label="فتح محادثات الإدارة" title="المحادثات" role="button" tabindex="0">💬<span class="el-chat-count" id="elChatUnread"></span></div>
-<section id="elChatPanel" aria-label="محادثات ونيس">
+<div id="elChatBubble" aria-label="فتح رسائل الإدارة" title="الرسائل" role="button" tabindex="0">💬<span class="el-chat-count" id="elChatUnread"></span></div>
+<section id="elChatPanel" aria-label="رسائل ونيس">
   <header id="elChatHeader">
-    <div class="el-chat-head-title">محادثات ونيس<small id="elChatSubTitle">تواصل مباشر وآمن</small></div>
+    <div class="el-chat-head-title">رسائل ونيس<small id="elChatSubTitle">تواصل مباشر وآمن</small></div>
     <select id="elChatEmployeeSelect" aria-label="اختيار الموظف" style="display:none"></select>
     
     <button id="elChatClose" type="button" aria-label="إغلاق">×</button>
   </header>
   <nav id="elChatEmployeeStrip" aria-label="اختيار الموظف" style="display:none"></nav>
-  <div id="elChatMessages"><div id="elChatEmpty">جاري تحميل المحادثة...</div></div>
+  <div id="elChatMessages"><div id="elChatEmpty">جاري تحميل الرسائل...</div></div>
   
   <div id="elChatComposer">
     <div id="elChatReplyPreview"><span id="elChatReplyText"></span> <button id="elChatCancelReply" type="button" style="float:left;width:auto;height:auto;padding:2px 7px">×</button></div>
@@ -18387,7 +18387,7 @@ function mountChatSettings(){
   if(!modal){
    modal=document.createElement('div');modal.id='employeeChatSettingsModal';
    modal.style.cssText='position:fixed;inset:0;z-index:100500;background:rgba(8,20,32,.62);display:none;align-items:center;justify-content:center;padding:14px;';
-   modal.innerHTML='<div id="employeeChatSettingsDialog" role="dialog" aria-modal="true" aria-label="إعدادات المحادثات والرسائل" style="width:min(100%,620px);max-height: min(88dvh,760px);overflow:auto;background:var(--card,#fff);color:var(--ink,#173449);border:1px solid var(--line,#dce5eb);border-radius:18px;padding:16px;box-shadow:0 18px 55px rgba(0,0,0,.25)"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px"><div><strong style="font-size:17px">إعدادات المحادثات والرسائل</strong><div class="muted small" style="margin-top:4px">إعدادات خاصة بحسابك فقط</div></div><button type="button" id="employeeChatSettingsClose" class="btn sec" style="width:auto;margin:0;padding:7px 12px">إغلاق ×</button></div><div id="employeeChatSettingsHost"></div></div>';
+   modal.innerHTML='<div id="employeeChatSettingsDialog" role="dialog" aria-modal="true" aria-label="إعدادات الرسائل" style="width:min(100%,620px);max-height: min(88dvh,760px);overflow:auto;background:var(--card,#fff);color:var(--ink,#173449);border:1px solid var(--line,#dce5eb);border-radius:18px;padding:16px;box-shadow:0 18px 55px rgba(0,0,0,.25)"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px"><div><strong style="font-size:17px">إعدادات الرسائل</strong><div class="muted small" style="margin-top:4px">إعدادات خاصة بحسابك فقط</div></div><button type="button" id="employeeChatSettingsClose" class="btn sec" style="width:auto;margin:0;padding:7px 12px">إغلاق ×</button></div><div id="employeeChatSettingsHost"></div></div>';
    document.body.appendChild(modal);
    modal.addEventListener('click',e=>{if(e.target===modal)modal.style.display='none';});
    $('employeeChatSettingsClose').onclick=()=>{modal.style.display='none';};
@@ -18397,7 +18397,7 @@ function mountChatSettings(){
  }
  if(host&&settings.parentElement!==host)host.appendChild(settings);
  settings.classList.add('visible');
- settings.setAttribute('aria-label','إعدادات المحادثات والرسائل');
+ settings.setAttribute('aria-label','إعدادات الرسائل');
 }
 function currentUserId(){return state.profile?.id||null;}
 function activeEmployeeId(){return state.isOwner?state.employeeId:currentUserId();}
@@ -18413,7 +18413,7 @@ function renderEmployeeStrip(){
   const current=[...strip.querySelectorAll('[data-employee-id]')].map(x=>x.dataset.employeeId).join(',');
   const wanted=state.employees.map(e=>e.id).join(',');
   if(current!==wanted){
-    strip.innerHTML=state.employees.map(e=>'<button type="button" class="el-chat-employee" data-employee-id="'+esc(e.id)+'" aria-label="فتح محادثة '+esc(e.full_name)+'">'+avatarMarkup(e,'el-chat-employee-avatar')+'<span class="el-chat-employee-unread"></span><span class="el-chat-employee-name">'+esc(e.full_name)+'</span></button>').join('');
+    strip.innerHTML=state.employees.map(e=>'<button type="button" class="el-chat-employee" data-employee-id="'+esc(e.id)+'" aria-label="فتح الرسائل '+esc(e.full_name)+'">'+avatarMarkup(e,'el-chat-employee-avatar')+'<span class="el-chat-employee-unread"></span><span class="el-chat-employee-name">'+esc(e.full_name)+'</span></button>').join('');
     strip.querySelectorAll('[data-employee-id]').forEach(btn=>btn.addEventListener('click',async()=>{if(state.employeeId===btn.dataset.employeeId)return;state.employeeId=btn.dataset.employeeId;renderEmployeeStrip();await switchThread();}));
   }
   strip.querySelectorAll('[data-employee-id]').forEach(btn=>{
@@ -18426,11 +18426,11 @@ function renderEmployeeStrip(){
 function formatTime(value){try{return new Intl.DateTimeFormat((document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG'),{hour:'2-digit',minute:'2-digit'}).format(new Date(value));}catch(_){return '';}}
 async function renderMessages(){
   const host=$('elChatMessages'),thread=activeEmployeeId();
-  if(!host||!thread){if(host)host.innerHTML='<div id="elChatEmpty">لا يوجد موظفون نشطون لعرض المحادثات.</div>';return;}
+  if(!host||!thread){if(host)host.innerHTML='<div id="elChatEmpty">لا يوجد موظفون نشطون لعرض الرسائل.</div>';return;}
   if(state.rendering){state.renderQueued=true;return;}
   const cached=state.threadCache.get(thread);
   if(cached?.html&&host.dataset.threadCacheShown!==thread){host.innerHTML=cached.html;host.dataset.threadCacheShown=thread;host.scrollTop=host.scrollHeight;}
-  else if(host.dataset.threadCacheShown!==thread){host.innerHTML='<div id="elChatEmpty">جاري فتح المحادثة…</div>';host.dataset.threadCacheShown=thread;}
+  else if(host.dataset.threadCacheShown!==thread){host.innerHTML='<div id="elChatEmpty">جاري فتح الرسائل…</div>';host.dataset.threadCacheShown=thread;}
   if(state.rendering){state.renderQueued=true;return;}
   state.rendering=true;
   const version=(state.renderVersion||0)+1;state.renderVersion=version;
@@ -18500,8 +18500,8 @@ async function saveSettings(){const p={user_id:currentUserId(),theme_mode:$('elC
 async function uploadWallpaper(file){if(!file)return;if(!file.type.startsWith('image/'))return alert('اختر صورة فقط.');if(file.size>5*1024*1024)return alert('حجم الخلفية يجب ألا يتجاوز 5 ميجابايت.');const path=currentUserId()+'/wallpapers/'+crypto.randomUUID()+'-'+file.name.replace(/[^\p{L}\p{N}._-]/gu,'_');const {data,error}=await db.storage.from('employee-chat-files').upload(path,file,{contentType:file.type,upsert:false});if(error)return alert('تعذر رفع الخلفية: '+error.message);$('elChatWallpaper').value='custom';state.preferences={...state.preferences,wallpaper:'custom',wallpaper_path:data.path};const signed=await db.storage.from('employee-chat-files').createSignedUrl(data.path,3600);if(!signed.error)state.wallpaperUrl=signed.data.signedUrl;applyChatTheme();}
 function openPanel(){if(state.employeePage&&!document.querySelector('.emp-tab[data-tab="chat"]')?.classList.contains('on')){window.Emp?.tab('chat');return;}if(state.open)return;state.forceScrollBottom=true;if(!state.employeePage)lockPageScroll();state.open=true;bindChatBackgroundGuard();if(!state.employeePage){positionChatPanel();$('elChatBubble').style.visibility='hidden';}$('elChatPanel').classList.add('open');$('elChatMessages').style.display='flex';$('elChatSettings').classList.remove('visible');$('elChatComposer').style.display='block';renderMessages();if(!state.employeePage)requestAnimationFrame(positionChatPanel);}
 function closePanel(){state.open=false;$('elChatPanel').classList.remove('open');if(!state.employeePage){$('elChatBubble').style.visibility='visible';unlockPageScroll();}}
-async function switchThread(){state.forceScrollBottom=true;if(state.channel){db.removeChannel(state.channel);state.channel=null;}const host=$('elChatMessages'),thread=activeEmployeeId(),cached=state.threadCache.get(thread);if(host){host.dataset.threadCacheShown=thread;if(cached?.html){host.innerHTML=cached.html;host.scrollTop=host.scrollHeight;}else host.innerHTML='<div id="elChatEmpty">جاري فتح المحادثة…</div>';}await renderMessages();subscribe();}
-function subscribe(){if(!state.profile)return;let ch=db.channel('el-chat-'+currentUserId()+'-'+(state.isOwner?'owner':'employee')+'-'+(state.isOwner?'all':activeEmployeeId()));let cfg={event:'INSERT',schema:'public',table:'employee_chat_messages'};if(!state.isOwner)cfg.filter='employee_id=eq.'+currentUserId();ch=ch.on('postgres_changes',cfg,payload=>{const row=payload.new;if(row&&row.employee_id===activeEmployeeId()){renderMessages();if(row.sender_id!==currentUserId()){beep('message');if(!state.open&&'Notification'in window&&Notification.permission==='granted'){navigator.serviceWorker?.ready.then(reg=>reg.showNotification('رسالة جديدة من ونيس',{body:'لديك رسالة جديدة في محادثات الإدارة.',icon:'/icon-192.png',tag:'el-chat-'+row.id,data:{url:'/'}})).catch(()=>{});}}}else refreshUnread();});let readCfg={event:'UPDATE',schema:'public',table:'employee_chat_messages'};if(!state.isOwner)readCfg.filter='employee_id=eq.'+currentUserId();ch=ch.on('postgres_changes',readCfg,payload=>{const row=payload.new;if(row&&row.employee_id===activeEmployeeId())renderMessages();});ch=ch.subscribe();state.channel=ch;}
+async function switchThread(){state.forceScrollBottom=true;if(state.channel){db.removeChannel(state.channel);state.channel=null;}const host=$('elChatMessages'),thread=activeEmployeeId(),cached=state.threadCache.get(thread);if(host){host.dataset.threadCacheShown=thread;if(cached?.html){host.innerHTML=cached.html;host.scrollTop=host.scrollHeight;}else host.innerHTML='<div id="elChatEmpty">جاري فتح الرسائل…</div>';}await renderMessages();subscribe();}
+function subscribe(){if(!state.profile)return;let ch=db.channel('el-chat-'+currentUserId()+'-'+(state.isOwner?'owner':'employee')+'-'+(state.isOwner?'all':activeEmployeeId()));let cfg={event:'INSERT',schema:'public',table:'employee_chat_messages'};if(!state.isOwner)cfg.filter='employee_id=eq.'+currentUserId();ch=ch.on('postgres_changes',cfg,payload=>{const row=payload.new;if(row&&row.employee_id===activeEmployeeId()){renderMessages();if(row.sender_id!==currentUserId()){beep('message');if(!state.open&&'Notification'in window&&Notification.permission==='granted'){navigator.serviceWorker?.ready.then(reg=>reg.showNotification('رسالة جديدة من ونيس',{body:'لديك رسالة جديدة في رسائل الإدارة.',icon:'/icon-192.png',tag:'el-chat-'+row.id,data:{url:'/'}})).catch(()=>{});}}}else refreshUnread();});let readCfg={event:'UPDATE',schema:'public',table:'employee_chat_messages'};if(!state.isOwner)readCfg.filter='employee_id=eq.'+currentUserId();ch=ch.on('postgres_changes',readCfg,payload=>{const row=payload.new;if(row&&row.employee_id===activeEmployeeId())renderMessages();});ch=ch.subscribe();state.channel=ch;}
 function bubbleBounds(){const size=58,topBar=document.querySelector('#mgrTopbar, #employeeTermsIntro'),bottomBar=document.querySelector('#empNav');let top=12,bottom=innerHeight-12-size;try{if(topBar){const r=topBar.getBoundingClientRect();if(r.height&&r.bottom>0&&r.top<innerHeight)top=Math.max(top,r.bottom+10);}if(bottomBar){const r=bottomBar.getBoundingClientRect();if(r.height&&r.top<innerHeight&&r.bottom>0)bottom=Math.min(bottom,r.top-size-10);}}catch(_){}top=Math.min(top,innerHeight-size-12);bottom=Math.max(top,Math.min(bottom,innerHeight-size-8));return{size,minX:8,maxX:Math.max(8,innerWidth-size-8),minY:top,maxY:bottom};}
 function clampBubble(x,y){const b=bubbleBounds();return{x:Math.max(b.minX,Math.min(b.maxX,x)),y:Math.max(b.minY,Math.min(b.maxY,y))};}
 function placeBubble(x,y,snap=true){const bubble=$('elChatBubble'),b=bubbleBounds();let p=clampBubble(x,y);if(snap)p.x=(p.x+b.size/2<innerWidth/2)?b.minX:b.maxX;bubble.style.left=p.x+'px';bubble.style.top=p.y+'px';bubble.style.right='auto';bubble.style.bottom='auto';return p;}
