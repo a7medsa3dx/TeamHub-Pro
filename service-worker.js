@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "teamhub-v1";
+const CACHE_NAME = "teamhub-v2";
 
 const FILES_TO_CACHE = [
   "/",
@@ -24,7 +24,7 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames
-          .filter((name) => (name.startsWith("el-lithy-group-") || name.startsWith("wanees-")) && name !== CACHE_NAME)
+          .filter((name) => (name.startsWith("el-lithy-group-") || name.startsWith("wanees-") || name.startsWith("teamhub-")) && name !== CACHE_NAME)
           .map((name) => caches.delete(name))
       );
     })
