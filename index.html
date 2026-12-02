@@ -15443,20 +15443,24 @@ async function stEmployeeTasks() {
       field('تاريخ سريان القرارات', '<input id="taskEffectiveDate" type="date" min="' + today + '" value="' + esc(effectiveDate) + '">') +
       field('ملاحظة إدارية (اختياري)', '<input id="taskNote" type="text" maxlength="300" placeholder="سبب التعديل أو تفاصيله" value="' + esc(note) + '">', 'span-3') +
       '</div><p class="muted small" style="margin:12px 0 0">كل القرارات التالية محفوظة مركزيًا في قاعدة البيانات. الموظف يستطيع الاطلاع على ما ينطبق عليه فقط، ولا يملك أي صلاحية لتعديلها أو إلغائها.</p></div>' +
-      groups.map(group => '<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0">' + esc(group) + '</h3><div class="stack" style="gap:12px">' +
+      groups.map((group,index) => '<details class="card task-setting-accordion" style="margin-bottom:12px;padding:0;overflow:hidden"><summary style="display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none;padding:16px 18px;font-weight:800;color:var(--ink)"><span>' + esc(group) + '</span><span class="task-accordion-chevron" aria-hidden="true" style="color:var(--muted);transition:transform .18s ease">⌄</span></summary><div class="stack" style="gap:12px;padding:0 18px 16px">' +
         EMPLOYEE_TASK_CONTROLS.filter(x => x.group === group).map(control => {
           if (control.commission) {
             return '<div class="row" style="align-items:center;gap:14px;flex-wrap:wrap"><div class="sp"><b>' + esc(control.label) + '</b><div class="small muted">' + esc(control.hint) + '</div></div><div style="width:150px;max-width:45%"><input id="taskCommission" type="number" min="0" max="100" step="0.01" inputmode="decimal" placeholder="النظام الأساسي" value="' + (value(control.key) == null ? '' : esc(String(value(control.key)))) + '" style="width:100%"></div></div>';
           }
           return '<label class="row" style="align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)"><input type="checkbox" data-task-key="' + control.key + '"' + (value(control.key) === true ? ' checked' : '') + ' style="width:20px;height:20px;flex:0 0 auto"><span class="sp"><b>' + esc(control.label) + '</b><small class="muted" style="display:block">' + esc(control.hint) + '</small></span><span class="small muted">' + (value(control.key) === true ? 'مفعّل' : 'موقوف') + '</span></label>';
-        }).join('') + '</div></div>').join('') +
-      '<div class="row" style="margin:14px 0"><button class="btn" id="taskSave">حفظ قرارات الموظف</button><button class="btn sec" id="taskRefresh">تحديث السجل</button></div>' +
-      '<div class="card"><h3 style="margin-top:0">سجل التعديلات الإدارية</h3><div id="taskAudit"><div class="empty">جارٍ تحميل السجل...</div></div></div>';
+        }).join('') + '</div></details>').join('') +
+      '<div class="row" style="margin:14px 0"><button class="btn" id="taskSave">حفظ قرارات الموظف</button></div>';
 
     $('taskEmployee').onchange = () => { selectedId = $('taskEmployee').value; paint(); };
     $('taskEffectiveDate').onchange = () => { effectiveDate = $('taskEffectiveDate').value || today; paint(); };
     $('taskNote').oninput = () => { note = $('taskNote').value; };
-    $('taskRefresh').onclick = () => paint();
+    sec.querySelectorAll('.task-setting-accordion').forEach(details => {
+      details.addEventListener('toggle', () => {
+        if (!details.open) return;
+        sec.querySelectorAll('.task-setting-accordion').forEach(other => { if (other !== details) other.open = false; });
+      });
+    });
     $('taskSave').onclick = event => guard(event.currentTarget, async () => {
       const date = $('taskEffectiveDate').value;
       if (!date || date < today) throw new Error('تاريخ السريان يجب أن يكون اليوم أو تاريخًا لاحقًا.');
@@ -15483,13 +15487,7 @@ async function stEmployeeTasks() {
       toast(date > today ? 'تم حفظ القرارات وستُطبق في تاريخ السريان المحدد.' : 'تم حفظ قرارات الموظف وتطبيقها.', 'ok');
       await paint();
     });
-    const audit = await safe(db.from('employee_task_settings_audit')
-      .select('setting_key,old_value,new_value,effective_from,note,changed_at')
-      .eq('employee_id', selectedId).order('changed_at', { ascending: false }).limit(15), 'تحميل سجل تعديلات المهام');
-    if (audit.error) { $('taskAudit').innerHTML = '<div class="empty">تعذر تحميل سجل التعديلات.</div>'; return; }
-    $('taskAudit').innerHTML = (audit.data || []).length ? '<div class="stack" style="gap:8px">' + audit.data.map(row =>
-      '<div class="alert-item"><b>' + esc(taskSettingLabel(row.setting_key)) + '</b><div class="small muted">تاريخ السريان: ' + esc(row.effective_from) + ' · وقت التعديل: ' + esc(fmtDT(row.changed_at)) + '</div><div class="small">القيمة الجديدة: <b>' + esc(row.new_value === null || row.new_value === 'null' ? 'النظام الافتراضي' : typeof row.new_value === 'boolean' ? (row.new_value ? 'مفعّل' : 'موقوف') : String(row.new_value)) + '</b></div>' + (row.note ? '<div class="small muted">' + esc(row.note) + '</div>' : '') + '</div>'
-    ).join('') + '</div>' : '<div class="empty">لا توجد تعديلات مسجلة لهذا الموظف بعد.</div>';
+    // Administrative change history is intentionally not displayed in this settings screen.
   };
   await paint();
 }
