@@ -18939,13 +18939,16 @@ const fmt=v=>{try{return new Date(v).toLocaleString(en()?'en-US':'ar-EG',{timeZo
 let channel=null,refreshing=false,editing=null,editingSale=null;
 const apps=['Valu','Souhoola','Tru','Contact','Halan','Forsa','Klivvr','Aman','Seven','Mylo','Mogo','Fawry'];
 function employeeHost(){
- let host=$('employeeNotebookCard');
- if(host)return host;
  const today=document.querySelector('#employeeDashboardSection .emp-tab[data-tab="today"]');
- const attendance=today?.querySelector('.att-card');
- if(!today||!attendance)return null;
- host=document.createElement('section');host.id='employeeNotebookCard';host.className='el-notebook-pro';
- attendance.insertAdjacentElement('afterend',host);return host;
+ if(!today)return null;
+ const attendance=today.querySelector('.att-card');
+ let host=$('employeeNotebookCard');
+ if(!host){host=document.createElement('section');host.id='employeeNotebookCard';host.className='el-notebook-pro';}
+ // Keep the notebook as a direct, visible child of the Today tab, before attendance.
+ // This prevents it from disappearing when the attendance card is hidden or rearranged.
+ if(attendance){if(host.parentElement!==today||host.nextElementSibling!==attendance)today.insertBefore(host,attendance);}
+ else if(host.parentElement!==today)today.appendChild(host);
+ return host;
 }
 function noteForm(host){
  host.innerHTML='<div class="el-nb-inbox" id="elNbInbox" hidden></div>'+'<div class="el-nb-head"><div><div class="el-nb-title">✎ '+tr('مفكرتي اليومية','My Daily Notebook')+'</div><div class="el-nb-sub">'+tr('ملاحظاتك ومهامك وطلبات تسجيل البيع في مكان واحد','Your notes, tasks and sale requests in one place')+'</div></div><span class="el-nb-tag">'+tr('خاصية يومية','Daily tool')+'</span></div>'+
@@ -19047,6 +19050,8 @@ function setupRealtime(){
 }
 function initEmployee(){if(!owner()&&document.body.dataset.preview!=='1'){renderEmployee().catch(e=>console.warn('[EL Notebook] employee load',e));setupRealtime();}}
 const oldOnShow=window.Emp?.onShow;if(oldOnShow)window.Emp.onShow=function(){oldOnShow.apply(this,arguments);initEmployee();};
+ // Also initialize when a restored employee session is already active at script startup.
+ if(uid()&&!owner()&&document.body.dataset.preview!=='1')initEmployee();
 const oldOwnerRender=window.Owner?.renderHome;if(oldOwnerRender)window.Owner.renderHome=async function(){const r=await oldOwnerRender.apply(this,arguments);if(owner()){refreshManager();setupRealtime();}return r;};
 // The locale function is lexical in the main application script; observe the actual language attribute.
 let lastLocale=document.documentElement.lang;const localeObserver=new MutationObserver(()=>{const next=document.documentElement.lang;if(next===lastLocale)return;lastLocale=next;setTimeout(()=>{if(owner())refreshManager();else if(uid()){const h=$('employeeNotebookCard');if(h)delete h.dataset.ready;initEmployee();}},0);});localeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
