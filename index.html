@@ -15501,6 +15501,9 @@ async function stDeductions() {
     .eq('status', 'active')
     .order('created_at', { ascending: false }).limit(20), 'تحميل سجل الخصومات');
   if (historyResult.error) { sec.innerHTML = '<div class="empty">تعذر تحميل سجل الخصومات.</div>'; return; }
+  // A settings tab may be changed while the database requests above are pending.
+  // Do not render or bind controls into a section that has since been replaced.
+  if (!sec || !sec.isConnected || $('stBody') !== sec) return;
   const a = attendanceResult.data || {}, r = reportResult.data || {};
   const deductionHistoryHtml = (historyResult.data || []).length
     ? '<div class="stack" style="gap:8px">' + historyResult.data.map(row =>
@@ -15523,7 +15526,10 @@ async function stDeductions() {
     '</div><div class="row" style="margin-top:12px"><button class="btn" id="manualDeductionSave">تسجيل الخصم وإرسال الإشعار</button></div></div>' +
     '<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0">آخر الخصومات المسجلة</h3>' + deductionHistoryHtml + '</div>' +
     '<div class="row"><button class="btn" id="deductionPolicySave">حفظ إعدادات الخصومات</button></div><p class="muted small" style="margin-top:12px">الخصومات التلقائية واليدوية تحفظ كسجلات مستقلة. لا يتم تعديل أو إعادة احتساب الخصومات القديمة عند تغيير المبالغ.</p>';
-  $('manualDeductionSave').onclick = event => guard(event.currentTarget, async () => {
+  const manualDeductionSave = sec.querySelector('#manualDeductionSave');
+  const deductionPolicySave = sec.querySelector('#deductionPolicySave');
+  if (!manualDeductionSave || !deductionPolicySave || !sec.isConnected || $('stBody') !== sec) return;
+  manualDeductionSave.onclick = event => guard(event.currentTarget, async () => {
     const employeeId = $('manualDeductionEmployee').value;
     const amount = Number($('manualDeductionAmount').value);
     const reason = $('manualDeductionReason').value.trim();
@@ -15538,7 +15544,7 @@ async function stDeductions() {
     toast('تم تسجيل الخصم وإرسال إشعار للموظف.', 'ok');
     await stDeductions();
   });
-  $('deductionPolicySave').onclick = event => guard(event.currentTarget, async () => {
+  deductionPolicySave.onclick = event => guard(event.currentTarget, async () => {
     const amounts = ['dedLateInAmount','dedEarlyOutAmount','dedLateReportAmount'].map(id => Number($(id).value));
     if (amounts.some(v => !Number.isFinite(v) || v < 0)) throw new Error('أدخل مبالغ صحيحة تساوي صفرًا أو أكثر.');
     const saved = await db.rpc('set_deduction_policy_settings', {
