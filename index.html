@@ -2941,7 +2941,7 @@ body[data-theme="dark"] #employeeNotebookCard .el-nb-btn:disabled{opacity:.55!im
   
 <header id="mgrTopbar"><button type="button" class="icon-btn" id="mgrMenuBtn" aria-label="القائمة"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><h2 id="mgrTitle"></h2>
 <button type="button" class="el-refresh-button" id="mgrRefreshBtn" aria-label="تحديث بيانات الشاشة الحالية" title="تحديث البيانات">↻ تحديث</button>
-<button type="button" class="el-refresh-button" id="mgrMessagesBtn" aria-label="الرسائل" title="الرسائل">✉ الرسائل</button>
+<button type="button" class="icon-btn" id="mgrMessagesBtn" aria-label="الرسائل" title="الرسائل">✉ الرسائل</button>
 <button type="button" class="icon-btn" id="mgrBell" aria-label="التنبيهات"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z"/><path d="M10 21h4"/></svg><span class="dot hide-me" id="bellDot"></span></button>
 </header>
 <div id="mgrContent">
@@ -8713,7 +8713,7 @@ if (employmentBackButton) {
  x.style.display='none';top.insertBefore(x,$('mgrBell'));
  const sync=()=>{const opened=!!document.getElementById('elChatPanel')?.classList.contains('open');btn.style.display=opened?'none':'inline-flex';x.style.display=opened?'inline-flex':'none';};
  btn.addEventListener('click',()=>{if(window.ELChat?.open){window.ELChat.open();requestAnimationFrame(sync);setTimeout(sync,120);}});
- x.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();window.ELChat?.close?.();requestAnimationFrame(sync);setTimeout(sync,80);});
+ x.addEventListener('click',event=>{event.preventDefault();event.stopImmediatePropagation();window.ELChat?.close?.();const panel=document.getElementById('elChatPanel');panel?.classList.remove('open');sync();requestAnimationFrame(sync);});
  $('elChatClose')?.addEventListener('click',()=>setTimeout(sync,0));
 })();
 // فتح إدارة الرسائل الذكية
