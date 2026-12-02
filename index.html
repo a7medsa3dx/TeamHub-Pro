@@ -19417,3 +19417,43 @@ body[data-theme="dark"] #mgrTopbar #mgrMessagesBtn.is-messages-open{
   #mgrTopbar #mgrMessagesBtn{transition:none!important}
 }
 </style>
+
+<style id="wanees-manager-messages-toggle-button">
+/* One persistent messages button: same position and dimensions in both states. */
+#mgrTopbar #mgrMessagesBtn{
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  box-sizing:border-box!important;
+  flex:0 0 92px!important;
+  width:92px!important;
+  min-width:92px!important;
+  max-width:92px!important;
+  height:44px!important;
+  padding:0 8px!important;
+  white-space:nowrap!important;
+  border:1px solid var(--line,#dce5eb)!important;
+  border-radius:12px!important;
+  transition:background-color .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease!important;
+}
+#mgrTopbar #mgrMessagesBtn.is-messages-open{
+  color:#176b4b!important;
+  background:#e2f5e9!important;
+  border-color:#8bc9a5!important;
+  box-shadow:inset 0 0 0 1px rgba(35,132,83,.08),0 0 0 2px rgba(35,132,83,.07)!important;
+}
+body[data-theme="dark"] #mgrTopbar #mgrMessagesBtn.is-messages-open,
+html[data-el-theme="dark"] body #mgrTopbar #mgrMessagesBtn.is-messages-open{
+  color:#a8edc2!important;
+  background:#173d30!important;
+  border-color:#397b5b!important;
+  box-shadow:inset 0 0 0 1px rgba(115,213,155,.12),0 0 0 2px rgba(115,213,155,.08)!important;
+}
+#mgrTopbar #mgrMessagesClose{display:none!important;width:0!important;min-width:0!important;flex:0 0 0!important;padding:0!important;margin:0!important}
+@media(max-width:600px){
+  #mgrTopbar #mgrMessagesBtn{flex-basis:86px!important;width:86px!important;min-width:86px!important;max-width:86px!important;height:44px!important}
+}
+@media(max-width:360px){
+  #mgrTopbar #mgrMessagesBtn{flex-basis:82px!important;width:82px!important;min-width:82px!important;max-width:82px!important}
+}
+</style>
