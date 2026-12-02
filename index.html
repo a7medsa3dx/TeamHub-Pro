@@ -19040,6 +19040,74 @@ body[data-mode="employee"] #employeeDashboardSection{
   }
 }
 </style>
+<style id="wanees-chat-strip-and-employee-gap-fix">
+/* Compact employee picker: keep the whole team in one neat horizontal row. */
+#elChatEmployeeStrip{
+  display:grid!important;
+  grid-template-columns:repeat(5,minmax(0,1fr))!important;
+  grid-auto-flow:row!important;
+  align-items:stretch!important;
+  justify-items:stretch!important;
+  gap:6px!important;
+  max-height:none!important;
+  overflow-x:hidden!important;
+  overflow-y:visible!important;
+  padding:8px 10px 9px!important;
+  border-bottom:1px solid color-mix(in srgb,var(--line,#dce5eb) 55%,transparent)!important;
+}
+#elChatEmployeeStrip .el-chat-employee{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:3px!important;
+  width:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  padding:5px 2px!important;
+  border:1px solid transparent!important;
+  border-radius:10px!important;
+  background:transparent!important;
+}
+#elChatEmployeeStrip .el-chat-employee-avatar{
+  width:32px!important;height:32px!important;flex:0 0 32px!important;
+  font-size:12px!important;border-width:1.5px!important;
+}
+#elChatEmployeeStrip .el-chat-employee-name{
+  display:block!important;flex:0 1 auto!important;
+  width:100%!important;max-width:100%!important;
+  overflow:hidden!important;text-overflow:ellipsis!important;
+  white-space:nowrap!important;text-align:center!important;
+  font-size:9px!important;line-height:1.25!important;
+}
+#elChatEmployeeStrip .el-chat-employee.active{
+  border-color:rgba(35,134,154,.28)!important;
+  background:rgba(35,134,154,.075)!important;
+}
+#elChatEmployeeStrip .el-chat-employee-unread{top:0!important;right:calc(50% - 23px)!important}
+@media(min-width:601px){
+  #elChatEmployeeStrip{grid-template-columns:repeat(5,minmax(76px,1fr))!important;max-width:560px!important}
+}
+@media(max-width:600px){
+  #elChatEmployeeStrip{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:3px!important;padding:6px 7px 7px!important}
+  #elChatEmployeeStrip .el-chat-employee-avatar{width:29px!important;height:29px!important;flex-basis:29px!important}
+  #elChatEmployeeStrip .el-chat-employee-name{font-size:8px!important}
+}
+/* Employee messages should begin immediately below the iPhone safe-area, with no artificial blank band. */
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on){
+  padding-top:0!important;
+  row-gap:0!important;
+}
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #employeeChatPageHost{
+  margin-top:0!important;padding-top:0!important;border-top:0!important;
+}
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) .emp-tab[data-tab="chat"].on{
+  margin-top:0!important;padding-top:0!important;border-top:0!important;
+}
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatPanel.employee-chat-page{
+  margin-top:0!important;border-top:0!important;border-radius:0!important;
+}
+</style>
 <style id="wanees-unified-sticky-topbar">
 /* Unified fixed-feel header across owner and employee workspaces */
 #mgrTopbar{
