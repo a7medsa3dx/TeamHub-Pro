@@ -13787,7 +13787,7 @@ function buildSidebar() {
   const sb = $('mgrSidebar'); if (!sb) return;
   const hidden = A.nav.hidden || [];
   const name = A.profile ? A.profile.full_name : '';
-  let html = '<div class="sb-brand"><div class="sb-logo"><img src="/wanees-logo.svg" alt="TEAMHUB"></div><div><div class="sb-name">' + esc(lab('brand.name')) + '</div><div class="sb-sub">' + esc(lab('brand.sub')) + '</div></div></div>';
+  let html = '';
   const sidebarInitial = esc((name || 'م').trim().charAt(0));
   const sidebarAvatar = A.profile && A.profile.avatar_url
     ? '<img src="' + esc(A.profile.avatar_url) + '" alt="الصورة الشخصية" style="width:100%;height:100%;object-fit:cover;border-radius:12px" onerror="this.remove();this.parentNode.textContent=\'' + sidebarInitial + '\'">'
@@ -19597,6 +19597,36 @@ body[data-theme="dark"][data-mode="employee"] #employeeDashboardSection #employe
   color:#f2f6fa!important;
   border:1px solid #496477!important;
   box-shadow:0 2px 7px rgba(0,0,0,.10)!important;
+}
+</style>
+
+<style id="wanees-manager-topbar-watermark">
+/* Remove the duplicated brand block from the manager sidebar and print a quiet wordmark into the topbar surface. */
+#mgrSidebar .sb-brand{display:none!important}
+#mgrTopbar{position:relative!important;isolation:isolate!important;overflow:hidden}
+#mgrTopbar::before{
+  content:"TEAMHUB";
+  position:absolute;
+  left:50%;top:50%;
+  transform:translate(-50%,-50%);
+  z-index:0;
+  pointer-events:none;
+  white-space:nowrap;
+  font-family:Nunito,Arial,sans-serif;
+  font-size:clamp(27px,4.1vw,46px);
+  line-height:1;
+  font-weight:1000;
+  letter-spacing:.09em;
+  color:#176477;
+  opacity:.075;
+}
+#mgrTopbar>*{position:relative;z-index:1}
+body[data-theme="dark"] #mgrTopbar::before{
+  color:#a9e5e8;
+  opacity:.085;
+}
+@media(max-width:600px){
+  #mgrTopbar::before{font-size:clamp(25px,8vw,34px);letter-spacing:.07em}
 }
 </style>
 </body>
