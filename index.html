@@ -2865,6 +2865,28 @@ body[data-theme="dark"] #employeeNotebookCard .el-nb-btn:disabled{opacity:.55!im
 </style>
 <style id="el-notebook-details">.el-nb-detail{padding:0;overflow:hidden}.el-nb-detail>summary{list-style:none;cursor:pointer;padding:12px}.el-nb-detail>summary::-webkit-details-marker{display:none}.el-nb-preview{font-size:12px;line-height:1.65;color:var(--muted,#718391);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere}.el-nb-open-hint{display:block;margin-top:7px;font-size:10px;color:var(--brand,#176b78)}.el-nb-detail[open]>summary{border-bottom:1px solid var(--line,#e2eaf0)}.el-nb-detail-content{padding:12px}.el-nb-detail>summary h4{margin:0 0 7px}</style>
 <style id="el-notebook-eye-icons">.el-nb-eye-icon{display:inline-block;width:14px;height:14px;vertical-align:-2px;flex:none}.el-nb-share-state{display:inline-flex;align-items:center;gap:5px}</style>
+<style id="wanees-owner-message-center">
+/* Owner message center: full workspace under the fixed manager bar. */
+#mgrTopbar{position:relative!important;z-index:10070!important}
+#mgrMessagesBtn,#mgrMessagesClose{flex:0 0 auto!important;white-space:nowrap!important}
+#mgrMessagesClose{font-size:27px!important;line-height:1!important;width:42px!important;height:42px!important;display:none;align-items:center!important;justify-content:center!important}
+#elChatBubble{display:none!important}
+#elChatPanel.open{
+ position:fixed!important;top:68px!important;right:0!important;bottom:0!important;left:0!important;
+ width:100vw!important;max-width:100vw!important;height:auto!important;max-height:none!important;
+ border-radius:0!important;box-shadow:none!important;z-index:10060!important;
+}
+#elChatHeader{display:none!important}
+#elChatEmployeeStrip{padding:10px 14px!important;border-bottom:1px solid var(--line,#dce5eb)!important;gap:9px!important}
+#elChatMessages{padding:14px!important}
+#elChatComposer{padding:10px 14px max(10px,env(safe-area-inset-bottom))!important;border-top:1px solid var(--line,#dce5eb)!important;max-height:38%!important}
+@media(max-width:600px){
+ #elChatPanel.open{top:60px!important}
+ #mgrTopbar{gap:5px!important}
+ #mgrMessagesBtn{padding-inline:9px!important;font-size:12px!important}
+ #mgrMessagesClose{width:36px!important;height:38px!important}
+}
+</style>
 </head>
 <body data-mode="auth">
   <div id="elStartupSplash" role="status" aria-label="Loading ونيس">
@@ -8676,16 +8698,19 @@ if (employmentBackButton) {
 // WANEES SMART MESSAGES - BUTTON EVENTS
 // ==========================================
 
-// مركز رسائل الإدارة: فتح وإغلاق من الشريط العلوي
+// مركز الرسائل: نافذة كاملة أسفل الشريط العلوي، وليست فقاعة عائمة.
 (() => {
  const btn=$('mgrMessagesBtn'),top=$('mgrTopbar');
- if(!btn||!top)return;
- const close=$('mgrMessagesClose');
- if(close)return;
- const x=document.createElement('button');x.type='button';x.id='mgrMessagesClose';x.className='icon-btn';x.textContent='×';x.setAttribute('aria-label','إغلاق الرسائل');x.style.display='none';top.insertBefore(x,$('mgrBell'));
- const open=()=>{if(window.ELChat?.open){window.ELChat.open();btn.style.display='none';x.style.display='inline-flex';document.querySelectorAll('#dashboardSection .grid.g-2>.card').forEach((el,i)=>{if(i===0)el.dataset.messagesHidden='1';});}};
- const shut=()=>{window.ELChat?.close?.();btn.style.display='inline-flex';x.style.display='none';document.querySelectorAll('[data-messages-hidden="1"]').forEach(el=>delete el.dataset.messagesHidden);};
- btn.addEventListener('click',open);x.addEventListener('click',shut);
+ if(!btn||!top||btn.dataset.bound==='1')return;
+ btn.dataset.bound='1';
+ const x=document.createElement('button');
+ x.type='button';x.id='mgrMessagesClose';x.className='icon-btn';
+ x.textContent='×';x.setAttribute('aria-label','إغلاق الرسائل');
+ x.style.display='none';top.insertBefore(x,$('mgrBell'));
+ const sync=()=>{const opened=!!document.getElementById('elChatPanel')?.classList.contains('open');btn.style.display=opened?'none':'inline-flex';x.style.display=opened?'inline-flex':'none';};
+ btn.addEventListener('click',()=>{if(window.ELChat?.open){window.ELChat.open();requestAnimationFrame(sync);setTimeout(sync,120);}});
+ x.addEventListener('click',()=>{window.ELChat?.close?.();sync();});
+ $('elChatClose')?.addEventListener('click',()=>setTimeout(sync,0));
 })();
 // فتح إدارة الرسائل الذكية
 $("openSmartMessagesButton").addEventListener("click", async () => {
@@ -14085,11 +14110,8 @@ Owner.renderHome = async function () {
   } else html += '<div class="empty">لا توجد حملة مفتوحة. التقرير اليومي يتخطى الأيام بدون حملة تلقائياً.</div><button class="btn" style="margin-top:12px !important" id="homeOpenCamp">فتح حملة جديدة</button>';
   html += '</div>';
 
-  html += '<div class="grid g-2" style="margin-top:16px"><div class="card"><div class="row" style="margin-bottom:12px"><h3 style="margin:0" class="sp">آخر التنبيهات</h3>' + ((unread.count || 0) ? '<span class="pill p-red">' + unread.count + ' جديد</span>' : '') + '</div><div class="stack" style="gap:10px;max-height:360px;overflow-y:auto;overscroll-behavior:contain;padding-inline-end:5px">';
-  const al = alerts.data || [];
-  if (!al.length) html += '<div class="empty">لا توجد تنبيهات.</div>';
-  al.forEach(a => { const meta=ALERT_META[a.kind]||['bell','teal','تنبيه','alerts']; html += '<div data-alert-go="'+meta[3]+'" data-alert-ref="'+esc(a.ref_id || '')+'" style="cursor:pointer">'+alertItem(a,true)+'</div>'; });
-  html += '</div></div><div class="card"><h3>' + (A.campaign ? 'متابعة التقارير اليومية' : 'متابعة التقارير اليومية') + '</h3>';
+  // التنبيهات لم تعد تظهر كبطاقة في الرئيسية؛ تُعرض داخل مركز الرسائل الموحد.
+  html += '<div class="card" style="margin-top:16px"><h3>متابعة التقارير اليومية</h3>';
   if (A.campaign) {
     const sentEmployees = reportEmployees.filter(e => repSet.has(e.id));
     html += '<div class="small muted" style="margin-bottom:10px">تم الإرسال (' + sentEmployees.length + ')</div>';
@@ -14105,7 +14127,7 @@ Owner.renderHome = async function () {
   box.innerHTML = html;
   const oc = $('homeOpenCamp'); if (oc) oc.onclick = () => (BUILTIN.find(b => b.key === 'campaigns')).go();
   qa('[data-cs]', box).forEach(b => b.onclick = () => { const it = navItems().find(x => x.key === 'cs:' + b.dataset.cs); if (it) it.go(); });
-  qa('[data-alert-go]', box).forEach(b => b.onclick = () => alertGo(b.dataset.alertGo, b.dataset.alertRef));
+  // روابط التنبيهات القديمة أُزيلت من الرئيسية؛ تفاصيلها داخل مركز الرسائل.
 };
 
 // حارس أخطاء لوحة المدير: يمنع بقاء عبارة التحميل عند حدوث خطأ برمجي غير متوقع.
