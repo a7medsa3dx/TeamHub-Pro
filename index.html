@@ -15911,16 +15911,12 @@ Emp.init = async function () {
   Emp.loaded = {};
   Emp.buildNav();
   Emp.paintHero();
-  // استعادة آخر لوحة للموظف بعد تحديث الصفحة، خصوصاً تحديث المتصفح على Android.
-  let savedTab = 'today';
+  // Always start a fresh app session on the employee's Today tab.
+  // Do not restore a previous tab such as Account from sessionStorage.
   try {
-    const saved = sessionStorage.getItem('el_employee_tab_' + (A.profile?.id || ''));
-    if (saved && TABS.some(t => t[0] === saved) &&
-        !(saved === 'report' && !employeeTaskEnabled(A.profile?.id, 'daily_reports_required', true))) {
-      savedTab = saved;
-    }
-  } catch (e) { console.warn('Employee tab restore unavailable:', e); }
-  Emp.tab(savedTab, true);
+    if (me()) sessionStorage.removeItem('el_employee_tab_' + me());
+  } catch (e) { console.warn('Employee start-tab reset unavailable:', e); }
+  Emp.tab('today', true);
   Emp.refreshToday();
   Emp.pendingDot();
   Emp.checkForgottenCheckout();
