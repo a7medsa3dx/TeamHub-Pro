@@ -19247,3 +19247,26 @@ body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat
   }
 }
 </style>
+
+<style id="wanees-employee-chat-header-width-match">
+/* Match the employee messages panel edges to the full-width employee identity header. */
+body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #employeeChatPageHost{
+  width:auto!important;
+  margin-inline:calc(-1 * clamp(12px,3vw,22px))!important;
+  padding:0!important;
+  box-sizing:border-box!important;
+}
+body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatPanel.employee-chat-page{
+  width:100%!important;
+  max-width:none!important;
+  box-sizing:border-box!important;
+  margin:0!important;
+  border-inline:0!important;
+  border-bottom:0!important;
+  border-radius:0!important;
+}
+body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) .emp-tab[data-tab="chat"].on{
+  width:100%!important;
+  min-width:0!important;
+}
+</style>
