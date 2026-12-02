@@ -19000,6 +19000,46 @@ window.ELNotebook={refresh:()=>owner()?refreshManager():renderEmployee()};
 })();
 </script>
 
+<style id="wanees-sticky-scroll-fix">
+/* Correct the logged-in page scroll root: flex-centering the body can destabilize sticky headers on mobile Safari. */
+html{min-height:100%;scroll-padding-top:0}
+body[data-mode="manager"],
+body[data-mode="employee"]{
+  display:block!important;
+  align-items:initial!important;
+  justify-content:initial!important;
+  min-height:100vh;
+}
+body[data-mode="manager"] #mgrTopbar{
+  position:sticky!important;
+  top:0!important;
+  z-index:12000!important;
+  align-self:stretch!important;
+  transform:none!important;
+  will-change:auto!important;
+}
+body[data-mode="employee"] #employeeDashboardSection .emp-hero{
+  position:sticky!important;
+  top:0!important;
+  z-index:12000!important;
+  align-self:stretch!important;
+  transform:none!important;
+  will-change:auto!important;
+}
+body[data-mode="manager"] #mgrContent,
+body[data-mode="manager"] main.container,
+body[data-mode="employee"] main.container,
+body[data-mode="employee"] #employeeDashboardSection{
+  overflow-y:visible!important;
+}
+@media(max-width:600px){
+  body[data-mode="manager"] #mgrTopbar,
+  body[data-mode="employee"] #employeeDashboardSection .emp-hero{
+    -webkit-transform:translateZ(0);
+    backface-visibility:hidden;
+  }
+}
+</style>
 <style id="wanees-unified-sticky-topbar">
 /* Unified fixed-feel header across owner and employee workspaces */
 #mgrTopbar{
