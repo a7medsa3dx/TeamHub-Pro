@@ -18298,10 +18298,8 @@ body[data-theme="dark"] #employeeChatPageHost #elChatPanel.employee-chat-page{bo
   </div>
 <div id="elChatBubble" aria-label="فتح رسائل الإدارة" title="الرسائل" role="button" tabindex="0">💬<span class="el-chat-count" id="elChatUnread"></span></div>
 <section id="elChatPanel" aria-label="رسائل ونيس">
-  <header id="elChatHeader">
-    <div class="el-chat-head-title">رسائل ونيس<small id="elChatSubTitle">تواصل مباشر وآمن</small></div>
+  <header id="elChatHeader" aria-label="الرسائل">
     <select id="elChatEmployeeSelect" aria-label="اختيار الموظف" style="display:none"></select>
-    
     <button id="elChatClose" type="button" aria-label="إغلاق">×</button>
   </header>
   <nav id="elChatEmployeeStrip" aria-label="اختيار الموظف" style="display:none"></nav>
@@ -18678,6 +18676,62 @@ body[data-theme="dark"] #employeeDaysOffSection th {
 #elChatQuickLike{flex:0 0 48px!important;width:48px!important;height:48px!important;border:0!important;border-radius:50%!important;background:var(--brand-l)!important;color:var(--brand)!important;font-size:22px!important;display:grid!important;place-items:center!important;cursor:pointer!important}
 :root[data-el-theme="dark"] #elChatQuickLike,body[data-theme="dark"] #elChatQuickLike{background:#263c48!important;color:#f5cf75!important}
 #employeeDeductionNotifications{display:none!important}
+
+/* Seamless full-page message workspace across phones, tablets and desktop */
+#employeeChatPageHost{display:flex!important;flex-direction:column!important;min-height:0!important;height:100%!important;width:100%!important;max-width:100%!important;margin:0!important;padding:0!important;gap:0!important;overflow:hidden!important}
+#employeeChatPageHost #elChatPanel.employee-chat-page{
+ position:relative!important;inset:auto!important;top:auto!important;right:auto!important;bottom:auto!important;left:auto!important;transform:none!important;
+ display:flex!important;flex:1 1 auto!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;
+ margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;overflow:hidden!important;z-index:1!important
+}
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatHeader{display:none!important}
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatMessages{
+ flex:1 1 0!important;min-height:0!important;height:auto!important;max-height:none!important;
+ margin:0!important;padding:18px clamp(12px,2.4vw,28px)!important;border:0!important;border-radius:0!important;
+ background:transparent!important;gap:16px!important
+}
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatComposer{
+ flex:0 0 auto!important;max-height:38%!important;overflow:visible!important;
+ margin:0!important;padding:12px clamp(12px,2.4vw,28px) max(10px,env(safe-area-inset-bottom))!important;
+ border:0!important;border-top:1px solid var(--line)!important;border-radius:0!important;
+ background:var(--card)!important;box-shadow:none!important
+}
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatComposeRow{
+ display:flex!important;align-items:flex-end!important;gap:9px!important;width:100%!important;max-width:100%!important
+}
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatText{
+ flex:1 1 auto!important;min-width:0!important;width:100%!important;border-radius:18px!important;
+ background:var(--bg)!important;border:1px solid var(--line)!important;color:var(--ink)!important
+}
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatAttach,
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatQuickLike,
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatSend{
+ flex:0 0 44px!important;width:44px!important;height:44px!important;border-radius:50%!important;
+ box-shadow:none!important
+}
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatAttach{background:var(--gray-l)!important;color:var(--gray-t)!important}
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatSend{background:var(--brand)!important;color:#fff!important}
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatQuickLike{background:var(--brand-l)!important;color:var(--brand)!important}
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatReplyPreview{margin:0 0 8px!important}
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatMessages .el-chat-bubble{max-width:min(76vw,680px)!important}
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatMessages .el-chat-body{font-size:clamp(14px,1.1vw,16px)!important}
+:root[data-el-theme="dark"] #employeeChatPageHost #elChatPanel.employee-chat-page #elChatComposer,
+body[data-theme="dark"] #employeeChatPageHost #elChatPanel.employee-chat-page #elChatComposer{background:var(--card,#17232e)!important;border-top-color:#344655!important}
+:root[data-el-theme="dark"] #employeeChatPageHost #elChatPanel.employee-chat-page #elChatText,
+body[data-theme="dark"] #employeeChatPageHost #elChatPanel.employee-chat-page #elChatText{background:#111d27!important;border-color:#354653!important;color:#edf3f7!important}
+@media(max-width:600px){
+ #employeeChatPageHost{min-height:0!important}
+ #employeeChatPageHost #elChatPanel.employee-chat-page #elChatMessages{padding:12px 10px!important}
+ #employeeChatPageHost #elChatPanel.employee-chat-page #elChatComposer{padding:9px 10px max(10px,env(safe-area-inset-bottom))!important;max-height:44%!important}
+ #employeeChatPageHost #elChatPanel.employee-chat-page #elChatComposeRow{gap:6px!important}
+ #employeeChatPageHost #elChatPanel.employee-chat-page #elChatAttach,
+ #employeeChatPageHost #elChatPanel.employee-chat-page #elChatQuickLike,
+ #employeeChatPageHost #elChatPanel.employee-chat-page #elChatSend{flex-basis:40px!important;width:40px!important;height:40px!important}
+}
+@media(min-width:601px){
+ #employeeChatPageHost #elChatPanel.employee-chat-page #elChatMessages{padding-left:clamp(20px,3vw,42px)!important;padding-right:clamp(20px,3vw,42px)!important}
+ #employeeChatPageHost #elChatPanel.employee-chat-page #elChatComposer{padding-left:clamp(20px,3vw,42px)!important;padding-right:clamp(20px,3vw,42px)!important}
+}
 </style>
 
 
