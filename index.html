@@ -19049,7 +19049,13 @@ const oldOnShow=window.Emp?.onShow;if(oldOnShow)window.Emp.onShow=function(){old
 const oldOwnerRender=window.Owner?.renderHome;if(oldOwnerRender)window.Owner.renderHome=async function(){const r=await oldOwnerRender.apply(this,arguments);if(owner()){refreshManager();setupRealtime();}return r;};
 // The locale function is lexical in the main application script; observe the actual language attribute.
 let lastLocale=document.documentElement.lang;const localeObserver=new MutationObserver(()=>{const next=document.documentElement.lang;if(next===lastLocale)return;lastLocale=next;setTimeout(()=>{if(owner())refreshManager();else if(uid()){const h=$('employeeNotebookCard');if(h)delete h.dataset.ready;initEmployee();}},0);});localeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
-db.auth.onAuthStateChange((_event,session)=>{if(!session&&channel){db.removeChannel(channel);channel=null;}});
+db.auth.onAuthStateChange((event,session)=>{
+  if(!session){if(channel){db.removeChannel(channel);channel=null;}return;}
+  // Restore the notebook after Supabase and the employee profile finish initializing.
+  if(['INITIAL_SESSION','SIGNED_IN','TOKEN_REFRESHED','USER_UPDATED'].includes(event)){
+   let attempt=0;const boot=()=>{if(uid()&&!owner()&&document.body.dataset.preview!=='1'){initEmployee();return;}if(attempt++<12)setTimeout(boot,250);};boot();
+  }
+ });
 window.ELNotebook={refresh:()=>owner()?refreshManager():renderEmployee()};
 })();
 </script>
@@ -19407,6 +19413,20 @@ html[data-el-theme="dark"] #employeeNotebookCard .el-nb-inbox-item.sale-pending 
 html[data-el-theme="dark"] #employeeNotebookCard .el-nb-inbox-item.sale-recorded,body[data-theme="dark"] #employeeNotebookCard .el-nb-inbox-item.sale-recorded{background:#18392d;border-color:#397b5b}
 html[data-el-theme="dark"] #employeeNotebookCard .el-nb-inbox-item.sale-recorded .el-nb-inbox-state,body[data-theme="dark"] #employeeNotebookCard .el-nb-inbox-item.sale-recorded .el-nb-inbox-state{color:#a8edc2}
 @media(max-width:600px){#employeeNotebookCard .el-nb-inbox{padding:10px;gap:7px}#employeeNotebookCard .el-nb-inbox-item{padding:9px}}
+</style>
+<style id="wanees-employee-notebook-visibility-polish">
+#employeeNotebookCard{display:block!important;visibility:visible!important;opacity:1!important;min-height:190px!important;margin:18px 0!important;padding:18px!important;border:1px solid var(--line,#dce5eb)!important;border-radius:18px!important;background:var(--card,#fff)!important;overflow:visible!important}
+#employeeNotebookCard:empty::before{content:"✎  مذكراتي ومهامي";display:block;font-size:16px;font-weight:800;color:var(--ink,#173449);padding:3px 2px 14px;border-bottom:1px solid var(--line,#dce5eb)}
+#employeeNotebookCard .el-nb-head{align-items:flex-start!important;margin-bottom:14px!important}
+#employeeNotebookCard .el-nb-title{font-size:16px!important;line-height:1.5!important}
+#employeeNotebookCard .el-nb-sub{font-size:12px!important;line-height:1.6!important}
+#employeeNotebookCard .el-nb-launchers{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;margin:16px 0 5px!important}
+#employeeNotebookCard .el-nb-launch{min-height:52px!important;padding:12px 10px!important;font-size:13px!important;font-weight:750!important;border-radius:13px!important}
+#employeeNotebookCard .el-nb-inbox:not([hidden]){margin-top:2px!important}
+#employeeNotebookCard .el-nb-empty{padding:18px 12px!important;line-height:1.7!important}
+#employeeNotebookCard .el-nb-panel{padding:15px!important;margin-top:14px!important}
+@media(max-width:520px){#employeeNotebookCard{padding:15px!important;min-height:180px!important}#employeeNotebookCard .el-nb-launchers{grid-template-columns:1fr!important}#employeeNotebookCard .el-nb-launch{min-height:48px!important}}
+html[data-el-theme="dark"] #employeeNotebookCard,body[data-theme="dark"] #employeeNotebookCard{background:var(--card,#142533)!important}
 </style>
 </body>
 </html>
