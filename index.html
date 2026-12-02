@@ -15365,18 +15365,19 @@ async function loadMonthlyReport(){
 // =====================================================================
 // الإعدادات (التحكم الكامل)
 // =====================================================================
-Owner.sTab = 'tasks';
+Owner.sTab = '';
 Owner.renderSettings = async function () {
   const chatSettings = $('elChatSettings');
   if (chatSettings) { let parking = $('elChatSettingsParking'); if (!parking) { parking = document.createElement('div'); parking.id = 'elChatSettingsParking'; parking.hidden = true; document.body.appendChild(parking); } parking.appendChild(chatSettings); }
   const sec = $('settingsSection');
   sec.innerHTML = pageHead(lab('nav.settings'), 'تحكم كامل في عناوين التطبيق وترتيب القائمة والإدارات الجديدة. هذه الصفحة للمدير فقط.') +
-    tabsHtml([['tasks', 'إدارة مهام الموظفين'], ['deductions', 'الخصومات'], ['labels', 'العناوين والأسماء'], ['nav', 'القائمة والترتيب'], ['custom', 'الإدارات المخصصة'], ['apps', 'إدارة أنواع التطبيقات'], ['identity', 'الهوية والصور'], ['chat', 'الرسائل'], ['language', 'اللغة'], ['account', 'الحساب']], Owner.sTab, 'data-stab') + '<div id="stBody"></div>';
+    tabsHtml([['tasks', 'إدارة مهام الموظفين'], ['deductions', 'الخصومات'], ['labels', 'العناوين والأسماء'], ['nav', 'القائمة والترتيب'], ['custom', 'الإدارات المخصصة'], ['apps', 'إدارة أنواع التطبيقات'], ['identity', 'الهوية والصور'], ['chat', 'الرسائل'], ['language', 'اللغة'], ['account', 'الحساب']], Owner.sTab, 'data-stab').replace('<div class="tabs"', '<div class="tabs settings-section-tabs"') + '<div id="stBody"></div>';
   qa('[data-stab]', sec).forEach(b => b.onclick = async () => {
-    Owner.sTab = b.dataset.stab;
+    Owner.sTab = Owner.sTab === b.dataset.stab ? '' : b.dataset.stab;
     try { await Owner.renderSettings(); }
     catch (error) { console.error('[TEAMHUB] Settings tab failed:', error); toast(errMsg(error), 'err'); }
   });
+  if (!Owner.sTab) { $('stBody').innerHTML = ''; return; }
   if (Owner.sTab === 'tasks') await stEmployeeTasks(); else if (Owner.sTab === 'deductions') await stDeductions(); else if (Owner.sTab === 'labels') stLabels(); else if (Owner.sTab === 'nav') stNav(); else if (Owner.sTab === 'custom') stCustom(); 
 else if (Owner.sTab === 'apps') {
   $('stBody').innerHTML = '<div id="settingsAppTypes"></div>';
@@ -20322,6 +20323,28 @@ body[data-theme="light"] textarea::placeholder{color:#82919d;opacity:1}
   body[data-mode="employee"] *{
     scroll-behavior:auto!important;
   }
+}
+</style>
+
+<style id="settings-section-accordion-tabs">
+#settingsSection .settings-section-tabs{
+  display:flex;flex-wrap:wrap;gap:8px;width:100%;max-width:100%;
+  margin:0 0 12px;padding:8px;background:var(--card);
+  border:1px solid var(--line);border-radius:15px;box-sizing:border-box;
+}
+#settingsSection .settings-section-tabs .tab-btn{
+  flex:1 1 145px;min-height:43px;padding:10px 13px!important;
+  border:1px solid var(--line)!important;border-radius:11px!important;
+  background:var(--bg)!important;color:var(--ink)!important;
+  font-weight:750;transition:background .16s,border-color .16s,color .16s;
+}
+#settingsSection .settings-section-tabs .tab-btn.on{
+  background:var(--green-l)!important;color:var(--green)!important;
+  border-color:var(--green)!important;box-shadow:0 3px 10px rgba(22,138,117,.12);
+}
+@media(max-width:600px){
+  #settingsSection .settings-section-tabs{gap:6px;padding:6px}
+  #settingsSection .settings-section-tabs .tab-btn{flex:1 1 calc(50% - 6px);min-height:41px;padding:8px 9px!important;font-size:12px!important}
 }
 </style>
 
