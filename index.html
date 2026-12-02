@@ -18782,6 +18782,78 @@ body[data-theme="dark"] #employeeChatPageHost #elChatPanel.employee-chat-page #e
  }
  #elChatQuickLike{width:40px!important;height:40px!important;flex-basis:40px!important}
 }
+
+/* Restore employee identity bar and precisely dock messages between it and bottom navigation */
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on){
+ position:fixed!important;inset:0 0 calc(66px + env(safe-area-inset-bottom)) 0!important;
+ z-index:65!important;display:flex!important;flex-direction:column!important;
+ width:100%!important;max-width:820px!important;height:auto!important;min-height:0!important;
+ margin:0 auto!important;padding:env(safe-area-inset-top) 0 0!important;
+ overflow:hidden!important;background:var(--bg)!important;box-sizing:border-box!important
+}
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on)>.emp-hero{
+ display:flex!important;position:relative!important;flex:0 0 auto!important;
+ width:100%!important;min-height:76px!important;height:auto!important;
+ margin:0!important;padding:12px 16px!important;border-radius:0!important;
+ box-sizing:border-box!important;align-items:center!important;gap:11px!important;
+ box-shadow:0 1px 0 color-mix(in srgb,var(--line) 70%,transparent)!important
+}
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on)>.emp-hero .av{
+ width:42px!important;height:42px!important;flex:0 0 42px!important;border-radius:13px!important
+}
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on)>.emp-hero .date{
+ margin-inline-start:auto!important;white-space:nowrap!important
+}
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on)>#employeePreviewBar{display:none!important}
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) .emp-tab[data-tab="chat"].on{
+ display:flex!important;flex:1 1 0!important;flex-direction:column!important;
+ width:100%!important;height:0!important;min-height:0!important;
+ margin:0!important;padding:0!important;overflow:hidden!important;box-sizing:border-box!important
+}
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #employeeChatPageHost{
+ display:flex!important;flex:1 1 0!important;min-height:0!important;height:100%!important;
+ width:100%!important;overflow:hidden!important
+}
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatPanel.employee-chat-page{
+ display:flex!important;position:relative!important;inset:auto!important;transform:none!important;
+ flex:1 1 0!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;
+ margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+ box-shadow:none!important;background:transparent!important;overflow:hidden!important
+}
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatMessages{
+ flex:1 1 0!important;min-height:0!important;height:0!important;overflow-y:auto!important;
+ overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important;
+ padding:14px clamp(12px,2.2vw,26px)!important
+}
+#employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatComposer{
+ flex:0 0 auto!important;max-height:38%!important;overflow:visible!important;
+ margin:0!important;padding:10px clamp(12px,2.2vw,26px) 10px!important;
+ border:0!important;border-top:0!important;border-bottom:1px solid color-mix(in srgb,var(--line) 75%,transparent)!important;
+ border-radius:0!important;background:var(--bg)!important;box-shadow:none!important
+}
+#empNav{
+ position:fixed!important;z-index:70!important;left:0!important;right:0!important;bottom:0!important;
+ width:100%!important;height:calc(66px + env(safe-area-inset-bottom))!important;
+ box-sizing:border-box!important;padding:5px 4px env(safe-area-inset-bottom)!important;
+ border:0!important;border-top:1px solid color-mix(in srgb,var(--line) 78%,transparent)!important;
+ border-radius:0!important;box-shadow:0 -3px 12px rgba(20,40,55,.035)!important;
+ background:var(--card)!important
+}
+body[data-theme="dark"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on)>.emp-hero{
+ background:linear-gradient(145deg,#102B3D 0%,#155064 100%)!important;color:#F5FBFF!important
+}
+body[data-theme="dark"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatComposer{
+ background:var(--bg)!important;border-bottom-color:#344655!important
+}
+body[data-theme="dark"] #empNav{background:#142331!important;border-top-color:#344655!important}
+@media(max-width:600px){
+ #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on)>.emp-hero{min-height:70px!important;padding:10px 13px!important}
+ #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on)>.emp-hero .av{width:40px!important;height:40px!important;flex-basis:40px!important}
+ #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatMessages{padding:10px 9px!important}
+ #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatComposer{padding:8px 9px 8px!important}
+ #empNav{height:calc(64px + env(safe-area-inset-bottom))!important}
+ #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on){inset:0 0 calc(64px + env(safe-area-inset-bottom)) 0!important}
+}
 </style>
 
 
