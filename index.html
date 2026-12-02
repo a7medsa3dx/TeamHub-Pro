@@ -14053,7 +14053,17 @@ document.addEventListener('touchmove', e => {
   if (sidebar && sidebar.contains(e.target)) return;
   e.preventDefault();
 }, {passive:false});
-const bell = $('mgrBell'); if (bell) bell.addEventListener('click', () => { const it = BUILTIN.find(x => x.key === 'alerts'); if (it) it.go(); });
+const bell = $('mgrBell'); if (bell) bell.addEventListener('click', () => {
+  const alertsOpen = A.activeNav === 'alerts' || !$('alertsSection')?.classList.contains('hidden');
+  if (alertsOpen) {
+    A.activeNav = 'home';
+    window.showSection('dashboardSection');
+    Promise.resolve(Owner.renderHome()).catch(error => console.warn('[TEAMHUB] Home render after closing alerts failed:', error));
+    return;
+  }
+  const it = BUILTIN.find(x => x.key === 'alerts');
+  if (it) it.go();
+});
 const topLogout = $('mgrLogoutTop'); if (topLogout) topLogout.addEventListener('click', () => $('logoutButton').click());
 
 window.EL = { A, $, q, qa, esc, num, money, cairoToday, toEn, fmtDate, fmtTime, fmtDT, EGY, IC, ICON_NAMES, COLORS, icon, LABELS, lab, applyLabels,
