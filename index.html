@@ -20879,3 +20879,46 @@ body[data-mode="manager"] .home-attendance-board p{
 .el-chat-edit-sale{display:block;width:auto;max-width:100%;margin:10px 0 0;padding:9px 13px;border:1px solid #1c7890;border-radius:10px;background:#eaf5f7;color:#14566a;font:700 12px Arial,sans-serif;cursor:pointer}
 body[data-theme="dark"] .el-chat-edit-sale{background:#173b48;color:#c8edf3;border-color:#347f91}
 </style>
+
+<style id="teamhub-chat-composer-bottom-dock">
+/* Dock the message controls at the very bottom of the chat, just above the navigation bar. */
+body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatComposer,
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatComposer{
+  display:flex!important;
+  flex-direction:column!important;
+  justify-content:flex-end!important;
+  flex:0 0 auto!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  margin:0!important;
+  padding:2px clamp(9px,1.8vw,18px) 2px!important;
+  border:0!important;
+  border-bottom:1px solid #344653!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  overflow:visible!important;
+}
+body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatComposeRow,
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatComposeRow{
+  flex:0 0 auto!important;
+  align-items:center!important;
+  margin:0!important;
+  padding:0!important;
+}
+body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatReplyPreview,
+#employeeChatPageHost #elChatPanel.employee-chat-page #elChatReplyPreview{
+  margin:0 0 3px!important;
+}
+#empNav{
+  border-top:1px solid #344653!important;
+  box-shadow:none!important;
+}
+@media(max-width:600px){
+  body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat"].on) #elChatComposer,
+  #employeeChatPageHost #elChatPanel.employee-chat-page #elChatComposer{
+    padding:2px 8px 2px!important;
+  }
+}
+</style>
+
