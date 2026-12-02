@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "el-lithy-group-v3";
+const CACHE_NAME = "el-lithy-group-v4";
 
 const FILES_TO_CACHE = [
   "/",
