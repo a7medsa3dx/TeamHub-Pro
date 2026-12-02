@@ -20110,6 +20110,53 @@ body[data-mode="employee"] #employeeDashboardSection:has(.emp-tab[data-tab="chat
   #employeeChatPageHost #elChatPanel.employee-chat-page #elChatComposeRow{gap:5px!important}
 }
 </style>
+
+<style id="teamhub-employee-nav-keyboard-and-hero-flow-v1">
+/* Keep employee navigation at the bottom of the app's layout viewport.
+   On iOS, move it down behind the software keyboard while the visual viewport shrinks. */
+body[data-mode="employee"] #empNav{
+  transform:translate3d(0,var(--teamhub-keyboard-cover,0px),0)!important;
+  transition:transform .12s ease-out!important;
+  will-change:transform;
+}
+/* Employee identity header belongs to the scrolling page, not the phone's fixed viewport. */
+body[data-mode="employee"] #employeeDashboardSection .emp-hero{
+  position:static!important;
+  top:auto!important;
+  z-index:auto!important;
+  transform:none!important;
+  -webkit-transform:none!important;
+  will-change:auto!important;
+  backface-visibility:visible!important;
+}
+</style>
+<script id="teamhub-employee-nav-keyboard-handler">
+(function(){
+  'use strict';
+  if(window.__teamhubEmployeeKeyboardNavV1)return;
+  window.__teamhubEmployeeKeyboardNavV1=true;
+  const root=document.documentElement;
+  const vv=window.visualViewport;
+  function update(){
+    const active=document.activeElement;
+    const typing=!!(active&&(active.matches('input,textarea,select')||active.isContentEditable));
+    let cover=0;
+    if(vv&&typing&&vv.height<window.innerHeight*.88){
+      /* visualViewport shrinks above the keyboard while fixed elements may follow it. */
+      cover=Math.max(0,window.innerHeight-vv.height-(vv.offsetTop||0));
+    }
+    root.style.setProperty('--teamhub-keyboard-cover',Math.round(cover)+'px');
+  }
+  document.addEventListener('focusin',update,true);
+  document.addEventListener('focusout',()=>requestAnimationFrame(update),true);
+  window.addEventListener('resize',update,{passive:true});
+  if(vv){
+    vv.addEventListener('resize',update,{passive:true});
+    vv.addEventListener('scroll',update,{passive:true});
+  }
+  update();
+})();
+</script>
 </body>
 </html>
 
