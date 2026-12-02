@@ -3901,7 +3901,7 @@ body[data-theme="dark"] #employeeNotebookCard .el-nb-btn:disabled{opacity:.55!im
 
       <tbody id="employeeSalesHistoryBody">
         <tr>
-          <td colspan="4" style="padding:18px;text-align:center;color:#718096">
+          <td colspan="5" style="padding:18px;text-align:center;color:#718096">
             اختر الموظف لعرض مبيعاته.
           </td>
         </tr>
@@ -9367,7 +9367,7 @@ async function loadSalesList() {
     const row = body.insertRow();
     const cell = row.insertCell();
 
-    cell.colSpan = 4;
+    cell.colSpan = 5;
     cell.textContent =
       error.message || "حدث خطأ أثناء تحميل المبيعات.";
 
