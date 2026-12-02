@@ -15756,7 +15756,7 @@ Emp.onShow = function () {
   if (isPreview()) {
     // معاينة المدير: كل الأقسام القديمة ظاهرة، وأقسام النظام الجديد مخفية
     qa('.emp-tab').forEach(t => t.classList.add('on'));
-    qa('.emp-tab[data-tab="report"],.emp-tab[data-tab="customers"]').forEach(t => t.classList.remove('on'));
+    qa('.emp-tab[data-tab="report"],.emp-tab[data-tab="customers"],.emp-tab[data-tab="chat"]').forEach(t => t.classList.remove('on'));
     const b = $('teamSalesBox'); if (b) b.classList.add('hide-me');
     const td = $('empTodayBox'); if (td) td.classList.add('hide-me');
   } else {
