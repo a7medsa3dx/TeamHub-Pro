@@ -2800,6 +2800,8 @@ html[dir="ltr"] .terms-commission-note{border-right:0;border-left:4px solid #176
 .el-nb-empty{padding:14px;text-align:center;color:var(--muted,#718391);font-size:12px;border:1px dashed var(--line,#dce5eb);border-radius:10px}
 .el-nb-reply{margin-top:9px;display:grid;gap:7px}
 .el-nb-sale{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+/* Keep the native date control aligned and the same width as its grid column. */
+.el-nb-sale #elNbSaleDate{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin:0;justify-self:stretch;direction:ltr;text-align:left}
 .el-nb-section{margin-top:16px}
 .el-nb-section>h4{font-size:13px;margin:0 0 9px}
 .el-nb-unread{border-inline-start:3px solid var(--brand,#168a75)}
