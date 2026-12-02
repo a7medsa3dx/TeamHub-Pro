@@ -19078,8 +19078,8 @@ function noteCard(n,replies){
 }
 async function renderEmployee(){
  if(!uid()||owner())return;const host=employeeHost();if(!host)return;if(!host.dataset.ready)noteForm(host);
- const {data:accountProfile}=await db.from('profiles').select('username').eq('id',uid()).maybeSingle();
- if(accountProfile?.username&&$('elNbUsername')&&!$('elNbUsername').matches(':focus'))$('elNbUsername').value=accountProfile.username;
+ const {data:accountProfile}=await db.from('profiles').select('username,employee_code').eq('id',uid()).maybeSingle();
+ if(accountProfile&&$('elNbUsername')&&!$('elNbUsername').matches(':focus'))$('elNbUsername').value=accountProfile.username||String(accountProfile.employee_code||'').toLowerCase();
  const [nr,rr,sr]=await Promise.all([db.from('employee_daily_notes').select('*').eq('employee_id',uid()).order('updated_at',{ascending:false}).limit(60),db.from('employee_note_replies').select('*').eq('employee_id',uid()).order('created_at',{ascending:false}).limit(60),db.from('employee_sale_requests').select('*').eq('employee_id',uid()).eq('status','pending').order('created_at',{ascending:false}).limit(20)]);
  if(nr.error){$('elNbList').innerHTML='<div class="el-nb-empty">'+tr('تعذر تحميل المفكرة: ','Could not load notes: ')+esc(nr.error.message)+'</div>';return;}
  host.dataset.ready='1';const replies=rr.data||[];
