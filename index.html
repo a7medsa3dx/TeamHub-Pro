@@ -10991,7 +10991,7 @@ console.log("EMPLOYEE SESSION:", {
 }
   } else {
     showSection("loginSection");
-    showMessage("أدخل كود الموظف وكلمة المرور لتسجيل الدخول.");
+    $("message").textContent = "";
     document.body.classList.add('el-app-ready');
   }
 }
