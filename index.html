@@ -19871,7 +19871,7 @@ const eyeIcon=visible=>visible?'<svg class="el-nb-eye-icon" viewBox="0 0 24 24" 
 const uid=()=>window.EL?.A?.profile?.id||null;
 const owner=()=>window.EL?.A?.profile?.role==='owner';
 const fmt=v=>{try{return new Date(v).toLocaleString(en()?'en-US':'ar-EG',{timeZone:'Africa/Cairo',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});}catch(_){return '';}};
-let channel=null,refreshing=false,refreshAgain=false,editing=null,editingSale=null,editingSaleOriginal=null;
+let channel=null,refreshing=false,refreshAgain=false,editing=null,editingSale=null,editingSaleOriginal=null,nbEditScrollLock=null;
 const apps=['Valu','Souhoola','Tru','Contact','Halan','Forsa','Klivvr','Aman','Seven','Mylo','Mogo','Fawry'];
 function employeeHost(){
  // The notebook has a permanent HTML slot directly below attendance and above leaves.
@@ -19913,7 +19913,7 @@ async function saveNote(){
  $('elNbSave').disabled=true;
  try{let q=editing?db.from('employee_daily_notes').update(payload).eq('id',editing).select('id').single():db.from('employee_daily_notes').insert(payload).select('id').single();const {data:saved,error}=await q;if(error)throw error;resetForm();$('elNbStatus').textContent=tr('تم الحفظ','Saved');$('elNbNotesPanel').hidden=true;['elNbNotesToggle','elNbTaskToggle'].forEach(id=>{$(id).classList.remove('is-active');$(id).setAttribute('aria-expanded','false');});await renderEmployee();}catch(e){$('elNbStatus').textContent=tr('تعذر الحفظ: ','Could not save: ')+(e.message||'');}finally{$('elNbSave').disabled=false;}
 }
-let editingKind='note';function closeNoteEdit(){const m=$('elNbEditModal');if(m)m.style.display='none';editing=null;}
+let editingKind='note';function closeNoteEdit(){const m=$('elNbEditModal');if(m)m.style.display='none';if(nbEditScrollLock){document.documentElement.style.overflow=nbEditScrollLock.html;document.body.style.overflow=nbEditScrollLock.body;nbEditScrollLock=null;}editing=null;}
 async function editNote(n){
  let m=$('elNbEditModal');
  if(!m){m=document.createElement('div');m.id='elNbEditModal';m.style.cssText='position:fixed;inset:0;z-index:100600;background:rgba(8,20,32,.62);display:none;align-items:center;justify-content:center;padding:14px';
@@ -19922,7 +19922,7 @@ async function editNote(n){
   /* Type is fixed to the original note/task type while editing. */
   $('elNbESave').onclick=async()=>{const body=$('elNbEBody').value.trim();if(!body){$('elNbEStatus').textContent=tr('اكتب محتوى الملاحظة أولاً.','Please enter note content.');return;}const b=$('elNbESave');b.disabled=true;try{const kind=editingKind,dueRaw=kind==='task'?$('elNbEDue').value:'',isPublic=kind==='note'&&$('elNbEVisibility')?.value==='public';if(kind==='task'&&!dueRaw)throw new Error(tr('حدد تاريخ ووقت المهمة.','Choose a task date and time.'));if(kind==='task'&&new Date(dueRaw).getTime()<=Date.now())throw new Error(tr('اختار موعدًا في المستقبل.','Choose a future reminder time.'));const {error}=await db.from('employee_daily_notes').update({kind,title:$('elNbETitle').value.trim(),body,is_shared:false,share_all:isPublic,share_scope:isPublic?'all':'none',due_at:dueRaw?new Date(dueRaw).toISOString():null,updated_at:new Date().toISOString()}).eq('id',editing);if(error)throw error;closeNoteEdit();await renderEmployee();}catch(e){$('elNbEStatus').textContent=tr('تعذر الحفظ: ','Could not save: ')+(e.message||'');}finally{b.disabled=false;}};}
  editing=n.id;editingKind=n.kind;$('elNbEditKindLabel').textContent=n.kind==='task'?tr('مهمة','Task'):tr('مذكرة','Note');$('elNbETitle').value=n.title||'';$('elNbEBody').value=n.body;$('elNbEDue').value=n.due_at?new Date(new Date(n.due_at).getTime()-new Date(n.due_at).getTimezoneOffset()*60000).toISOString().slice(0,16):'';$('elNbEDue').min=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);$('elNbEDueWrap').hidden=n.kind!=='task';$('elNbEVisibilityWrap').hidden=n.kind==='task';$('elNbEVisibility').value=n.share_all?'public':'private';/* Type is fixed to the original note/task type while editing. */$('elNbEStatus').textContent='';
- m.style.display='flex';setTimeout(()=>$('elNbEBody').focus(),50);
+ if(!nbEditScrollLock)nbEditScrollLock={html:document.documentElement.style.overflow,body:document.body.style.overflow};document.documentElement.style.overflow='hidden';document.body.style.overflow='hidden';m.scrollTop=0;m.style.display='flex';setTimeout(()=>$('elNbEBody').focus(),50);
 }
 async function removeNote(id){if(!confirm(tr('هل تريد حذف هذه الملاحظة؟ ستختفي من لوحة المدير أيضًا.','Delete this note? It will also disappear from the manager dashboard.')))return;const {error}=await db.from('employee_daily_notes').delete().eq('id',id);if(error)alert(tr('تعذر الحذف: ','Could not delete: ')+error.message);else await renderEmployee();}
 async function toggleTask(n){const {error}=await db.from('employee_daily_notes').update({is_completed:!n.is_completed,updated_at:new Date().toISOString()}).eq('id',n.id);if(error)alert(error.message);else await renderEmployee();}
@@ -20941,6 +20941,21 @@ body[data-mode="auth"] main.container>.teamhub-tagline{color:#58707C !important;
 body{padding-left:env(safe-area-inset-left) !important;padding-right:env(safe-area-inset-right) !important}
 img{max-width:100%;height:auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important}}
+</style>
+
+<style id="teamhub-note-edit-mobile-modal-fix">
+/* Employee note/task edit modal: compact, scrollable and safe on small screens. */
+#elNbEditModal{position:fixed!important;inset:0!important;z-index:100600!important;display:none;align-items:flex-start!important;justify-content:center!important;overflow-x:hidden!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch!important;overscroll-behavior:contain!important;touch-action:pan-y!important;padding: max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))!important;}
+#elNbEditModal[style*="display: flex"]{display:flex!important}
+#elNbEditModal .el-nb-edit-dialog{width:min(100%,440px)!important;max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;max-height:calc(100vh - 24px)!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;flex:0 0 auto!important;margin:auto!important;padding:16px!important;border:1px solid var(--line,#dce5eb)!important;border-radius:16px!important;box-shadow:0 16px 44px rgba(0,0,0,.28)!important;}
+#elNbEditModal .el-nb-edit-dialog [hidden]{display:none!important}
+#elNbEditModal .el-nb-edit-dialog h3{font-size:16px!important;line-height:1.4!important;margin:0 0 2px!important}
+#elNbEditModal .el-nb-edit-dialog input:not([type=checkbox]),#elNbEditModal .el-nb-edit-dialog textarea,#elNbEditModal .el-nb-edit-dialog select{min-width:0!important;max-width:100%!important;border-radius:10px!important;padding:11px 12px!important;font-size:15px!important;}
+#elNbEditModal .el-nb-edit-dialog textarea{min-height:105px!important;resize:vertical!important}
+#elNbEditModal .el-nb-edit-actions{position:sticky!important;bottom:-16px!important;z-index:2!important;display:flex!important;gap:9px!important;margin:4px -16px -16px!important;padding:12px 16px max(12px,env(safe-area-inset-bottom))!important;background:var(--card,#fff)!important;border-top:1px solid var(--line,#dce5eb)!important;border-radius:0 0 16px 16px!important;}
+#elNbEditModal .el-nb-edit-actions .el-nb-btn{flex:1 1 0!important;min-width:0!important;min-height:42px!important;margin:0!important;padding:9px 12px!important;font-size:13px!important}
+@media(max-width:600px){#elNbEditModal{padding:10px 10px max(10px,env(safe-area-inset-bottom))!important}#elNbEditModal .el-nb-edit-dialog{width:100%!important;max-width:440px!important;max-height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;padding:14px!important;border-radius:15px!important;gap:9px!important}#elNbEditModal .el-nb-edit-actions{margin:4px -14px -14px!important;padding:10px 14px max(10px,env(safe-area-inset-bottom))!important}}
+@media(prefers-reduced-motion:reduce){#elNbEditModal .el-nb-edit-dialog{scroll-behavior:auto!important}}
 </style>
 </body>
 </html>
