@@ -4869,11 +4869,7 @@ html[data-el-theme="dark"] #employeeNotebookCard .el-nb-daily-status.is-active{b
 
   <p id="attendanceStatus">جاري تحميل حالة الحضور...</p>
   <p id="attendanceLocationStatus">سيتم تحديد موقعك عند تنفيذ العملية.</p>
-  <div id="employeeLocationPermissionBox" style="display:none;margin-top:12px;padding:14px;border:1px solid #9bd8dc;border-radius:14px;background:#effafb">
-    <div style="font-weight:800;color:#14566a;margin-bottom:6px">📍 تفعيل الوصول إلى الموقع</div>
-    <div id="employeeLocationPermissionText" style="font-size:13px;line-height:1.8;color:#315568">نحتاج إذن الموقع لتسجيل الحضور من مقر الشركة.</div>
-    <button id="employeeLocationPermissionButton" type="button" style="width:100%;margin-top:10px;background:#168b9a;color:#fff">السماح بالوصول إلى الموقع</button>
-  </div>
+
 
   <div style="display:grid;gap:10px;margin-top:15px">
     <button id="checkInButton" type="button">تسجيل الحضور</button>
@@ -7700,42 +7696,6 @@ async function loadEmployeeEmploymentTerms(profile) {
 }
 
     
-async function requestEmployeeLocationPermission(showSuccess = true) {
-  const box = $("employeeLocationPermissionBox");
-  const message = $("employeeLocationPermissionText");
-  const button = $("employeeLocationPermissionButton");
-  if (!box || !message || !button) return;
-  box.style.display = "block";
-  if (!window.isSecureContext || !navigator.geolocation) {
-    message.textContent = "المتصفح لا يتيح تحديد الموقع. افتح رابط التطبيق عبر HTTPS واستخدم متصفحًا يسمح بالموقع.";
-    button.style.display = "none";
-    return;
-  }
-  button.disabled = true;
-  button.textContent = "⏳ جارٍ طلب إذن الموقع...";
-  message.textContent = "يرجى اختيار «سماح» في رسالة المتصفح التي ستظهر.";
-  navigator.geolocation.getCurrentPosition(
-    position => {
-      message.textContent = "✅ تم تفعيل الموقع بنجاح. يمكنك الآن تسجيل الحضور.";
-      button.textContent = "تم تفعيل الموقع ✓";
-      button.disabled = true;
-      if (showSuccess) $("attendanceLocationStatus").textContent = "📍 تم تحديد موقعك بنجاح. يمكنك تسجيل الحضور.";
-    },
-    error => {
-      button.disabled = false;
-      button.textContent = "إعادة طلب صلاحية الموقع";
-      if (error.code === 1) {
-        message.textContent = "تم رفض إذن الموقع أو حظره. اضغط على رمز القفل بجوار عنوان الموقع في المتصفح، ثم أذونات الموقع واختر «سماح»، وبعدها أعد المحاولة.";
-      } else if (error.code === 2) {
-        message.textContent = "تعذر تحديد الموقع. فعّل خدمة الموقع (GPS) في الهاتف وتأكد من السماح للمتصفح باستخدامها، ثم أعد المحاولة.";
-      } else {
-        message.textContent = "لم نتمكن من تحديد موقعك الآن. تأكد من تفعيل الموقع والاتصال، ثم اضغط إعادة المحاولة.";
-      }
-    },
-    { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
-  );
-}
-
     async function showDashboard() {
       const { data: userData, error: userError } =
         await db.auth.getUser();
@@ -7789,15 +7749,6 @@ if (profile.role === "owner") {
   if (attendanceCard) attendanceCard.style.display = window.EL.employeeTaskEnabled(profile.id, "attendance_enabled", true) ? "" : "none";
   $("attendanceStatus").textContent = "";
   $("attendanceLocationStatus").textContent = "";
-  // اطلب إذن الموقع فور دخول الموظف، مع توفير زر واضح لإعادة المحاولة إذا رفض المتصفح الطلب.
-  const locationPermissionButton = $("employeeLocationPermissionButton");
-  if (locationPermissionButton && !locationPermissionButton.dataset.bound) {
-    locationPermissionButton.dataset.bound = "1";
-    locationPermissionButton.addEventListener("click", () => requestEmployeeLocationPermission(true));
-  }
-  if (attendanceCard && attendanceCard.style.display !== "none") {
-    requestEmployeeLocationPermission(false);
-  }
 
  // The dashboard is visible: load secondary panels concurrently without blocking login.
  const backgroundLoads = [
