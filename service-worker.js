@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "teamhub-v6";
+const CACHE_NAME = "teamhub-v7";
 
 const FILES_TO_CACHE = [
   "/",
@@ -90,8 +90,12 @@ self.addEventListener("push", (event) => {
     badge: "/favicon-48.png",
     tag: payload.tag || "teamhub-message",
     renotify: true,
-    data: { url: payload.url || "/" },
-    dir: "rtl",
+    requireInteraction: payload.kind === "task",
+    silent: false,
+    vibrate: [180, 90, 180],
+    timestamp: payload.timestamp || Date.now(),
+    data: { url: payload.url || (payload.kind === "task" ? "/?open=notes" : "/?open=chat"), kind: payload.kind || "chat" },
+    dir: "auto",
     lang: "ar"
   };
   event.waitUntil(self.registration.showNotification(title, options));
@@ -107,7 +111,8 @@ self.addEventListener("notificationclick", (event) => {
     for (const client of windows) {
       if ("focus" in client) {
         await client.focus();
-        client.postMessage({ type: "TEAMHUB_OPEN_CHAT" });
+        client.postMessage({ type: event.notification.data?.kind === "task" ? "TEAMHUB_OPEN_NOTES" : "TEAMHUB_OPEN_CHAT", url: target });
+        if ("navigate" in client && target) await client.navigate(target);
         return;
       }
     }
