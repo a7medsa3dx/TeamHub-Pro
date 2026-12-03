@@ -20968,6 +20968,30 @@ img{max-width:100%;height:auto}
 #elSaleRevisionModal .el-sale-revision-actions button{min-height:42px!important;}
 @media(max-width:600px){#elSaleRevisionModal{padding:10px 10px max(10px,env(safe-area-inset-bottom))!important}#elSaleRevisionModal>section{width:100%!important;max-width:440px!important;max-height:calc(100vh - 20px)!important;max-height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;padding:14px!important;border-radius:15px!important}#elSaleRevisionModal .el-sale-revision-actions{bottom:-14px!important}}
 </style>
+
+<style id="teamhub-unified-button-theme-polish">
+/* Consistent accessible button colors in both themes; preserve semantic/inline action colors. */
+:root{--th-btn-bg:#f1f6f8;--th-btn-text:#244253;--th-btn-border:#d3e0e6;--th-btn-hover:#e5eef2;--th-btn-primary:#176b78;--th-btn-primary-text:#fff;--th-btn-danger-bg:#fff0f0;--th-btn-danger-text:#a93636;--th-btn-danger-border:#f0cccc;}
+html[data-el-theme="dark"],body[data-theme="dark"]{--th-btn-bg:#293d4b;--th-btn-text:#e8f0f5;--th-btn-border:#435b6b;--th-btn-hover:#354d5c;--th-btn-primary:#25899a;--th-btn-primary-text:#fff;--th-btn-danger-bg:#482f36;--th-btn-danger-text:#ffd9de;--th-btn-danger-border:#744953;}
+/* Notebook and task dialogs */
+#elNbEditModal .el-nb-edit-actions{background:var(--card,#fff)!important;color:var(--ink,#173449)!important;border-top-color:var(--line,#dce5eb)!important;}
+#elNbEditModal .el-nb-edit-actions .el-nb-btn,
+.el-nb-edit-dialog .el-nb-edit-actions .el-nb-btn{background:var(--th-btn-bg)!important;color:var(--th-btn-text)!important;border:1px solid var(--th-btn-border)!important;box-shadow:none!important;font-weight:750!important;}
+#elNbEditModal .el-nb-edit-actions .el-nb-btn.primary,
+.el-nb-edit-dialog .el-nb-edit-actions .el-nb-btn.primary{background:var(--th-btn-primary)!important;color:var(--th-btn-primary-text)!important;border-color:var(--th-btn-primary)!important;}
+#elNbEditModal .el-nb-edit-actions .el-nb-btn:active{filter:brightness(.94)}
+/* Shared notebook buttons */
+.el-note-board .el-nb-btn,#employeeNotebookCard .el-nb-btn{background:var(--th-btn-bg);color:var(--th-btn-text);border-color:var(--th-btn-border);}
+.el-note-board .el-nb-btn.primary,#employeeNotebookCard .el-nb-btn.primary{background:var(--th-btn-primary)!important;color:var(--th-btn-primary-text)!important;border-color:var(--th-btn-primary)!important;}
+.el-note-board .el-nb-btn.danger,#employeeNotebookCard .el-nb-btn.danger{background:var(--th-btn-danger-bg)!important;color:var(--th-btn-danger-text)!important;border-color:var(--th-btn-danger-border)!important;}
+/* Common app controls: neutral buttons follow the active theme; explicit inline and semantic colors remain intact. */
+button:not(.primary):not(.danger):not(.success):not(.warning):not([style*="background"]):not(#empNav button):not(.el-refresh-button){color:var(--th-btn-text);border-color:var(--th-btn-border);}
+button:not(.primary):not(.danger):not(.success):not(.warning):not([style*="background"]):not(#empNav button):not(.el-refresh-button):not(:disabled){background-color:var(--th-btn-bg);}
+button.primary{background-color:var(--th-btn-primary);color:var(--th-btn-primary-text);border-color:var(--th-btn-primary);}
+button.danger{background-color:var(--th-btn-danger-bg);color:var(--th-btn-danger-text);border-color:var(--th-btn-danger-border);}
+button:disabled{opacity:.56;cursor:not-allowed;}
+@media(hover:hover){button:not(:disabled):not([style*="background"]):not(#empNav button):hover{filter:brightness(.97)}html[data-el-theme="dark"] button:not(:disabled):not([style*="background"]):not(#empNav button):hover,body[data-theme="dark"] button:not(:disabled):not([style*="background"]):not(#empNav button):hover{filter:brightness(1.12)}}
+</style>
 </body>
 </html>
 
