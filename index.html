@@ -15663,7 +15663,7 @@ function paintMaster() {
           (kinds.length ? '<div class="muted" style="font-size:11px">' + kinds.map(esc).join(' · ') + '</div>' : '') +
           (x.notes.length ? x.notes.map(note => '<div style="margin-top:3px;white-space:pre-wrap;overflow-wrap:anywhere">' + esc(note) + '</div>').join('') : '') +
           '</div>';
-      }).join('') + '</td><td class="small" style="min-width:110px;text-align:start">' + (r.executions||[]).map(x=>'<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:5px 0;border-bottom:1px solid var(--line)"><b>'+esc(x.sale_type==='plus'?'Plus':'Triple Zero')+'</b><strong style="color:var(--green);font-variant-numeric:tabular-nums">'+num(x.amount)+'</strong></div>').join('') || '<span class="muted small">—</span> + '</td>' +
+      }).join('') + '</td><td class="small" style="min-width:110px;text-align:start">' + (r.executions||[]).map(x=>'<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:5px 0;border-bottom:1px solid var(--line)"><b>'+esc(x.sale_type==='plus'?'Plus':'Triple Zero')+'</b><strong style="color:var(--green);font-variant-numeric:tabular-nums">'+num(x.amount)+'</strong></div>').join('') || '<span class="muted small">—</span>' + '</td>' +
       '<td><div class="row" style="gap:6px;flex-wrap:nowrap"><button class="mini" data-medit="' + r.m.id + '">تعديل</button><button class="mini danger" data-mdel="' + r.m.id + '" aria-label="حذف الرقم">حذف الرقم</button></div></td></tr>').join('') + '</tbody></table></div>';
   $('mtList').innerHTML = html;
   $('mtList').onchange = e => { const c = e.target.closest('[data-msel]'); if (c) c.checked ? Owner.mSel.add(c.dataset.msel) : Owner.mSel.delete(c.dataset.msel); };
