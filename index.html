@@ -15376,7 +15376,7 @@ function paintInbox() {
       '<td dir="ltr" style="text-align:start !important"><b>' + (x.phone ? esc(x.phone) : (x.whatsapp_username_normalized ? '@'+esc(x.whatsapp_username_normalized) : (x.whatsapp_username ? '@'+esc(x.whatsapp_username) : '<span class="pill p-amber">رقم غير مصري</span>'))) + '</b>' + (x.notes ? '<br><span class="muted small">' + esc(x.notes) + '</span>' : '') + '</td>' +
       '<td><div class="chips">' + ((x.apps || []).map(a => appChip(a.app, a.amount)).join('') || '<span class="muted small">بدون</span>') + '</div></td><td>' + (x.source_kind === 'direct' ? 'تسجيل جديد' : x.source_kind === 'daily_report' ? 'تقرير يومي' : 'سجل قديم') + '</td><td>' + esc(x.employee_name) + '</td><td>' + fmtDate(x.report_date) + '</td>' +
       '<td>' + (x.in_master ? '<span class="pill p-green">في لوحتي</span>' : '') + (x.other_employees_count > 0 ? ' <button type="button" class="pill p-amber" data-dup-id="' + x.id + '" style="cursor:pointer;border:0;text-decoration:underline;text-underline-offset:3px">مكرر عند ' + x.other_employees_count + ' موظف · التفاصيل</button>' : '') + '</td>' +
-      '<td><div class="row" style="gap:5px;flex-wrap:wrap">' + (x.in_master && !x.master_customer_id ? '<button class="mini" data-iadd="' + x.id + '">دمج الأبلكيشنات</button>' : !x.in_master ? '<button class="mini pri" data-iadd="' + x.id + '">إضافة للوحة</button>' : '') + '<button class="mini danger" data-idelete="' + x.id + '">حذف الرقم</button></div></td></tr>').join('') + '</tbody></table></div>';
+      '<td><div class="row" style="gap:5px;flex-wrap:wrap">' + (x.in_master && !x.master_customer_id ? '<button class="mini" data-iadd="' + x.id + '">دمج الأبلكيشنات</button>' : !x.in_master ? '<button class="mini pri" data-iadd="' + x.id + '">إضافة للوحة</button>' : '') + '<button class="mini danger" data-idelete="' + x.id + '">حذف</button></div></td></tr>').join('') + '</tbody></table></div>';
   $('ibList').innerHTML = html;
   const addOne = async (id) => {
     const x = Owner.inbox.find(i => i.id === id);
@@ -17096,19 +17096,33 @@ Emp.renderOwnCustomerHistory = async function () {
     .eq('employee_id', me()).order('updated_at', {ascending:false}).limit(300);
   if (r.error) { host.innerHTML = '<h3>سجل العملاء المسجلين بواسطتي</h3><div class="notice">' + esc(r.error.message || 'تعذر تحميل السجل') + '</div>'; return; }
   const rows = r.data || [];
-  host.innerHTML = '<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:17px">سجل العملاء المسجلين بواسطتي</h3><span class="pill">' + rows.length + ' عميل</span></div>' +
-    (rows.length ? '<div class="stack" style="gap:9px;margin-top:12px">' + rows.map(c =>
-      '<div class="card" style="padding:12px;border:1px solid var(--line)"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b dir="auto">' + esc(c.phone || c.phone_raw || c.whatsapp_username || 'عميل بدون رقم') + '</b><button type="button" class="mini pri" data-own-edit="' + c.id + '">تعديل بياناتي</button></div>' +
-      '<div class="small muted" style="margin-top:5px">تاريخ التسجيل: ' + fmtDate(c.report_date) + ' · آخر تعديل: ' + new Date(Math.max(new Date(c.updated_at || c.created_at).getTime(), ...(c.employee_customer_apps || []).map(a => new Date(a.updated_at || c.created_at).getTime()))).toLocaleString((document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG'),{timeZone:'Africa/Cairo'}) + '</div>' +
-      (c.whatsapp_username ? '<div class="small muted" dir="ltr" style="text-align:start;margin-top:4px">' + esc(c.whatsapp_username) + '</div>' : '') +
-      '<div class="chips" style="margin-top:8px">' + (c.employee_customer_apps||[]).map(a=>appChip(typeName(a.application_type_id),a.amount)).join('') + '</div>' +
-      (c.notes ? '<div class="small muted" style="margin-top:6px">' + esc(c.notes) + '</div>' : '') + '</div>'
-    ).join('') + '</div>' : '<div class="empty" style="margin-top:10px">لسه مفيش عملاء مسجلين في حسابك.</div>');
+  host.innerHTML = '<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:17px">سجل العملاء المسجلين بواسطتي</h3><span class="pill" id="empOwnCustomerCount">' + rows.length + ' عميل</span></div>' +
+    '<div class="field" style="margin-top:10px"><input id="empOwnCustomerSearch" type="search" dir="auto" placeholder="ابحث برقم العميل أو اسم مستخدم واتساب أو الملاحظات..." autocomplete="off"></div>' +
+    '<div id="empOwnCustomerResults"></div>';
+  const results=$('empOwnCustomerResults'), search=$('empOwnCustomerSearch');
+  const paint = () => {
+    const q=String(search.value||'').trim().toLowerCase();
+    const qDigits=toEn(q).replace(/[^0-9]/g,'');
+    const filtered=rows.filter(c=>{
+      const hay=[c.phone,c.phone_raw,c.whatsapp_username,c.notes].map(v=>String(v||'').toLowerCase());
+      return !q || hay.some(v=>v.includes(q)) || (qDigits && [c.phone,c.phone_raw].some(v=>toEn(String(v||'')).replace(/[^0-9]/g,'').includes(qDigits)));
+    });
+    $('empOwnCustomerCount').textContent=filtered.length+' من '+rows.length+' عميل';
+    results.innerHTML=filtered.length ? '<div class="stack" style="gap:9px;margin-top:12px">'+filtered.map(c=>
+      '<div class="card" style="padding:12px;border:1px solid var(--line)"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b dir="auto">'+esc(c.phone||c.phone_raw||c.whatsapp_username||'عميل بدون رقم')+'</b><button type="button" class="mini pri" data-own-edit="'+c.id+'">تعديل بياناتي</button></div>'+
+      '<div class="small muted" style="margin-top:5px">تاريخ التسجيل: '+fmtDate(c.report_date)+' · آخر تعديل: '+new Date(Math.max(new Date(c.updated_at||c.created_at).getTime(),...(c.employee_customer_apps||[]).map(a=>new Date(a.updated_at||c.created_at).getTime()))).toLocaleString((document.documentElement.lang==='en'?'en-US':'ar-EG'),{timeZone:'Africa/Cairo'})+'</div>'+
+      (c.whatsapp_username?'<div class="small muted" dir="ltr" style="text-align:start;margin-top:4px">'+esc(c.whatsapp_username)+'</div>':'')+
+      '<div class="chips" style="margin-top:8px">'+(c.employee_customer_apps||[]).map(a=>appChip(typeName(a.application_type_id),a.amount)).join('')+'</div>'+
+      (c.notes?'<div class="small muted" style="margin-top:6px">'+esc(c.notes)+'</div>':'')+'</div>'
+    ).join('')+'</div>' : '<div class="empty" style="margin-top:10px">'+(rows.length?'مفيش نتائج مطابقة للبحث.':'لسه مفيش عملاء مسجلين في حسابك.')+'</div>';
+  };
+  search.oninput=paint;
+  paint();
   host.onclick = e => {
-    const b = e.target.closest('[data-own-edit]');
-    if (b) guard(b, async () => {
-      const found = rows.find(x => x.id === b.dataset.ownEdit);
-      if (!found) throw new Error('التسجيل غير موجود في سجلك.');
+    const b=e.target.closest('[data-own-edit]');
+    if(b) guard(b,async()=>{
+      const found=rows.find(x=>x.id===b.dataset.ownEdit);
+      if(!found)throw new Error('التسجيل غير موجود في سجلك.');
       Emp.editOwnCustomer(found);
     });
   };
@@ -22010,11 +22024,14 @@ body[data-mode="employee"] #employeeChatPageHost #elChatPanel.employee-chat-page
 #mtList .tbl td:nth-child(3){min-width:155px!important}
 #mtList .tbl td:nth-child(4){min-width:105px!important;max-width:170px!important;overflow-wrap:anywhere}
 #mtList .tbl td:nth-child(5){min-width:145px!important;max-width:210px!important}
-#mtList .tbl td:nth-child(6){min-width:100px!important;max-width:145px!important}
-#mtList .tbl th:last-child,#mtList .tbl td:last-child{position:sticky!important;inset-inline-end:0!important;z-index:2!important;min-width:112px!important;width:112px!important;max-width:112px!important;padding:6px 5px!important;background:var(--card,#fff)!important;box-shadow:-5px 0 8px rgba(20,40,55,.07)!important}
+#mtList .tbl td:nth-child(6){min-width:112px!important;width:112px!important;max-width:112px!important}
+#mtList .tbl td:nth-child(6)>div{display:flex!important;align-items:center!important;gap:4px!important;flex-wrap:nowrap!important;white-space:nowrap!important;padding:3px 0!important;border:0!important;font-size:11px!important}
+#mtList .tbl td:nth-child(6)>div b{font-size:10px!important;font-weight:700!important}
+#mtList .tbl td:nth-child(6)>div strong{font-size:11px!important}
+#mtList .tbl th:last-child,#mtList .tbl td:last-child{position:sticky!important;inset-inline-end:0!important;z-index:2!important;min-width:118px!important;width:118px!important;max-width:118px!important;padding:6px 5px!important;background:var(--card,#fff)!important;box-shadow:-5px 0 8px rgba(20,40,55,.07)!important}
 #mtList .tbl th:last-child{z-index:3!important;background:var(--surface,#f5f9fb)!important}
 #mtList .tbl td:last-child .row{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:5px!important;min-width:0!important}
-#mtList .tbl td:last-child button[data-medit],#mtList .tbl td:last-child button[data-mdel]{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:100%!important;min-width:0!important;min-height:32px!important;margin:0!important;padding:6px 7px!important;font-size:11px!important;line-height:1.2!important;white-space:nowrap!important;visibility:visible!important;opacity:1!important;position:relative!important;z-index:4!important}
+#mtList .tbl td:last-child button[data-medit],#mtList .tbl td:last-child button[data-mdel]{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:100%!important;min-width:0!important;min-height:34px!important;margin:0!important;padding:7px 7px!important;font-size:12px!important;font-weight:700!important;line-height:1.2!important;white-space:nowrap!important;visibility:visible!important;opacity:1!important;position:relative!important;z-index:4!important}
 #mtList .tbl td:nth-child(6)>div{padding:3px 0!important}
 @media(min-width:981px){#mtList .tbl-wrap{max-height:none!important;overflow-x:auto!important;overflow-y:visible!important}#mtList .tbl thead th{position:static!important}}
 @media(max-width:980px){#mtList .tbl{min-width:900px!important}#mtList .tbl th,#mtList .tbl td{padding:6px 7px!important}}
