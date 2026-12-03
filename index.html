@@ -8674,8 +8674,10 @@ async function performAttendanceAction(action, buttonId) {
       position = await new Promise((resolve, reject) => {
         navigator.geolocation.getCurrentPosition(resolve, error => {
           reject(new Error(error.code === 1
-            ? "يجب السماح للموقع بالوصول إلى GPS."
-            : "تعذر تحديد موقعك. حاول مرة أخرى."));
+            ? "صلاحية الموقع محظورة. افتحي إعدادات الموقع من رمز القفل/إعدادات الصفحة بجوار عنوان التطبيق واختاري «سماح»، ثم أعيدي تحميل الصفحة واضغطي تسجيل الحضور. على iPhone: الإعدادات > الخصوصية والأمان > خدمات الموقع > Safari Websites > أثناء استخدام التطبيق."
+            : error.code === 2
+              ? "خدمة الموقع مغلقة بالجهاز. فعّلي Location Services / GPS ثم حاولي مرة أخرى."
+              : "انتهت مهلة تحديد الموقع. تأكدي من تشغيل GPS والاتصال بالإنترنت ثم حاولي مرة أخرى."));
         }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
       });
     }
