@@ -4900,9 +4900,19 @@ html[data-el-theme="dark"] #employeeNotebookCard .el-nb-daily-status.is-active{b
     📊 ملخص المبيعات الشهرية
   </h3>
 
-  <p id="employeeSalesMonth" style="color:#64748b;margin-bottom:16px">
-    جاري تحميل بيانات الشهر...
-  </p>
+  <div id="employeeSalesMonthPicker" style="position:relative;display:inline-block;margin-bottom:16px;z-index:30">
+    <button id="employeeSalesMonth" type="button" aria-haspopup="true" aria-expanded="false" style="display:inline-flex;align-items:center;gap:8px;padding:0;border:0;background:transparent;color:#64748b;font:inherit;font-size:14px;font-weight:600;cursor:pointer">
+      جاري تحميل بيانات الشهر...
+    </button>
+    <div id="employeeSalesMonthPopover" class="employee-sales-month-popover" hidden>
+      <label for="employeeSalesYearSelect">السنة</label>
+      <select id="employeeSalesYearSelect" aria-label="اختيار السنة">
+        <option value="2026">2026</option>
+        <option value="2027">2027</option>
+      </select>
+      <div id="employeeSalesMonthsList" class="employee-sales-months-list" role="listbox" aria-label="اختيار الشهر"></div>
+    </div>
+  </div>
 
   <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
 
@@ -10115,7 +10125,7 @@ employees.forEach(employee => {
 }
 
     // تحميل ملخص المبيعات الخاص بالموظف
-async function loadEmployeeSalesDashboard(profile) {
+async function loadEmployeeSalesDashboard(profile, selectedMonthKey, options = {}) {
   try {
     const cairoDate = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Africa/Cairo",
@@ -10124,16 +10134,71 @@ async function loadEmployeeSalesDashboard(profile) {
       day: "2-digit"
     }).format(new Date());
 
-    const monthStart = cairoDate.slice(0, 7) + "-01";
+    const currentMonthKey = cairoDate.slice(0, 7);
+    if (window.employeeSalesSelectedMonthEmployeeId !== profile.id) {
+      window.employeeSalesSelectedMonthEmployeeId = profile.id;
+      window.employeeSalesSelectedMonthKey = currentMonthKey;
+    }
+    const requestedMonthKey = selectedMonthKey || window.employeeSalesSelectedMonthKey || currentMonthKey;
+    const monthKey = /^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonthKey) &&
+      ["2026", "2027"].includes(requestedMonthKey.slice(0, 4))
+      ? requestedMonthKey
+      : currentMonthKey;
+    window.employeeSalesSelectedMonthKey = monthKey;
+    const [year, month] = monthKey.split("-").map(Number);
+    const monthStart = monthKey + "-01";
+    const nextMonth = month === 12
+      ? (year + 1) + "-01-01"
+      : year + "-" + String(month + 1).padStart(2, "0") + "-01";
 
-    const monthName = new Intl.DateTimeFormat((document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn')), {
-      timeZone: "Africa/Cairo",
-      month: "long",
-      year: "numeric"
-    }).format(new Date());
+    const monthName = new Intl.DateTimeFormat(
+      document.documentElement.lang === "en" ? "en-US" : "ar-EG-u-nu-latn",
+      { timeZone: "Africa/Cairo", month: "long", year: "numeric" }
+    ).format(new Date(monthStart + "T12:00:00"));
 
-    $("employeeSalesMonth").textContent =
-      "ملخص شهر " + monthName;
+    const monthTrigger = $("employeeSalesMonth");
+    const monthPopover = $("employeeSalesMonthPopover");
+    const yearSelect = $("employeeSalesYearSelect");
+    const monthsList = $("employeeSalesMonthsList");
+    monthTrigger.textContent = "ملخص شهر " + monthName + " ▾";
+
+    const monthNames = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+    const renderMonthChoices = () => {
+      const shownYear = Number(yearSelect.value);
+      monthsList.replaceChildren();
+      monthNames.forEach((name, index) => {
+        const key = shownYear + "-" + String(index + 1).padStart(2, "0");
+        const choice = document.createElement("button");
+        choice.type = "button";
+        choice.setAttribute("role", "option");
+        choice.setAttribute("aria-selected", key === monthKey ? "true" : "false");
+        choice.textContent = name;
+        choice.addEventListener("click", async () => {
+          monthPopover.hidden = true;
+          monthTrigger.setAttribute("aria-expanded", "false");
+          await loadEmployeeSalesDashboard(profile, key, { historicalOnly: true });
+        });
+        monthsList.appendChild(choice);
+      });
+    };
+
+    yearSelect.value = String(year);
+    renderMonthChoices();
+    if (!monthTrigger.dataset.pickerBound) {
+      monthTrigger.addEventListener("click", () => {
+        monthPopover.hidden = !monthPopover.hidden;
+        monthTrigger.setAttribute("aria-expanded", monthPopover.hidden ? "false" : "true");
+      });
+      yearSelect.addEventListener("change", renderMonthChoices);
+      document.addEventListener("click", (event) => {
+        const picker = $("employeeSalesMonthPicker");
+        if (picker && !picker.contains(event.target)) {
+          monthPopover.hidden = true;
+          monthTrigger.setAttribute("aria-expanded", "false");
+        }
+      });
+      monthTrigger.dataset.pickerBound = "true";
+    }
 
     const { data, error } = await db
       .from("monthly_employee_sales_performance")
@@ -10214,8 +10279,7 @@ async function loadEmployeeSalesDashboard(profile) {
 
    
       // تحميل سجل مبيعات الموظف: كل العمليات في صندوق واحد قابل للتمرير
-const [year, month] = cairoDate.slice(0, 7).split("-").map(Number);
-const nextMonth = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`;
+
 const { data: history, error: historyError } = await db
   .from("sales_transactions")
   .select("id, sale_date, sale_type, amount, customer_phone")
@@ -10252,6 +10316,7 @@ const renderSaleCard = (sale, index) => {
 if (!history || history.length === 0) allSalesList.textContent = "لا توجد عمليات بيع مسجلة هذا الشهر.";
 else history.forEach((sale,index)=>allSalesList.appendChild(renderSaleCard(sale,index)));
 
+if (!options.historicalOnly) {
 // تحميل إجازات الموظف من جدول employee_days_off.
 // فشل تحميل الإجازات لا يجب أن يعطل ملخص المبيعات بالكامل.
 let leaves = [];
@@ -10298,6 +10363,8 @@ if (!leaves || leaves.length === 0) {
   });
 }
 
+}
+
 $("employeeSalesMessage").textContent =
   data ? "يتم تحديث بيانات المبيعات تلقائيًا عند تسجيل الدخول." :
   "لا توجد مبيعات مسجلة لك خلال هذا الشهر حتى الآن.";
@@ -10306,6 +10373,7 @@ $("employeeSalesMessage").textContent =
 // ==========================================
 
 if (
+  !options.historicalOnly &&
   !employeePreviewMode &&
   window.EL.employeeTaskEnabled(profile.id, "goal_progress_enabled", true)
 ) {
@@ -18673,7 +18741,25 @@ body[data-theme="dark"] #monthlyReportSection .monthly-report-results th{backgro
  #salesManagementSection #salesMonth{width:105px!important}
  #monthlyReportSection .monthly-report-controls{padding:13px!important}
  #monthlyReportSection .monthly-report-filters{grid-template-columns:1fr;gap:8px}
- #monthlyReportSection .monthly-report-actions .btn{flex:1 1 100
+ #monthlyReportSection .monthly-report-actions .btn{flex:1 1 100%!important}
+}
+/* Compact employee monthly sales month/year picker */
+#employeeSalesMonthPicker{position:relative}
+#employeeSalesMonthPicker #employeeSalesMonth{min-height:28px}
+.employee-sales-month-popover{position:absolute;top:calc(100% + 6px);right:0;width:176px;max-width:calc(100vw - 36px);padding:10px;background:#fff;border:1px solid #dce6ef;border-radius:12px;box-shadow:0 10px 28px rgba(15,35,55,.18);z-index:1000;color:#173b55}
+.employee-sales-month-popover[hidden]{display:none!important}
+.employee-sales-month-popover label{display:block;font-size:11px;color:#64748b;margin:0 0 5px}
+.employee-sales-month-popover select{width:100%;height:34px;padding:4px 8px;border:1px solid #dce6ef;border-radius:8px;background:#f3f7fb;color:#173b55;font:inherit;font-size:13px;margin-bottom:7px}
+.employee-sales-months-list{max-height:184px;overflow-y:auto;overscroll-behavior:contain;display:grid;gap:3px}
+.employee-sales-months-list button{width:100%;min-height:31px;text-align:right;padding:6px 9px;border:0;border-radius:7px;background:transparent;color:#173b55;font:inherit;font-size:13px;cursor:pointer}
+.employee-sales-months-list button[aria-selected="true"]{background:#e4f3f3;color:#126b70;font-weight:700}
+.employee-sales-months-list button:active{background:#d8eeee}
+body[data-theme="dark"] .employee-sales-month-popover{background:#172A3A;border-color:#3A5062;color:#F1F6FA;box-shadow:0 10px 28px rgba(0,0,0,.35)}
+body[data-theme="dark"] .employee-sales-month-popover label{color:#B8C8D5}
+body[data-theme="dark"] .employee-sales-month-popover select{background:#203648;border-color:#3A566B;color:#EAF1F6}
+body[data-theme="dark"] .employee-sales-months-list button{color:#EAF1F6}
+body[data-theme="dark"] .employee-sales-months-list button[aria-selected="true"]{background:#244D58;color:#8DE1D7}
+
 /* Employee sales history: explicit light/dark surfaces; avoid inline white backgrounds */
 .employee-sales-history-box{background:#fff;border:1px solid #dce6ef;color:#173b55}
 .employee-sales-history-box .sale-history-item{background:#fff;border:1px solid #e3ebf0;border-right:4px solid #20a675;color:#173b55}
