@@ -16792,11 +16792,17 @@ Emp.pendingDot = async function () {
 // ---------------------------------------------------------------------
 Emp.renderTeam = async function () {
   const box = $('teamSalesBox'); if (!box) return;
-  const r = await safe(db.rpc('employee_sales_contribution'));
+  const selectedMonthKey = window.employeeSalesSelectedMonthKey ||
+    (new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7));
+  const monthStart = selectedMonthKey + '-01';
+  const r = await safe(db.rpc('employee_sales_contribution', { p_month_start: monthStart }));
   if (r.error) { box.innerHTML = '<div class="empty">تعذر تحميل نسبة مساهمتك حاليًا. تأكد من تشغيل تحديث قاعدة البيانات.</div>'; return; }
   const pct = Number((r.data || [])[0]?.contribution_percentage || 0);
+  const [year, month] = selectedMonthKey.split('-').map(Number);
+  const monthLabel = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo', month: 'long', year: 'numeric' })
+    .format(new Date(year, month - 1, 1, 12));
   box.classList.remove('hide-me');
-  box.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h3 style="margin:0 0 5px;font-size:18px">مساهمتك في مبيعات الشركة</h3><p class="muted small" style="margin:0">نسبة مبيعاتك من إجمالي مبيعات الشركة خلال الشهر الحالي</p></div><strong style="font-size:26px;color:var(--brand-t)">' + pct.toFixed(2) + '%</strong></div><div style="height:10px;background:#e8eef5;border-radius:20px;overflow:hidden;margin-top:14px"><i style="display:block;width:' + Math.max(0,Math.min(100,pct)) + '%;height:100%;background:linear-gradient(90deg,#1c7890,#20a675);border-radius:20px"></i></div>';
+  box.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h3 style="margin:0 0 5px;font-size:18px">مساهمتك في مبيعات الشركة</h3><p class="muted small" style="margin:0">نسبة مبيعاتك من إجمالي مبيعات الشركة خلال شهر ' + esc(monthLabel) + '</p></div><strong style="font-size:26px;color:var(--brand-t)">' + pct.toFixed(2) + '%</strong></div><div style="height:10px;background:#e8eef5;border-radius:20px;overflow:hidden;margin-top:14px"><i style="display:block;width:' + Math.max(0,Math.min(100,pct)) + '%;height:100%;background:linear-gradient(90deg,#1c7890,#20a675);border-radius:20px"></i></div>';
 };
 
 
