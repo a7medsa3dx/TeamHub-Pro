@@ -22001,7 +22001,8 @@ body[data-mode="employee"] #employeeChatPageHost #elChatPanel.employee-chat-page
 @media(max-height:620px){#elSaleRevisionModal>section{max-height:calc(100vh - 12px)!important;max-height:calc(100dvh - 12px)!important}#elSaleRevisionModal h3{margin-bottom:8px!important}#elSaleRevisionModal label{margin-top:7px!important}}
 </style>
 <style id="teamhub-master-customer-table-actions-compact-v2">
-#mtList .tbl-wrap{max-width:100%;overflow-x:auto!important;overflow-y:visible!important;scrollbar-width:thin}
+/* Keep the customer board in the normal page flow; only allow horizontal table scrolling when needed. */
+#mtList .tbl-wrap{max-width:100%;overflow-x:auto!important;overflow-y:visible!important;max-height:none!important;scrollbar-width:thin}
 #mtList .tbl{min-width:980px!important;width:100%!important;table-layout:auto!important;font-size:12px!important}
 #mtList .tbl th{padding:7px 8px!important;font-size:11px!important;white-space:nowrap}
 #mtList .tbl td{padding:7px 8px!important;line-height:1.35!important;vertical-align:top!important}
@@ -22013,8 +22014,8 @@ body[data-mode="employee"] #employeeChatPageHost #elChatPanel.employee-chat-page
 #mtList .tbl th:last-child,#mtList .tbl td:last-child{position:sticky!important;inset-inline-end:0!important;z-index:2!important;min-width:112px!important;width:112px!important;max-width:112px!important;padding:6px 5px!important;background:var(--card,#fff)!important;box-shadow:-5px 0 8px rgba(20,40,55,.07)!important}
 #mtList .tbl th:last-child{z-index:3!important;background:var(--surface,#f5f9fb)!important}
 #mtList .tbl td:last-child .row{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:5px!important;min-width:0!important}
-#mtList .tbl td:last-child button[data-medit],#mtList .tbl td:last-child button[data-mdel]{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:100%!important;min-width:0!important;min-height:30px!important;margin:0!important;padding:5px 7px!important;font-size:11px!important;line-height:1.2!important;white-space:nowrap!important;visibility:visible!important;opacity:1!important}
+#mtList .tbl td:last-child button[data-medit],#mtList .tbl td:last-child button[data-mdel]{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:100%!important;min-width:0!important;min-height:32px!important;margin:0!important;padding:6px 7px!important;font-size:11px!important;line-height:1.2!important;white-space:nowrap!important;visibility:visible!important;opacity:1!important;position:relative!important;z-index:4!important}
 #mtList .tbl td:nth-child(6)>div{padding:3px 0!important}
-@media(min-width:981px){#mtList .tbl-wrap{max-height:calc(100vh - 285px);overflow:auto!important;overscroll-behavior:contain}#mtList .tbl thead th{position:sticky;top:0;z-index:1}}
+@media(min-width:981px){#mtList .tbl-wrap{max-height:none!important;overflow-x:auto!important;overflow-y:visible!important}#mtList .tbl thead th{position:static!important}}
 @media(max-width:980px){#mtList .tbl{min-width:900px!important}#mtList .tbl th,#mtList .tbl td{padding:6px 7px!important}}
 </style>
