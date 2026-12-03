@@ -15473,6 +15473,14 @@ async function masterTab() {
   if (r.error) { $('cuBody').innerHTML = sqlWarn; return; }
   const employeeAppsResult = await safe(db.from('master_customer_employee_apps').select('*'));
   if (employeeAppsResult.error) { $('cuBody').innerHTML = sqlWarn; return; }
+  const executionResult = await safe(db.from('customer_sale_executions').select('*').order('sale_date',{ascending:false}).limit(10000));
+  if (executionResult.error) { $('cuBody').innerHTML = sqlWarn; return; }
+  const executionEmployeeIds = [...new Set((executionResult.data||[]).map(x=>x.employee_id).filter(Boolean))];
+  const executionProfiles = executionEmployeeIds.length ? await safe(db.from('profiles').select('id,full_name').in('id',executionEmployeeIds)) : {data:[],error:null};
+  if (executionProfiles.error) { $('cuBody').innerHTML = sqlWarn; return; }
+  const executionNames = new Map((executionProfiles.data||[]).map(p=>[p.id,p.full_name]));
+  const executionsByCustomer = new Map();
+  (executionResult.data||[]).forEach(x=>{if(!x.master_customer_id)return;if(!executionsByCustomer.has(x.master_customer_id))executionsByCustomer.set(x.master_customer_id,[]);executionsByCustomer.get(x.master_customer_id).push({...x,employee_name:executionNames.get(x.employee_id)||'موظف'});});
   // Include every employee submission linked to a master customer, even if it has no app row.
   const employeeSourcesResult = await safe(db.from('employee_customers')
     .select('master_customer_id,employee_id,notes,source_kind,created_at')
@@ -15491,6 +15499,7 @@ async function masterTab() {
     byMaster.get(a.master_customer_id).push(a);
   });
   (r.data || []).forEach(mc => {
+    mc.customer_sale_executions = executionsByCustomer.get(mc.id) || [];
     const linked = byMaster.get(mc.id) || [];
     mc.employee_registration_count = new Set(linked.map(x => x.employee_customer_id)).size;
     mc.employee_app_reports = linked.filter(x => x.application_type_id);
@@ -15600,7 +15609,8 @@ function masterRows() {
     } else {
       (m.master_customer_apps || []).forEach(a => byType.set(a.application_type_id, {id:a.id,type:a.application_type_id,name:typeName(a.application_type_id),amount:Number(a.amount)||0}));
     }
-    return {m,apps:[...byType.values()]};
+    const executions = (m.customer_sale_executions || []).filter(x => !type || String(x.application||'').trim().toLowerCase() === String(typeName(type)||'').trim().toLowerCase());
+    return {m,apps:[...byType.values()],executions};
   });
   if (qs) rows = rows.filter(r => String(r.m.phone||'').toLowerCase().includes(qs) || String(r.m.whatsapp_username||'').toLowerCase().includes(qs) || (r.m.name || '').toLowerCase().includes(qs));
   const all = rows;
@@ -15609,22 +15619,31 @@ function masterRows() {
     return Object.assign({}, r, {shown,key:shown[0].amount});
   });
   else rows = rows.map(r => Object.assign({}, r, {shown:r.apps,key:Math.max(0,...r.apps.map(a=>a.amount))}));
+  if (Owner.mExecutedOnly) rows = rows.filter(r => r.executions.length > 0);
   rows.sort((a,b)=>b.key-a.key);
   return {rows,all};
 }
 function paintMaster() {
   const { rows, all } = masterRows(), type = Owner.mType;
   const cnt = t => all.filter(r => r.apps.some(a => a.type === t)).length;
+  const executedCustomers = all.filter(r => (r.m.customer_sale_executions||[]).length > 0).length;
   $('mtChips').innerHTML = '<div class="chips"><button type="button" class="chip' + (!type ? ' on' : '') + '" data-mt="">كل الأنواع <span class="cnt">' + all.length + '</span></button>' +
-    A.types.filter(t => t.active || cnt(t.id)).map(t => '<button type="button" class="chip' + (type === t.id ? ' on' : '') + '" data-mt="' + t.id + '">' + esc(t.name) + ' <span class="cnt">' + cnt(t.id) + '</span></button>').join('') + '</div>';
+    A.types.filter(t => t.active || cnt(t.id)).map(t => '<button type="button" class="chip' + (type === t.id ? ' on' : '') + '" data-mt="' + t.id + '">' + esc(t.name) + ' <span class="cnt">' + cnt(t.id) + '</span></button>').join('') +
+    '<button type="button" class="chip'+(Owner.mExecutedOnly?' on':'')+'" data-mt-executed="1">عمليات منفذة <span class="cnt">'+executedCustomers+'</span></button></div>';
+  const execFilter=$('mtChips').querySelector('[data-mt-executed]');
+  if(execFilter)execFilter.onclick=()=>{Owner.mExecutedOnly=!Owner.mExecutedOnly;paintMaster();};
   qa('[data-mt]', $('mtChips')).forEach(b => b.onclick = () => { Owner.mType = b.dataset.mt; paintMaster(); });
-  if (type) {
+  if (Owner.mExecutedOnly) {
+    const executions=rows.flatMap(r=>r.executions);
+    const executionTotal=executions.reduce((sum,x)=>sum+Number(x.amount||0),0);
+    $('mtSummary').innerHTML='<div class="card" style="margin-bottom:14px;border:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap"><div><div style="font-size:13px;color:var(--muted)">العملاء المنفذ معهم</div><div style="font-size:26px;font-weight:800">'+num(rows.length)+'</div></div><div><div style="font-size:13px;color:var(--muted)">عدد العمليات</div><div style="font-size:26px;font-weight:800">'+num(executions.length)+'</div></div><div><div style="font-size:13px;color:var(--muted)">إجمالي المبالغ المنفذة</div><div style="font-size:26px;font-weight:800;color:var(--green)">'+num(executionTotal)+' جنيه</div></div></div>';
+  } else if (type) {
     const selectedTotal = rows.reduce((sum, r) => sum + Number((r.shown[0] && r.shown[0].amount) || 0), 0);
     $('mtSummary').innerHTML = '<div class="card" style="margin-bottom:14px;border:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap"><div><div style="font-size:13px;color:var(--muted)">' + esc(typeName(type)) + ' · عدد العملاء</div><div style="font-size:26px;font-weight:800">' + num(rows.length) + '</div></div><div style="text-align:start"><div style="font-size:13px;color:var(--muted)">إجمالي المبالغ المتاحة</div><div style="font-size:26px;font-weight:800">' + num(selectedTotal) + ' جنيه</div></div><div class="small muted" style="width:100%">يُحتسب أحدث مبلغ مسجل لكل عميل من أي موظف، ولا تُجمع تسجيلات الموظفين المتعددة لنفس العميل.</div></div>';
   } else $('mtSummary').innerHTML = '';
   let html = '';
   if (!rows.length) html = '<div class="empty">لا يوجد عملاء' + (type ? ' على هذا النوع.' : ' في لوحتك بعد.') + '</div>';
-  else html = '<div class="muted small" style="margin-bottom:8px">مرتّب من أعلى مبلغ إلى أقل مبلغ</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:34px"></th><th>رقم العميل</th><th>الأبلكيشن والمبلغ</th><th>ملاحظات</th><th>الموظف المرسل وملاحظاته</th><th></th></tr></thead><tbody>' +
+  else html = '<div class="muted small" style="margin-bottom:8px">مرتّب من أعلى مبلغ إلى أقل مبلغ</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:34px"></th><th>رقم العميل</th><th>الأبلكيشن والمبلغ</th><th>ملاحظات</th><th>الموظف المرسل وملاحظاته</th><th>عمليات التنفيذ</th><th></th></tr></thead><tbody>' +
     rows.map(r => '<tr><td><input type="checkbox" data-msel="' + r.m.id + '"' + (Owner.mSel.has(r.m.id) ? ' checked' : '') + '></td><td dir="ltr" style="text-align:start !important"><b>' + esc(r.m.phone || (r.m.whatsapp_username ? '@'+r.m.whatsapp_username : '—')) + '</b>' + (r.m.name ? '<br><span class="muted small">' + esc(r.m.name) + '</span>' : '') + '</td>' +
       '<td><div style="display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 12px">' + (r.shown.map(a => {
         const reports = (r.m.employee_app_reports || []).filter(x => x.application_type_id === a.type);
@@ -15638,7 +15657,7 @@ function paintMaster() {
           (kinds.length ? '<div class="muted" style="font-size:11px">' + kinds.map(esc).join(' · ') + '</div>' : '') +
           (x.notes.length ? x.notes.map(note => '<div style="margin-top:3px;white-space:pre-wrap;overflow-wrap:anywhere">' + esc(note) + '</div>').join('') : '') +
           '</div>';
-      }).join('') + '</td>' +
+      }).join('') + '</td><td class="small" style="min-width:190px;text-align:start">' + (r.executions||[]).map(x=>'<div style="padding:6px 0;border-bottom:1px solid var(--line)"><b>'+esc(x.sale_type==='plus'?'Plus':'Triple Zero')+'</b> · <strong style="color:var(--green)">'+num(x.amount)+' جنيه</strong><div class="muted" style="font-size:11px">'+esc(x.application||'')+' · '+esc(x.employee_name||'موظف')+'</div><div class="muted" style="font-size:10px">'+fmtDate(x.sale_date)+'</div></div>').join('') || '<span class="muted small">—</span>' + '</td>' +
       '<td><div class="row" style="gap:6px;flex-wrap:nowrap"><button class="mini" data-medit="' + r.m.id + '">تعديل</button><button class="mini danger" data-mdel="' + r.m.id + '" aria-label="حذف الرقم">حذف الرقم</button></div></td></tr>').join('') + '</tbody></table></div>';
   $('mtList').innerHTML = html;
   $('mtList').onchange = e => { const c = e.target.closest('[data-msel]'); if (c) c.checked ? Owner.mSel.add(c.dataset.msel) : Owner.mSel.delete(c.dataset.msel); };
@@ -19999,7 +20018,7 @@ async function refreshManager(){
 }
 function setupRealtime(){
  if(!uid()||channel)return;
- channel=db.channel('el-notebook-'+uid()).on('postgres_changes',{event:'*',schema:'public',table:'employee_daily_notes'},p=>{if(owner())refreshManager();else if(p.new?.employee_id===uid()||p.old?.employee_id===uid())renderEmployee();}).on('postgres_changes',{event:'*',schema:'public',table:'employee_note_replies'},p=>{if(owner())refreshManager();else if(p.new?.employee_id===uid()||p.old?.employee_id===uid())renderEmployee();}).on('postgres_changes',{event:'*',schema:'public',table:'employee_sale_requests'},p=>{if(owner())refreshManager();else if(p.new?.employee_id===uid()||p.old?.employee_id===uid())renderEmployee();}).subscribe();
+ channel=db.channel('el-notebook-'+uid()).on('postgres_changes',{event:'*',schema:'public',table:'employee_daily_notes'},p=>{if(owner())refreshManager();else if(p.new?.employee_id===uid()||p.old?.employee_id===uid())renderEmployee();}).on('postgres_changes',{event:'*',schema:'public',table:'employee_note_replies'},p=>{if(owner())refreshManager();else if(p.new?.employee_id===uid()||p.old?.employee_id===uid())renderEmployee();}).on('postgres_changes',{event:'*',schema:'public',table:'employee_sale_requests'},p=>{if(owner())refreshManager();else if(p.new?.employee_id===uid()||p.old?.employee_id===uid())renderEmployee();}).on('postgres_changes',{event:'*',schema:'public',table:'customer_sale_executions'},()=>{if(owner()&&Owner.cTab==='master')masterTab();}).subscribe();
 }
 function initEmployee(){if(!owner()&&document.body.dataset.preview!=='1'){renderEmployee().then(()=>{if(new URLSearchParams(location.search).get('open')==='notes'){const t=$('elNbNotesToggle');if(t&&!t.classList.contains('is-active'))t.click();}}).catch(e=>console.warn('[EL Notebook] employee load',e));setupRealtime();}}
 const oldOnShow=window.Emp?.onShow;if(oldOnShow)window.Emp.onShow=function(){oldOnShow.apply(this,arguments);initEmployee();};
