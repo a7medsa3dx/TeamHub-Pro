@@ -10145,6 +10145,10 @@ async function loadEmployeeSalesDashboard(profile, selectedMonthKey, options = {
       ? requestedMonthKey
       : currentMonthKey;
     window.employeeSalesSelectedMonthKey = monthKey;
+    // Keep the contribution indicator synchronized whenever the selected month changes.
+    if (window.Emp && typeof window.Emp.renderTeam === "function") {
+      await window.Emp.renderTeam();
+    }
     const [year, month] = monthKey.split("-").map(Number);
     const monthStart = monthKey + "-01";
     const nextMonth = month === 12
