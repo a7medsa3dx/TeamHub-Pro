@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "teamhub-v9";
+const CACHE_NAME = "teamhub-v10";
 
 const FILES_TO_CACHE = [
   "/",
