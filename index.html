@@ -7824,15 +7824,22 @@ showMessage("تم تسجيل الدخول بنجاح.");
       { body: { username, password, locale: getAppLocale() } }
     );
 
-    if (error || !data || !data.success || !data.session) {
+    // Functions.invoke exposes non-2xx JSON responses through error.context.
+    // Read that body so the suspended-account message remains localized.
+    let loginResult = data;
+    if (error?.context && typeof error.context.clone === "function") {
+      try { loginResult = await error.context.clone().json(); } catch (_) {}
+    }
+
+    if (error || !loginResult || !loginResult.success || !loginResult.session) {
       throw new Error(
-        data?.error || error?.message || "اسم المستخدم أو كلمة المرور غير صحيحة."
+        loginResult?.error || error?.message || "اسم المستخدم أو كلمة المرور غير صحيحة."
       );
     }
 
     const { error: sessionError } = await db.auth.setSession({
-      access_token: data.session.access_token,
-      refresh_token: data.session.refresh_token
+      access_token: loginResult.session.access_token,
+      refresh_token: loginResult.session.refresh_token
     });
 
     if (sessionError) throw sessionError;
