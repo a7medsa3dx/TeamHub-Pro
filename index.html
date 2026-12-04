@@ -7724,10 +7724,32 @@ async function loadEmployeeEmploymentTerms(profile) {
         .from("profiles")
         .select("id, full_name, employee_code, role, job_title, avatar_url, active")
         .eq("id", userData.user.id)
-        .single();
+        .maybeSingle();
 
-      if (error || !profile) {
-        throw new Error("لم يتم العثور على بيانات الموظف.");
+      if (error) {
+        throw new Error("تعذر التحقق من بيانات الحساب. تحقق من اتصال الإنترنت ثم أعد المحاولة.");
+      }
+
+      if (!profile || (profile.role === "employee" && profile.active !== true)) {
+        const savedLocale = (() => {
+          try {
+            return userData.user.user_metadata?.el_lithy_locale ||
+              localStorage.getItem("el_lithy_locale_" + userData.user.id) || "ar";
+          } catch (_) { return userData.user.user_metadata?.el_lithy_locale || "ar"; }
+        })();
+        await db.auth.signOut();
+        if (window.EL?.A) {
+          window.EL.A.profile = null;
+          window.EL.A.authUser = null;
+          window.EL.A.isOwner = false;
+        }
+        showSection("loginSection");
+        document.body.classList.add("el-app-ready");
+        if (typeof applyAppLocale === "function") applyAppLocale(savedLocale, false);
+        showMessage(savedLocale === "en"
+          ? "Your access to TEAMHUB is currently suspended."
+          : "تم إيقاف حسابك عن استخدام TEAMHUB حاليًا.");
+        return;
       }
       // Share the verified identity with the post-login initializer.
       if (window.EL?.A) {
@@ -7799,7 +7821,7 @@ showMessage("تم تسجيل الدخول بنجاح.");
   try {
     const { data, error } = await db.functions.invoke(
       "employee-login",
-      { body: { username, password } }
+      { body: { username, password, locale: getAppLocale() } }
     );
 
     if (error || !data || !data.success || !data.session) {
@@ -14591,8 +14613,16 @@ async function afterLogin() {
     profile = p.data;
   }
   if (profile.role === 'employee' && profile.active !== true) {
+    const deniedLocale = getAppLocale();
     await db.auth.signOut();
-    throw new Error('هذا الحساب غير نشط. يرجى مراجعة الإدارة.');
+    A.profile = null; A.authUser = null; A.isOwner = false;
+    showSection('loginSection');
+    document.body.classList.add('el-app-ready');
+    applyAppLocale(deniedLocale, false);
+    showMessage(deniedLocale === 'en'
+      ? 'Your access to TEAMHUB is currently suspended.'
+      : 'تم إيقاف حسابك عن استخدام TEAMHUB حاليًا.');
+    return;
   }
   A.profile = profile; A.isOwner = profile.role === 'owner';
 
@@ -14728,6 +14758,42 @@ async function afterLogin() {
     clearInterval(A.employeeTaskRefreshTimer);
     A.employeeTaskRefreshTimer = setInterval(syncEmployeeTaskControls, 60000);
   }
+  // Enforce a live server-backed access check for already-open employee sessions.
+  // The restrictive RLS policy hides the profile immediately after Active is turned OFF.
+  if (profile.role === 'employee') {
+    clearInterval(A.accessGuardTimer);
+    const checkEmployeeAccess = async () => {
+      if (!A.profile || A.profile.id !== profile.id) return;
+      const { data, error } = await db.from('profiles')
+        .select('id,active').eq('id', profile.id).maybeSingle();
+      // Network errors must not sign the employee out; an RLS-filtered missing row means access was revoked.
+      if (error) {
+        console.warn('[TEAMHUB] Employee access check temporarily unavailable:', error);
+        return;
+      }
+      if (!data || data.active !== true) {
+        const deniedLocale = getAppLocale();
+        clearInterval(A.accessGuardTimer);
+        clearInterval(A.employeeTaskRefreshTimer);
+        if (A.employeeTaskChannel) {
+          try { await db.removeChannel(A.employeeTaskChannel); } catch (_) {}
+          A.employeeTaskChannel = null;
+        }
+        await db.auth.signOut();
+        A.profile = null; A.authUser = null; A.isOwner = false;
+        showSection('loginSection');
+        document.body.classList.add('el-app-ready');
+        applyAppLocale(deniedLocale, false);
+        showMessage(deniedLocale === 'en'
+          ? 'Your access to TEAMHUB is currently suspended.'
+          : 'تم إيقاف حسابك عن استخدام TEAMHUB حاليًا.');
+      }
+    };
+    A.accessGuardTimer = setInterval(() => {
+      checkEmployeeAccess().catch(error => console.warn('[TEAMHUB] Employee access guard failed:', error));
+    }, 15000);
+  }
+
   // Keep the startup cover visible until the verified account's preferences are applied.
   document.body.classList.add('el-app-ready');
 }
