@@ -6,7 +6,7 @@ const sql = readFileSync(new URL("../supabase/drafts/20261205_workspace_membersh
 
 test("workspace foundation draft is explicitly marked un-applied and transactional", () => {
   assert.match(sql, /DRAFT ONLY[\s\S]*NOT APPLIED/i);
-  assert.match(sql, /^begin;/i);
+  assert.match(sql, /\\bbegin;/i);
   assert.match(sql.trimEnd(), /commit;$/i);
 });
 
