@@ -16192,23 +16192,28 @@ async function stTenantControls() {
   const host = $('stBody');
   const locale = getAppLocale();
   const en = locale === 'en';
-  const context = window.TEAMHUB_TENANT_CONTEXT;
-  if (!context || context.ready !== true || !context.companyId || !Array.isArray(context.permissions)) {
+  const showStagedMessage = (detail = '') => {
     host.innerHTML = '<div class="card" style="padding:18px"><h3>' +
       (en ? 'Central team controls' : 'التحكم المركزي في الفريق') +
       '</h3><p class="muted">' +
       (en
-        ? 'This feature is safely staged. It becomes active only after the tenant foundation is installed and the signed-in account receives a verified company membership and permissions. No legacy company data or settings are changed.'
-        : 'الخاصية مجهزة داخل نسخة التطوير، لكنها لن تتصل بقاعدة البيانات إلا بعد تجهيز طبقة الشركات والتحقق من عضوية الحساب وصلاحياته. لم يتم تغيير إعدادات الشركة الحالية أو بياناتها.') +
-      '</p><p class="small muted">' +
-      (en ? 'The current legacy workspace remains unchanged.' : 'مساحة العمل الحالية تظل كما هي دون تغيير.') +
-      '</p></div>';
-    return;
-  }
+        ? 'Central controls are not active for this workspace yet. They require the approved tenant foundation and an active server-verified company membership. Existing C GROUP data and settings remain untouched.'
+        : 'التحكم المركزي غير مفعل لمساحة العمل دي حتى الآن. يتطلب تجهيز طبقة الشركات والتحقق من عضوية الشركة النشطة من السيرفر. بيانات وإعدادات C GROUP الحالية لم يتم المساس بها.') +
+      '</p>' + (detail ? '<p class="small muted"></p>' : '') + '</div>';
+    if (detail) host.querySelector('.small').textContent = detail;
+  };
   host.innerHTML = '<div class="card"><p class="muted">' +
     (en ? 'Loading verified company controls…' : 'جارٍ تحميل إعدادات الشركة بعد التحقق من الصلاحيات…') +
     '</p></div>';
   try {
+    // The RPC derives company, membership, role and permissions from auth.uid().
+    // Never accept a client-created TEAMHUB_TENANT_CONTEXT as an authorization source.
+    const { data: context, error: contextError } = await db.rpc('get_my_company_controls_context');
+    if (contextError) throw contextError;
+    if (!context || context.ready !== true || !context.companyId || !Array.isArray(context.permissions)) {
+      showStagedMessage();
+      return;
+    }
     const { mountManagerControls } = await import('./src/manager-controls.mjs');
     if (!host.isConnected || $('stBody') !== host) return;
     const mounted = await mountManagerControls({
@@ -16225,12 +16230,13 @@ async function stTenantControls() {
     });
     window.__TEAMHUB_MANAGER_CONTROLS_MOUNT = mounted;
   } catch (error) {
-    console.error('[TEAMHUB] Central team controls failed:', error);
+    console.error('[TEAMHUB] Central team controls unavailable:', error);
     if (host.isConnected && $('stBody') === host) {
-      host.innerHTML = '<div class="card"><h3>' +
-        (en ? 'Controls could not be loaded' : 'تعذر تحميل إعدادات التحكم') +
-        '</h3><p class="muted"></p></div>';
-      host.querySelector('p').textContent = error?.message || String(error);
+      const message = String(error?.message || error || '');
+      const detail = /choose a company workspace/i.test(message)
+        ? (en ? 'This account belongs to more than one company. A workspace selector is required.' : 'الحساب مرتبط بأكثر من شركة، ويلزم اختيار مساحة العمل أولاً.')
+        : '';
+      showStagedMessage(detail);
     }
   }
 }
