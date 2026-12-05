@@ -87,4 +87,4 @@ The three missing deployed sources must be recovered and versioned before changi
 
 The detailed staged migration proposal is in [platform-expansion-migration-proposal.md](platform-expansion-migration-proposal.md). It covers the identity model, existing-company backfill, table classification, policy/function/view/trigger/Edge Function/Storage changes, test matrix, rollback, and release gates.
 
-The next implementation step is to reconcile migration source history, export the three missing deployed Edge Functions into Git, and then author exact additive SQL migration files on this branch. Those SQL files will be reviewed but **not applied** to the live Supabase project until the user explicitly approves the exact migration.
+The next implementation step is to reconcile migration source history, then author exact additive SQL migration files on this branch. The three previously untracked deployed Edge Functions are now checked in, and CI has been expanded to type-check all seven. Those SQL files will be reviewed but **not applied** to the live Supabase project until the user explicitly approves the exact migration.
