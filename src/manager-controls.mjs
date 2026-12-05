@@ -99,7 +99,6 @@ export function resolveComponentSettings(componentKey, rows, context = {}) {
 /** Apply server-loaded settings to already registered UI components; never creates executable markup. */
 export function applyCompanyComponentSettings({ root, registry, rows, context = {} }) {
   if (!root || !Array.isArray(registry) || !Array.isArray(rows)) throw new Error('Invalid component renderer inputs');
-  const placements = new Map(Object.entries(PLACEMENT_SELECTOR).map(([key, selector]) => [key, root.querySelector(selector)]));
   const applied = [];
   for (const item of registry) {
     if (!COMPONENT_KEY.test(String(item.key || ''))) continue;
@@ -120,8 +119,8 @@ export function applyCompanyComponentSettings({ root, registry, rows, context = 
     else if (layout === 'list') { node.style.gridAutoFlow = 'row'; node.style.gridTemplateColumns = '1fr'; }
     else if (layout === 'table') { node.style.overflowX = 'auto'; node.style.maxWidth = '100%'; }
     else if (layout === 'minimal') { node.style.boxShadow = 'none'; node.style.border = '0'; }
-    const destination = placements.get(setting.placement);
-    if (destination && node.parentElement !== destination) destination.append(node);
+    // Keep legacy application roots in place so existing event handlers and tab logic remain attached.
+    node.dataset.thPlacement = SAFE_PLACEMENTS.has(setting.placement) ? setting.placement : (item.placement || 'section');
     const order = Number(setting.display_order);
     if (Number.isInteger(order)) { node.style.order = String(order); node.dataset.thDisplayOrder = String(order); }
     const tokens = setting.style_tokens && typeof setting.style_tokens === 'object' ? setting.style_tokens : {};
