@@ -26,6 +26,8 @@ jobs:
         run: node tests/validate-platform-preview.mjs
       - name: Verify Edge Function authentication contracts
         run: node --test tests/validate-edge-auth-contract.test.mjs
+      - name: Verify tenant company-context Edge Function contract
+        run: node --test tests/validate-company-context-edge.test.mjs
       - name: Test tenant domain invariants
         run: node --test tests/tenant-core.test.mjs
       - name: Test tenant row, parent-child and storage isolation contracts
