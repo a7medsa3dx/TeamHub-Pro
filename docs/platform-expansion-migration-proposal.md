@@ -25,7 +25,7 @@ Read-only inspection of project `xksqddhhnrpmutkxjjaj` and repository `a7medsa3d
 | Public RLS policies | 192 across 58 tables |
 | Storage buckets | 3 |
 | Applied migration history | 78 |
-| Migration files in this repository branch | 5 |
+| Migration files in this repository branch | 6 (including the new proposal-only draft) |
 | Deployed Edge Functions | 7 |
 | Edge Function source directories tracked in Git | 7 after recovery on the working branch |
 
@@ -102,6 +102,8 @@ This is a first-pass classification. The migration authoring step must verify ev
 - Produce a schema snapshot and a reproducible migration baseline.
 
 ### Stage 1 — additive tenant foundation
+
+A first SQL draft is checked in at `supabase/migrations/20261205090000_add_company_membership_foundation.sql`. It creates only `companies`, `company_memberships`, and `company_settings_v2`, copies the existing singleton WANEES settings, and backfills the six current profiles as memberships. It does not alter any existing operational table, profile, Auth user, or legacy settings row. It is a proposal file only and has not been applied.
 
 Proposed new objects:
 - `companies`
