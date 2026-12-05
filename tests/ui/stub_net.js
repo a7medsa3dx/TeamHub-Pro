@@ -1,5 +1,6 @@
 (function(){
-  const PEOPLE=[];\n  const BLOCKED=new Set();
+  const PEOPLE=[];
+  const BLOCKED=new Set();
   for(let i=1;i<=27;i++)PEOPLE.push({profile_id:'p'+i,full_name:i%2?('Mohamed Tarek '+i):('Mohamed Samir '+i),username:'mohamed'+i,headline:i%3?'Sales representative':null,avatar_url:null,job_title:i%2?'Rep':null,company_name:i%4?null:'Acme Co',company_verified:i%4===0,country:'Egypt',department:'Sales'});
   let saved=null;
   const thenable=(v)=>({then:(res)=>res(v),select(){return this},eq(){return this},maybeSingle(){return thenable({data:saved,error:null})},upsert(row){saved=row;return thenable({data:null,error:null})}});
