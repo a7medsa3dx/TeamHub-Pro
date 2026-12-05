@@ -81,6 +81,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/004_global_username_identity.proposed.sql
+      - name: Execute audited membership lifecycle proposal in disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/005_membership_lifecycle.proposed.sql
       - name: Verify global username identity constraints
         env:
           PGPASSWORD: postgres
@@ -103,6 +107,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/tests/007_membership_and_platform_lifecycle.sql
+      - name: Verify audited membership lifecycle and role delegation boundaries
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/tests/008_membership_lifecycle.sql
 
   production-smoke:
     if: github.ref == 'refs/heads/main'
