@@ -19,15 +19,47 @@ concurrency:
 jobs:
   static-validation:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: teamhub_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d teamhub_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
       - name: Validate inline JavaScript and required UI
         run: node scripts/validate-inline.mjs
       - name: Validate tenant foundation safety contracts
         run: node scripts/validate-tenant-foundation.mjs
+      - name: Bootstrap disposable PostgreSQL test database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/tests/000_postgres_bootstrap.sql
+      - name: Execute tenant foundation proposal in disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/001_tenant_core.proposed.sql
+      - name: Verify schema, grants, RLS, and tenant isolation
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/tests/001_schema_contract.sql
+          psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/tests/002_tenant_isolation.sql
 
   production-smoke:
     if: github.ref == 'refs/heads/main'
