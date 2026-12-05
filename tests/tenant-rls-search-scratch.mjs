@@ -137,8 +137,14 @@ values ('${U.ownerA}','Founder',true,true,true,'${companyA}','Egypt','Operations
        ('${U.empB}','B team',true,true,true,'${companyB}','Egypt','Sales');`);
 const search=async(uid,sid,term)=>as(uid,sid,async()=>q(`select * from search_professionals('${term}')`));
 ok('search returns active discoverable profiles only',(await search(U.empB,SID.empB,'moh')).length===2);
+ok('globally inactive profiles never appear in professional search',(await search(U.empB,SID.empB,'inactive')).length===0);
 ok('opted-in company and job title come from the selected public membership',(await search(U.empB,SID.empB,'ahmed'))[0]?.company_name==='WANEES' && (await search(U.empB,SID.empB,'ahmed'))[0]?.job_title==='CEO');
 ok('company and job title stay hidden when the profile owner opts out',(await search(U.empB,SID.empB,'mohamed'))[0]?.company_name===null && (await search(U.empB,SID.empB,'mohamed'))[0]?.job_title===null);
+await db.exec(`update companies set visibility='private' where id='${companyA}'`);
+ok('private company is never disclosed by professional search',(await search(U.empB,SID.empB,'ahmed'))[0]?.company_name===null && (await search(U.empB,SID.empB,'ahmed'))[0]?.job_title===null);
+await db.exec(`update companies set visibility='public' where id='${companyA}'; update company_memberships set status='suspended' where profile_id='${U.ownerA}' and company_id='${companyA}'`);
+ok('suspended membership hides company and job title',(await search(U.empB,SID.empB,'ahmed'))[0]?.company_name===null && (await search(U.empB,SID.empB,'ahmed'))[0]?.job_title===null);
+await db.exec(`update company_memberships set status='active' where profile_id='${U.ownerA}' and company_id='${companyA}'`);
 ok('search includes country and department',(await search(U.empB,SID.empB,'ahmed'))[0]?.country==='Egypt');
 ok('short search terms return no results',(await search(U.empB,SID.empB,'mo')).length===0);
 ok('LIKE wildcard characters are searched literally',(await search(U.empB,SID.empB,'%%%')).length===0 && (await search(U.empB,SID.empB,'___')).length===0);
