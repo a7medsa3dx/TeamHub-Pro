@@ -81,6 +81,8 @@ await as(U.empA,SID.empA,()=>db.exec('insert into attendance(id) values (gen_ran
 ok('legacy write is tagged to the only company',(await q('select count(*)::int n from attendance where company_id is null'))[0].n===0);
 const companyA=(await q("select id from companies where slug='wanees'"))[0].id;
 await db.exec(`update companies set visibility='public' where id='${companyA}'; update profiles set active=true where id='${U.empB}';`);
+await db.exec(`update profiles set role='employee' where id='${U.ownerA}';
+update profiles set role='owner' where id='${U.empB}';`);
 const companyB='20000000-0000-0000-0000-000000000002';
 await db.exec(`insert into companies(id,slug,display_name,visibility,status) values ('${companyB}','company-b','Company B','public','active');
 insert into company_memberships(company_id,profile_id,employee_code,role,status)
@@ -100,6 +102,8 @@ await db.exec(m3); console.log('session-scoped restrictive RLS migration: PASS')
 // isolate RLS itself rather than the separate single-company write guard.
 await db.exec('alter table public.attendance disable trigger trg_set_company_id');
 const countFor=async(uid,sid,table)=>as(uid,sid,async()=>(await q(`select count(*)::int n from public.${table}`))[0].n);
+ok('membership owner role overrides global profile employee role',await as(U.ownerA,SID.ownerA,async()=> (await q("select private.has_current_company_role(array['owner']::text[]) r"))[0].r===true));
+ok('global profile owner does not grant owner role in employee membership',await as(U.empB,SID.empB,async()=> (await q("select private.has_current_company_role(array['owner']::text[]) r"))[0].r===false && (await q("select private.has_current_company_role(array['employee']::text[]) r"))[0].r===true));
 ok('single-membership Company A user sees only A rows',await countFor(U.empA,SID.empA,'attendance')===3);
 ok('single-membership Company B user sees only B rows',await countFor(U.empB,SID.empB,'attendance')===1);
 ok('multi-company user sees nothing until a company is selected',await countFor(U.multi,SID.multi,'attendance')===0);
