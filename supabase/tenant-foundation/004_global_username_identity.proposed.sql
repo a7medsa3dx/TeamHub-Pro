@@ -49,9 +49,25 @@ alter table public.profiles
     and username ~ '^[a-z0-9._-]{3,30}$'
   );
 
--- This unique index is the concurrency-safe authority for simultaneous claims.
-create unique index profiles_username_global_ci_uidx
-  on public.profiles (lower(username));
+-- Reuse an equivalent live index when one already exists; do not create duplicate
+-- unique indexes during a production migration rehearsal.
+do $username_index$
+begin
+  if not exists (
+    select 1
+    from pg_index i
+    join pg_class t on t.oid = i.indrelid
+    join pg_namespace n on n.oid = t.relnamespace
+    where n.nspname = 'public'
+      and t.relname = 'profiles'
+      and i.indisunique
+      and i.indisvalid
+      and position('lower(username)' in pg_get_indexdef(i.indexrelid)) > 0
+  ) then
+    execute 'create unique index profiles_username_global_ci_uidx on public.profiles (lower(username))';
+  end if;
+end
+$username_index$;
 
 create or replace function private.normalize_profile_username()
 returns trigger
