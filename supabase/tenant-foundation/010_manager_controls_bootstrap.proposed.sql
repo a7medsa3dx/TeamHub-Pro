@@ -94,7 +94,7 @@ begin
   where m.company_id = v_company_id
     and m.status = 'active'
     and (
-      (v_can_manage_members and r.role_key <> 'owner'
+      ((v_can_manage_members or v_can_configure_company_ui) and r.role_key <> 'owner'
         and not (v_role_key = 'manager' and r.role_key = 'manager'))
       or (v_can_configure_team_ui and m.team_id = v_team_id)
     );
