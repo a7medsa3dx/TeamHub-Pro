@@ -104,7 +104,8 @@ ok('multi-company user can select Company B after server validation',await as(U.
 ok('multi-company user can switch to Company A',await as(U.multi,SID.multi,async()=>{await q(`select public.set_current_company('${companyA}')`);return (await q('select count(*)::int n from attendance'))[0].n===3;}));
 ok('multi-company user cannot select a company without membership',await as(U.multi,SID.multi,async()=>{try{await q("select public.set_current_company('30000000-0000-0000-0000-000000000003')");return false;}catch{return true;}}));
 ok('globally inactive profile has no company access',await countFor(U.inactive,SID.inactive,'attendance')===0);
-ok('Company B user cannot update Company A rows',await as(U.empB,SID.empB,async()=>{const r=await db.query('update attendance set updated_at=now()');return r.affectedRows===0;}));
+const companyARow=(await q(`select id from attendance where company_id='${companyA}' limit 1`))[0].id;
+ok('Company B user cannot update Company A rows',await as(U.empB,SID.empB,async()=>{const r=await db.query(`update attendance set updated_at=now() where id='${companyARow}'`);return r.affectedRows===0;}));
 ok('Company B user cannot insert a Company A row',await as(U.empB,SID.empB,async()=>{try{await q(`insert into attendance(id,company_id) values (gen_random_uuid(),'${companyA}')`);return false;}catch{return true;}}));
 ok('anon legacy permissive policy is restricted to zero rows',await (async()=>{await db.exec("set request.jwt.claim.sub=''; set request.jwt.claims='{}'; set role anon");try{return (await q('select count(*)::int n from attendance'))[0].n===0;}finally{await db.exec('reset role');}})());
 await db.exec(`update companies set status='suspended' where id='${companyB}'`);
@@ -125,5 +126,5 @@ ok('company and job title stay hidden when the profile owner opts out',(await se
 ok('search includes country and department',(await search(U.empB,SID.empB,'ahmed'))[0]?.country==='Egypt');
 ok('short search terms return no results',(await search(U.empB,SID.empB,'mo')).length===0);
 await db.exec(`insert into user_blocks(blocker_id,blocked_id) values ('${U.empA}','${U.empB}')`);
-ok('blocking hides both directions',(await search(U.empA,SID.empA,'b employee')).length===0 && (await search(U.empB,SID.empB,'mohamed')).length===0);
+ok('blocking hides both directions',(await search(U.empA,SID.empA,'b employee')).length===0 && !(await search(U.empB,SID.empB,'mohamed')).some(p=>p.profile_id===U.empA));
 await db.exec('alter table public.attendance enable trigger trg_set_company_id');\nconsole.log('Scratch tenant isolation tests complete.');
