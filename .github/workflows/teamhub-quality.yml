@@ -137,6 +137,14 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/tests/009_attendance_policy.sql
+      - name: Execute server-verified company workspace selector proposal
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/011_company_workspace_selector.proposed.sql
+      - name: Verify multi-company workspace selection and suspension filtering
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/tests/010_workspace_selection.sql
 
   production-smoke:
     if: github.ref == 'refs/heads/main'
