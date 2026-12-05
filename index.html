@@ -21214,15 +21214,26 @@ body[data-mode="auth"] #thNetFab{display:none!important}
  function card(p){
   var b=document.createElement('button');b.type='button';b.className='thn-card';
   var sub=[p.job_title,p.company_name].filter(Boolean).map(esc).join(' · ');
-  b.innerHTML='<span class="thn-av">'+avatar(p)+'</span><span class="thn-meta"><b>'+esc(p.full_name||'')+(p.company_verified?'<span class="thn-verified" title="Verified">✔</span>':'')+'</b><span dir="ltr" style="text-align:start">@'+esc(p.username||'')+'</span>'+(p.headline?'<span>'+esc(p.headline)+'</span>':'')+(sub?'<span>'+sub+'</span>':'')+'</span>';
+  var meta=[p.country,p.department].filter(Boolean).map(esc).join(' · ');
+  b.innerHTML='<span class="thn-av">'+avatar(p)+'</span><span class="thn-meta"><b>'+esc(p.full_name||'')+(p.company_verified?'<span class="thn-verified" title="Verified">✔</span>':'')+'</b><span dir="ltr" style="text-align:start">@'+esc(p.username||'')+'</span>'+(p.headline?'<span>'+esc(p.headline)+'</span>':'')+(sub?'<span>'+sub+'</span>':'')+(meta?'<span class="thn-hint">'+meta+'</span>':'')+'</span>';
   b.onclick=function(){detail(p);};
   return b;
  }
  function avatar(p){var u=safeUrl(p.avatar_url);return u?'<img alt="" loading="lazy" src="'+esc(u)+'">':esc(initials(p.full_name));}
  function detail(p){
   var sub=[p.job_title,p.company_name].filter(Boolean).map(esc).join(' · ');
-  $('thNetBody').innerHTML='<div class="thn-detail"><span class="thn-av">'+avatar(p)+'</span><b style="font-size:17px">'+esc(p.full_name||'')+(p.company_verified?'<span class="thn-verified">✔</span>':'')+'</b><span dir="ltr" class="thn-hint">@'+esc(p.username||'')+'</span>'+(p.headline?'<div>'+esc(p.headline)+'</div>':'')+(sub?'<div class="thn-hint">'+sub+'</div>':'')+'</div><button type="button" class="thn-btn" id="thNetBack">'+esc(tr('رجوع للنتائج','Back to results'))+'</button>';
+  var meta=[p.country,p.department].filter(Boolean).map(esc).join(' · ');
+  var cover=safeUrl(p.cover_url);
+  $('thNetBody').innerHTML='<div class="thn-detail">'+(cover?'<img class="thn-cover" alt="" loading="lazy" src="'+esc(cover)+'">':'')+'<span class="thn-av">'+avatar(p)+'</span><b style="font-size:17px">'+esc(p.full_name||'')+(p.company_verified?'<span class="thn-verified">✔</span>':'')+'</b><span dir="ltr" class="thn-hint">@'+esc(p.username||'')+'</span>'+(p.headline?'<div>'+esc(p.headline)+'</div>':'')+(p.bio?'<div>'+esc(p.bio)+'</div>':'')+(sub?'<div class="thn-hint">'+sub+'</div>':'')+(meta?'<div class="thn-hint">'+meta+'</div>':'')+'</div><div class="thn-actions"><button type="button" class="thn-btn" id="thNetBlock">'+esc(tr('حظر هذا الحساب','Block this account'))+'</button><button type="button" class="thn-btn" id="thNetBack">'+esc(tr('رجوع للنتائج','Back to results'))+'</button><div class="thn-status" id="thNetBlockStatus" role="status"></div></div>';
   $('thNetBack').onclick=function(){setTab('search');};
+  $('thNetBlock').onclick=function(){
+   var btn=$('thNetBlock'),status=$('thNetBlockStatus');btn.disabled=true;
+   db().from('user_blocks').insert({blocker_id:st.uid,blocked_id:p.profile_id}).then(function(r){
+    btn.disabled=false;
+    status.textContent=r.error?tr('تعذر الحظر.','Could not block this account.'):tr('تم حظر الحساب ولن يظهر لك في البحث.','Account blocked and hidden from your search.');
+    if(!r.error)btn.textContent=tr('تم الحظر','Blocked');
+   });
+  };
  }
  /* ---------- my professional profile ---------- */
  function renderMe(){
@@ -21230,20 +21241,59 @@ body[data-mode="auth"] #thNetFab{display:none!important}
   db().from('professional_profiles').select('*').eq('profile_id',st.uid).maybeSingle().then(function(r){
    if(r.error){b.innerHTML='<div class="thn-hint">'+esc(tr('تعذر تحميل الملف.','Could not load your profile.'))+'</div>';return;}
    var d=r.data||{};
-   function f(id,label,val,tag,max){return '<label class="thn-field">'+esc(label)+(tag==='ta'?'<textarea id="'+id+'" maxlength="'+max+'" rows="4">'+esc(val||'')+'</textarea>':'<input type="text" id="'+id+'" maxlength="'+max+'" value="'+esc(val||'')+'">')+'</label>';}
-   b.innerHTML=f('thHeadline',tr('العنوان المهني','Headline'),d.headline,'in',160)+f('thBio',tr('نبذة','About'),d.bio,'ta',2000)+f('thCountry',tr('البلد','Country'),d.country,'in',80)+f('thDept',tr('القسم أو التخصص','Department / specialty'),d.department,'in',80)+
-    '<label class="thn-row"><input type="checkbox" id="thDisc"'+(d.discoverable?' checked':'')+'> '+esc(tr('السماح بظهوري في البحث','Let people find me in search'))+'</label>'+
-    '<label class="thn-row"><input type="checkbox" id="thShowCo"'+(d.show_company?' checked':'')+'> '+esc(tr('إظهار اسم الشركة','Show my company'))+'</label>'+
-    '<label class="thn-row"><input type="checkbox" id="thShowJob"'+(d.show_job_title?' checked':'')+'> '+esc(tr('إظهار المسمى الوظيفي','Show my job title'))+'</label>'+
-    '<div class="thn-hint">'+esc(tr('لا تظهر بيانات العمل الداخلية (الحضور، المبيعات، العملاء) لأي شخص خارج شركتك.','Internal work data (attendance, sales, customers) is never shown outside your company.'))+'</div>'+
-    '<div class="thn-status" id="thSaveStatus" role="status"></div><button type="button" class="thn-btn primary" id="thSave">'+esc(tr('حفظ','Save'))+'</button>';
-   $('thSave').onclick=save;
+   db().from('company_memberships').select('company_id,companies(id,display_name,visibility,status)').eq('profile_id',st.uid).eq('status','active').then(function(mr){
+    var memberships=mr.error?[]:(mr.data||[]);
+    var opts='<option value="">'+esc(tr('بدون إظهار شركة','Do not show a company'))+'</option>';
+    memberships.forEach(function(m){
+     var c=Array.isArray(m.companies)?m.companies[0]:m.companies;
+     if(!c||c.status!=='active'||c.visibility!=='public')return;
+     opts+='<option value="'+esc(m.company_id)+'"'+(d.public_company_id===m.company_id?' selected':'')+'>'+esc(c.display_name||'')+'</option>';
+    });
+    function f(id,label,val,tag,max,placeholder){return '<label class="thn-field">'+esc(label)+(tag==='ta'?'<textarea id="'+id+'" maxlength="'+max+'" rows="4">'+esc(val||'')+'</textarea>':'<input type="text" id="'+id+'" maxlength="'+max+'" value="'+esc(val||'')+'"'+(placeholder?' placeholder="'+esc(placeholder)+'"':'')+'>')+'</label>';}
+    b.innerHTML=f('thHeadline',tr('العنوان المهني','Headline'),d.headline,'in',160)+
+     f('thBio',tr('نبذة','About'),d.bio,'ta',2000)+
+     f('thCountry',tr('البلد','Country'),d.country,'in',80)+
+     f('thDept',tr('القسم أو التخصص','Department / specialty'),d.department,'in',80)+
+     f('thAvatarUrl',tr('رابط الصورة الشخصية (HTTPS)','Profile image URL (HTTPS)'),d.avatar_url,'in',1000,'https://...')+
+     f('thCoverUrl',tr('رابط صورة الغلاف (HTTPS)','Cover image URL (HTTPS)'),d.cover_url,'in',1000,'https://...')+
+     '<label class="thn-field">'+esc(tr('الشركة العامة التي تختار إظهارها','Public company you choose to display'))+'<select id="thPublicCompany">'+opts+'</select></label>'+
+     '<label class="thn-row"><input type="checkbox" id="thDisc"'+(d.discoverable?' checked':'')+'> '+esc(tr('السماح بظهوري في البحث','Let people find me in search'))+'</label>'+
+     '<label class="thn-row"><input type="checkbox" id="thShowCo"'+(d.show_company?' checked':'')+'> '+esc(tr('إظهار الشركة المختارة','Show selected company'))+'</label>'+
+     '<label class="thn-row"><input type="checkbox" id="thShowJob"'+(d.show_job_title?' checked':'')+'> '+esc(tr('إظهار المسمى الوظيفي في الشركة المختارة','Show job title at selected company'))+'</label>'+
+     '<div class="thn-hint">'+esc(tr('لن تظهر الشركة أو الوظيفة إلا إذا كانت الشركة عامة وعضويتك فيها نشطة. بيانات الحضور والمبيعات والعملاء تظل خاصة.','Company and job title appear only while the selected company is public and your membership is active. Attendance, sales and customer data remain private.'))+'</div>'+
+     '<div class="thn-status" id="thSaveStatus" role="status"></div><button type="button" class="thn-btn primary" id="thSave">'+esc(tr('حفظ','Save'))+'</button>'+
+     '<section class="thn-blocked"><b>'+esc(tr('الحسابات المحظورة','Blocked accounts'))+'</b><div id="thBlockedList" class="thn-hint">'+esc(tr('جارٍ التحميل...','Loading...'))+'</div></section>';
+    $('thSave').onclick=save;
+    loadBlocks();
+   });
+  });
+ }
+ function loadBlocks(){
+  var host=$('thBlockedList');if(!host)return;
+  db().rpc('list_my_professional_blocks').then(function(r){
+   if(!host.isConnected)return;
+   if(r.error){host.textContent=tr('تعذر تحميل قائمة الحظر.','Could not load blocked accounts.');return;}
+   var rows=r.data||[];
+   if(!rows.length){host.textContent=tr('لا توجد حسابات محظورة.','No blocked accounts.');return;}
+   host.innerHTML='';
+   rows.forEach(function(p){
+    var item=document.createElement('div');item.className='thn-blocked-item';
+    var name=document.createElement('span');name.textContent=(p.full_name||'')+(p.username?' · @'+p.username:'');
+    var btn=document.createElement('button');btn.type='button';btn.className='thn-btn';btn.textContent=tr('إلغاء الحظر','Unblock');
+    btn.onclick=function(){btn.disabled=true;db().from('user_blocks').delete().eq('blocker_id',st.uid).eq('blocked_id',p.blocked_id).then(function(x){if(x.error){btn.disabled=false;return;}loadBlocks();});};
+    item.appendChild(name);item.appendChild(btn);host.appendChild(item);
+   });
   });
  }
  function save(){
-  var btn=$('thSave'),s=$('thSaveStatus');btn.disabled=true;
+  var btn=$('thSave'),s=$('thSaveStatus');
   function v(id){var x=$(id).value.trim();return x?x:null;}
-  var row={profile_id:st.uid,headline:v('thHeadline'),bio:v('thBio'),country:v('thCountry'),department:v('thDept'),discoverable:$('thDisc').checked,show_company:$('thShowCo').checked,show_job_title:$('thShowJob').checked,updated_at:new Date().toISOString()};
+  var avatar=v('thAvatarUrl'),cover=v('thCoverUrl');
+  if((avatar&&!/^https:\/\//i.test(avatar))||(cover&&!/^https:\/\//i.test(cover))){
+   s.textContent=tr('روابط الصور يجب أن تبدأ بـ HTTPS.','Image URLs must start with HTTPS.');return;
+  }
+  btn.disabled=true;
+  var row={profile_id:st.uid,headline:v('thHeadline'),bio:v('thBio'),country:v('thCountry'),department:v('thDept'),avatar_url:avatar,cover_url:cover,public_company_id:$('thPublicCompany').value||null,discoverable:$('thDisc').checked,show_company:$('thShowCo').checked,show_job_title:$('thShowJob').checked,updated_at:new Date().toISOString()};
   db().from('professional_profiles').upsert(row,{onConflict:'profile_id'}).then(function(r){
    btn.disabled=false;
    s.textContent=r.error?tr('تعذر الحفظ: ','Could not save: ')+(r.error.message||''):tr('تم الحفظ.','Saved.');
