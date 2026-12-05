@@ -106,8 +106,8 @@ await db.exec(m3); console.log('session-scoped restrictive RLS migration: PASS')
 await db.exec('alter table public.attendance disable trigger trg_set_company_id');
 const countFor=async(uid,sid,table)=>as(uid,sid,async()=>(await q(`select count(*)::int n from public.${table}`))[0].n);
 const settingsCountFor=async(uid,sid)=>as(uid,sid,async()=>(await q('select count(*)::int n from public.company_settings_v2'))[0].n);
-ok('membership owner role overrides global profile employee role',await as(U.ownerA,SID.ownerA,async()=> (await q("select private.has_current_company_role(array['owner']::text[]) r"))[0].r===true));
-ok('global profile owner does not grant owner role in employee membership',await as(U.empB,SID.empB,async()=> (await q("select private.has_current_company_role(array['owner']::text[]) r"))[0].r===false && (await q("select private.has_current_company_role(array['employee']::text[]) r"))[0].r===true));
+ok('membership owner role overrides global profile employee role',await as(U.ownerA,SID.ownerA,async()=> (await q("select teamhub_private.has_current_company_role(array['owner']::text[]) r"))[0].r===true));
+ok('global profile owner does not grant owner role in employee membership',await as(U.empB,SID.empB,async()=> (await q("select teamhub_private.has_current_company_role(array['owner']::text[]) r"))[0].r===false && (await q("select teamhub_private.has_current_company_role(array['employee']::text[]) r"))[0].r===true));
 ok('single-membership Company A user sees only A rows',await countFor(U.empA,SID.empA,'attendance')===3);
 ok('single-membership Company B user sees only B rows',await countFor(U.empB,SID.empB,'attendance')===1);
 ok('Company B user sees only Company B settings',await settingsCountFor(U.empB,SID.empB)===1);
