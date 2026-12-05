@@ -381,8 +381,10 @@ begin
     raise exception 'Legacy application cannot write outside its initial company';
   end if;
 
-  if tg_op = 'UPDATE' and new.company_id is distinct from old.company_id then
-    raise exception 'A record cannot be reassigned to another company';
+  if tg_op = 'UPDATE' then
+    if new.company_id is distinct from old.company_id then
+      raise exception 'A record cannot be reassigned to another company';
+    end if;
   end if;
 
   return new;
