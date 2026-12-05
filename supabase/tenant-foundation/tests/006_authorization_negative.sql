@@ -27,8 +27,8 @@ insert into public.teams(id, company_id, department_id, name) values
 
 insert into public.company_memberships(company_id, user_id, employee_code, role_id, status, department_id, team_id)
 values
-  ('dddddddd-0000-0000-0000-000000000004', '91000000-0000-0000-0000-000000000001', 'VIEW-1', 'dddddddd-1000-0000-0000-000000000004', 'active', 'dddddddd-2000-0000-0000-000000000004', 'dddddddd-3000-0000-0000-000000000004'),
-  ('eeeeeeee-0000-0000-0000-000000000005', '92000000-0000-0000-0000-000000000002', 'VIEW-2', 'eeeeeeee-1000-0000-0000-000000000005', 'active', 'eeeeeeee-2000-0000-0000-000000000005', 'eeeeeeee-3000-0000-0000-000000000005');
+  ('dddddddd-0000-0000-0000-000000000004', '91000000-0000-0000-0000-000000000001', 'EMP001', 'dddddddd-1000-0000-0000-000000000004', 'active', 'dddddddd-2000-0000-0000-000000000004', 'dddddddd-3000-0000-0000-000000000004'),
+  ('eeeeeeee-0000-0000-0000-000000000005', '92000000-0000-0000-0000-000000000002', 'EMP001', 'eeeeeeee-1000-0000-0000-000000000005', 'active', 'eeeeeeee-2000-0000-0000-000000000005', 'eeeeeeee-3000-0000-0000-000000000005');
 
 insert into public.role_permissions(company_id, role_id, permission_key, granted)
 values
@@ -38,6 +38,29 @@ values
 insert into public.projects(id, company_id, name) values
   ('dddddddd-5000-0000-0000-000000000004', 'dddddddd-0000-0000-0000-000000000004', 'Secret Project A'),
   ('eeeeeeee-5000-0000-0000-000000000005', 'eeeeeeee-0000-0000-0000-000000000005', 'Secret Project B');
+
+-- The same employee code is valid in different companies, but not twice in one company.
+do $employee_code_scope$
+begin
+  if (select count(*) from public.company_memberships where employee_code = 'EMP001') <> 2 then
+    raise exception 'Same employee code was not accepted in two different companies';
+  end if;
+
+  begin
+    insert into public.company_memberships(company_id, user_id, employee_code, role_id, status)
+    values (
+      'dddddddd-0000-0000-0000-000000000004',
+      '92000000-0000-0000-0000-000000000002',
+      'EMP001',
+      'dddddddd-1000-0000-0000-000000000004',
+      'active'
+    );
+    raise exception 'Duplicate employee code within one company was accepted';
+  exception when unique_violation then
+    null;
+  end;
+end
+$employee_code_scope$;
 
 -- Even privileged setup cannot attach a team from another tenant to a membership.
 do $cross_tenant_team$
