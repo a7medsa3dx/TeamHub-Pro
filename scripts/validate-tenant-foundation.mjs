@@ -5,6 +5,7 @@ const sql = readFileSync(new URL('../supabase/tenant-foundation/001_tenant_core.
 const tests = readFileSync(new URL('../supabase/tenant-foundation/tests/001_schema_contract.sql', import.meta.url), 'utf8');
 const onboarding = readFileSync(new URL('../supabase/tenant-foundation/002_company_onboarding.proposed.sql', import.meta.url), 'utf8');
 const platformAdmin = readFileSync(new URL('../supabase/tenant-foundation/003_platform_admin.proposed.sql', import.meta.url), 'utf8');
+const membershipLifecycle = readFileSync(new URL('../supabase/tenant-foundation/005_membership_lifecycle.proposed.sql', import.meta.url), 'utf8');
 const readme = readFileSync(new URL('../supabase/tenant-foundation/README.md', import.meta.url), 'utf8');
 
 const requiredTables = [
@@ -40,6 +41,14 @@ assert.match(platformAdmin, /private\.is_platform_admin\(\)/i, 'Platform operati
 assert.match(platformAdmin, /grant select, insert, update, delete[\s\S]*to service_role/i, 'Only the service role may administer platform-admin registry rows');
 assert.match(platformAdmin, /revoke all on function public\.review_company_onboarding[\s\S]*from public, anon/i, 'Company review function must revoke PUBLIC/anon execution');
 assert.match(platformAdmin, /grant execute on function public\.review_company_onboarding[\s\S]*to authenticated/i, 'Authenticated review calls must be guarded by platform-admin checks');
+assert.match(membershipLifecycle, /private\.company_membership_audit/i, 'Membership lifecycle must write to a protected audit table');
+assert.match(membershipLifecycle, /private\.has_company_permission\(p_company_id, 'members\.manage'\)/i, 'Membership changes must require members.manage');
+assert.match(membershipLifecycle, /private\.has_company_permission\(p_company_id, 'roles\.manage'\)/i, 'Role changes must require roles.manage');
+assert.match(membershipLifecycle, /You cannot assign permissions you do not hold yourself/i, 'Role delegation must prevent privilege escalation');
+assert.match(membershipLifecycle, /The last active company owner cannot be suspended or removed/i, 'Membership status changes must protect the last active owner');
+assert.match(membershipLifecycle, /The last active company owner cannot be demoted/i, 'Role changes must protect the last active owner');
+assert.match(membershipLifecycle, /revoke all on function public\.invite_company_member[\s\S]*from public, anon/i, 'Membership invitation RPC must revoke PUBLIC/anon execution');
+assert.match(membershipLifecycle, /grant execute on function public\.invite_company_member[\s\S]*to authenticated/i, 'Membership invitation RPC must be available only to authenticated callers with server-side permission checks');
 assert.match(readme, /Not a production migration/i, 'Proposal must be clearly marked non-production');
 assert.match(readme, /Required staging tests/i, 'Staging test requirements must be documented');
 
