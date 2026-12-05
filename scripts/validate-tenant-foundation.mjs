@@ -6,6 +6,7 @@ const tests = readFileSync(new URL('../supabase/tenant-foundation/tests/001_sche
 const onboarding = readFileSync(new URL('../supabase/tenant-foundation/002_company_onboarding.proposed.sql', import.meta.url), 'utf8');
 const platformAdmin = readFileSync(new URL('../supabase/tenant-foundation/003_platform_admin.proposed.sql', import.meta.url), 'utf8');
 const membershipLifecycle = readFileSync(new URL('../supabase/tenant-foundation/005_membership_lifecycle.proposed.sql', import.meta.url), 'utf8');
+const attendance = readFileSync(new URL('../supabase/tenant-foundation/006_attendance_policy.proposed.sql', import.meta.url), 'utf8');
 const readme = readFileSync(new URL('../supabase/tenant-foundation/README.md', import.meta.url), 'utf8');
 
 const requiredTables = [
@@ -49,6 +50,12 @@ assert.match(membershipLifecycle, /The last active company owner cannot be suspe
 assert.match(membershipLifecycle, /The last active company owner cannot be demoted/i, 'Role changes must protect the last active owner');
 assert.match(membershipLifecycle, /revoke all on function public\.invite_company_member[\s\S]*from public, anon/i, 'Membership invitation RPC must revoke PUBLIC/anon execution');
 assert.match(membershipLifecycle, /grant execute on function public\.invite_company_member[\s\S]*to authenticated/i, 'Membership invitation RPC must be available only to authenticated callers with server-side permission checks');
+assert.match(attendance, /create table public\.company_attendance_policies/i, 'Attendance policy must be company-scoped');
+assert.match(attendance, /create table public\.membership_work_schedules/i, 'Work schedules must be membership-scoped');
+assert.match(attendance, /unique \(company_id, membership_id, weekday, valid_from\)/i, 'Schedules must support independent effective-dated weekdays per membership');
+assert.match(attendance, /office_radius_m integer not null/i, 'Office radius must be independently configurable per company');
+assert.match(attendance, /private\.has_company_permission\(company_id, 'attendance\.read'\)/i, 'Attendance reads must be permission-gated');
+assert.match(attendance, /No direct client writes/i, 'Attendance writes must remain server-controlled');
 assert.match(readme, /Not a production migration/i, 'Proposal must be clearly marked non-production');
 assert.match(readme, /Required staging tests/i, 'Staging test requirements must be documented');
 
