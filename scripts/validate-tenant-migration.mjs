@@ -129,10 +129,8 @@ requireMatch(professionalSql, /create or replace function public\.list_my_profes
 requireMatch(professionalSql, /b\.blocker_id = \(select auth\.uid\(\)\)/i, "Blocked-account listing must be scoped to the authenticated blocker.");
 
 
-for (const table of ["ad_campaigns","application_types","attendance_deduction_settings","daily_report_deduction_settings","monthly_company_targets","work_schedules"]) {
-  const pattern = new RegExp(String.raw`create policy active_account_required on public\.${table}[\s\S]*?teamhub_private\.has_current_company_role`, "i");
-  requireMatch(roleCutoverSql, pattern, "Core configuration active-account gate must use selected membership role: " + table);
-}
+requireMatch(roleCutoverSql, /v_tables text\[\] := array\[[\s\S]*'ad_campaigns'[\s\S]*'application_types'[\s\S]*'attendance_deduction_settings'[\s\S]*'daily_report_deduction_settings'[\s\S]*'monthly_company_targets'[\s\S]*'work_schedules'/i, "All six reviewed configuration tables must be included in the membership-role cutover.");
+requireMatch(roleCutoverSql, /create policy active_account_required on public\.%I as restrictive[\s\S]*?teamhub_private\.has_current_company_role/i, "The dynamic active-account policy must use selected membership roles.");
 requireMatch(roleCutoverSql, /create policy "owner manages campaigns"[\s\S]*?teamhub_private\.has_current_company_role/i, "Campaign management must use selected company owner membership.");
 requireMatch(roleCutoverSql, /create policy "Read own schedule or owner reads all"[\s\S]*?employee_id = \(select auth\.uid\(\)\)/i, "Work schedule self-visibility must remain intact.");
 forbidMatch(roleCutoverSql, /is_owner\(\)|is_active_employee\(\)|is_primary_owner\(\)/i, "Core configuration role cutover must not depend on global legacy role helpers.");
