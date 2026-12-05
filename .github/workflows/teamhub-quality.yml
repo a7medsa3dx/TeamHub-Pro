@@ -62,11 +62,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/003_platform_admin.proposed.sql
-      - name: Execute global username identity proposal in disposable PostgreSQL
-        env:
-          PGPASSWORD: postgres
-        run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/004_global_username_identity.proposed.sql
-      - name: Verify schema, grants, RLS, tenant isolation, onboarding, and platform admin boundaries
+      - name: Verify tenant foundation, onboarding, and platform admin before username requirement
         env:
           PGPASSWORD: postgres
         run: |
@@ -74,7 +70,14 @@ jobs:
           psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/tests/002_tenant_isolation.sql
           psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/tests/003_company_onboarding.sql
           psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/tests/004_platform_admin.sql
-          psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/tests/005_global_username_identity.sql
+      - name: Execute global username identity proposal in disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/004_global_username_identity.proposed.sql
+      - name: Verify global username identity constraints
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/tests/005_global_username_identity.sql
 
   production-smoke:
     if: github.ref == 'refs/heads/main'
