@@ -82,9 +82,11 @@ returns table (
   full_name text,
   username text,
   headline text,
+  bio text,
   country text,
   department text,
   avatar_url text,
+  cover_url text,
   job_title text,
   company_name text,
   company_verified boolean
@@ -103,9 +105,11 @@ as $$
     p.full_name,
     p.username,
     pp.headline,
+    pp.bio,
     pp.country,
     pp.department,
     pp.avatar_url,
+    pp.cover_url,
     case when pp.show_job_title and co.membership_count = 1 then co.job_title end,
     case when pp.show_company and co.membership_count = 1 then co.display_name end,
     case when pp.show_company and co.membership_count = 1 then co.verified end
