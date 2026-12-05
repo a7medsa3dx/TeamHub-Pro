@@ -17,8 +17,8 @@ create table if not exists public.professional_profiles (
   bio text check (bio is null or length(bio) <= 2000),
   country text check (country is null or length(country) <= 80),
   department text check (department is null or length(department) <= 80),
-  avatar_url text,
-  cover_url text,
+  avatar_url text check (avatar_url is null or avatar_url ~* '^https://'),
+  cover_url text check (cover_url is null or cover_url ~* '^https://'),
   discoverable boolean not null default false,
   show_company boolean not null default false,
   show_job_title boolean not null default false,
@@ -134,7 +134,7 @@ as $$
   ) co on true
   cross join q
   where (select auth.uid()) is not null
-    and length(q.s) >= 3
+    and length(q.s) between 3 and 60
     and pp.discoverable
     and p.active is true
     and p.id <> (select auth.uid())
@@ -151,7 +151,7 @@ as $$
     (lower(p.full_name) like q.s || '%' escape '\') desc,
     p.full_name
   limit least(greatest(coalesce(p_limit, 20), 1), 50)
-  offset greatest(coalesce(p_offset, 0), 0)
+  offset least(greatest(coalesce(p_offset, 0), 0), 5000)
 $$;
 
 revoke all on function public.search_professionals(text, integer, integer) from public, anon;
