@@ -31,6 +31,18 @@ Use distinct but deliberately similar records in both companies (same employee c
 - A browser-supplied company_id, role, employee_code or status never grants authority.
 - Membership switching must re-check membership status server-side on every request; cached client selection is context only.
 
+## Session and role-context tests
+
+- Every authenticated request must carry a valid Supabase `session_id` that still exists in `auth.sessions`; a revoked/deleted session has no tenant context.
+- A single active membership may be selected automatically for backward compatibility.
+- A person with two active memberships sees no tenant rows until `set_current_company(company_id)` succeeds for that session.
+- Switching the selected company changes only that session's context; another browser/device session remains independently scoped.
+- A browser-supplied company UUID without a matching active membership is rejected.
+- A stale context after membership suspension, global profile deactivation, or company suspension resolves to no company.
+- Test the legacy role mismatch cases: global `profiles.role='owner'` but membership role `employee`, and global role `employee` but membership role `owner`. The final policy cutover must follow the membership role only.
+- Test a user who is owner in Company A and employee in Company B; Company A's owner permission must not transfer to Company B.
+- Test the legacy hard-coded `is_primary_owner()` identity does not grant company-owner rights in any tenant.
+
 ## Row-level security matrix
 
 For every tenant-owned table, test SELECT, INSERT, UPDATE and DELETE independently as anon, A-owner, A-employee, B-owner, B-employee, multi-member and suspended identities.
