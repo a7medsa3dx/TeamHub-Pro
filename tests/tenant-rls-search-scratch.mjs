@@ -83,11 +83,12 @@ const companyA=(await q("select id from companies where slug='wanees'"))[0].id;
 await db.exec(`update companies set visibility='public' where id='${companyA}'; update profiles set active=true where id='${U.empB}';`);
 await db.exec(`update profiles set role='employee' where id='${U.ownerA}';
 update profiles set role='owner' where id='${U.empB}';`);
+await db.exec(`update company_memberships set role='owner' where profile_id='${U.multi}' and company_id='${companyA}'`);
 const companyB='20000000-0000-0000-0000-000000000002';
 await db.exec(`insert into companies(id,slug,display_name,visibility,status) values ('${companyB}','company-b','Company B','public','active');
 insert into company_memberships(company_id,profile_id,employee_code,role,status)
 values ('${companyB}','${U.empB}','B004','employee','active'),
-       ('${companyB}','${U.multi}','B005','employee','active');
+       ('${companyB}','${U.multi}','B005','owner','active');
 insert into company_settings_v2(company_id,address,timezone,allowed_radius_m,grace_minutes,break_minutes)
 values ('${companyB}','Company B address','Africa/Cairo',70,15,60);
 -- Add a legacy permissive anon policy to prove the restrictive tenant policy
@@ -115,7 +116,7 @@ ok('multi-company user sees nothing until a company is selected',await countFor(
 ok('multi-company user can select Company B after server validation',await as(U.multi,SID.multi,async()=>{await q(`select public.set_current_company('${companyB}')`);return (await q('select count(*)::int n from attendance'))[0].n===1;}));
 ok('multi-company user can switch to Company A',await as(U.multi,SID.multi,async()=>{await q(`select public.set_current_company('${companyA}')`);return (await q('select count(*)::int n from attendance'))[0].n===3;}));
 ok('selected Company A context exposes only Company A settings',await settingsCountFor(U.multi,SID.multi)===1);
-ok('Company B user cannot update Company A settings',await as(U.empB,SID.empB,async()=>{const r=await db.query(`update company_settings_v2 set address='tampered' where company_id='${companyA}'`);return r.affectedRows===0;}));
+ok('multi-company owner cannot update Company A settings while Company B is selected',await as(U.multi,SID.multi,async()=>{await q(`select public.set_current_company('${companyB}')`);const r=await db.query(`update company_settings_v2 set address='tampered' where company_id='${companyA}'`);return r.affectedRows===0;}));
 ok('multi-company user cannot select a company without membership',await as(U.multi,SID.multi,async()=>{try{await q("select public.set_current_company('30000000-0000-0000-0000-000000000003')");return false;}catch{return true;}}));
 ok('globally inactive profile has no company access',await countFor(U.inactive,SID.inactive,'attendance')===0);
 const companyARow=(await q(`select id from attendance where company_id='${companyA}' limit 1`))[0].id;
