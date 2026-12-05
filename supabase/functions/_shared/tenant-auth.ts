@@ -30,11 +30,7 @@ export type TenantResolution =
 
 type QueryResult<T> = { data: T | null; error: { message?: string } | null };
 type AdminClient = {
-  from(table: string): {
-    select(columns: string): any;
-    eq(column: string, value: string): any;
-    maybeSingle(): Promise<QueryResult<Record<string, unknown>>>;
-  };
+  from(table: string): any;
 };
 
 export async function resolveTenantActor(
