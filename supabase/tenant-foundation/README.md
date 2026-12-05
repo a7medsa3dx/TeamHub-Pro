@@ -7,7 +7,8 @@ The SQL files in this folder are deliberately outside `supabase/migrations/`. Th
 ## What this first slice establishes
 
 - A company tenant record with lifecycle status and onboarding contact details.
-- Company-scoped memberships; employee codes are unique per company, with no EMP001–EMP005 pattern or numeric ceiling.\n- A server-verified workspace listing RPC returns only active company memberships for the signed-in user, enabling safe multi-company selection without trusting browser-supplied membership data.
+- Company-scoped memberships; employee codes are unique per company, with no EMP001–EMP005 pattern or numeric ceiling.
+- A server-verified workspace listing RPC returns only active company memberships for the signed-in user, enabling safe multi-company selection without trusting browser-supplied membership data.
 - A global username identity contract: one required username per person across the whole platform, normalized to lowercase and protected by a case-insensitive unique database index.
 - Versioned proposal sources for username-only login, employee creation with a required username, and owner/employee self-service username changes. These Edge Function files are not deployed.
 - Company-scoped roles and permission keys.
