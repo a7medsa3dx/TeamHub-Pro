@@ -11,7 +11,7 @@ for (const bad of [
   {latitude:'0',longitude:'0',radius:'70',accuracy:'100',timezone:'javascript:alert(1)'}
 ]) assert.throws(()=>validateOfficePolicy(bad));
 
-const ui=validateComponentSetting({componentKey:'sales.summary',enabled:false,layout:'compact',placement:'manager_home',order:'10',tokens:{density:'compact',accent:'teal'}});
+const ui=validateComponentSetting({componentKey:'sales.summary',enabled:false,layout:'compact',placement:'manager_home',order:'10',tokens:{density:'compact',accent:'turquoise'}});
 assert.equal(ui.enabled,false);
 assert.equal(ui.order,10);
 for(const bad of [
