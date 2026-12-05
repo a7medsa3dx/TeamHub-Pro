@@ -97,6 +97,23 @@ The `supabase_realtime` publication currently includes six tables: `customer_sal
 7. `app_settings` must not be blindly treated as company-scoped.
 8. `employee_push_subscriptions` should remain a user/device identity endpoint only if dispatch is re-authorized per company event. Storage policies are separate from table RLS.
 
+## New identity and session-scoped tables
+
+These additions are intentionally not part of the 53 company-owned operational tables:
+
+| Table | Ownership scope | Authorization model |
+|---|---|---|
+| `private.company_session_contexts` | One selected company per authenticated Auth session | Private schema; no client table grants; session FK cascades on sign-out/revocation; selection RPC validates current active membership |
+| `professional_profiles` | Global person identity / public opt-in profile | Direct table access is self-only; public discovery uses an allow-listed SECURITY DEFINER search RPC; profile is hidden unless discoverable and globally active |
+| `user_blocks` | Global person-to-person block relation | A person may create/list/remove only their own blocks; search hides either direction of a block |
+| `companies`, `company_memberships`, `company_settings_v2` | Company and membership foundation | Company membership and role are server-derived; employee codes are company-scoped; usernames remain global |
+
+Professional profile disclosure is intentionally separate from internal company records. Company and job-title display requires the profile owner to select one public company and still hold an active membership in it. Attendance, sales, customers, reports, employee codes, role and account status are never returned by the public search function.
+
+## Important RLS staging boundary
+
+The session-scoped restrictive policy migration limits rows to one selected company and covers `anon`, but it retains the existing permissive role policies. It is not the final role cutover. Existing global `is_owner()` and hard-coded `is_primary_owner()` semantics can still overgrant within the selected tenant. The separate role-cutover blocker document must be satisfied before a second company is onboarded.
+
 ## Existing data baseline sampled read-only
 
 | Table | Current row count |
@@ -115,10 +132,11 @@ The profile snapshot shows six accounts; the owner is active and five employee a
 ## Migration sequencing
 
 Do not attempt a one-shot generated migration. Use separate reviewed stages:
-1. Identity and membership foundation (current draft).
-2. Company ownership columns and deterministic backfill, with no policy cutover.
+1. Identity and membership foundation.
+2. Company ownership columns and deterministic backfill, with exact trigger-state preservation.
 3. Composite same-company foreign keys and company-scoped unique constraints.
-4. New restrictive RLS and SECURITY DEFINER/RPC rewrites.
-5. Views, triggers, Edge Functions, Realtime and Storage isolation.
-6. Frontend context switch and compatibility layer.
-7. Social features only after two-tenant isolation tests pass.
+4. Session-scoped restrictive row-company boundary (defense in depth only; not the final role cutover).
+5. Membership-role replacements for legacy RLS policies and SECURITY DEFINER/RPC functions.
+6. Views, triggers, Edge Functions, Realtime and Storage isolation.
+7. Frontend company context switch and compatibility layer.
+8. Social features only after two-tenant isolation tests pass.
