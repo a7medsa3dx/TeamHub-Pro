@@ -39,7 +39,6 @@ export function publishAchievement(achievement, actorUserId, explicitConsent, pu
 
 export function toPublicAchievement(achievement) {
   if (!achievement || achievement.visibility !== "public" || !achievement.publishedAt) return null;
-  const serialized = JSON.stringify(achievement);
   const keys = [...CONFIDENTIAL_KEYS];
   if (keys.some(key => Object.prototype.hasOwnProperty.call(achievement, key))) {
     throw new Error("confidential operational fields cannot be published");
