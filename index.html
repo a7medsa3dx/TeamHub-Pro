@@ -16306,6 +16306,9 @@ async function stTenantControls() {
       teams: Array.isArray(context.teams) ? context.teams : [],
       roles: Array.isArray(context.roles) ? context.roles : [],
       components: allowedComponents,
+      membershipId: context.membershipId || null,
+      roleId: context.roleId || null,
+      appRoot: document,
       locale
     });
     window.__TEAMHUB_MANAGER_CONTROLS_MOUNT = mounted;
