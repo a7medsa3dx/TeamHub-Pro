@@ -22,19 +22,19 @@
 
 begin;
 
-create schema if not exists private;
-revoke all on schema private from public, anon, authenticated;
+create schema if not exists teamhub_private;
+revoke all on schema teamhub_private from public, anon, authenticated;
 
-create table if not exists private.company_session_contexts (
+create table if not exists teamhub_private.company_session_contexts (
   session_id uuid primary key references auth.sessions(id) on delete cascade,
   profile_id uuid not null references public.profiles(id) on delete cascade,
   company_id uuid not null references public.companies(id) on delete cascade,
   selected_at timestamptz not null default now()
 );
-alter table private.company_session_contexts enable row level security;
-revoke all on private.company_session_contexts from public, anon, authenticated;
+alter table teamhub_private.company_session_contexts enable row level security;
+revoke all on teamhub_private.company_session_contexts from public, anon, authenticated;
 
-create or replace function private.current_company_id()
+create or replace function teamhub_private.current_company_id()
 returns uuid
 language plpgsql
 stable
@@ -68,7 +68,7 @@ begin
   if v_session_id is not null then
     select true, x.company_id
       into v_context_exists, v_company_id
-    from private.company_session_contexts x
+    from teamhub_private.company_session_contexts x
     where x.session_id = v_session_id
       and x.profile_id = v_profile_id;
 
@@ -110,7 +110,7 @@ begin
 end
 $function$;
 
-create or replace function private.has_current_company_role(p_roles text[])
+create or replace function teamhub_private.has_current_company_role(p_roles text[])
 returns boolean
 language sql
 stable
@@ -124,7 +124,7 @@ as $function$
     join public.companies c on c.id = m.company_id
     join public.profiles p on p.id = m.profile_id
     where m.profile_id = (select auth.uid())
-      and m.company_id = (select private.current_company_id())
+      and m.company_id = (select teamhub_private.current_company_id())
       and m.status = 'active'
       and c.status = 'active'
       and p.active is true
@@ -175,7 +175,7 @@ begin
     raise exception 'Active membership in the selected company is required';
   end if;
 
-  insert into private.company_session_contexts(session_id, profile_id, company_id, selected_at)
+  insert into teamhub_private.company_session_contexts(session_id, profile_id, company_id, selected_at)
   values (v_session_id, v_profile_id, p_company_id, now())
   on conflict (session_id) do update
     set profile_id = excluded.profile_id,
@@ -186,12 +186,12 @@ begin
 end
 $function$;
 
-revoke all on function private.current_company_id() from public;
+revoke all on function teamhub_private.current_company_id() from public;
 revoke all on function public.set_current_company(uuid) from public, anon;
 grant usage on schema private to anon, authenticated;
-grant execute on function private.current_company_id() to anon, authenticated;
-revoke all on function private.has_current_company_role(text[]) from public, anon;
-grant execute on function private.has_current_company_role(text[]) to authenticated;
+grant execute on function teamhub_private.current_company_id() to anon, authenticated;
+revoke all on function teamhub_private.has_current_company_role(text[]) from public, anon;
+grant execute on function teamhub_private.has_current_company_role(text[]) to authenticated;
 grant execute on function public.set_current_company(uuid) to authenticated;
 
 -- Foundation settings and company metadata also need the selected session context.
@@ -201,15 +201,15 @@ drop policy if exists companies_selected_context_update on public.companies;
 create policy companies_selected_context_update
   on public.companies as restrictive
   for update to authenticated
-  using (id = (select private.current_company_id()))
-  with check (id = (select private.current_company_id()));
+  using (id = (select teamhub_private.current_company_id()))
+  with check (id = (select teamhub_private.current_company_id()));
 
 drop policy if exists company_settings_v2_selected_context on public.company_settings_v2;
 create policy company_settings_v2_selected_context
   on public.company_settings_v2 as restrictive
   for all to authenticated
-  using (company_id = (select private.current_company_id()))
-  with check (company_id = (select private.current_company_id()));
+  using (company_id = (select teamhub_private.current_company_id()))
+  with check (company_id = (select teamhub_private.current_company_id()));
 
 do $policies$
 declare
@@ -275,8 +275,8 @@ begin
     execute format('drop policy if exists tenant_isolation on public.%I', v_table);
     execute format(
       'create policy tenant_isolation on public.%I as restrictive for all to anon, authenticated '
-      'using (company_id = (select private.current_company_id())) '
-      'with check (company_id = (select private.current_company_id()))',
+      'using (company_id = (select teamhub_private.current_company_id())) '
+      'with check (company_id = (select teamhub_private.current_company_id()))',
       v_table
     );
   end loop;
