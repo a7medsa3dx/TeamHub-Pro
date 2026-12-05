@@ -55,8 +55,9 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const { company_id, employee_id, new_password } = body ?? {};
     if (
-      typeof company_id !== "string" ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(company_id) ||
+      (company_id !== undefined && company_id !== null &&
+        (typeof company_id !== "string" ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(company_id))) ||
       typeof employee_id !== "string" ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(employee_id) ||
       typeof new_password !== "string" ||
@@ -69,9 +70,14 @@ Deno.serve(async (req) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    const actorResolution = await resolveTenantActor(admin, authData.user.id, company_id);
+    const actorResolution = await resolveTenantActor(
+      admin,
+      authData.user.id,
+      typeof company_id === "string" ? company_id : null,
+    );
     if (!actorResolution.ok) {
-      return respond({ code: actorResolution.code, error: "الحساب أو عضوية الشركة غير نشطة أو غير مصرح بها" }, 403);
+      const status = actorResolution.code === "COMPANY_SELECTION_REQUIRED" ? 409 : 403;
+      return respond({ code: actorResolution.code, error: "الحساب أو عضوية الشركة غير نشطة أو غير مصرح بها" }, status);
     }
 
     const actor = actorResolution.actor;
