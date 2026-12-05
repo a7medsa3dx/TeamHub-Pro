@@ -43,6 +43,12 @@ The new Stage 3 draft adds `teamhub_private.has_current_company_role(text[])`, w
 
 This helper is only a foundation. The legacy functions and 192 policies are not yet switched to it.
 
+## First policy cutover slice
+
+The branch now drafts a table-specific policy replacement for six configuration tables: `ad_campaigns`, `application_types`, `attendance_deduction_settings`, `daily_report_deduction_settings`, `monthly_company_targets`, and `work_schedules`. Their restrictive active-account gates and owner policies now use `teamhub_private.has_current_company_role(text[])` in the draft. Existing open-campaign, active-application-type, company-target read and own-schedule rules are retained. The PGlite scratch test includes opposite global-profile/membership-role combinations to catch regression.
+
+This is only the first six-table slice. The remaining policy and function callers in this document are still legacy and remain a release blocker.
+
 ## Required migration treatment
 
 1. Review full function source and trigger attachment for each caller, including every SECURITY DEFINER function.
