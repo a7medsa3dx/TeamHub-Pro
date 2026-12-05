@@ -6,6 +6,8 @@
 
 begin;
 
+-- pg_trgm may already be installed in either public or extensions in an existing project.
+set local search_path = public, extensions;
 create extension if not exists pg_trgm with schema extensions;
 
 create table if not exists public.professional_profiles (
@@ -36,7 +38,7 @@ create index if not exists user_blocks_blocked_idx on public.user_blocks (blocke
 create index if not exists professional_profiles_discoverable_idx
   on public.professional_profiles (profile_id) where discoverable;
 create index if not exists profiles_full_name_trgm_idx
-  on public.profiles using gin (lower(full_name) extensions.gin_trgm_ops);
+  on public.profiles using gin (lower(full_name) gin_trgm_ops);
 create index if not exists profiles_username_trgm_idx
   on public.profiles using gin (lower(username) extensions.gin_trgm_ops);
 
