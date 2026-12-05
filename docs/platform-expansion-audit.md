@@ -1,58 +1,90 @@
-# TEAMHUB PRO platform expansion — initial architecture audit
+# TEAMHUB PRO platform expansion — repository and production audit
 
-Date: 2026-12-05  
-Repository: `a7medsa3dx/TeamHub-Pro`  
-Base: `main` at `f7da21bf20dd19e9395d65e1549de7e6a636dcfe`  
+Date: 2026-12-05
+Repository: `a7medsa3dx/TeamHub-Pro`
+Base: `main` at `f7da21bf20dd19e9395d65e1549de7e6a636dcfe`
 Working branch: `feat/platform-expansion-foundation`
 
 ## Scope and safety
 
-This is a read-only discovery report plus an initial architecture direction. No production deployment, merge, Edge Function deployment, or live database mutation was performed. Supabase was inspected with schema/table metadata and SELECT-only queries. Any DDL or data migration against the live Supabase project requires explicit user approval after a detailed review.
+This audit used repository reads and read-only Supabase metadata/SELECT queries. No live database mutation, Edge Function deployment, Cloudflare deployment, or merge was performed. The user has authorized independent code work on a separate branch, but production Supabase changes still require a detailed proposal and explicit approval.
 
-## Repository findings
+## Repository inspection
 
-- The production frontend is a large single-file PWA in `index.html`, with `service-worker.js` and `manifest.json`.
-- Supabase Edge Functions currently include employee login/account management, attendance, push dispatch, and chat push.
-- The repository has a quality workflow for inline JavaScript validation and Deno type-checking of core account Edge Functions.
-- Existing username work is present on `main`; global username uniqueness must remain global and case-insensitive.
-- Existing employee codes must become unique within a company once the tenant model is introduced.
+- Default branch is `main`; the working branch is based on the username-fix merge commit.
+- Main PWA source is `index.html` (1,187,446 bytes, 22,188 lines), plus `service-worker.js`, `manifest.json`, and scripts/tests.
+- The frontend contains 270 literal `.from(...)` references across 54 unique relation/bucket names, 10 RPC names, and six explicit Edge Function invocation names. This confirms that a tenant change must cover a large number of existing data-access paths; changing only login or adding a company selector would not isolate the application.
+- Existing CI validates inline JavaScript and type-checks four Edge Functions. Its push branch list does not include this platform-expansion branch, so branch CI coverage needs to be corrected before relying on automated checks.
+- Repository tree contains five SQL migration files. Supabase reports 78 applied migrations. The latest applied migration is `20261205061036 enforce_global_unique_usernames`, while the checked-in username migration file is timestamped `20261205040000`. This is a migration-history/source-of-truth discrepancy that must be reconciled without rewriting production history.
 
-## Current database findings
+## Verified production database inventory
 
-- The public schema contains the existing employee, attendance, sales, customer, leave, messaging, notes, tasks, campaign, target, and work-policy domains.
-- All public base tables inspected currently lack a `company_id` column. The current model is therefore single-company rather than multi-tenant.
-- RLS is enabled on the inspected public tables. Existing policies are primarily based on `is_owner()`, `is_active_employee()`, and `auth.uid()`, which are single-company assumptions and cannot by themselves isolate multiple companies.
-- `profiles` currently contains the account identity and employee attributes, but no company membership/tenant key.
-- `company_settings` currently represents company configuration without a tenant relationship.
-- The database contains many SECURITY DEFINER functions, triggers, RPCs, and reporting views. These need tenant-aware authorization and query scoping, not just new frontend filters.
-- The live project has existing employee/business records. Those records must be assigned to the initial company during a carefully staged migration; no records should be deleted or recreated.
+Read-only inspection of project `xksqddhhnrpmutkxjjaj`:
 
-## Architectural direction
+| Object | Count / state |
+|---|---:|
+| Public base tables | 58 |
+| Foreign-key constraints | 94 |
+| Public views | 6 |
+| Non-internal public triggers | 34 |
+| Public functions | 65 |
+| SECURITY DEFINER public functions | 44 |
+| Public RLS policies | 192 |
+| Tables covered by policies | 58 |
+| Tables with a `company_id` column | 0 |
+| Storage buckets | 3 |
+| Applied migrations | 78 |
+| Deployed Edge Functions | 7 |
 
-Adopt a tenant-aware model while preserving the existing company as the first tenant:
+RLS is enabled on all inspected public base tables, but existing policies are primarily single-company policies using `is_owner()`, `is_active_employee()`, or `auth.uid()`. This is not tenant isolation. All 44 SECURITY DEFINER functions need explicit review because they can bypass ordinary table RLS depending on their owner and execution context.
 
-1. Introduce a canonical companies entity and a membership/role model linking authenticated profiles to companies.
-2. Keep the globally unique username on the person/account identity. Keep employee_code scoped to a company.
-3. Associate existing company settings and every company-owned operational record with the initial company through a deterministic backfill.
-4. Replace single-company authorization assumptions with tenant-aware membership and role checks. Every read/write path must verify the active company membership server-side.
-5. Keep cross-company social/profile discovery separate from private company operational data. Public professional profile fields must be explicitly allow-listed; attendance, sales, customer data, compensation, notes, and internal messages remain tenant-private by default.
-6. Scope Edge Functions, RPCs, triggers, reporting views, Realtime subscriptions, and Storage object paths to the authenticated company/membership context.
-7. Build social features as separate domains (professional profiles, posts/media, reactions/comments, connections, company pages/follows, jobs/applications, reviews/publication consent, notifications) rather than overloading employee attendance or sales tables.
+### Current table inventory
 
-## Safe implementation sequence
+- Identity/config: `profiles`, `company_settings`, `app_settings`.
+- Company workspace: `custom_sections`, `custom_fields`, `custom_records`, `application_types`, `ad_campaigns`.
+- Attendance/workforce: `attendance`, `work_schedules`, `employee_work_schedules`, `employee_days_off`, `leave_requests`, `leaves`, `employee_leave_settings`, `employee_employment_terms`, `employee_employment_acknowledgements`, `employee_employment_responses`, `employee_task_settings`, `employee_task_settings_audit`.
+- Reporting/sales: `daily_reports`, `daily_report_customers`, `daily_report_customer_apps`, `daily_report_deferrals`, `daily_report_exemptions`, `sales_transactions`, `monthly_company_targets`, `monthly_employee_targets`, `attendance_deduction_settings`, `daily_report_deduction_settings`, `employee_deductions`, `employee_deduction_notifications`.
+- Customers: `employee_customers`, `employee_customer_apps`, `master_customers`, `master_customer_apps`, `master_customer_employee_apps`, `customer_assignments`, `customer_identity_conflicts`, `customer_sale_executions`.
+- Collaboration: `employee_chat_messages`, `employee_chat_preferences`, `employee_chat_reactions`, `employee_push_subscriptions`, `employee_daily_notes`, `employee_note_audience`, `employee_note_reactions`, `employee_note_replies`, `employee_smart_messages`, `employee_smart_message_deliveries`, `manager_alerts`.
+- Company policies: `work_policy_releases`, `work_policy_articles`, `work_policy_proposals`, `work_policy_vote_rounds`, `work_policy_round_members`, `work_policy_votes`, `work_policy_acknowledgements`.
+- Derived views: `campaign_summary`, `master_app_summary`, `monthly_company_sales_performance`, `monthly_employee_sales_performance`, `owner_customer_overview` (and one additional public view confirmed in catalog; its exact definition must be captured in the schema snapshot before migration authoring).
 
-- **Phase A — discovery/design:** map every table, foreign key, policy, view, trigger, function, Edge Function, storage bucket, and frontend data access path. Produce a table-by-table migration and authorization plan.
-- **Phase B — approval gate:** present the exact DDL, backfill strategy, RLS changes, function/view changes, rollback strategy, and expected impact. Do not apply to live Supabase without explicit approval.
-- **Phase C — tenant foundation:** after approval, add the company and membership model, backfill the current tenant, and introduce tenant-aware helper functions and policies in a backward-compatible rollout.
-- **Phase D — application compatibility:** update login/company context, employee management, attendance, sales, reports, notes, chat, notifications, and storage to carry tenant context. Preserve current workflows and test regressions.
-- **Phase E — social foundation:** add professional profiles and public/private profile controls, then posts/interactions, connections, company pages, search, jobs, reviews, and related notifications in separately testable increments.
-- **Phase F — verification/release:** run schema/security checks, tenant-isolation tests with at least two companies, existing-company regression tests, PWA checks, and CI. Only then prepare a release/merge/deploy proposal.
+Note: the category list is a functional grouping, not a replacement for the complete 58-table catalog. The full table/column/FK metadata was inspected with Supabase's verbose table listing.
 
-## Non-negotiable invariants
+### Configuration and storage observations
 
-- No existing operational records are dropped or silently reassigned to a different company.
-- No tenant isolation is implemented only in the browser.
-- Global username uniqueness remains database-enforced.
-- Employee codes are unique per company, not globally.
-- Public profile visibility is opt-in/field-specific; internal company data is never exposed by social search.
-- No live database change or production deployment without the appropriate explicit approval.
+- `profiles` has six current rows and currently holds globally unique `employee_code`, role, active state, username, and person attributes. In the target model, username remains global; employee code and company role move to company membership scope.
+- `company_settings` has one row and a boolean primary key constrained to `true`; this singleton design cannot directly represent multiple companies without a compatibility migration.
+- Storage buckets: `company-media` (public, 4 MiB, image MIME types), `employee-chat-files` (private, 15 MiB, documents/images), and `employee-signatures` (private).
+- Storage has its own RLS policies. Existing public read on `company-media` means new public professional media must be separated from internal company documents; private objects must use company-scoped paths and membership checks.
+- The deployed attendance Edge Function currently reads the singleton company settings and includes hard-coded staff-specific Friday schedules and a hard-coded 70m office radius. Those assumptions must become company configuration before multiple companies can safely use attendance.
+
+## Edge Function inventory
+
+| Function | Live status | Tracked source |
+|---|---|---|
+| `employee-login` | Active, version 8 | Yes |
+| `employee-account-update` | Active, version 5 | Yes |
+| `admin-create-employee` | Active, version 4 | Yes |
+| `admin-reset-employee-password` | Active, version 4 | Yes |
+| `employee-attendance` | Active, version 17 | No |
+| `push-dispatch` | Active, version 2 | No |
+| `send-chat-push` | Active, version 3 | No |
+
+The three missing deployed sources must be recovered and versioned before changing their behavior. The live sources were inspected read-only; all service-role paths require explicit tenant-membership authorization because service-role access bypasses RLS.
+
+## Architectural conclusions
+
+1. Preserve `profiles.id` and Supabase Auth identities. Treat `profiles` as global identity, and introduce company membership records for company-specific employee code, role, status, title and permissions.
+2. Keep usernames globally unique and case-insensitive. Enforce employee-code uniqueness within a company.
+3. Introduce a canonical companies table and tenant-aware settings without breaking the existing singleton settings contract during the transition.
+4. Backfill the current company as the first tenant, using deterministic mappings and row-count assertions.
+5. Scope every operational table, RPC, SECURITY DEFINER function, trigger, view, Edge Function, Realtime subscription, and Storage policy to a validated company membership.
+6. Keep attendance, sales, customers, salary/terms, internal notes and internal chat private to their company. Public professional search returns only explicitly published fields.
+7. Implement social domains in separate tables after the tenant foundation is verified.
+
+## Next work and approval gate
+
+The detailed staged migration proposal is in [platform-expansion-migration-proposal.md](platform-expansion-migration-proposal.md). It covers the identity model, existing-company backfill, table classification, policy/function/view/trigger/Edge Function/Storage changes, test matrix, rollback, and release gates.
+
+The next implementation step is to reconcile migration source history, export the three missing deployed Edge Functions into Git, and then author exact additive SQL migration files on this branch. Those SQL files will be reviewed but **not applied** to the live Supabase project until the user explicitly approves the exact migration.
