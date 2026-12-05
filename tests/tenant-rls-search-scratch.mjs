@@ -78,6 +78,9 @@ grant execute on function auth.uid(), auth.jwt() to authenticated, anon;
 await db.exec(m1); console.log('foundation migration: PASS');
 await db.exec(m2); console.log('ownership migration: PASS');
 await db.exec('grant insert on public.fire_log to authenticated');
+await db.exec(`create policy employee_mark_own_deduction_notifications on public.employee_deduction_notifications
+for update to authenticated using (employee_id=(select auth.uid()))
+with check (employee_id=(select auth.uid()));`);
 await db.exec(`create policy "employees read open campaign" on public.ad_campaigns for select to authenticated using (status='open');
 create policy "employees read active application types" on public.application_types for select to authenticated using (active is true);
 create policy "Employees read company targets" on public.monthly_company_targets for select to authenticated using (true);`);
@@ -94,7 +97,7 @@ const as=async(uid,sid,fn)=>{
  try{return await fn();}finally{await db.exec('reset role');}
 };
 // Legacy single-company write still gets tagged before the second company exists.
-for(const t of ['attendance','employee_customers']){
+for(const t of ['employee_customers']){
  await db.exec(`alter table public.${t} enable row level security;
  create policy legacy_all on public.${t} for all to authenticated using (true) with check (true);
  grant all on public.${t} to authenticated;`);
@@ -202,7 +205,8 @@ alter table public.monthly_company_targets disable trigger trg_set_company_id;
 alter table public.work_schedules disable trigger trg_set_company_id;`);
 // Disable the compatibility guard only inside this disposable DB so these assertions
 // isolate RLS itself rather than the separate single-company write guard.
-await db.exec('alter table public.attendance disable trigger trg_set_company_id');
+await db.exec(`alter table public.attendance disable trigger trg_set_company_id;
+alter table public.employee_customers disable trigger trg_set_company_id;`);
 const countFor=async(uid,sid,table)=>as(uid,sid,async()=>(await q(`select count(*)::int n from public.${table}`))[0].n);
 const settingsCountFor=async(uid,sid)=>as(uid,sid,async()=>(await q('select count(*)::int n from public.company_settings_v2'))[0].n);
 const tableCount=async(uid,sid,table,where='true')=>as(uid,sid,async()=>(await q(`select count(*)::int n from public.${table} where ${where}`))[0].n);
@@ -239,9 +243,9 @@ ok('multi-company owner cannot update Company A settings while Company B is sele
 ok('multi-company owner cannot edit Company A metadata while Company B is selected',await as(U.multi,SID.multi,async()=>{await q(`select public.set_current_company('${companyB}')`);const r=await db.query(`update companies set description='tampered' where id='${companyA}'`);return r.affectedRows===0;}));
 ok('multi-company user cannot select a company without membership',await as(U.multi,SID.multi,async()=>{try{await q("select public.set_current_company('30000000-0000-0000-0000-000000000003')");return false;}catch{return true;}}));
 ok('globally inactive profile has no company access',await countFor(U.inactive,SID.inactive,'attendance')===0);
-const companyARow=(await q(`select id from attendance where company_id='${companyA}' limit 1`))[0].id;
-ok('Company B user cannot update Company A rows',await as(U.empB,SID.empB,async()=>{const r=await db.query(`update attendance set updated_at=now() where id='${companyARow}'`);return r.affectedRows===0;}));
-ok('Company B user cannot insert a Company A row',await as(U.empB,SID.empB,async()=>{try{await q(`insert into attendance(id,company_id) values (gen_random_uuid(),'${companyA}')`);return false;}catch{return true;}}));
+const companyARow=(await q(`select id from employee_customers where company_id='${companyA}' limit 1`))[0].id;
+ok('Company B user cannot update Company A rows',await as(U.empB,SID.empB,async()=>{const r=await db.query(`update employee_customers set updated_at=now() where id='${companyARow}'`);return r.affectedRows===0;}));
+ok('Company B user cannot insert a Company A row',await as(U.empB,SID.empB,async()=>{try{await q(`insert into employee_customers(id,company_id) values (gen_random_uuid(),'${companyA}')`);return false;}catch{return true;}}));
 ok('anon legacy permissive policy is restricted to zero rows',await (async()=>{await db.exec("set request.jwt.claim.sub=''; set request.jwt.claims='{}'; set role anon");try{return (await q('select count(*)::int n from attendance'))[0].n===0;}finally{await db.exec('reset role');}})());
 await db.exec(`update companies set status='suspended' where id='${companyB}'`);
 ok('suspended company immediately loses access',await countFor(U.empB,SID.empB,'attendance')===0);
@@ -283,6 +287,7 @@ alter table public.daily_report_deduction_settings enable trigger trg_set_compan
 alter table public.monthly_company_targets enable trigger trg_set_company_id;
 alter table public.work_schedules enable trigger trg_set_company_id;
 alter table public.attendance enable trigger trg_set_company_id;
+alter table public.employee_customers enable trigger trg_set_company_id;
 alter table public.monthly_employee_targets enable trigger trg_set_company_id;
 alter table public.employee_leave_settings enable trigger trg_set_company_id;
 alter table public.employee_days_off enable trigger trg_set_company_id;
