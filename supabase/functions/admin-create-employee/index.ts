@@ -67,8 +67,8 @@ Deno.serve(async (req) => {
     if (!/^[a-z0-9._-]{3,30}$/.test(username)) {
       return respond({ error: "اسم المستخدم يجب أن يكون من 3 إلى 30 حرفًا أو رقمًا." }, 400);
     }
-    if (!full_name || full_name.length > 100 || typeof password !== "string" || password.length < 8) {
-      return respond({ error: "تأكد من الاسم وكلمة المرور (8 أحرف على الأقل)." }, 400);
+    if (!full_name || full_name.length > 100 || typeof password !== "string" || password.length < 8 || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) {
+      return respond({ error: "كلمة المرور يجب أن تكون 8 أحرف على الأقل وتحتوي على حرف إنجليزي كبير ورقم." }, 400);
     }
 
     const [existingCode, existingUsername] = await Promise.all([
