@@ -28,8 +28,7 @@ jobs:
         run: node scripts/validate-tenant-inventory.mjs
       - name: Install disposable PostgreSQL emulator
         run: |
-          npm init -y
-          npm install --no-save @electric-sql/pglite
+          npm install --no-save --package-lock=false @electric-sql/pglite
       - name: Run tenant migration and RLS scratch-database tests
         run: |
           node tests/tenant-migration-scratch.mjs
@@ -71,7 +70,6 @@ jobs:
           node-version: 22
       - name: Install Playwright
         run: |
-          npm init -y
           npm install --no-save --no-package-lock playwright
           npx playwright install --with-deps chromium
       - name: Wait for Cloudflare Pages deployment
