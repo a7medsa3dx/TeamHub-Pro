@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const sql = readFileSync(new URL("../supabase/drafts/20261205_workspace_membership_foundation.sql.draft", import.meta.url), "utf8");
+
+test("workspace foundation draft is explicitly marked un-applied and transactional", () => {
+  assert.match(sql, /DRAFT ONLY[\s\S]*NOT APPLIED/i);
+  assert.match(sql, /^begin;/i);
+  assert.match(sql.trimEnd(), /commit;$/i);
+});
+
+test("workspace foundation is additive and preserves legacy profile identifiers", () => {
+  assert.match(sql, /create table if not exists public\.companies/i);
+  assert.match(sql, /create table if not exists public\.company_memberships/i);
+  assert.match(sql, /references public\.profiles\(id\)/i);
+  assert.match(sql, /on conflict \(company_id, user_id\) do nothing/i);
+  assert.doesNotMatch(sql, /drop\s+(table|column|constraint|policy)|truncate\s+|delete\s+from|disable\s+row\s+level\s+security/i);
+});
+
+test("membership roles and employee codes are company-scoped", () => {
+  assert.match(sql, /unique \(company_id, user_id\)/i);
+  assert.match(sql, /on public\.company_memberships \(company_id, lower\(btrim\(employee_code\)\)\)/i);
+  assert.match(sql, /'owner','admin','manager','member'/i);
+  assert.match(sql, /'invited','active','suspended','left'/i);
+});
+
+test("new tenant tables fail closed until explicit RLS policies are designed", () => {
+  assert.match(sql, /alter table public\.companies enable row level security/i);
+  assert.match(sql, /alter table public\.company_memberships enable row level security/i);
+  assert.doesNotMatch(sql, /create policy/i);
+});
