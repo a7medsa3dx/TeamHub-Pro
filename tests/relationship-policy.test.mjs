@@ -66,4 +66,5 @@ test("same-company colleagues can message and conversation reads require members
   assert.equal(canStartConversation({ userA: "u1", userB: "u3", accounts, memberships }), true);
   assert.equal(canReadConversationMessage("u1", ["u1", "u2"]), true);
   assert.equal(canReadConversationMessage("u3", ["u1", "u2"]), false);
+  assert.equal(canReadConversationMessage("u1", ["u1", "u2"], "suspended"), false);
 });
