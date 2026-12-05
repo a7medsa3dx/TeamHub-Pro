@@ -363,7 +363,7 @@ create or replace function public.set_company_role_permission(
 language plpgsql
 security definer
 set search_path = pg_catalog
-as $
+as $$
 declare
   v_actor uuid := (select auth.uid());
   v_actor_role text;
@@ -390,7 +390,8 @@ begin
   if v_target_role = 'owner' or (v_actor_role = 'manager' and v_target_role = 'manager') then
     raise exception using errcode = '42501', message = 'This role cannot be modified by the current manager';
   end if;
-  if p_permission_key is null or p_permission_key !~ '^[a-z][a-z0-9_.-]{1,99}
+  if p_permission_key is null or p_permission_key !~ '^[a-z][a-z0-9_.-]{1,99}$'
+     or p_permission_key like 'platform.%' then
     raise exception using errcode = '22023', message = 'Invalid or platform-scoped permission key';
   end if;
   if p_granted and not private.has_company_permission(p_company_id, p_permission_key) then
@@ -414,7 +415,7 @@ begin
     company_id, role_id, actor_user_id, permission_key, granted
   ) values (p_company_id, p_role_id, v_actor, p_permission_key, p_granted);
 end;
-$;
+$$;
 
 revoke all on function public.set_company_role_permission(uuid,uuid,text,boolean)
   from public, anon;
