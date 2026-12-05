@@ -7,6 +7,7 @@ const m2=fs.readFileSync(repo+'20261205100000_add_company_ownership_columns.sql'
 const tables=[...m2.matchAll(/^\s+'([a-z_]+)',?$/gm)].map(x=>x[1]);
 const uniq=[...new Set(tables)];
 console.log('tables in migration:',uniq.length);
+if(uniq.length!==53) throw new Error('Expected 53 unique company-owned tables');
 const db=new PGlite();
 await db.exec(`
 create role anon nologin; create role authenticated nologin;
@@ -23,6 +24,8 @@ for(const t of uniq){
 }
 await db.exec(`insert into public.profiles values ('00000000-0000-0000-0000-000000000001','EMP001','Owner','owner',true,'CEO','owner1'),('00000000-0000-0000-0000-000000000002','EMP002','Emp','employee',false,'Rep','emp2');
 insert into public.company_settings(id,company_name,timezone,allowed_radius_m,grace_minutes,break_minutes) values (true,'WANEES','Africa/Cairo',70,15,60);`);
+// Simulate a deliberately disabled business trigger; migration must keep it disabled.
+await db.exec("create trigger intentionally_paused before update on public.attendance for each row execute function public.fire(); alter table public.attendance disable trigger intentionally_paused;");
 await db.exec(m1); console.log('m1 ok');
 await db.exec(m2); console.log('m2 ok');
 const q=async s=>(await db.query(s)).rows;
@@ -31,6 +34,7 @@ console.log('memberships',await q('select employee_code,role,status from company
 console.log('business triggers fired during backfill:',(await q('select count(*)::int c from fire_log'))[0].c);
 console.log('rows missing company_id:',(await q(`select count(*)::int c from (${uniq.map(t=>`select 1 from ${t} where company_id is null`).join(' union all ')}) x`))[0].c);
 console.log('triggers re-enabled:',(await q(`select count(*)::int c from pg_trigger where tgname='biz' and tgenabled='O'`))[0].c,'/',uniq.length);
+console.log('pre-disabled trigger remains disabled:',(await q(`select tgenabled='D' ok from pg_trigger where tgname='intentionally_paused'`))[0].ok);
 // legacy trigger works: insert w/o company_id gets tagged
 await db.exec(`insert into public.attendance(id) values (gen_random_uuid())`);
 console.log('auto-tagged new row:',(await q('select count(*)::int c from attendance where company_id is null'))[0].c===0);
