@@ -58,7 +58,7 @@ export function canStartConversation({
      (connection.requesterId === userB && connection.recipientId === userA)));
 }
 
-export function canReadConversationMessage(userId, conversationMemberIds) {
-  return Boolean(userId && Array.isArray(conversationMemberIds) &&
-    conversationMemberIds.includes(userId));
+export function canReadConversationMessage(userId, conversationMemberIds, accountStatus = "active") {
+  return Boolean(userId && accountStatus === "active" &&
+    Array.isArray(conversationMemberIds) && conversationMemberIds.includes(userId));
 }
