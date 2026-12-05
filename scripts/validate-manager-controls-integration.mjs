@@ -22,7 +22,8 @@ assert.match(renderer, /Existing C GROUP data and settings remain untouched|بي
 assert.match(html, /\['tenant-controls', 'التحكم المركزي'\]/);
 assert.match(html, /Owner\.sTab === 'tenant-controls'\) await stTenantControls\(\)/);
 assert.match(html, /async function applyTenantUIForSignedInAccount\(\)/);
-assert.match(html, /get_my_company_controls_context/);\nassert.match(html, /teamhub\.activeWorkspaceId/);
+assert.match(html, /get_my_company_controls_context/);
+assert.match(html, /teamhub\.activeWorkspaceId/);
 assert.match(html, /applyCompanyComponentSettings\(/);
 assert.match(html, /applyTenantUIForSignedInAccount\(\)/);
 
