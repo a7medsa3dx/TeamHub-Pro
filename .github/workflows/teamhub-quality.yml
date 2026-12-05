@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: teamhub-quality-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   static-validation:
@@ -24,6 +24,8 @@ jobs:
         run: node scripts/validate-inline.mjs
       - name: Validate platform expansion preview
         run: node tests/validate-platform-preview.mjs
+      - name: Verify Edge Function authentication contracts
+        run: node --test tests/validate-edge-auth-contract.test.mjs
       - name: Test tenant domain invariants
         run: node --test tests/tenant-core.test.mjs
       - name: Test global identity and membership contracts
