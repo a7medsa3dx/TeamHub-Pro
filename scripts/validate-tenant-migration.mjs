@@ -103,18 +103,18 @@ for (const pattern of [
 }
 
 
-requireMatch(rlsSql, /create table if not exists private\.company_session_contexts/i, "Tenant context must be stored in a private, non-client-writable table.");
+requireMatch(rlsSql, /create table if not exists teamhub_private\.company_session_contexts/i, "Tenant context must be stored in a private, non-client-writable table.");
 requireMatch(rlsSql, /session_id uuid primary key references auth\.sessions\(id\) on delete cascade/i, "Private tenant context must be tied to the actual Auth session.");
-requireMatch(rlsSql, /revoke all on private\.company_session_contexts from public, anon, authenticated/i, "Clients must not access or mutate private tenant context rows.");
+requireMatch(rlsSql, /revoke all on teamhub_private\.company_session_contexts from public, anon, authenticated/i, "Clients must not access or mutate private tenant context rows.");
 requireMatch(rlsSql, /auth\.jwt\(\) \->> 'session_id'/i, "Tenant selection must be bound to the signed Auth session.");
 requireMatch(rlsSql, /from auth\.sessions s[\s\S]*?s\.id = v_session_id and s\.user_id = v_profile_id/i, "Tenant context must reject revoked or mismatched Auth sessions.");
 requireMatch(rlsSql, /create or replace function public\.set_current_company\(p_company_id uuid\)[\s\S]*?m\.company_id = p_company_id[\s\S]*?m\.status = 'active'[\s\S]*?c\.status = 'active'[\s\S]*?p\.active is true/i, "Company switching must validate active membership, company and global profile.");
-requireMatch(rlsSql, /create or replace function private\.has_current_company_role\(p_roles text\[\]\)[\s\S]*?m\.company_id = \(select private\.current_company_id\(\)\)[\s\S]*?m\.role = any/i, "Role authorization helper must use the selected company's membership role.");
+requireMatch(rlsSql, /create or replace function teamhub_private\.has_current_company_role\(p_roles text\[\]\)[\s\S]*?m\.company_id = \(select teamhub_private\.current_company_id\(\)\)[\s\S]*?m\.role = any/i, "Role authorization helper must use the selected company's membership role.");
 requireMatch(rlsSql, /v_membership_count = 1/i, "Automatic company selection is allowed only for a single active membership.");
 requireMatch(rlsSql, /as restrictive for all to anon, authenticated/i, "Restrictive tenant policies must also cover anon to neutralize legacy anon policies.");
-requireMatch(rlsSql, /company_id = \(select private\.current_company_id\(\)\)/i, "Tenant RLS must bind rows to one selected company, not all memberships.");
-requireMatch(rlsSql, /create policy company_settings_v2_selected_context[\s\S]*?company_id = \(select private\.current_company_id\(\)\)/i, "Tenant settings must be restricted to the selected session company.");
-requireMatch(rlsSql, /create policy companies_selected_context_update[\s\S]*?id = \(select private\.current_company_id\(\)\)/i, "Company metadata updates must be limited to the selected company.");
+requireMatch(rlsSql, /company_id = \(select teamhub_private\.current_company_id\(\)\)/i, "Tenant RLS must bind rows to one selected company, not all memberships.");
+requireMatch(rlsSql, /create policy company_settings_v2_selected_context[\s\S]*?company_id = \(select teamhub_private\.current_company_id\(\)\)/i, "Tenant settings must be restricted to the selected session company.");
+requireMatch(rlsSql, /create policy companies_selected_context_update[\s\S]*?id = \(select teamhub_private\.current_company_id\(\)\)/i, "Company metadata updates must be limited to the selected company.");
 forbidMatch(rlsSql, /my_company_ids/i, "RLS must not expose every company membership in one session.");
 
 requireMatch(professionalSql, /public_company_id uuid references public\.companies\(id\)/i, "Professional profile must store an explicit company disclosure choice.");
