@@ -70,6 +70,8 @@ assert.match(managerControls, /create table public\.membership_attendance_contro
 assert.match(managerControls, /attendance\.policy\.manage/i, 'Company geofence updates must be permission-gated');
 assert.match(managerControls, /Only an authorized company manager can change attendance requirements/i, 'Attendance exemptions must be manager-controlled');
 assert.match(managerControls, /create table public\.company_ui_component_settings/i, 'Role-aware UI component settings are required');
+assert.match(managerControls, /placement text not null/i, 'UI components must support configurable placement');
+assert.match(managerControls, /display_order smallint/i, 'UI components must support configurable ordering');
 assert.match(managerControls, /company\.ui\.configure_team/i, 'Team leaders must have a separately delegated team-only UI permission');
 assert.match(managerControls, /p_target_team_id <> v_actor_team_id/i, 'Team leader UI changes must be restricted to their own team');
 assert.match(managerControls, /jsonb_each_text/i, 'UI style values must be validated against safe tokens');
