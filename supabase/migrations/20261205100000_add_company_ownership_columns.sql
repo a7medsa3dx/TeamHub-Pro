@@ -13,8 +13,8 @@ declare
   v_membership_count integer;
   v_company_id uuid;
 begin
-  select count(*), min(id) into v_company_count, v_company_id
-  from public.companies;
+  select count(*) into v_company_count from public.companies;
+  select id into v_company_id from public.companies limit 1;
 
   if v_company_count <> 1 or v_company_id is null then
     raise exception 'Tenant ownership backfill requires exactly one seeded company; found %', v_company_count;
