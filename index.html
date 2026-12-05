@@ -16214,9 +16214,9 @@ async function stTenantControls() {
       showStagedMessage();
       return;
     }
-    const { mountManagerControls } = await import('./src/manager-controls.mjs');
+    const { mountManagerControls, registerTeamHubComponents } = await import('./src/manager-controls.mjs');
     if (!host.isConnected || $('stBody') !== host) return;
-    const mounted = await mountManagerControls({
+    const registeredComponents = registerTeamHubComponents(document);\n    const allowedComponents = context.actorRole === 'team_leader'\n      ? registeredComponents.filter(item => item.group === 'employee' || item.key.startsWith('manager.nav.'))\n      : registeredComponents;\n    const mounted = await mountManagerControls({
       root: host,
       supabase: db,
       companyId: context.companyId,
