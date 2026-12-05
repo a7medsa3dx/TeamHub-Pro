@@ -14,7 +14,7 @@ This audit used repository reads and read-only Supabase metadata/SELECT queries.
 - Default branch is `main`; the working branch is based on the username-fix merge commit.
 - Main PWA source is `index.html` (1,187,446 bytes, 22,188 lines), plus `service-worker.js`, `manifest.json`, and scripts/tests.
 - The frontend contains 270 literal `.from(...)` references across 54 unique relation/bucket names, 10 RPC names, and six explicit Edge Function invocation names. This confirms that a tenant change must cover a large number of existing data-access paths; changing only login or adding a company selector would not isolate the application.
-- Existing CI validates inline JavaScript and type-checks four Edge Functions. Its push branch list does not include this platform-expansion branch, so branch CI coverage needs to be corrected before relying on automated checks.
+- CI originally covered four Edge Functions and omitted this branch. The workflow has now been updated to include `feat/platform-expansion-foundation` and type-check all seven deployed functions. GitHub Actions run #278 completed successfully: inline JavaScript validation and all seven Deno type-checks passed; production smoke was correctly skipped on the feature branch.
 - Repository tree contains five SQL migration files. Supabase reports 78 applied migrations. The latest applied migration is `20261205061036 enforce_global_unique_usernames`, while the checked-in username migration file is timestamped `20261205040000`. This is a migration-history/source-of-truth discrepancy that must be reconciled without rewriting production history.
 
 ## Verified production database inventory
