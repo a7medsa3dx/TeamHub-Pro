@@ -1,5 +1,6 @@
 -- PROPOSAL ONLY: do not apply to the live Supabase project without explicit approval.
 -- Stage 1 tenant identity foundation. This is additive: it does not alter or delete
+-- profiles.username remains globally unique; this migration does not change identity constraints.
 -- any existing operational table, profile, Auth user, or production record.
 
 begin;
