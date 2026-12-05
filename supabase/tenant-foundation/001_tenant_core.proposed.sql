@@ -129,7 +129,7 @@ create or replace function private.has_company_permission(
 language sql
 stable
 security definer
-set search_path = pg_catalog, public, auth
+set search_path = pg_catalog
 as $$
   select exists (
     select 1
