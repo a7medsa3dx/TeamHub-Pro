@@ -399,3 +399,74 @@ Use isolated synthetic tenants A and B. Each has an owner/admin, active employee
 - Tests: forged message IDs, invalid/missing secret, repeated invocation, task ownership/audience, inactive recipient, cross-tenant dispatch.
 
 **Review boundary:** Source inspection only. No Edge Function, SQL, policy, grant, live record, or deployment was changed.
+
+
+## Deeper database API security review (read-only, 2026-12-05)
+
+### Supabase Security Advisor snapshot
+The project's security checks completed and reported:
+- 10 SECURITY DEFINER functions executable by `anon`.
+- 22 SECURITY DEFINER functions executable by `authenticated`.
+- Leaked-password protection disabled in Auth.
+- `pg_net` installed in the exposed `public` schema.
+
+These are findings to triage, not proof that every function is exploitable. Several functions explicitly reject a null `auth.uid()` or check active profile/owner status inside their body. Nevertheless, anonymous EXECUTE should be removed from functions that do not have an intentional public contract. For authenticated EXECUTE, review each function's internal authorization, parameter ownership, tenant scope, and return data. Do not bulk-revoke or blindly change functions to SECURITY INVOKER: some are deliberately used as controlled RLS helpers or transactional workflows.
+
+### Anonymous SECURITY DEFINER function triage
+The 10 flagged function signatures are:
+- `can_employee_submit_daily_report(uuid,date)`: returns false when `auth.uid()` is null or differs from the supplied employee ID; still unnecessary public EXECUTE.
+- `check_in(double precision,double precision,text)` and `check_out(double precision,double precision,text)`: function bodies require a non-null authenticated user and validate own profile/device; remove anon EXECUTE and retain authenticated path if required by the client.
+- `employee_owns_customer(uuid)`: checks ownership against `auth.uid()`; anon receives false, but public EXECUTE is unnecessary.
+- `employee_sales_contribution()` and `employee_sales_contribution(date)`: delegated function checks active employee; anon EXECUTE is unnecessary.
+- `is_active_employee()`: identity helper; anonymous invocation has no useful authorized identity and should not be public.
+- `notify_missing_checkout()`: body requires active employee and only checks caller's own attendance; this is not a public API and should not be anon-callable.
+- `set_my_avatar_url(text)`: body checks active employee and updates only `auth.uid()`; remove anon EXECUTE.
+- `start_work_policy_vote(uuid)`: body checks owner role; remove anon EXECUTE.
+**Proposed remediation (not applied):** establish an explicit EXECUTE allowlist by signature. Revoke anon from all ten unless a documented public use case is proven. Keep authenticated grants only where the app calls the function, and verify JWT/role/ownership/tenant checks. Run app regression tests after any grant adjustment.
+
+### Authenticated SECURITY DEFINER functions: key review points
+The 22 flagged signatures include customer operations, employee deductions, sale approval, customer assignment, attendance RPCs, sales contribution, commission/report functions, role helpers, colleague listing, notification acknowledgement, policy settings, and employee task settings.
+- `assign_customers(uuid[],uuid,text)`: checks global `is_owner()` and that target is an active employee, then assigns arbitrary selected master customer IDs. In a multi-tenant model, validate that actor, target employee, every selected master customer, and all linked application rows belong to the same company.
+- `add_customer_to_master(uuid,text)`: checks global owner and customer existence, but no tenant ownership boundary. Scope customer and master record to the actor's active company.
+- `admin_add_employee_deduction(uuid,numeric,text,date)`: checks primary owner and target role, but does not verify target company membership. Add same-company membership check and audit actor/tenant.
+- `approve_employee_sale_request(uuid)`: checks global owner and request state, then reads customer/application data and writes sale/execution rows. Ensure request, customer, application type, sales transaction, and execution all resolve to one tenant.
+- `set_employee_task_setting(uuid,text,jsonb,date,text)`: primary-owner-only and validates setting keys/types, but target lookup is global. Scope employee and audit rows to the same tenant.
+- `set_deduction_policy_settings(...)`: owner-gated but updates singleton company settings; must become tenant-specific and membership-authorized.
+- `get_monthly_commissions(date)` and `team_sales_overview(date)`: owner-gated but aggregate across all active employees in the current global model; scope to one active company membership after tenant conversion.
+- `employee_sales_contribution(date)`: employee identity is derived from `auth.uid()`, but the company denominator currently aggregates all sales globally. It must aggregate only the employee's active tenant.
+- `list_colleagues()`: returns all active non-owner profiles globally. This is a direct cross-company directory risk after multiple tenants exist; restrict to same-company active memberships and approved discoverability.
+- `mark_employee_deduction_notification_seen(uuid)`: correctly restricts update to caller's own notification and active profile; future membership suspension must also block access.
+- `can_employee_submit_daily_report(uuid,date)`: ties employee ID to `auth.uid()`, but campaign, schedule, exemption, and settings lookups must be scoped to that employee's tenant.
+
+### View grants and security mode
+All six inspected public views are configured with `security_invoker=true`, which is the desired baseline because underlying table grants/RLS are applied as the caller. However, the current privilege snapshot shows `anon SELECT` granted on:
+- `master_customer_employee_apps`
+- `monthly_company_sales_performance`
+- `monthly_employee_sales_performance`
+- `owner_customer_overview`
+
+The other inspected views (`campaign_summary`, `master_app_summary`) were not granted to anon. Even with security-invoker mode and underlying RLS, the four anon grants are unnecessary for authenticated business data and should be removed after confirming no public client depends on them. This is a grant change to the live API and was **not applied**.
+
+Specific view observations:
+- `monthly_employee_sales_performance` projects employee code, full name, targets, sales totals, commission, and achievement metrics. It must remain restricted to authorized same-company audiences.
+- `monthly_company_sales_performance` aggregates company targets and sales; it must not become a cross-tenant aggregate.
+- `owner_customer_overview` contains customer phone, notes, employee attribution, app details, and master-customer matching indicators. It is highly sensitive and must be owner/admin-only within one company.
+- `master_customer_employee_apps` includes employee/customer linkage, employee name, application type, and amounts. It is sensitive cross-employee data and must remain behind appropriate company RLS.
+- `campaign_summary` and `master_app_summary` currently call `is_owner()`; migrate that check to active owner/admin membership in the tenant that owns the campaign/application data.
+
+### Broad authenticated read policies
+The policy scan identified unconditional authenticated SELECT policies on `app_settings`, `company_settings`, and `monthly_company_targets`. These are currently single-company singleton/configuration tables. In a multi-company architecture, unconditional reads are not safe as a tenant policy: replace them with explicit same-company membership and field-level exposure rules. Do not assume all company settings are appropriate for every employee; separate public operational settings from owner-only secrets/configuration.
+
+Other policies commonly combine `is_active_employee()` and `is_owner()`, or use global `auth.uid()` ownership. This is coherent for the present one-company model but cannot enforce tenant isolation without company membership checks and tenant-consistent parent references. Review policies table-by-table; do not mechanically append a tenant predicate without examining parent relationships and intended sharing.
+
+### Safe remediation order (proposal only)
+1. Build a complete function-signature-to-client-call inventory and explicit anon/authenticated/service-role EXECUTE allowlist.
+2. Confirm no public consumer needs anon access to the four sensitive views; prepare a separate grant-only change proposal.
+3. Convert global helpers (`is_owner`, `is_active_employee`, colleague lookup, settings lookups) into tenant-aware helpers only after the membership schema and canonical company are approved.
+4. Add tenant-aware constraints and same-company parent checks before changing policies or privileged RPCs.
+5. Rework each SECURITY DEFINER function with explicit actor/tenant authorization, fixed safe search_path, schema-qualified objects, and minimal return columns.
+6. Rebuild view definitions and grants after underlying tables have tenant keys; test with real anon/authenticated JWT contexts.
+7. Review Auth leaked-password protection and `pg_net` schema placement as separate security configuration changes; do not change either during the data migration without a separately documented rollout.
+8. Keep the current production grants, functions, views, and Auth settings unchanged until a reviewed change plan and explicit production approval exist.
+
+**Review boundary:** This section is based on catalog/metadata and function-definition reads. No grants, function bodies, view definitions, Auth settings, extensions, policies, or live data were changed.
