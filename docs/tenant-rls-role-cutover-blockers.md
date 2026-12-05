@@ -37,6 +37,8 @@ Likewise, `is_primary_owner()` is a platform-global hard-coded privilege and mus
 
 The global `profiles` table also has owner-wide legacy read/manage policies. It is not in the 53-table tenant ownership list and needs its own person-identity/member-visibility policy design. The singleton `company_settings` must transition to `company_settings_v2` before multiple companies can use separate settings. The unconditional `app_settings` and `monthly_company_targets` policies need explicit global-versus-tenant classification.
 
+The branch now includes `private.has_current_company_role(text[])` as the selected-company role primitive. The disposable PostgreSQL test deliberately makes a global profile say `owner` while the Company B membership says `employee`, and the inverse for Company A; the helper follows the membership. This does not yet alter any of the 192 production policy definitions or legacy RPC callers.
+
 ## Required role-cutover work
 
 Before second-company onboarding:
