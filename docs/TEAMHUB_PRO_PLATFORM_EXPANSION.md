@@ -179,3 +179,69 @@ Current `supabase_realtime` publication includes `customer_sale_executions`, `em
 
 ### Next security implementation artifact
 Before generating the full migration SQL, create a per-table tenant map containing: ownership class, tenant root or derivation path, parent FK chain, existing RLS predicate, triggers, views/RPC dependencies, storage/realtime exposure, backfill source, and negative cross-tenant test. This is required to avoid breaking the existing attendance, sales, HR, and messaging workflows.
+
+
+## Initial 58-table tenant ownership matrix (proposal only)
+
+| Existing table | Proposed ownership / tenant derivation | Notes |
+|---|---|---|
+| `ad_campaigns` | Company-owned root | `created_by` is an actor, not tenant authority |
+| `app_settings` | Unclassified key-by-key | Split platform-global keys from company configuration |
+| `application_types` | Company catalog by default; global only if deliberately shared | Avoid one company's custom catalog changing another's |
+| `attendance` | Company-owned; derive from `employee_id -> membership` | GPS and attendance remain private |
+| `attendance_deduction_settings` | Company-owned configuration | One configuration set per tenant |
+| `company_settings` | Company-owned root/configuration | Replace singleton assumption with company FK |
+| `custom_sections` | Company-owned root | |
+| `custom_fields` | Child of `custom_sections` | Enforce same-tenant section |
+| `custom_records` | Child of `custom_sections`; creator is actor | Enforce same-tenant section and creator membership |
+| `customer_assignments` | Company-owned; employee and master customer must share tenant | Validate both assignee and assigner memberships |
+| `customer_identity_conflicts` | Company-owned; derive through employee customer and master customer | Do not permit cross-company customer identity matching |
+| `customer_sale_executions` | Company-owned; validate employee, sale request, transaction, and master customer tenant | All linked records must resolve to the same tenant |
+| `daily_report_customer_apps` | Child of daily-report customer | Parent chain determines tenant |
+| `daily_report_customers` | Child of daily report | Parent chain determines tenant |
+| `daily_report_deduction_settings` | Company-owned configuration | |
+| `daily_report_deferrals` | Company-owned; employee and creator are tenant members | |
+| `daily_report_exemptions` | Company-owned; employee and creator are tenant members | |
+| `daily_reports` | Company-owned; employee and campaign must share tenant | |
+| `employee_chat_messages` | Company-owned legacy thread; employee and sender must be members | Preserve legacy owner/employee thread; new DMs use separate conversation tables |
+| `employee_chat_preferences` | User-owned preference | Identity preference, not company membership |
+| `employee_chat_reactions` | Child of chat message; reactor must be authorized thread participant | |
+| `employee_customer_apps` | Child of employee customer; catalog item must be same tenant or approved global reference | |
+| `employee_customers` | Company-owned; employee, campaign, master customer, source report same tenant | Sensitive customer information |
+| `employee_daily_notes` | Company-owned; author and permitted audience must be members | Preserve public/private sharing only within intended scope |
+| `employee_days_off` | Company-owned; employee and creator are members | |
+| `employee_deduction_notifications` | Child of deduction and employee | |
+| `employee_deductions` | Company-owned; employee is a member | |
+| `employee_employment_acknowledgements` | Company-owned; terms and employee must belong to same tenant | Preserve composite relationship integrity |
+| `employee_employment_responses` | Company-owned; terms and employee must belong to same tenant | Preserve composite relationship integrity |
+| `employee_employment_terms` | Company-owned; employee and creator are members | Compensation and terms are private HR data |
+| `employee_leave_settings` | Company-owned; employee is a member | |
+| `employee_note_audience` | Child of note; audience user must be eligible member | |
+| `employee_note_reactions` | Child of note; reactor must be eligible member | |
+| `employee_note_replies` | Child of note; employee/owner actor must be same-tenant participants | |
+| `employee_push_subscriptions` | User-owned device endpoint | Notification payload must still respect company membership and authorization |
+| `employee_sale_requests` | Company-owned; employee and reviewer are members | |
+| `employee_smart_message_deliveries` | Company-owned; recipient is a member | |
+| `employee_smart_messages` | Company-owned; target employee is a member | |
+| `employee_task_settings` | Company-owned; target employee and creator are members | |
+| `employee_task_settings_audit` | Company-owned; target employee and changer are members | |
+| `employee_work_schedules` | Company-owned; employee is a member | |
+| `leave_requests` | Company-owned; employee and reviewer are members | |
+| `leaves` | Company-owned; employee and reviewer are members | |
+| `manager_alerts` | Company-owned; employee target and actor scope must be validated | |
+| `master_customer_apps` | Child of master customer; application catalog must be same tenant or approved global | |
+| `master_customers` | Company-owned customer identity | Never globally share customer records between companies by default |
+| `monthly_company_targets` | Company-owned root | Unique key becomes (company_id, month_start) |
+| `monthly_employee_targets` | Company-owned; employee is a member | Unique key becomes (company_id, employee_id, month_start) |
+| `profiles` | Global person identity | Move company role, employee code, job title, employment status to memberships; retain global username uniqueness |
+| `sales_transactions` | Company-owned; employee and creator must be members | |
+| `work_policy_acknowledgements` | Company-owned; release and employee must share tenant | |
+| `work_policy_articles` | Child of work-policy release | |
+| `work_policy_proposals` | Company-owned; base release/article and creator must share tenant | |
+| `work_policy_releases` | Company-owned root | Published-version uniqueness becomes tenant-scoped |
+| `work_policy_round_members` | Child of vote round; employee must be tenant member | |
+| `work_policy_vote_rounds` | Child of proposal | |
+| `work_policy_votes` | Child of vote round; voter must be eligible tenant member | |
+| `work_schedules` | Company-owned; employee is a member | |
+
+This matrix is an initial ownership classification based on current column names and FK relationships. It is not a final DDL plan: each row still requires validation against actual data, all constraints, policies, triggers, and frontend/Edge Function usage. In particular, global-vs-company scope for `app_settings` and `application_types` must be decided explicitly before migration.
