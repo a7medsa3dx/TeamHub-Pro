@@ -114,3 +114,14 @@ The live `profiles` table currently has these exact policies:
 These are single-company policies. Keeping them unchanged after introducing memberships would let a global legacy owner predicate continue to see or manage profiles outside the selected company. A future profile-policy migration must replace owner-wide access with the same-company policy contract in `platform/profile-access-policy.mjs`, and preserve global suspension checks.
 
 The frontend has 31 direct `profiles` table call sites, including profile reads and direct updates. Before tightening profile RLS, move owner employee edits and self avatar/identity updates to trusted Edge Functions (or a carefully column-scoped write design). Do not merely replace the SELECT policy while leaving the broad ALL policy in place. The new pure profile-access policy tests are specifications only; no profile RLS policy was changed.
+
+
+## Foreign-key graph details (rechecked 2026-12-05)
+
+The full catalog count is 94 foreign-key constraints across 52 child tables. 56 of those constraints reference `profiles`, spanning 41 child tables. There are three composite foreign keys that must be preserved during tenant conversion:
+
+- `employee_chat_messages(reply_to, employee_id)` → `employee_chat_messages(id, employee_id)` — prevents a reply from crossing employee chat threads.
+- `employee_employment_acknowledgements(terms_id, employee_id)` → `employee_employment_terms(id, employee_id)` — binds an acknowledgement to the exact employee's terms.
+- `employee_employment_responses(terms_id, employee_id)` → `employee_employment_terms(id, employee_id)` — binds a response to the exact employee's terms.
+
+The tenant migration must retain these same-parent/same-employee guarantees and add company identity to the relevant composite keys or equivalent validated constraints. Adding `company_id` only to leaf tables would not be sufficient: parent/child customer, campaign, daily-report, sales-execution, chat, notes, employment-terms, and work-policy chains must all prove a common company boundary.
