@@ -24,7 +24,7 @@ The SQL files in this folder are deliberately outside `supabase/migrations/`. Th
 
 ## Free automated test coverage
 
-GitHub Actions starts a disposable PostgreSQL 17 service for each run, runs static global-identity contracts, and type-checks the proposed Edge Function sources with Deno. It creates minimal local stubs for Supabase Auth roles and `auth.uid()`, applies these proposals only to that temporary database, then checks schema grants, RLS catalog settings, two-company tenant isolation, cross-company key constraints, employee-code uniqueness, suspended access, authenticated onboarding, platform-admin lifecycle controls, audit logging, the platform-admin boundary against private company data, and global username uniqueness/normalization/required-value constraints.
+GitHub Actions starts a disposable PostgreSQL 17 service for each run, runs static global-identity contracts, and type-checks the proposed Edge Function sources with Deno. It creates minimal local stubs for Supabase Auth roles and `auth.uid()`, applies these proposals only to that temporary database, then checks schema grants, RLS catalog settings, two-company tenant isolation, cross-company key constraints, employee-code uniqueness, suspended membership/company access, authenticated-only onboarding, platform-admin lifecycle controls and revocation, audit logging, the platform-admin boundary against private company data, forged user-metadata escalation attempts, and global username uniqueness/normalization/required-value constraints.
 
 This is real PostgreSQL execution, not a paid Supabase branch and not a full Supabase emulator. Supabase-specific staging tests are still required before any promotion.
 
@@ -52,6 +52,8 @@ Run these against an isolated Supabase branch/project with at least two companie
 - Arbitrary employee codes (including EMP006 and non-numeric codes) are accepted.
 - A role without a granted permission cannot read that permission-gated resource.
 - A user cannot self-assign a role or membership using direct table writes.
+- Forged user-editable metadata such as `role: owner` or `is_platform_admin: true` cannot grant permissions.
+- Anonymous users cannot submit company onboarding requests.
 - User-editable auth metadata cannot grant roles or permissions.
 - A platform administrator can review company metadata but cannot read company operations without a company membership.
 - A non-platform user cannot list or review company onboarding requests.
@@ -59,7 +61,7 @@ Run these against an isolated Supabase branch/project with at least two companie
 
 ## Next implementation slice
 
-1. Complete the disposable PostgreSQL integration tests and review their results, including the global username identity contract.
+1. [x] Complete disposable PostgreSQL integration tests for tenant isolation, username identity, negative authorization, membership/company suspension, platform-admin revocation, and forged user-metadata claims.
 2. Obtain an isolated Supabase development database/branch only if a free option is available (do not merge or reset production).
 3. Add audited membership administration RPCs with authorization checks.
 4. Add subscription lifecycle and plan enforcement without coupling platform admin to company operational data.
