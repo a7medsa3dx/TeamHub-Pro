@@ -68,6 +68,10 @@ assert.match(attendanceActions, /revoke all on function public\.perform_company_
 assert.match(attendanceActions, /grant execute on function public\.perform_company_attendance_action[\s\S]*to authenticated/i, 'Attendance RPC must be authenticated only');
 assert.match(managerControls, /create table public\.membership_attendance_controls/i, 'Per-membership attendance requirement control is required');
 assert.match(managerControls, /attendance\.policy\.manage/i, 'Company geofence updates must be permission-gated');
+assert.match(managerControls, /create table private\.company_permission_audit/i, 'Permission delegation must be audited');
+assert.match(managerControls, /create or replace function public\.set_company_role_permission/i, 'Manager permission delegation RPC is required');
+assert.match(managerControls, /You cannot delegate a permission you do not hold/i, 'Permission delegation must prevent escalation');
+assert.match(managerControls, /p_permission_key like 'platform\.%'/i, 'Company roles must not delegate platform permissions');
 assert.match(managerControls, /Only an authorized company manager can change attendance requirements/i, 'Attendance exemptions must be manager-controlled');
 assert.match(managerControls, /create table public\.company_ui_component_settings/i, 'Role-aware UI component settings are required');
 assert.match(managerControls, /placement text not null/i, 'UI components must support configurable placement');
