@@ -101,3 +101,16 @@ The current `index.html` contains 60 references to `employee_code`, zero referen
 The current `employee-login` Edge Function also derives each Auth email from the legacy `employee_code` (with a special owner email). This makes employee code part of the login identity plumbing even though the desired product model makes employee code company-scoped. Before dropping the global employee-code constraint, add a stable global `profiles.auth_email` (or equivalent identity mapping) backfilled from `auth.users.email`, update login and account-creation/reset flows to use that stable Auth identity, then migrate the UI's 60 employee-code reads to company membership data. Only after those steps and regression tests may the legacy `profiles.employee_code` be made nullable and its global unique constraint removed.
 
 The current Phase-1 draft deliberately retains the global employee-code constraint. Its company-scoped membership unique index is preparatory, not proof that duplicate employee codes across companies are already supported.
+
+
+## Profile RLS cutover blocker
+
+The live `profiles` table currently has these exact policies:
+
+- `Owner manages profiles` — ALL, using `is_owner()` for both USING and WITH CHECK.
+- `Read own profile or owner reads all` — SELECT, using `id = auth.uid() OR is_owner()`.
+- `active_account_required` — ALL, using the legacy active-employee or owner helper.
+
+These are single-company policies. Keeping them unchanged after introducing memberships would let a global legacy owner predicate continue to see or manage profiles outside the selected company. A future profile-policy migration must replace owner-wide access with the same-company policy contract in `platform/profile-access-policy.mjs`, and preserve global suspension checks.
+
+The frontend has 31 direct `profiles` table call sites, including profile reads and direct updates. Before tightening profile RLS, move owner employee edits and self avatar/identity updates to trusted Edge Functions (or a carefully column-scoped write design). Do not merely replace the SELECT policy while leaving the broad ALL policy in place. The new pure profile-access policy tests are specifications only; no profile RLS policy was changed.
