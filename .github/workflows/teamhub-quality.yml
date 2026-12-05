@@ -89,6 +89,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/tests/006_authorization_negative.sql
+      - name: Verify membership and platform-admin lifecycle revocation
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/tests/007_membership_and_platform_lifecycle.sql
 
   production-smoke:
     if: github.ref == 'refs/heads/main'
