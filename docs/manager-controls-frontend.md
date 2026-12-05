@@ -1,6 +1,6 @@
 # Manager controls frontend module
 
-This branch contains a reusable frontend module at `src/manager-controls.js`. It provides:
+This branch contains a reusable frontend module at `src/manager-controls.mjs`. It provides:
 - company office coordinates, GPS radius and accuracy controls;
 - browser geolocation capture with an explicit review/save action;
 - manager-only attendance requirement toggles for active employees and team leaders;
