@@ -593,3 +593,17 @@ These helpers are not an authorization boundary. Production integration still re
 
 
 - `platform/profile-visibility.mjs`: profile visibility modes (public, accepted connections, shared company, private), reciprocal block checks, active-account checks, and explicit employee consent before listing on a company page. Dedicated tests are included in CI.
+
+
+## Foundation validation checkpoint (2026-12-05)
+
+The development branch now contains pure domain contracts and automated tests for:
+- global identity normalization, unique usernames, company-scoped employee codes, and membership uniqueness;
+- active-company selection, global account suspension, membership suspension, and role/action resolution;
+- tenant row ownership, parent/child company matching, privileged member actions, and tenant-scoped storage/conversation attachment access;
+- discoverability allowlists, profile visibility, directory consent, connection lifecycle, cross-company chat eligibility, block/report rules, and private-first achievement publication;
+- static authentication contracts for the current employee login, employee creation, password reset, and username-update Edge Functions.
+
+Conversation-message eligibility now rejects suspended global accounts even when a conversation membership row remains. The quality workflow includes these contract tests and type-checks the four existing account Edge Functions.
+
+**Important boundary:** these are domain-contract and static source tests, not a live RLS proof or integration test. The current production schema still has no tenant key on its 58 public tables, and the existing UI/Edge Functions are not yet tenant-aware. Multi-company access, global discovery, cross-company messaging, and platform pages are therefore NOT enabled in the production application. They require an approved additive schema/migration proposal, a dedicated staging Supabase project, actual RLS/Storage/Realtime/Edge Function enforcement, frontend integration, and two-tenant integration tests.
