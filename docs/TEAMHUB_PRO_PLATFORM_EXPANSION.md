@@ -553,3 +553,18 @@ Inspected the production entry point on the development branch:
 7. Use an incremental adapter layer rather than rewriting the entire 1.19 MB entry point at once. Migrate one bounded feature group at a time, with regression coverage and a reversible feature flag.
 
 **Source boundary:** This inventory was extracted from the checked-in `index.html` only. No frontend application code was changed in this step; the production entry point remains untouched.
+
+
+## Identity and membership contract (implemented as testable domain rules)
+
+The branch now includes `platform/identity-contract.mjs` with a matching Node test suite. These rules define the intended separation between a person’s global identity and each company membership:
+
+- A person has one globally unique canonical username; username comparison uses the same trim / NFKC / lowercase normalization as the identity helper.
+- A person may belong to multiple companies, but may have only one membership per person/company pair.
+- Employee codes are unique within a company, not globally; the same code may exist in two different companies.
+- A globally suspended identity cannot access any company, even if a membership is active.
+- A suspended/left/invited membership affects only that company relationship and does not itself suspend the global identity.
+- Only active owners/admins can invite members; admins cannot invite or delegate the owner role.
+- A company must retain at least one active owner; removing its last active owner is rejected by the domain contract.
+
+These are domain-level checks and regression tests, not enforcement. Before production rollout, the same invariants must be enforced atomically by trusted backend operations and database constraints/RLS. No live database objects or records were changed as part of this work.
