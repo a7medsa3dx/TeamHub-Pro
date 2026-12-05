@@ -130,4 +130,4 @@ The table is a safe default. Company managers may delegate narrowly through expl
 - `company.ui.configure`: manager/owner control of registered interface components company-wide, by role or by individual membership.
 - `company.ui.configure_team`: delegated team-leader control limited to the leader's own assigned team; cannot target another team, role or individual outside that scope.
 
-UI settings support visibility plus safe, enumerated layout/style tokens. They do not permit arbitrary CSS, HTML, JavaScript, or client-side permission changes. A hidden interface component is not an authorization boundary: every underlying API, query and RPC must still enforce its server-side permission independently.
+UI settings support visibility, placement (sidebar/topbar/dashboard/manager home/employee home/section), display order, and safe, enumerated layout/style tokens. They do not permit arbitrary CSS, HTML, JavaScript, or client-side permission changes. A hidden interface component is not an authorization boundary: every underlying API, query and RPC must still enforce its server-side permission independently.
