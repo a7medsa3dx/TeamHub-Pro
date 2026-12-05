@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { validateOfficePolicy, validateComponentSetting } from '../src/manager-controls.js';
+import { validateOfficePolicy, validateComponentSetting } from '../src/manager-controls.mjs';
 
 const office = validateOfficePolicy({latitude:'31.201',longitude:'29.902',radius:'70',accuracy:'100',timezone:'Africa/Cairo'});
 assert.deepEqual(office,{latitude:31.201,longitude:29.902,radius:70,accuracy:100,timezone:'Africa/Cairo'});
