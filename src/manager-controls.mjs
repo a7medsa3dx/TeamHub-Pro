@@ -199,7 +199,8 @@ export async function mountManagerControls({
   locale = document.documentElement.lang || 'ar', appRoot = document, componentRows = [], membershipId = null, roleId = null
 }) {
   if (!root || !supabase || !companyId) throw new Error('Manager controls require a root, Supabase client and company ID');
-  let currentComponentRows = Array.isArray(componentRows) ? componentRows : [];\n  const allowed = new Set(permissions);
+  let currentComponentRows = Array.isArray(componentRows) ? componentRows : [];
+  const allowed = new Set(permissions);
   const canPolicy = allowed.has('attendance.policy.manage');
   const canAttendance = allowed.has('attendance.manage') && ['owner','manager'].includes(actorRole);
   const canCompanyUI = allowed.has('company.ui.configure');
