@@ -644,3 +644,15 @@ On the development branch, `employee-login` now authenticates using `profiles.au
 The development-branch `admin-create-employee` endpoint now resolves the actor's active company membership, requires owner/admin in that company, checks the username globally, checks the employee code against both the legacy profile constraint and the selected company's membership, creates a stable Auth email independent of employee code, and inserts the new profile plus an active `member` membership. If membership creation fails, it compensates by removing the newly created profile/Auth user. Existing single-company callers can omit `company_id`; multi-company callers must select a company.
 
 **Temporary compatibility limitation:** the legacy `profiles.employee_code` global unique constraint is intentionally retained until the 60 frontend call sites move to membership data. Therefore, duplicate employee codes across different companies are still blocked in this intermediate branch. The final company-scoped employee-code behavior requires the UI cutover and a later approved migration that removes the legacy global constraint.
+
+
+## Latest engineering checkpoint (2026-12-05)
+
+- Feature branch: `feat/teamhub-pro-social-expansion`; 131 commits ahead of `main`, 0 behind at this checkpoint; 41 changed files in the branch comparison.
+- Latest complete CI run: `47552044696` / run 558 — static validation, all Node policy/draft tests, Deno tenant authorization tests, and Edge Function type-checks passed. Production smoke is intentionally skipped on a feature branch.
+- Added/updated tenant-aware branch code for company context, employee creation, password reset, and stable Auth email mapping.
+- Added three un-applied SQL drafts: workspace/membership foundation, fail-closed membership RLS, and stable Auth email mapping.
+- `index.html` remains unchanged on this branch; no UI tenant switch or operational-table tenant filters have been activated.
+- No live Supabase writes, schema changes, Auth changes, Edge Function deployments, merge, or production deploy occurred.
+
+This checkpoint closes the initial tenant identity/backend contract work, not the complete multi-company rollout. The remaining release blockers are staging execution, complete profile RLS and operational-table ownership conversion, frontend membership adapter and 60 employee-code call-site migration, Storage/Realtime/push isolation, and two-tenant end-to-end regression.
