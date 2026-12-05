@@ -88,6 +88,8 @@ await db.exec(`insert into companies(id,slug,display_name,visibility,status) val
 insert into company_memberships(company_id,profile_id,employee_code,role,status)
 values ('${companyB}','${U.empB}','B004','employee','active'),
        ('${companyB}','${U.multi}','B005','employee','active');
+insert into company_settings_v2(company_id,address,timezone,allowed_radius_m,grace_minutes,break_minutes)
+values ('${companyB}','Company B address','Africa/Cairo',70,15,60);
 -- Add a legacy permissive anon policy to prove the restrictive tenant policy
 -- also applies to anon and cannot be OR-bypassed.
 grant usage on schema public to anon;
@@ -102,13 +104,18 @@ await db.exec(m3); console.log('session-scoped restrictive RLS migration: PASS')
 // isolate RLS itself rather than the separate single-company write guard.
 await db.exec('alter table public.attendance disable trigger trg_set_company_id');
 const countFor=async(uid,sid,table)=>as(uid,sid,async()=>(await q(`select count(*)::int n from public.${table}`))[0].n);
+const settingsCountFor=async(uid,sid)=>as(uid,sid,async()=>(await q('select count(*)::int n from public.company_settings_v2'))[0].n);
 ok('membership owner role overrides global profile employee role',await as(U.ownerA,SID.ownerA,async()=> (await q("select private.has_current_company_role(array['owner']::text[]) r"))[0].r===true));
 ok('global profile owner does not grant owner role in employee membership',await as(U.empB,SID.empB,async()=> (await q("select private.has_current_company_role(array['owner']::text[]) r"))[0].r===false && (await q("select private.has_current_company_role(array['employee']::text[]) r"))[0].r===true));
 ok('single-membership Company A user sees only A rows',await countFor(U.empA,SID.empA,'attendance')===3);
 ok('single-membership Company B user sees only B rows',await countFor(U.empB,SID.empB,'attendance')===1);
+ok('Company B user sees only Company B settings',await settingsCountFor(U.empB,SID.empB)===1);
+ok('multi-company user cannot read any company settings before selection',await settingsCountFor(U.multi,SID.multi)===0);
 ok('multi-company user sees nothing until a company is selected',await countFor(U.multi,SID.multi,'attendance')===0);
 ok('multi-company user can select Company B after server validation',await as(U.multi,SID.multi,async()=>{await q(`select public.set_current_company('${companyB}')`);return (await q('select count(*)::int n from attendance'))[0].n===1;}));
 ok('multi-company user can switch to Company A',await as(U.multi,SID.multi,async()=>{await q(`select public.set_current_company('${companyA}')`);return (await q('select count(*)::int n from attendance'))[0].n===3;}));
+ok('selected Company A context exposes only Company A settings',await settingsCountFor(U.multi,SID.multi)===1);
+ok('Company B user cannot update Company A settings',await as(U.empB,SID.empB,async()=>{const r=await db.query(`update company_settings_v2 set address='tampered' where company_id='${companyA}'`);return r.affectedRows===0;}));
 ok('multi-company user cannot select a company without membership',await as(U.multi,SID.multi,async()=>{try{await q("select public.set_current_company('30000000-0000-0000-0000-000000000003')");return false;}catch{return true;}}));
 ok('globally inactive profile has no company access',await countFor(U.inactive,SID.inactive,'attendance')===0);
 const companyARow=(await q(`select id from attendance where company_id='${companyA}' limit 1`))[0].id;
