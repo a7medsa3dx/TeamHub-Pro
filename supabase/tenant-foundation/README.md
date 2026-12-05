@@ -9,6 +9,7 @@ The SQL files in this folder are deliberately outside `supabase/migrations/`. Th
 - A company tenant record with lifecycle status and onboarding contact details.
 - Company-scoped memberships; employee codes are unique per company, with no EMP001–EMP005 pattern or numeric ceiling.
 - A global username identity contract: one required username per person across the whole platform, normalized to lowercase and protected by a case-insensitive unique database index.
+- Versioned proposal sources for username-only login, employee creation with a required username, and owner/employee self-service username changes. These Edge Function files are not deployed.
 - Company-scoped roles and permission keys.
 - Company-scoped departments, teams, and projects.
 - Composite foreign keys that prevent a membership, role, department, or team reference from crossing company boundaries.
@@ -23,7 +24,7 @@ The SQL files in this folder are deliberately outside `supabase/migrations/`. Th
 
 ## Free automated test coverage
 
-GitHub Actions starts a disposable PostgreSQL 17 service for each run. It creates minimal local stubs for Supabase Auth roles and `auth.uid()`, applies these proposals only to that temporary database, then checks schema grants, RLS catalog settings, two-company tenant isolation, cross-company key constraints, employee-code uniqueness, suspended access, authenticated onboarding, platform-admin lifecycle controls, audit logging, the platform-admin boundary against private company data, and global username uniqueness/normalization/required-value constraints.
+GitHub Actions starts a disposable PostgreSQL 17 service for each run, runs static global-identity contracts, and type-checks the proposed Edge Function sources with Deno. It creates minimal local stubs for Supabase Auth roles and `auth.uid()`, applies these proposals only to that temporary database, then checks schema grants, RLS catalog settings, two-company tenant isolation, cross-company key constraints, employee-code uniqueness, suspended access, authenticated onboarding, platform-admin lifecycle controls, audit logging, the platform-admin boundary against private company data, and global username uniqueness/normalization/required-value constraints.
 
 This is real PostgreSQL execution, not a paid Supabase branch and not a full Supabase emulator. Supabase-specific staging tests are still required before any promotion.
 
