@@ -16230,59 +16230,120 @@ async function stTenantControls() {
   const host = $('stBody');
   const locale = getAppLocale();
   const en = locale === 'en';
+  const t = (ar, english) => en ? english : ar;
   const showStagedMessage = (detail = '') => {
     host.innerHTML = '<div class="card" style="padding:18px"><h3>' +
-      (en ? 'Central team controls' : 'التحكم المركزي في الفريق') +
+      t('التحكم المركزي في الفريق','Central team controls') +
       '</h3><p class="muted">' +
-      (en
-        ? 'Central controls are not active for this workspace yet. They require the approved tenant foundation and an active server-verified company membership. Existing C GROUP data and settings remain untouched.'
-        : 'التحكم المركزي غير مفعل لمساحة العمل دي حتى الآن. يتطلب تجهيز طبقة الشركات والتحقق من عضوية الشركة النشطة من السيرفر. بيانات وإعدادات C GROUP الحالية لم يتم المساس بها.') +
+      t(
+        'التحكم المركزي غير مفعل لمساحة العمل دي حتى الآن. يتطلب تجهيز طبقة الشركات والتحقق من عضوية الشركة النشطة من السيرفر. بيانات وإعدادات C GROUP الحالية لم يتم المساس بها.',
+        'Central controls are not active for this workspace yet. They require the tenant foundation and a server-verified active company membership. Existing C GROUP data and settings remain untouched.'
+      ) +
       '</p>' + (detail ? '<p class="small muted"></p>' : '') + '</div>';
     if (detail) host.querySelector('.small').textContent = detail;
   };
-  host.innerHTML = '<div class="card"><p class="muted">' +
-    (en ? 'Loading verified company controls…' : 'جارٍ تحميل إعدادات الشركة بعد التحقق من الصلاحيات…') +
+  host.innerHTML = '<div class="card" style="padding:16px"><p class="muted">' +
+    t('جارٍ تحميل مساحات العمل المرتبطة بحسابك…','Loading workspaces linked to your account…') +
     '</p></div>';
   try {
-    // The RPC derives company, membership, role and permissions from auth.uid().
-    // Never accept a client-created TEAMHUB_TENANT_CONTEXT as an authorization source.
-    const { data: context, error: contextError } = await db.rpc('get_my_company_controls_context');
-    if (contextError) throw contextError;
-    if (!context || context.ready !== true || !context.companyId || !Array.isArray(context.permissions)) {
-      showStagedMessage();
+    // This list is derived from auth.uid(); no client-supplied company membership is trusted.
+    const { data: workspaces, error: workspaceError } = await db.rpc('get_my_company_workspaces');
+    if (workspaceError) throw workspaceError;
+    if (!Array.isArray(workspaces) || !workspaces.length) {
+      showStagedMessage(t('لا توجد عضوية نشطة في أي شركة حتى الآن.','No active company memberships were found.'));
       return;
     }
-    const { mountManagerControls, registerTeamHubComponents } = await import('./src/manager-controls.mjs');
     if (!host.isConnected || $('stBody') !== host) return;
-    const registeredComponents = registerTeamHubComponents(document);
-    const allowedComponents = context.actorRole === 'team_leader'
-      ? registeredComponents.filter(item => item.group === 'employee')
-      : registeredComponents;
-    const mounted = await mountManagerControls({
-      root: host,
-      supabase: db,
-      companyId: context.companyId,
-      actorRole: context.actorRole,
-      permissions: context.permissions,
-      members: Array.isArray(context.members) ? context.members : [],
-      teams: Array.isArray(context.teams) ? context.teams : [],
-      roles: Array.isArray(context.roles) ? context.roles : [],
-      components: allowedComponents,
-      membershipId: context.membershipId || null,
-      roleId: context.roleId || null,
-      appRoot: document,
-      locale
+
+    host.innerHTML = '<div id="tenantWorkspacePicker" class="card" style="padding:14px;margin-bottom:14px">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
+      '<div><h3 style="margin:0 0 5px">' + t('مساحة العمل','Workspace') + '</h3>' +
+      '<p class="muted small" style="margin:0">' + t('اختَر الشركة التي تريد إدارة إعداداتها. يتم التحقق من عضويتك وصلاحياتك من السيرفر عند كل اختيار.','Choose a company workspace. Your membership and permissions are verified by the server on every selection.') + '</p></div>' +
+      '<div style="display:flex;align-items:center;gap:8px;min-width:min(100%,280px)">' +
+      '<select id="tenantWorkspaceChoice" class="input" style="flex:1;min-width:0"></select>' +
+      '<button id="tenantWorkspaceOpen" class="btn primary" type="button">' + t('فتح','Open') + '</button></div></div>' +
+      '<p id="tenantWorkspaceStatus" class="small muted" style="margin:10px 0 0"></p></div>' +
+      '<div id="tenantWorkspaceControls"></div>';
+    const picker = $('tenantWorkspaceChoice');
+    const openButton = $('tenantWorkspaceOpen');
+    const status = $('tenantWorkspaceStatus');
+    const controlsHost = $('tenantWorkspaceControls');
+    for (const workspace of workspaces) {
+      const option = document.createElement('option');
+      option.value = workspace.company_id;
+      option.textContent = (workspace.company_name || workspace.company_slug || t('شركة','Company')) +
+        ' — ' + (workspace.role_key || '');
+      picker.appendChild(option);
+    }
+    let currentCompanyId = null;
+    async function openWorkspace(companyId) {
+      if (!workspaces.some(item => item.company_id === companyId)) {
+        status.textContent = t('مساحة العمل المحددة غير موجودة ضمن عضويات حسابك.','The selected workspace is not one of your active memberships.');
+        return;
+      }
+      openButton.disabled = true;
+      status.textContent = t('جارٍ التحقق من عضويتك وصلاحياتك…','Verifying membership and permissions…');
+      try {
+        const { data: context, error: contextError } = await db.rpc(
+          'get_my_company_controls_context', { p_company_id: companyId }
+        );
+        if (contextError) throw contextError;
+        if (!context || context.ready !== true || context.companyId !== companyId ||
+            !Array.isArray(context.permissions)) {
+          throw new Error(t('تعذر التحقق من صلاحيات مساحة العمل.','Workspace permissions could not be verified.'));
+        }
+        if (window.__TEAMHUB_MANAGER_CONTROLS_MOUNT?.unmount) {
+          window.__TEAMHUB_MANAGER_CONTROLS_MOUNT.unmount();
+          window.__TEAMHUB_MANAGER_CONTROLS_MOUNT = null;
+        }
+        const { mountManagerControls, registerTeamHubComponents } =
+          await import('./src/manager-controls.mjs');
+        if (!host.isConnected || $('stBody') !== host) return;
+        const registeredComponents = registerTeamHubComponents(document);
+        const allowedComponents = context.actorRole === 'team_leader'
+          ? registeredComponents.filter(item => item.group === 'employee')
+          : registeredComponents;
+        const mounted = await mountManagerControls({
+          root: controlsHost,
+          supabase: db,
+          companyId: context.companyId,
+          actorRole: context.actorRole,
+          permissions: context.permissions,
+          members: Array.isArray(context.members) ? context.members : [],
+          teams: Array.isArray(context.teams) ? context.teams : [],
+          roles: Array.isArray(context.roles) ? context.roles : [],
+          components: allowedComponents,
+          membershipId: context.membershipId || null,
+          roleId: context.roleId || null,
+          appRoot: document,
+          locale
+        });
+        window.__TEAMHUB_MANAGER_CONTROLS_MOUNT = mounted;
+        currentCompanyId = companyId;
+        status.textContent = t('تم فتح مساحة العمل والتحقق من الصلاحيات.','Workspace opened and permissions verified.');
+      } catch (error) {
+        console.error('[TEAMHUB] Workspace controls unavailable:', error);
+        status.textContent = String(error?.message || t('تعذر فتح مساحة العمل.','Could not open workspace.'));
+      } finally {
+        openButton.disabled = false;
+      }
+    }
+    openButton.addEventListener('click', () => openWorkspace(picker.value));
+    picker.addEventListener('change', () => {
+      if (picker.value !== currentCompanyId) status.textContent = t('اضغط فتح لتحميل إعدادات الشركة المحددة.','Press Open to load the selected company settings.');
     });
-    window.__TEAMHUB_MANAGER_CONTROLS_MOUNT = mounted;
+    if (workspaces.length === 1) {
+      picker.disabled = true;
+      openButton.textContent = t('فتح الإعدادات','Open settings');
+      await openWorkspace(workspaces[0].company_id);
+    } else {
+      status.textContent = t('حسابك مرتبط بأكثر من شركة. اختر مساحة العمل المطلوبة.','Your account belongs to multiple companies. Choose the workspace you want.');
+    }
   } catch (error) {
     console.error('[TEAMHUB] Central team controls unavailable:', error);
-    if (host.isConnected && $('stBody') === host) {
-      const message = String(error?.message || error || '');
-      const detail = /choose a company workspace/i.test(message)
-        ? (en ? 'This account belongs to more than one company. A workspace selector is required.' : 'الحساب مرتبط بأكثر من شركة، ويلزم اختيار مساحة العمل أولاً.')
-        : '';
-      showStagedMessage(detail);
-    }
+    if (host.isConnected && $('stBody') === host) showStagedMessage(
+      t('يتطلب اختيار الشركات تثبيت ترحيلات مساحة العمل والتحقق منها في بيئة الاختبار أولاً.','Workspace selection requires the workspace migrations to be installed and verified in staging first.')
+    );
   }
 }
 
