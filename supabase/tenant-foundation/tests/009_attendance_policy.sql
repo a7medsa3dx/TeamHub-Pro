@@ -336,7 +336,8 @@ select public.set_member_attendance_requirement(
 select public.set_company_ui_component_setting(
   'b1111111-0000-0000-0000-000000000001',
   'dashboard.sales-summary', false, 'compact',
-  '{"density":"compact","surface":"card"}'::jsonb
+  '{"density":"compact","surface":"card"}'::jsonb,
+  null, null, null, 10, 'manager_home'
 );
 do $manager_controls_contract$
 begin
@@ -351,7 +352,8 @@ begin
   if not exists (select 1 from public.company_ui_component_settings
       where company_id = 'b1111111-0000-0000-0000-000000000001'
         and component_key = 'dashboard.sales-summary'
-        and not is_enabled and layout_variant = 'compact') then
+        and not is_enabled and layout_variant = 'compact'
+        and placement = 'manager_home' and display_order = 10) then
     raise exception 'Manager UI visibility/layout setting was not saved';
   end if;
 end
