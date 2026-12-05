@@ -74,6 +74,16 @@ assert.equal(componentNode.style.order,'7');
 assert.equal(componentNode.style.padding,'8px');
 assert.equal(componentNode.style.borderRadius,'12px');
 assert.equal(componentNode.style['--th-accent'],'#85ced1');
-assert.equal(dashboard.lastAppended,componentNode);
+assert.equal(componentNode.parentElement,null);\nassert.equal(componentNode.dataset.thPlacement,'dashboard');
 
-console.log('Manager controls tests passed (geofence, validation, scope precedence, DOM visibility, placement, order and safe styles).');
+const protectedNode=fakeNode();
+const protectedApplied=applyCompanyComponentSettings({
+  root:{querySelector(selector){return selector==='[data-th-component-key="manager.sidebar"]'?protectedNode:null;}},
+  registry:[{key:'manager.sidebar',lockedVisibility:true}],
+  rows:[{component_key:'manager.sidebar',is_enabled:false,layout_variant:'default',placement:'sidebar',display_order:0,style_tokens:{}}],
+  context:{}
+});
+assert.equal(protectedApplied[0].visible,true);
+assert.equal(protectedNode.hidden,false);
+
+console.log('Manager controls tests passed (geofence, validation, scope precedence, DOM visibility, safe layout/order/styles and protected navigation).');
