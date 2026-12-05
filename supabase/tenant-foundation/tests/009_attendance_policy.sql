@@ -425,4 +425,73 @@ end
 $employee_ui_denial$;
 
 
+
+-- Server-derived manager controls bootstrap never trusts client-supplied role/company claims.
+reset role;
+select set_config('request.jwt.claim.sub', 'b1000000-0000-0000-0000-000000000001', true);
+do $manager_bootstrap_contract$
+declare v_context jsonb;
+begin
+  v_context := public.get_my_company_controls_context();
+  if v_context->>'ready' <> 'true'
+     or v_context->>'companyId' <> 'b1111111-0000-0000-0000-000000000001'
+     or v_context->>'actorRole' <> 'manager' then
+    raise exception 'Bootstrap did not return the authenticated manager company context';
+  end if;
+  if jsonb_array_length(v_context->'permissions') < 4
+     or jsonb_array_length(v_context->'members') <> 7
+     or jsonb_array_length(v_context->'teams') <> 1
+     or jsonb_array_length(v_context->'roles') <> 3 then
+    raise exception 'Manager bootstrap returned incomplete or over-broad company controls data';
+  end if;
+  if not exists (
+    select 1 from jsonb_array_elements(v_context->'members') m
+    where m->>'id' = 'b1111111-2000-0000-0000-000000000006'
+      and m->>'attendance_required' = 'false'
+  ) then
+    raise exception 'Bootstrap did not expose the manager-set attendance exemption';
+  end if;
+end
+$manager_bootstrap_contract$;
+
+-- A regular employee receives their own verified membership and no manager-control targets.
+select set_config('request.jwt.claim.sub', 'b2000000-0000-0000-0000-000000000002', true);
+do $employee_bootstrap_contract$
+declare v_context jsonb;
+begin
+  v_context := public.get_my_company_controls_context();
+  if v_context->>'actorRole' <> 'staff'
+     or jsonb_array_length(v_context->'members') <> 0
+     or jsonb_array_length(v_context->'teams') <> 0
+     or jsonb_array_length(v_context->'roles') <> 0 then
+    raise exception 'Employee bootstrap exposed manager-only controls data';
+  end if;
+end
+$employee_bootstrap_contract$;
+
+-- Team leaders receive only their own team scope after explicit permission delegation.
+reset role;
+select set_config('request.jwt.claim.sub', 'b1000000-0000-0000-0000-000000000001', true);
+select public.set_company_role_permission(
+  'b1111111-0000-0000-0000-000000000001',
+  'b1111111-1000-0000-0000-000000000003', 'company.ui.configure_team', true
+);
+select set_config('request.jwt.claim.sub', 'b9000000-0000-0000-0000-000000000009', true);
+do $team_leader_bootstrap_contract$
+declare v_context jsonb;
+begin
+  v_context := public.get_my_company_controls_context();
+  if v_context->>'actorRole' <> 'team_leader'
+     or jsonb_array_length(v_context->'teams') <> 1
+     or v_context->'teams'->0->>'is_mine' <> 'true'
+     or jsonb_array_length(v_context->'roles') <> 0 then
+    raise exception 'Team leader bootstrap did not remain within own team scope';
+  end if;
+  if jsonb_array_length(v_context->'members') <> 1
+     or v_context->'members'->0->>'id' <> 'b1111111-2000-0000-0000-000000000009' then
+    raise exception 'Team leader bootstrap exposed memberships outside their own team';
+  end if;
+end
+$team_leader_bootstrap_contract$;
+
 rollback;
