@@ -39,7 +39,7 @@ Read-only catalog inspection found these 19 public functions:
 - `public.is_active_employee()` checks the global `profiles.role='employee'` and global `profiles.active=true`.
 - `public.is_primary_owner()` compares `auth.uid()` with one hard-coded UUID.
 
-The new Stage 3 draft adds `private.has_current_company_role(text[])`, which resolves the authenticated session's selected company and checks the matching active membership role. Its scratch tests deliberately create mismatches between global profile role and company membership role to prove that the new helper follows the membership.
+The new Stage 3 draft adds `teamhub_private.has_current_company_role(text[])`, which resolves the authenticated session's selected company and checks the matching active membership role. Its scratch tests deliberately create mismatches between global profile role and company membership role to prove that the new helper follows the membership.
 
 This helper is only a foundation. The legacy functions and 192 policies are not yet switched to it.
 
