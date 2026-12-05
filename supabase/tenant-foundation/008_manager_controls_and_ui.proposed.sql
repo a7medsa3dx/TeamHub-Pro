@@ -162,6 +162,7 @@ create table public.company_ui_component_settings (
   component_key text not null check (component_key ~ '^[a-z][a-z0-9_.-]{1,79}$'),
   role_id uuid,
   membership_id uuid,
+  team_id uuid,
   is_enabled boolean not null default true,
   layout_variant text not null default 'default'
     check (layout_variant in ('default','compact','comfortable','wide','card','list','table','minimal')),
@@ -174,7 +175,9 @@ create table public.company_ui_component_settings (
     references public.company_roles(company_id, id) on delete cascade,
   foreign key (company_id, membership_id)
     references public.company_memberships(company_id, id) on delete cascade,
-  check (role_id is null or membership_id is null)
+  foreign key (company_id, team_id)
+    references public.teams(company_id, id) on delete cascade,
+  check (num_nonnulls(role_id, membership_id, team_id) <= 1)
 );
 
 create unique index company_ui_component_role_uidx
@@ -183,6 +186,9 @@ create unique index company_ui_component_role_uidx
 create unique index company_ui_component_member_uidx
   on public.company_ui_component_settings(company_id, component_key, membership_id)
   where membership_id is not null;
+create unique index company_ui_component_team_uidx
+  on public.company_ui_component_settings(company_id, component_key, team_id)
+  where team_id is not null;
 create unique index company_ui_component_default_uidx
   on public.company_ui_component_settings(company_id, component_key)
   where role_id is null and membership_id is null;
@@ -207,7 +213,8 @@ create or replace function public.set_company_ui_component_setting(
   p_layout_variant text default 'default',
   p_style_tokens jsonb default '{}'::jsonb,
   p_target_role_id uuid default null,
-  p_target_membership_id uuid default null
+  p_target_membership_id uuid default null,
+  p_target_team_id uuid default null
 ) returns uuid
 language plpgsql
 security definer
@@ -215,25 +222,47 @@ set search_path = pg_catalog
 as $$
 declare
   v_actor uuid := (select auth.uid());
+  v_actor_role text;
+  v_actor_team_id uuid;
   v_id uuid;
 begin
   if v_actor is null then
     raise exception using errcode = '28000', message = 'Authentication is required';
   end if;
-  if not private.has_company_permission(p_company_id, 'company.ui.configure') then
-    raise exception using errcode = '42501', message = 'UI configuration permission is required';
+  select r.role_key, m.team_id into v_actor_role, v_actor_team_id
+  from public.company_memberships m
+  join public.company_roles r on r.company_id = m.company_id and r.id = m.role_id
+  where m.company_id = p_company_id and m.user_id = v_actor and m.status = 'active';
+  if not found then
+    raise exception using errcode = '42501', message = 'Active company membership is required';
+  end if;
+  if v_actor_role in ('owner','manager') then
+    if not private.has_company_permission(p_company_id, 'company.ui.configure') then
+      raise exception using errcode = '42501', message = 'Company UI configuration permission is required';
+    end if;
+  else
+    if not private.has_company_permission(p_company_id, 'company.ui.configure_team')
+       or p_target_team_id is null or p_target_team_id <> v_actor_team_id
+       or p_target_role_id is not null or p_target_membership_id is not null then
+      raise exception using errcode = '42501', message = 'Team UI configuration is limited to the leader own team';
+    end if;
   end if;
   if p_component_key is null or p_component_key !~ '^[a-z][a-z0-9_.-]{1,79}$'
      or p_layout_variant not in ('default','compact','comfortable','wide','card','list','table','minimal')
      or jsonb_typeof(coalesce(p_style_tokens, '{}'::jsonb)) <> 'object'
      or coalesce(p_style_tokens, '{}'::jsonb) - array['density','surface','border','radius','columns','accent','text_size'] <> '{}'::jsonb
-     or (p_target_role_id is not null and p_target_membership_id is not null) then
+     or (num_nonnulls(p_target_role_id, p_target_membership_id, p_target_team_id) > 1) then
     raise exception using errcode = '22023', message = 'Invalid UI component configuration';
   end if;
   if p_target_role_id is not null and not exists (
     select 1 from public.company_roles r where r.company_id = p_company_id and r.id = p_target_role_id
   ) then
     raise exception using errcode = '22023', message = 'Target role belongs to another company';
+  end if;
+  if p_target_team_id is not null and not exists (
+    select 1 from public.teams t where t.company_id = p_company_id and t.id = p_target_team_id
+  ) then
+    raise exception using errcode = '22023', message = 'Target team belongs to another company';
   end if;
   if p_target_membership_id is not null and not exists (
     select 1 from public.company_memberships m where m.company_id = p_company_id
@@ -243,10 +272,10 @@ begin
   end if;
 
   insert into public.company_ui_component_settings(
-    company_id, component_key, role_id, membership_id, is_enabled,
+    company_id, component_key, role_id, membership_id, team_id, is_enabled,
     layout_variant, style_tokens, updated_by
   ) values (
-    p_company_id, p_component_key, p_target_role_id, p_target_membership_id,
+    p_company_id, p_component_key, p_target_role_id, p_target_membership_id, p_target_team_id,
     p_is_enabled, p_layout_variant, coalesce(p_style_tokens, '{}'::jsonb), v_actor
   )
   on conflict do nothing
@@ -257,6 +286,7 @@ begin
     where company_id = p_company_id and component_key = p_component_key
       and role_id is not distinct from p_target_role_id
       and membership_id is not distinct from p_target_membership_id
+      and team_id is not distinct from p_target_team_id
     limit 1;
     update public.company_ui_component_settings
     set is_enabled = p_is_enabled, layout_variant = p_layout_variant,
@@ -268,7 +298,7 @@ begin
 end;
 $$;
 
-revoke all on function public.set_company_ui_component_setting(uuid,text,boolean,text,jsonb,uuid,uuid)
+revoke all on function public.set_company_ui_component_setting(uuid,text,boolean,text,jsonb,uuid,uuid,uuid)
   from public, anon;
 grant execute on function public.set_company_ui_component_setting(uuid,text,boolean,text,jsonb,uuid,uuid)
   to authenticated;
