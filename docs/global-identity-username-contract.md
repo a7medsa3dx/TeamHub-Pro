@@ -25,7 +25,7 @@ Supabase password sign-in accepts an email or phone identifier, not an arbitrary
 
 The resolver must normalize and validate the submitted username, resolve exactly one active global profile server-side, keep auth email/phone private, apply account status checks and rate limits, return generic failures, and never accept a company employee code as a substitute for the global username.
 
-The existing `employee-login` Edge Function and employee/admin creation and password-reset flows must be inspected and refactored together before switching production login behavior. Do not change the current login endpoint based on the schema proposal alone.
+The deployed `employee-login`, `admin-create-employee`, and `employee-account-update` functions have been inspected read-only. Proposed versioned replacements now live under `supabase/functions/`; the employee creation form in the feature branch now requires and sends a username. These proposals are not deployed. Password reset does not change usernames, but its authorization must be included in the broader membership lifecycle audit.
 
 ## Proposed database enforcement
 
