@@ -74,7 +74,7 @@ for(const t of ['attendance','employee_customers']){
 }
 await as(U.empA,SID.empA,()=>db.exec('insert into attendance(id) values (gen_random_uuid())'));
 ok('legacy write is tagged to the only company',(await q('select count(*)::int n from attendance where company_id is null'))[0].n===0);
-const companyA=(await q("select id from companies where slug='wanees'"))[0].id;
+const companyA=(await q("select id from companies where slug='wanees'"))[0].id;\nawait db.exec(`update companies set visibility='public' where id='${companyA}'`);
 const companyB='20000000-0000-0000-0000-000000000002';
 await db.exec(`insert into companies(id,slug,display_name,visibility,status) values ('${companyB}','company-b','Company B','public','active');
 insert into company_memberships(company_id,profile_id,employee_code,role,status)
@@ -89,7 +89,7 @@ create policy legacy_anon_read on public.attendance for select to anon using (tr
 alter table public.attendance disable trigger trg_set_company_id;
 insert into public.attendance(id,company_id) values (gen_random_uuid(),'${companyB}');
 alter table public.attendance enable trigger trg_set_company_id;`);
-await db.exec(m3); console.log('session-scoped restrictive RLS migration: PASS');
+await db.exec(m3); console.log('session-scoped restrictive RLS migration: PASS');\n// Disable the compatibility guard only inside this disposable DB so these assertions\n// isolate RLS itself rather than the separate single-company write guard.\nawait db.exec('alter table public.attendance disable trigger trg_set_company_id');
 const countFor=async(uid,sid,table)=>as(uid,sid,async()=>(await q(`select count(*)::int n from public.${table}`))[0].n);
 ok('single-membership Company A user sees only A rows',await countFor(U.empA,SID.empA,'attendance')===3);
 ok('single-membership Company B user sees only B rows',await countFor(U.empB,SID.empB,'attendance')===1);
@@ -114,10 +114,10 @@ values ('${U.ownerA}','Founder',true,true,true,'${companyA}','Egypt','Operations
        ('${U.empB}','B team',true,true,true,'${companyB}','Egypt','Sales');`);
 const search=async(uid,sid,term)=>as(uid,sid,async()=>q(`select * from search_professionals('${term}')`));
 ok('search returns active discoverable profiles only',(await search(U.empB,SID.empB,'moh')).length===2);
-ok('search does not expose non-selected company or job title',(await search(U.empB,SID.empB,'ahmed'))[0]?.company_name===null);
-ok('search exposes job title only from selected public company membership',(await search(U.empA,SID.empA,'ahmed'))[0]?.job_title==='CEO');
+ok('opted-in company and job title come from the selected public membership',(await search(U.empB,SID.empB,'ahmed'))[0]?.company_name==='WANEES' && (await search(U.empB,SID.empB,'ahmed'))[0]?.job_title==='CEO');
+ok('company and job title stay hidden when the profile owner opts out',(await search(U.empB,SID.empB,'mohamed'))[0]?.company_name===null && (await search(U.empB,SID.empB,'mohamed'))[0]?.job_title===null);
 ok('search includes country and department',(await search(U.empB,SID.empB,'ahmed'))[0]?.country==='Egypt');
 ok('short search terms return no results',(await search(U.empB,SID.empB,'mo')).length===0);
 await db.exec(`insert into user_blocks(blocker_id,blocked_id) values ('${U.empA}','${U.empB}')`);
 ok('blocking hides both directions',(await search(U.empA,SID.empA,'b team')).length===0 && (await search(U.empB,SID.empB,'sales rep')).length===0);
-console.log('Scratch tenant isolation tests complete.');
+await db.exec('alter table public.attendance enable trigger trg_set_company_id');\nconsole.log('Scratch tenant isolation tests complete.');
