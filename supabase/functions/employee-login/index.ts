@@ -28,7 +28,7 @@ Deno.serve(async (req) => {
     // Username is the only login identifier. Employee codes are never accepted as login aliases.
     const { data: profile, error: profileError } = await admin
       .from("profiles")
-      .select("id, employee_code, username, active")
+      .select("id, employee_code, username, auth_email, active")
       .eq("username", loginName)
       .maybeSingle();
 
@@ -36,9 +36,11 @@ Deno.serve(async (req) => {
       return respond({ error: language === "en" ? "Invalid username or password." : "اسم المستخدم أو كلمة المرور غير صحيحة." }, 401);
     }
 
-    const email = profile.employee_code === "ADMIN001"
-      ? "hamok4.19@gmail.com"
-      : `${profile.employee_code.toLowerCase()}@login.el-lithy-group.example.com`;
+    const email = String(profile.auth_email ?? "").trim().toLowerCase();
+    if (!email) {
+      console.error("employee-login missing stable Auth email mapping", profile.id);
+      return respond({ error: language === "en" ? "Account identity is not configured." : "تعذر التحقق من هوية الحساب." }, 403);
+    }
 
     const client = createClient(url, anonKey);
     const { data, error: loginError } = await client.auth.signInWithPassword({ email, password });
