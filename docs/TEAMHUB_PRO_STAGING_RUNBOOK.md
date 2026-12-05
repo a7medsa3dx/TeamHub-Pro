@@ -155,3 +155,8 @@ A review-only draft exists at `supabase/drafts/20261205_workspace_membership_fou
 The file is deliberately suffixed `.sql.draft`; it is not in the Supabase migration history and has not been applied. The draft must first be tested against a disposable schema clone, then revised for exact slug/backfill mapping, RLS helper design, and rollback before any staging application. No production or staging writes have been made.
 
 The first additive phase intentionally does **not** add tenant IDs to all 58 operational tables. That is a separate, table-by-table expansion after ownership mapping for every foreign-key chain, view, RPC, Edge Function, Storage object, and Realtime publication is documented. Do not turn on multi-company reads until that work is complete.
+
+
+### Backfill status reconciliation required
+
+A read-only grouped query found six profiles: one legacy owner with `active = true` and five legacy employees with `active = false`. The draft intentionally preserves those values by creating five suspended memberships and one active owner membership. This is a data-preservation rule, not a claim that the five employees should remain suspended. Before any staging migration, reconcile the intended account states with the product owner and verify why all five employee rows are currently inactive. Do not silently flip them to active during migration.
