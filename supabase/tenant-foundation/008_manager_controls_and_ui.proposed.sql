@@ -133,6 +133,9 @@ begin
   if v_target_role = 'owner' then
     raise exception using errcode = '42501', message = 'The company owner attendance policy is controlled separately';
   end if;
+  if v_actor_role = 'manager' and v_target_role in ('owner','manager') then
+    raise exception using errcode = '42501', message = 'A manager can only change attendance requirements for team leaders and employees below them';
+  end if;
   if p_reason is not null and length(btrim(p_reason)) > 500 then
     raise exception using errcode = '22023', message = 'Reason is too long';
   end if;
