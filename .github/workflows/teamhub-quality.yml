@@ -2,7 +2,7 @@ name: TEAMHUB quality checks
 
 on:
   push:
-    branches: [main, feat/global-unique-usernames, feat/platform-expansion-foundation]
+    branches: [main, feat/global-unique-usernames, feat/platform-expansion-foundation, claude/tenant-foundation-review, feat/tenant-foundation-hardening]
   workflow_dispatch:
 
 permissions:
