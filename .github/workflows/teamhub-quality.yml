@@ -54,12 +54,17 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/001_tenant_core.proposed.sql
-      - name: Verify schema, grants, RLS, and tenant isolation
+      - name: Execute company onboarding proposal in disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/002_company_onboarding.proposed.sql
+      - name: Verify schema, grants, RLS, tenant isolation, and onboarding
         env:
           PGPASSWORD: postgres
         run: |
           psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/tests/001_schema_contract.sql
           psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/tests/002_tenant_isolation.sql
+          psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/tests/003_company_onboarding.sql
 
   production-smoke:
     if: github.ref == 'refs/heads/main'
