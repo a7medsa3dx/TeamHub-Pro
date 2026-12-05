@@ -6,7 +6,7 @@ const ALLOWED_ORIGINS = new Set([
   "https://el-lithy-group.pages.dev",
 ]);
 
-async function rollbackCreatedUser(admin: ReturnType<typeof createClient>, userId: string) {
+async function rollbackCreatedUser(admin: { from(table: string): any; auth: { admin: { deleteUser(userId: string): Promise<unknown> } } }, userId: string) {
   const { error: profileCleanupError } = await admin.from("profiles").delete().eq("id", userId);
   const { error: authCleanupError } = await admin.auth.admin.deleteUser(userId);
   if (profileCleanupError || authCleanupError) {
