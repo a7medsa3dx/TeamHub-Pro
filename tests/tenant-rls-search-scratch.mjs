@@ -79,7 +79,8 @@ for(const t of ['attendance','employee_customers']){
 }
 await as(U.empA,SID.empA,()=>db.exec('insert into attendance(id) values (gen_random_uuid())'));
 ok('legacy write is tagged to the only company',(await q('select count(*)::int n from attendance where company_id is null'))[0].n===0);
-const companyA=(await q("select id from companies where slug='wanees'"))[0].id;\nawait db.exec(`update companies set visibility='public' where id='${companyA}'; update profiles set active=true where id='${U.empB}';`);
+const companyA=(await q("select id from companies where slug='wanees'"))[0].id;
+await db.exec(`update companies set visibility='public' where id='${companyA}'; update profiles set active=true where id='${U.empB}';`);
 const companyB='20000000-0000-0000-0000-000000000002';
 await db.exec(`insert into companies(id,slug,display_name,visibility,status) values ('${companyB}','company-b','Company B','public','active');
 insert into company_memberships(company_id,profile_id,employee_code,role,status)
