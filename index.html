@@ -3373,6 +3373,11 @@ html[data-el-theme="dark"] #employeeNotebookCard .el-nb-daily-status.is-active{b
       <input id="newEmployeeName" type="text"
         placeholder="اكتب اسم الموظف" required>
 
+      <label for="newEmployeeUsername">اسم المستخدم</label>
+      <input id="newEmployeeUsername" type="text"
+        placeholder="مثال: ahmed.tarek" minlength="3" maxlength="30"
+        pattern="[A-Za-z0-9._-]{3,30}" autocomplete="username" required>
+
       <label for="newEmployeeCode">كود الموظف</label>
       <input id="newEmployeeCode" type="text"
         placeholder="مثال: EMP001" required>
@@ -9253,8 +9258,14 @@ $("addEmployeeForm").addEventListener("submit", async event => {
   event.preventDefault();
 
   const full_name = $("newEmployeeName").value.trim();
+  const username = $("newEmployeeUsername").value.trim().toLowerCase();
   const employee_code = $("newEmployeeCode").value.trim().toUpperCase();
   const password = $("newEmployeePassword").value;
+
+  if (!/^[a-z0-9._-]{3,30}$/.test(username)) {
+    showMessage("اسم المستخدم يجب أن يكون من 3 إلى 30 حرفًا أو رقمًا، ويمكن استخدام النقطة والشرطة والشرطة السفلية.");
+    return;
+  }
 
   if (!/^[A-Z0-9_-]{3,20}$/.test(employee_code)) {
     showMessage("كود الموظف يجب أن يكون من 3 إلى 20 حرفًا إنجليزيًا أو أرقامًا (مثال: EMP006).");
@@ -9274,7 +9285,7 @@ $("addEmployeeForm").addEventListener("submit", async event => {
     const { data, error } = await db.functions.invoke(
       "admin-create-employee",
       {
-        body: { employee_code, full_name, password }
+        body: { employee_code, username, full_name, password }
       }
     );
 
@@ -9287,7 +9298,7 @@ $("addEmployeeForm").addEventListener("submit", async event => {
     }
 
     $("addEmployeeForm").reset();
-    showMessage("تم إنشاء حساب الموظف بنجاح. كود الدخول: " + employee_code);
+    showMessage("تم إنشاء حساب الموظف بنجاح. اسم المستخدم: " + username + " · كود الموظف: " + employee_code);
 
   } catch (error) {
     console.error(error);
