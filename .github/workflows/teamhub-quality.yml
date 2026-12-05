@@ -30,6 +30,8 @@ jobs:
         run: node --test tests/tenant-core.test.mjs
       - name: Test tenant row, parent-child and storage isolation contracts
         run: node --test tests/tenant-boundary-policy.test.mjs
+      - name: Validate additive workspace migration draft
+        run: node --test tests/workspace-migration-draft.test.mjs
       - name: Test global identity and membership contracts
         run: node --test tests/identity-contract.test.mjs
       - name: Test multi-company context and permission resolution
