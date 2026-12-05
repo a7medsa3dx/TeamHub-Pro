@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
-const baseURL = process.env.TEAMHUB_URL || 'https://el-lithy-group.pages.dev';
+const baseURL = process.env.TEAMHUB_URL || 'https://teamhub-pro.pages.dev';
 const browser = await chromium.launch({ headless: true });
 const errors = [];
 
