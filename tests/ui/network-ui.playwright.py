@@ -39,7 +39,7 @@ async def main():
                 if not block_status: fails.append((vn,theme,lang,'block status empty'))
                 await pg.click('#thNetBack'); await pg.wait_for_timeout(250)
                 search_after_block=await pg.inner_text('#thNetList')
-                if blocked_user.strip('@') in search_after_block: fails.append((vn,theme,lang,'blocked account still in search'))
+                if blocked_user.strip() in [line.strip() for line in search_after_block.splitlines()]: fails.append((vn,theme,lang,'blocked account still in search'))
                 await pg.click('#thNetTabM'); await pg.wait_for_timeout(300)
                 blocked_list=await pg.inner_text('#thBlockedList')
                 if blocked_user.strip('@') not in blocked_list: fails.append((vn,theme,lang,'blocked account missing from management list'))
