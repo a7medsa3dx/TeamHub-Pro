@@ -21161,7 +21161,7 @@ body[data-mode="auth"] #thNetFab{display:none!important}
 <script id="TEAMHUB_NETWORK_V1">
 (function(){
  'use strict';
- var PAGE=20,st={q:'',offset:0,loading:false,more:false,tab:'search',timer:null,seq:0,enabled:false,uid:null};
+ var PAGE=20,st={q:'',offset:0,loading:false,more:false,tab:'search',timer:null,seq:0,enabled:false,uid:null,profileExists:false};
  function en(){return document.documentElement.lang==='en';}
  function tr(a,b){return en()?b:a;}
  function $(id){return document.getElementById(id);}
@@ -21238,6 +21238,7 @@ body[data-mode="auth"] #thNetFab{display:none!important}
   var b=$('thNetBody');b.innerHTML='<div class="thn-hint">'+esc(tr('جارٍ التحميل...','Loading...'))+'</div>';
   db().from('professional_profiles').select('*').eq('profile_id',st.uid).maybeSingle().then(function(r){
    if(r.error){b.innerHTML='<div class="thn-hint">'+esc(tr('تعذر تحميل الملف.','Could not load your profile.'))+'</div>';return;}
+   st.profileExists=!!r.data;
    var d=r.data||{};
    function f(id,label,val,tag,max){return '<label class="thn-field">'+esc(label)+(tag==='ta'?'<textarea id="'+id+'" maxlength="'+max+'" rows="4">'+esc(val||'')+'</textarea>':'<input type="text" id="'+id+'" maxlength="'+max+'" value="'+esc(val||'')+'">')+'</label>';}
    b.innerHTML=f('thHeadline',tr('العنوان المهني','Headline'),d.headline,'in',160)+f('thBio',tr('نبذة','About'),d.bio,'ta',2000)+f('thCountry',tr('البلد','Country'),d.country,'in',80)+f('thDept',tr('القسم أو التخصص','Department / specialty'),d.department,'in',80)+f('thAvatar',tr('رابط الصورة الشخصية (HTTPS)','Profile image URL (HTTPS)'),d.avatar_url,'in',2048)+f('thCover',tr('رابط صورة الغلاف (HTTPS)','Cover image URL (HTTPS)'),d.cover_url,'in',2048)+
@@ -21260,9 +21261,13 @@ body[data-mode="auth"] #thNetFab{display:none!important}
    s.textContent=tr('روابط الصور لازم تبدأ بـ https://','Image links must start with https://');return;
   }
   btn.disabled=true;
-  var row={profile_id:st.uid,headline:v('thHeadline'),bio:v('thBio'),country:v('thCountry'),department:v('thDept'),avatar_url:imageValue('thAvatar'),cover_url:imageValue('thCover'),discoverable:$('thDisc').checked,show_company:$('thShowCo').checked,show_job_title:$('thShowJob').checked,updated_at:new Date().toISOString()};
-  db().from('professional_profiles').upsert(row,{onConflict:'profile_id'}).then(function(r){
+  var row={headline:v('thHeadline'),bio:v('thBio'),country:v('thCountry'),department:v('thDept'),avatar_url:imageValue('thAvatar'),cover_url:imageValue('thCover'),discoverable:$('thDisc').checked,show_company:$('thShowCo').checked,show_job_title:$('thShowJob').checked,updated_at:new Date().toISOString()};
+  var request=st.profileExists
+   ?db().from('professional_profiles').update(row).eq('profile_id',st.uid)
+   :db().from('professional_profiles').insert(Object.assign({profile_id:st.uid},row));
+  request.then(function(r){
    btn.disabled=false;
+   if(!r.error)st.profileExists=true;
    s.textContent=r.error?tr('تعذر الحفظ: ','Could not save: ')+(r.error.message||''):tr('تم الحفظ.','Saved.');
   });
  }
