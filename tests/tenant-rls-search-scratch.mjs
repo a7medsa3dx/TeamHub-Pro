@@ -118,6 +118,7 @@ ok('company admin sees other memberships only in selected company',await as(U.mu
 ok('multi-company user can switch to Company A',await as(U.multi,SID.multi,async()=>{await q(`select public.set_current_company('${companyA}')`);return (await q('select count(*)::int n from attendance'))[0].n===3;}));
 ok('selected Company A context exposes only Company A settings',await settingsCountFor(U.multi,SID.multi)===1);
 ok('multi-company owner cannot update Company A settings while Company B is selected',await as(U.multi,SID.multi,async()=>{await q(`select public.set_current_company('${companyB}')`);const r=await db.query(`update company_settings_v2 set address='tampered' where company_id='${companyA}'`);return r.affectedRows===0;}));
+ok('multi-company owner cannot edit Company A metadata while Company B is selected',await as(U.multi,SID.multi,async()=>{await q(`select public.set_current_company('${companyB}')`);const r=await db.query(`update companies set description='tampered' where id='${companyA}'`);return r.affectedRows===0;}));
 ok('multi-company user cannot select a company without membership',await as(U.multi,SID.multi,async()=>{try{await q("select public.set_current_company('30000000-0000-0000-0000-000000000003')");return false;}catch{return true;}}));
 ok('globally inactive profile has no company access',await countFor(U.inactive,SID.inactive,'attendance')===0);
 const companyARow=(await q(`select id from attendance where company_id='${companyA}' limit 1`))[0].id;
