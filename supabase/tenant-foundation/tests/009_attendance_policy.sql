@@ -42,8 +42,10 @@ insert into public.role_permissions(company_id, role_id, permission_key, granted
   ('b1111111-0000-0000-0000-000000000001', 'b1111111-1000-0000-0000-000000000003', 'company.ui.configure_team', true),
   ('b2222222-0000-0000-0000-000000000002', 'b2222222-1000-0000-0000-000000000002', 'attendance.read', true);
 
-insert into public.teams(id, company_id, name) values
-  ('b1111111-3000-0000-0000-000000000001', 'b1111111-0000-0000-0000-000000000001', 'Team Alpha');
+insert into public.departments(id, company_id, name) values
+  ('b1111111-4000-0000-0000-000000000001', 'b1111111-0000-0000-0000-000000000001', 'Operations');
+insert into public.teams(id, company_id, department_id, name) values
+  ('b1111111-3000-0000-0000-000000000001', 'b1111111-0000-0000-0000-000000000001', 'b1111111-4000-0000-0000-000000000001', 'Team Alpha');
 
 insert into public.company_memberships(id, company_id, user_id, employee_code, role_id, status, joined_at)
 values
@@ -57,7 +59,8 @@ values
   ('b2222222-2000-0000-0000-000000000008', 'b2222222-0000-0000-0000-000000000002', 'b8000000-0000-0000-0000-000000000008', 'EMP001', 'b2222222-1000-0000-0000-000000000002', 'active', now()),
   ('b1111111-2000-0000-0000-000000000009', 'b1111111-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000009', 'LEAD001', 'b1111111-1000-0000-0000-000000000003', 'active', now());
 
-update public.company_memberships set team_id = 'b1111111-3000-0000-0000-000000000001'
+update public.company_memberships set department_id = 'b1111111-4000-0000-0000-000000000001',
+  team_id = 'b1111111-3000-0000-0000-000000000001'
 where company_id = 'b1111111-0000-0000-0000-000000000001'
   and id = 'b1111111-2000-0000-0000-000000000009';
 
