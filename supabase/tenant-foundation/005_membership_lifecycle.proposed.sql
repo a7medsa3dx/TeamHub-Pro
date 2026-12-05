@@ -123,7 +123,7 @@ begin
   if not private.has_company_permission(p_company_id, 'members.manage') then
     raise exception using errcode = '42501', message = 'Company member-management permission is required';
   end if;
-  if p_new_status not in ('invited','active','suspended','left') then
+  if p_new_status is null or p_new_status not in ('invited','active','suspended','left') then
     raise exception using errcode = '22023', message = 'Unsupported membership status';
   end if;
   if p_reason is not null and length(btrim(p_reason)) > 1000 then
@@ -153,7 +153,7 @@ begin
     raise exception using errcode = '22023', message = 'Membership status transition is not allowed';
   end if;
 
-  if v_target_role_key = 'owner' and p_new_status <> 'active'
+  if v_target_role_key = 'owner' and v_old_status = 'active' and p_new_status <> 'active'
      and (
        select count(*)
        from public.company_memberships m
@@ -208,6 +208,7 @@ declare
   v_target_user_id uuid;
   v_old_role_id uuid;
   v_old_role_key text;
+  v_target_status text;
   v_new_role_key text;
 begin
   if v_actor is null then
@@ -233,8 +234,8 @@ begin
     raise exception using errcode = '42501', message = 'Active company membership is required';
   end if;
 
-  select m.user_id, m.role_id, old_role.role_key
-    into v_target_user_id, v_old_role_id, v_old_role_key
+  select m.user_id, m.role_id, old_role.role_key, m.status
+    into v_target_user_id, v_old_role_id, v_old_role_key, v_target_status
   from public.company_memberships m
   join public.company_roles old_role
     on old_role.company_id = m.company_id and old_role.id = m.role_id
@@ -277,7 +278,7 @@ begin
     raise exception using errcode = '42501', message = 'You cannot assign permissions you do not hold yourself';
   end if;
 
-  if v_old_role_key = 'owner' and v_new_role_key <> 'owner'
+  if v_old_role_key = 'owner' and v_target_status = 'active' and v_new_role_key <> 'owner'
      and (
        select count(*)
        from public.company_memberships m
