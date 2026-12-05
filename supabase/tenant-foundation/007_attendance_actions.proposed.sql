@@ -39,6 +39,7 @@ declare
   v_distance_m numeric;
   v_status text;
   v_break_id uuid;
+  v_attendance_required boolean := true;
 begin
   if v_user_id is null then
     raise exception using errcode = '28000', message = 'Authentication is required';
@@ -57,6 +58,15 @@ begin
   for share of m;
   if not found then
     raise exception using errcode = '42501', message = 'An active membership in this company is required';
+  end if;
+
+  select coalesce((
+    select ac.attendance_required
+    from public.membership_attendance_controls ac
+    where ac.company_id = p_company_id and ac.membership_id = v_membership_id
+  ), true) into v_attendance_required;
+  if not v_attendance_required then
+    return jsonb_build_object('ok', true, 'attendance_required', false, 'skipped', true);
   end if;
 
   select * into v_policy
