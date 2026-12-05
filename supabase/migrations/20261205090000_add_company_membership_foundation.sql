@@ -99,7 +99,7 @@ $$;
 
 revoke all on function public.is_company_member(uuid) from public;
 revoke all on function public.has_company_role(uuid, text[]) from public;
-grant execute on function public.is_company_member(uuid) to authenticated;
+grant execute on function public.is_company_member(uuid) to anon, authenticated;
 grant execute on function public.has_company_role(uuid, text[]) to authenticated;
 
 -- First tenant is seeded from the existing singleton company configuration.
