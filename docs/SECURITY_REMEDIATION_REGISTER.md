@@ -131,3 +131,10 @@ These changes pass static source checks and Deno type-checking in the latest com
 Read-only precheck found all six current profiles have a matching `auth.users` row and a non-empty Auth email, with no duplicate Auth emails. A review-only migration draft adds `profiles.auth_email`, backfills it from `auth.users.email`, and creates a case-insensitive unique index. It deliberately does not remove or relax the global employee-code constraint.
 
 The development-branch `employee-login` now uses the stable `auth_email` field rather than deriving Auth email from employee_code. `admin-create-employee` now generates a random synthetic Auth email and stores it separately from employee_code. Both changes require the draft migration and regression testing before they can be deployed. The existing employee-code field remains global and unique until all 60 frontend references have been moved to membership data.
+
+
+## Tenant-scoped employee creation on development branch
+
+The branch version of `admin-create-employee` now verifies the bearer token, resolves the actor's active company membership from database state, requires owner/admin role in that company, and creates both the global identity profile and a same-company active member record. It never accepts the role from the request body. It uses a random stable Auth email, not an email derived from employee code, and performs compensating cleanup if profile/membership insertion fails.
+
+The global employee-code unique constraint on `profiles` is still retained as a compatibility guard, so employee codes cannot yet repeat across companies. Do not claim the desired company-scoped uniqueness is fully enabled until the 60 frontend employee-code call sites are migrated and a later schema cutover removes the legacy global constraint. This endpoint is branch-only and depends on the un-applied migration drafts.
