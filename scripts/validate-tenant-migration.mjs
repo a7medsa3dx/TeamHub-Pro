@@ -113,6 +113,8 @@ requireMatch(rlsSql, /create or replace function private\.has_current_company_ro
 requireMatch(rlsSql, /v_membership_count = 1/i, "Automatic company selection is allowed only for a single active membership.");
 requireMatch(rlsSql, /as restrictive for all to anon, authenticated/i, "Restrictive tenant policies must also cover anon to neutralize legacy anon policies.");
 requireMatch(rlsSql, /company_id = \(select private\.current_company_id\(\)\)/i, "Tenant RLS must bind rows to one selected company, not all memberships.");
+requireMatch(rlsSql, /create policy company_settings_v2_selected_context[\s\S]*?company_id = \(select private\.current_company_id\(\)\)/i, "Tenant settings must be restricted to the selected session company.");
+requireMatch(rlsSql, /create policy companies_selected_context_update[\s\S]*?id = \(select private\.current_company_id\(\)\)/i, "Company metadata updates must be limited to the selected company.");
 forbidMatch(rlsSql, /my_company_ids/i, "RLS must not expose every company membership in one session.");
 
 requireMatch(professionalSql, /public_company_id uuid references public\.companies\(id\)/i, "Professional profile must store an explicit company disclosure choice.");
