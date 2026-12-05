@@ -48,6 +48,8 @@ jobs:
         run: node scripts/validate-tenant-foundation.mjs
       - name: Validate global username, employee creation, and login contracts
         run: node scripts/validate-global-identity.mjs
+      - name: Validate removal of legacy employee limits
+        run: node scripts/validate-legacy-constraints.mjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
