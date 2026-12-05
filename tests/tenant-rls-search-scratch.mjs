@@ -135,6 +135,14 @@ insert into public.attendance(id,company_id) values (gen_random_uuid(),'${compan
 alter table public.attendance enable trigger trg_set_company_id;`);
 await db.exec(m3); console.log('session-scoped restrictive RLS migration: PASS');
 await db.exec(m5); console.log('core configuration membership-role cutover: PASS');
+-- Disable only the temporary legacy single-company guard in this disposable DB;
+-- the biz triggers remain active so the assertions exercise the RLS policies.
+await db.exec(`alter table public.ad_campaigns disable trigger trg_set_company_id;
+alter table public.application_types disable trigger trg_set_company_id;
+alter table public.attendance_deduction_settings disable trigger trg_set_company_id;
+alter table public.daily_report_deduction_settings disable trigger trg_set_company_id;
+alter table public.monthly_company_targets disable trigger trg_set_company_id;
+alter table public.work_schedules disable trigger trg_set_company_id;`);
 // Disable the compatibility guard only inside this disposable DB so these assertions
 // isolate RLS itself rather than the separate single-company write guard.
 await db.exec('alter table public.attendance disable trigger trg_set_company_id');
