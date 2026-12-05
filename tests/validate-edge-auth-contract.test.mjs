@@ -27,12 +27,19 @@ test("privileged employee endpoints validate bearer tokens through Supabase Auth
   }
 });
 
-test("employee creation and password reset require an active owner", () => {
-  for (const [name, source] of [["create", create], ["reset", reset]]) {
-    assert.match(source, /role,\s*active/);
-    assert.match(source, /owner\?\.role\s*!==\s*["']owner["']/);
-    assert.match(source, /owner\?\.active\s*!==\s*true/);
-  }
+test("legacy employee creation remains restricted to an active owner", () => {
+  assert.match(create, /role,\s*active/);
+  assert.match(create, /owner\?\.role\s*!==\s*["']owner["']/);
+  assert.match(create, /owner\?\.active\s*!==\s*true/);
+});
+
+test("employee password reset is authorized by the same active company membership", () => {
+  assert.match(reset, /resolveTenantActor\(admin, authData\.user\.id, company_id\)/);
+  assert.match(reset, /requireTenantRole\(actor, \["owner", "admin"\]\)/);
+  assert.match(reset, /\.eq\(["']company_id["'],\s*actor\.companyId\)/);
+  assert.match(reset, /canResetCompanyMemberPassword\(actor, targetMembership\)/);
+  assert.match(reset, /targetResolution\.actor\.role\s*!==\s*["']member["']/);
+  assert.doesNotMatch(reset, /body\.(role|active|account_status)/);
 });
 
 test("username updates are self-scoped, normalized, and handle unique-index races", () => {
