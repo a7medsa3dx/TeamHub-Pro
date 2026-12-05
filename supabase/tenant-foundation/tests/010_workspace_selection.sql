@@ -39,6 +39,7 @@ declare
   v_count integer;
   v_a integer;
   v_b integer;
+  v_context jsonb;
 begin
   select count(*) into v_count from public.get_my_company_workspaces();
   if v_count <> 2 then
@@ -58,6 +59,23 @@ begin
   if v_a <> 1 or v_b <> 1 then
     raise exception 'Workspace list omitted the correct company name or role';
   end if;
+
+  v_context := public.get_my_company_controls_context(
+    'ba222222-0000-0000-0000-00000000000a'
+  );
+  if v_context->>'companyId' <> 'ba222222-0000-0000-0000-00000000000a'
+     or v_context->>'actorRole' <> 'staff' then
+    raise exception 'Selected workspace context did not resolve the signed-in user role';
+  end if;
+
+  begin
+    perform public.get_my_company_controls_context(
+      'ba333333-0000-0000-0000-00000000000a'
+    );
+    raise exception 'A company without an active membership was accepted';
+  exception when insufficient_privilege then
+    null;
+  end;
 
   if has_function_privilege('anon', 'public.get_my_company_workspaces()', 'EXECUTE') then
     raise exception 'Anonymous users must not list company workspaces';
