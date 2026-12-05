@@ -64,9 +64,10 @@ Deno.serve(async (req) => {
     if (existingCode.data) return respond({ error: "كود الموظف مسجل بالفعل" }, 409);
     if (existingUsername.data) return respond({ error: "اسم المستخدم مستخدم بالفعل، اختر اسمًا آخر" }, 409);
 
-    const email = `${employee_code.toLowerCase()}@login.el-lithy-group.example.com`;
+    // Auth identity email is stable and independent of a company employee code.
+    const authEmail = `${crypto.randomUUID()}@login.teamhub-pro.example.com`;
     const { data: created, error: createError } = await admin.auth.admin.createUser({
-      email, password, email_confirm: true, user_metadata: { employee_code },
+      email: authEmail, password, email_confirm: true, user_metadata: { employee_code },
     });
     if (createError || !created.user) {
       console.error("admin-create-employee create user error", createError);
@@ -77,6 +78,7 @@ Deno.serve(async (req) => {
       id: created.user.id,
       employee_code,
       username,
+      auth_email: authEmail,
       full_name: full_name.trim(),
       role: "employee",
       active: true,
