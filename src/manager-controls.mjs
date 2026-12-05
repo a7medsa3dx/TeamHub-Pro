@@ -36,6 +36,49 @@ const TOKEN_STYLES = {
   accent: { default: { '--th-accent':'var(--brand,#176477)' }, turquoise: { '--th-accent':'#85ced1' }, blue: { '--th-accent':'#3b82f6' }, green: { '--th-accent':'#16a34a' }, amber: { '--th-accent':'#d97706' } }
 };
 
+/**
+ * Registry of real TEAMHUB surfaces. Each selector points to an existing app element;
+ * no HTML is generated from tenant data and no application logic is replaced.
+ */
+export const TEAMHUB_COMPONENT_CATALOG = [
+  { key:'manager.sidebar', label:'القائمة الجانبية للمدير', label_en:'Manager sidebar', selector:'#mgrSidebar', group:'manager', placement:'sidebar' },
+  { key:'manager.topbar', label:'الشريط العلوي للمدير', label_en:'Manager top bar', selector:'#mgrTopbar', group:'manager', placement:'topbar' },
+  { key:'manager.home', label:'لوحة المدير الرئيسية', label_en:'Manager dashboard', selector:'#dashboardSection', group:'manager', placement:'dashboard' },
+  { key:'manager.home-widgets', label:'بطاقات ملخص المدير', label_en:'Manager summary cards', selector:'#homeWidgets', group:'manager', placement:'manager_home' },
+  { key:'manager.employees', label:'إدارة الموظفين', label_en:'Employee management', selector:'#employeesSection', group:'manager', placement:'section' },
+  { key:'manager.sales', label:'إدارة المبيعات', label_en:'Sales management', selector:'#salesManagementSection', group:'manager', placement:'section' },
+  { key:'manager.reports', label:'التقارير', label_en:'Reports', selector:'#reportsSection', group:'manager', placement:'section' },
+  { key:'manager.customers', label:'العملاء', label_en:'Customers', selector:'#customersSection', group:'manager', placement:'section' },
+  { key:'manager.settings', label:'إعدادات النظام', label_en:'System settings', selector:'#settingsSection', group:'manager', placement:'section' },
+  { key:'employee.home', label:'الصفحة الرئيسية للموظف', label_en:'Employee home', selector:'#employeeDashboardSection', group:'employee', placement:'employee_home' },
+  { key:'employee.today', label:'ملخص اليوم', label_en:'Today panel', selector:'.emp-tab[data-tab="today"]', group:'employee', placement:'employee_home' },
+  { key:'employee.report', label:'التقرير اليومي', label_en:'Daily report', selector:'.emp-tab[data-tab="report"]', group:'employee', placement:'employee_home' },
+  { key:'employee.sales', label:'مبيعات الموظف', label_en:'Employee sales', selector:'.emp-tab[data-tab="sales"]', group:'employee', placement:'employee_home' },
+  { key:'employee.customers', label:'عملاء الموظف', label_en:'Employee customers', selector:'.emp-tab[data-tab="customers"]', group:'employee', placement:'employee_home' },
+  { key:'employee.chat', label:'رسائل الموظف', label_en:'Employee messages', selector:'.emp-tab[data-tab="chat"]', group:'employee', placement:'employee_home' },
+  { key:'employee.account', label:'حساب الموظف', label_en:'Employee account', selector:'.emp-tab[data-tab="account"]', group:'employee', placement:'employee_home' },
+  { key:'employee.nav', label:'شريط تنقل الموظف', label_en:'Employee navigation', selector:'#empNav', group:'employee', placement:'employee_home' },
+  ...['home','employees','daysoff','sales','reports','dailycontrols','monthly','customers','campaigns','smart','contracts','alerts','settings']
+    .map(key => ({ key:'manager.nav.'+key, label:'قائمة المدير: '+key, label_en:'Manager menu: '+key, selector:'#mgrSidebar [data-nav="'+key+'"]', group:'manager', placement:'sidebar', nav:true })),
+  ...['today','report','sales','customers','chat','account']
+    .map(key => ({ key:'employee.nav.'+key, label:'تنقل الموظف: '+key, label_en:'Employee tab: '+key, selector:'#empNav [data-etab="'+key+'"]', group:'employee', placement:'employee_home', nav:true }))
+];
+
+export function registerTeamHubComponents(root = document) {
+  const found = [];
+  for (const item of TEAMHUB_COMPONENT_CATALOG) {
+    let nodes = [];
+    try { nodes = [...root.querySelectorAll(item.selector)]; } catch (_) {}
+    for (const node of nodes) {
+      node.dataset.thComponentKey = item.key;
+      node.dataset.thDefaultPlacement = item.placement;
+      node.dataset.thComponentGroup = item.group;
+    }
+    if (nodes.length) found.push({ key:item.key, label:item.label, label_en:item.label_en, placement:item.placement, group:item.group, nav:Boolean(item.nav) });
+  }
+  return found;
+}
+
 /** Resolve effective component settings with explicit specificity: member > team > role > company default. */
 export function resolveComponentSettings(componentKey, rows, context = {}) {
   const matches = (row, scope) => row.component_key === componentKey && (
@@ -71,7 +114,7 @@ export function applyCompanyComponentSettings({ root, registry, rows, context = 
     const destination = placements.get(setting.placement);
     if (destination && node.parentElement !== destination) destination.append(node);
     const order = Number(setting.display_order);
-    if (Number.isInteger(order)) node.style.order = String(order);
+    if (Number.isInteger(order)) { node.style.order = String(order); node.dataset.thDisplayOrder = String(order); }
     const tokens = setting.style_tokens && typeof setting.style_tokens === 'object' ? setting.style_tokens : {};
     for (const [key, value] of Object.entries(tokens)) {
       const styles = TOKEN_STYLES[key]?.[String(value)];
