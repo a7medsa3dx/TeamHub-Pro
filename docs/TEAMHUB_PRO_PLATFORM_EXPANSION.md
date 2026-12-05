@@ -529,3 +529,27 @@ Implement helpers only after membership schema exists:
 - Production migration and security grant changes remain gated by explicit approval; "continue development" authorizes branch/staging work, not unreviewed changes to live Supabase.
 
 **Status:** Conceptual architecture and rollout sequence only. No SQL migration file was created or executed in this step.
+
+
+## Frontend-to-database dependency inventory (read-only, 2026-12-05)
+
+Inspected the production entry point on the development branch:
+- `index.html` is approximately 1.19 MB and remains a single-file application.
+- The browser code directly queries **50 distinct public tables/views** through Supabase JS. This means tenant isolation must be enforced in RLS and database objects, not just by hiding UI or filtering client queries.
+- The browser invokes **10 distinct RPC functions**: `add_customer_to_master`, `admin_add_employee_deduction`, `approve_employee_sale_request`, `employee_sales_contribution`, `list_colleagues`, `mark_employee_deduction_notification_seen`, `notify_missing_checkout`, `set_deduction_policy_settings`, `set_employee_task_setting`, and `set_my_avatar_url`.
+- The browser invokes these **5 Edge Functions**: `admin-create-employee`, `admin-reset-employee-password`, `employee-account-update`, `employee-attendance`, `employee-login`, and `send-chat-push`. (Six unique function slugs are present; repeated calls to account-update and send-chat-push are multiple call sites.)
+- The 50 direct table/view dependencies are:
+  `ad_campaigns`, `app_settings`, `application_types`, `attendance`, `attendance_deduction_settings`, `campaign_summary`, `company_settings`, `custom_fields`, `custom_records`, `custom_sections`, `customer_assignments`, `customer_identity_conflicts`, `customer_sale_executions`, `daily_report_deduction_settings`, `daily_report_deferrals`, `daily_report_exemptions`, `daily_reports`, `employee_chat_messages`, `employee_chat_preferences`, `employee_chat_reactions`, `employee_customer_apps`, `employee_customers`, `employee_daily_notes`, `employee_days_off`, `employee_deduction_notifications`, `employee_deductions`, `employee_employment_acknowledgements`, `employee_employment_responses`, `employee_employment_terms`, `employee_leave_settings`, `employee_note_audience`, `employee_note_reactions`, `employee_note_replies`, `employee_push_subscriptions`, `employee_sale_requests`, `employee_smart_message_deliveries`, `employee_smart_messages`, `employee_task_settings`, `employee_work_schedules`, `manager_alerts`, `master_customer_apps`, `master_customer_employee_apps`, `master_customers`, `monthly_company_sales_performance`, `monthly_company_targets`, `monthly_employee_sales_performance`, `monthly_employee_targets`, `owner_customer_overview`, `profiles`, and `sales_transactions`.
+- The source also accesses Storage buckets `company-media`, `employee-chat-files`, and `employee-signatures`; these are not table dependencies and must be audited separately.
+- The shared client state object currently centers on a global `profile` and `isOwner` flag and has no explicit active-company membership context. Existing data loaders commonly query global profiles by role/active status and rely on RLS to constrain data.
+
+### Frontend migration implications
+1. Add a resolved `activeMembership` / `activeCompany` context to the authenticated app state only after the membership schema and session-selection rules are defined. Never derive role from a client-side flag.
+2. Keep global profile identity separate from selected company membership. When a user belongs to multiple companies, company switching must invalidate and reload all company-scoped caches, subscriptions, pending forms, and realtime channels.
+3. Audit every one of the 50 table/view call sites and tag it global, tenant-scoped, or user-owned. Apply explicit `company_id` filters for query efficiency, but treat RLS as the security boundary.
+4. Update all 10 RPC call sites and six unique Edge Function integrations to pass only business inputs. Actor ID and tenant authorization must be derived and verified server-side; a client company ID may select context but cannot prove access.
+5. Replace global owner UI gating with membership-role capability checks. A platform moderator should see separate moderation screens and must not inherit company dashboard navigation or company data.
+6. Preserve existing owner/employee experiences when a person has one active company. Do not force a company picker on existing users until multiple active memberships actually exist.
+7. Use an incremental adapter layer rather than rewriting the entire 1.19 MB entry point at once. Migrate one bounded feature group at a time, with regression coverage and a reversible feature flag.
+
+**Source boundary:** This inventory was extracted from the checked-in `index.html` only. No frontend application code was changed in this step; the production entry point remains untouched.
