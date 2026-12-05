@@ -58,3 +58,12 @@ Review whether `pg_net` can be moved from `public` without breaking existing tri
 ## Current status
 
 This is an inspection register. No production schema, data, grants, functions, Auth settings, Storage policies, or Realtime configuration were changed.
+
+
+## Development-branch contract coverage (2026-12-05)
+
+Added pure domain tests for tenant row ownership, parent/child tenant matching, active membership, cross-tenant password-reset denial, and conversation attachment membership. Conversation read eligibility also requires an active global account. These checks document expected server-side behavior; they do not replace RLS, Storage policies, or trusted Edge Function authorization.
+
+The current employee account Edge Functions were source-reviewed. They still implement the legacy single-company profile model. In particular, the password-reset handler authorizes an active owner globally and selects an employee by profile ID; when tenant memberships are introduced, this must be replaced with an actor/target same-company membership check derived from trusted database records. Do not activate the new multi-company UI before that change and its integration tests exist.
+
+No live database, Auth, Storage, Realtime, or Edge Function deployment changes were made.
