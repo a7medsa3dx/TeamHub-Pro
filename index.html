@@ -6300,8 +6300,8 @@ async function loadEmployeeList() {
 
       if (newPassword === null) return;
 
-      if (newPassword.length < 8) {
-        alert("الرمز السري يجب ألا يقل عن 8 أحرف.");
+      if (newPassword.length < 8 || !/[A-Z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+        alert("كلمة المرور يجب أن تكون 8 أحرف على الأقل وتحتوي على حرف إنجليزي كبير ورقم.");
         return;
       }
 
@@ -7868,8 +7868,8 @@ showMessage("تم تسجيل الدخول بنجاح.");
       const newPassword = $("newPassword").value;
       const confirmPassword = $("confirmPassword").value;
 
-      if (newPassword.length < 8) {
-        showMessage("كلمة المرور يجب ألا تقل عن 8 أحرف.");
+      if (newPassword.length < 8 || !/[A-Z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+        showMessage("كلمة المرور يجب أن تكون 8 أحرف على الأقل وتحتوي على حرف إنجليزي كبير ورقم.");
         return;
       }
 
@@ -9272,8 +9272,8 @@ $("addEmployeeForm").addEventListener("submit", async event => {
     return;
   }
 
-  if (password.length < 8) {
-    showMessage("كلمة المرور يجب ألا تقل عن 8 أحرف.");
+  if (password.length < 8 || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) {
+    showMessage("كلمة المرور يجب أن تكون 8 أحرف على الأقل وتحتوي على حرف إنجليزي كبير ورقم.");
     return;
   }
 
@@ -16526,7 +16526,7 @@ function stAccount() {
     const username=$('ownerAccountUsername').value.trim().toLowerCase();
     const password=$('ownerAccountPassword').value,confirm=$('ownerAccountPasswordConfirm').value;
     if(!/^[a-z0-9._-]{3,30}$/.test(username)){toast('اسم المستخدم يجب أن يكون من 3 إلى 30 حرفًا أو رقمًا بالإنجليزية.','err');return;}
-    if(password&&password.length<8){toast('كلمة المرور يجب ألا تقل عن 8 أحرف.','err');return;}
+    if(password&&(password.length<8||!/[A-Z]/.test(password)||!/[0-9]/.test(password))){toast('كلمة المرور يجب أن تكون 8 أحرف على الأقل وتحتوي على حرف إنجليزي كبير ورقم.','err');return;}
     if(password!==confirm){toast('تأكيد كلمة المرور غير متطابق.','err');return;}
     btn.disabled=true;status.textContent='جارٍ الحفظ...';
     try{
@@ -16840,7 +16840,7 @@ Emp.renderOwnProfileControls = async function(){
   $('empAccountSave').onclick=e=>guard(e.currentTarget,async()=>{
     const username=$('empAccountUsername').value.trim().toLowerCase(),password=$('empAccountPassword').value,confirm=$('empAccountPasswordConfirm').value,status=$('empAccountStatus');
     if(!/^[a-z0-9._-]{3,30}$/.test(username))throw new Error(label('اسم المستخدم يجب أن يكون من 3 إلى 30 حرفًا أو رقمًا بالإنجليزية.','Username must be 3–30 English letters or numbers.'));
-    if(password&&password.length<8)throw new Error(label('كلمة المرور يجب ألا تقل عن 8 أحرف.','Password must be at least 8 characters.'));
+    if(password&&(password.length<8||!/[A-Z]/.test(password)||!/[0-9]/.test(password)))throw new Error(label('كلمة المرور يجب أن تكون 8 أحرف على الأقل وتحتوي على حرف إنجليزي كبير ورقم.','Password must be at least 8 characters and include an uppercase English letter and a number.'));
     if(password!==confirm)throw new Error(label('تأكيد كلمة المرور غير متطابق.','Password confirmation does not match.'));
     status.textContent=label('جارٍ الحفظ...','Saving...');
     const oldUsername=(accountProfile.data?.username||accountProfile.data?.employee_code||'').toLowerCase();
