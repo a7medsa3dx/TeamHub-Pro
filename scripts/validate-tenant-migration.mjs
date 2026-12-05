@@ -10,6 +10,10 @@ const ownershipPath = path.resolve(
 );
 const sql = fs.readFileSync(migrationPath, "utf8");
 const ownershipSql = fs.readFileSync(ownershipPath, "utf8");
+const usernamePath = path.resolve(
+  "supabase/migrations/20261205040000_enforce_global_unique_usernames.sql",
+);
+const usernameSql = fs.readFileSync(usernamePath, "utf8");
 
 function requireMatch(source, pattern, message) {
   if (!pattern.test(source)) failures.push(message);
@@ -26,6 +30,8 @@ requireMatch(sql, /create table if not exists public\.company_memberships\b/i, "
 requireMatch(sql, /create table if not exists public\.company_settings_v2\b/i, "Missing company_settings_v2 table.");
 requireMatch(sql, /lower\(btrim\(employee_code\)\)/i, "Employee codes must be normalized within each company.");
 requireMatch(sql, /profiles\.username remains globally unique/i, "Global username uniqueness must remain untouched.");
+requireMatch(usernameSql, /create unique index if not exists profiles_username_global_unique_idx\s+on public\.profiles \(lower\(btrim\(username\)\)\)/i, "Global case-insensitive username uniqueness migration is missing.");
+requireMatch(usernameSql, /new\.username := lower\(btrim\(new\.username\)\)/i, "Username writes must be normalized server-side.");
 requireMatch(sql, /case when p\.active then 'active' else 'suspended' end/i, "Existing account active state must be preserved.");
 requireMatch(sql, /when p\.role in \('owner', 'admin', 'manager', 'employee'\) then p\.role/i, "Existing recognized company roles must be preserved during membership seed.");
 requireMatch(sql, /where cs\.id = true/i, "Initial company must be seeded from the existing singleton settings row.");
