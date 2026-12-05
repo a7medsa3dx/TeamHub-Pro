@@ -26,6 +26,8 @@ jobs:
           node-version: 22
       - name: Validate inline JavaScript and required UI
         run: node scripts/validate-inline.mjs
+      - name: Validate tenant foundation safety contracts
+        run: node scripts/validate-tenant-foundation.mjs
 
   production-smoke:
     if: github.ref == 'refs/heads/main'
