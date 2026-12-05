@@ -129,5 +129,6 @@ The table is a safe default. Company managers may delegate narrowly through expl
 - `attendance.manage`: manager/owner authority to turn attendance enforcement on/off for an individual active membership, including a team leader. The default is required. Managers cannot exempt themselves or the company owner through this control.
 - `company.ui.configure`: manager/owner control of registered interface components company-wide, by role or by individual membership.
 - `company.ui.configure_team`: delegated team-leader control limited to the leader's own assigned team; cannot target another team, role or individual outside that scope.
+- `company.permissions.assign`: allows an owner/manager to delegate only permissions they themselves currently hold; platform-scoped permissions and owner-role grants are never delegable by this RPC. Each grant/revocation is written to a private audit log.
 
 UI settings support visibility, placement (sidebar/topbar/dashboard/manager home/employee home/section), display order, and safe, enumerated layout/style tokens. They do not permit arbitrary CSS, HTML, JavaScript, or client-side permission changes. A hidden interface component is not an authorization boundary: every underlying API, query and RPC must still enforce its server-side permission independently.
