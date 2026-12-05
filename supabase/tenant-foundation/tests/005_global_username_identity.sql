@@ -56,8 +56,8 @@ begin
     join pg_class idx on idx.oid = i.indexrelid
     where n.nspname = 'public'
       and t.relname = 'profiles'
-      and idx.relname = 'profiles_username_global_ci_uidx'
       and i.indisunique and i.indisvalid
+      and position('lower(username)' in pg_get_indexdef(i.indexrelid)) > 0
   ) then
     raise exception 'Global case-insensitive username unique index is missing or invalid';
   end if;
