@@ -3373,6 +3373,11 @@ html[data-el-theme="dark"] #employeeNotebookCard .el-nb-daily-status.is-active{b
       <input id="newEmployeeName" type="text"
         placeholder="اكتب اسم الموظف" required>
 
+      <label for="newEmployeeUsername">اسم المستخدم</label>
+      <input id="newEmployeeUsername" type="text"
+        minlength="3" maxlength="30" pattern="[A-Za-z0-9._-]{3,30}"
+        autocomplete="username" placeholder="مثال: ahmed.tarek" required>
+
       <label for="newEmployeeCode">كود الموظف</label>
       <input id="newEmployeeCode" type="text"
         placeholder="مثال: EMP001" required>
@@ -7722,7 +7727,7 @@ async function loadEmployeeEmploymentTerms(profile) {
 
       const { data: profile, error } = await db
         .from("profiles")
-        .select("id, full_name, employee_code, role, job_title, avatar_url, active")
+        .select("id, full_name, employee_code, username, role, job_title, avatar_url, active")
         .eq("id", userData.user.id)
         .maybeSingle();
 
@@ -9253,8 +9258,14 @@ $("addEmployeeForm").addEventListener("submit", async event => {
   event.preventDefault();
 
   const full_name = $("newEmployeeName").value.trim();
+  const username = $("newEmployeeUsername").value.trim().toLowerCase();
   const employee_code = $("newEmployeeCode").value.trim().toUpperCase();
   const password = $("newEmployeePassword").value;
+
+  if (!/^[a-z0-9._-]{3,30}$/.test(username)) {
+    showMessage("اسم المستخدم يجب أن يكون من 3 إلى 30 حرفًا أو رقمًا بالإنجليزية، ويمكن استخدام النقطة والشرطة.");
+    return;
+  }
 
   if (!/^[A-Z0-9_-]{3,20}$/.test(employee_code)) {
     showMessage("كود الموظف يجب أن يكون من 3 إلى 20 حرفًا إنجليزيًا أو أرقامًا (مثال: EMP006).");
@@ -9274,7 +9285,7 @@ $("addEmployeeForm").addEventListener("submit", async event => {
     const { data, error } = await db.functions.invoke(
       "admin-create-employee",
       {
-        body: { employee_code, full_name, password }
+        body: { employee_code, full_name, username, password }
       }
     );
 
@@ -9287,7 +9298,7 @@ $("addEmployeeForm").addEventListener("submit", async event => {
     }
 
     $("addEmployeeForm").reset();
-    showMessage("تم إنشاء حساب الموظف بنجاح. كود الدخول: " + employee_code);
+    showMessage("تم إنشاء حساب الموظف بنجاح. اسم المستخدم: " + username + " — كود الموظف: " + employee_code);
 
   } catch (error) {
     console.error(error);
@@ -18534,7 +18545,7 @@ body[data-theme="dark"] #employeesSection{--emp-card:#172635;--emp-soft:#1d3040;
 /* Correct add-employee form field pairing and alignment */
 #employeesSection #addEmployeeForm{
  display:grid!important;
- grid-template-columns:repeat(3,minmax(0,1fr))!important;
+ grid-template-columns:repeat(4,minmax(0,1fr))!important;
  grid-template-rows:auto auto auto!important;
  gap:8px 16px!important;
  align-items:stretch!important;
@@ -18546,11 +18557,13 @@ body[data-theme="dark"] #employeesSection{--emp-card:#172635;--emp-soft:#1d3040;
  margin:0 0 2px!important;
 }
 #employeesSection #addEmployeeForm label[for="newEmployeeName"]{grid-column:1!important}
-#employeesSection #addEmployeeForm label[for="newEmployeeCode"]{grid-column:2!important}
-#employeesSection #addEmployeeForm label[for="newEmployeePassword"]{grid-column:3!important}
+#employeesSection #addEmployeeForm label[for="newEmployeeUsername"]{grid-column:2!important}
+#employeesSection #addEmployeeForm label[for="newEmployeeCode"]{grid-column:3!important}
+#employeesSection #addEmployeeForm label[for="newEmployeePassword"]{grid-column:4!important}
 #employeesSection #addEmployeeForm #newEmployeeName{grid-column:1!important;grid-row:2!important}
-#employeesSection #addEmployeeForm #newEmployeeCode{grid-column:2!important;grid-row:2!important}
-#employeesSection #addEmployeeForm #newEmployeePassword{grid-column:3!important;grid-row:2!important}
+#employeesSection #addEmployeeForm #newEmployeeUsername{grid-column:2!important;grid-row:2!important}
+#employeesSection #addEmployeeForm #newEmployeeCode{grid-column:3!important;grid-row:2!important}
+#employeesSection #addEmployeeForm #newEmployeePassword{grid-column:4!important;grid-row:2!important}
 #employeesSection #addEmployeeForm button{
  grid-column:1/-1!important;grid-row:3!important;
  width:100%!important;margin:10px 0 0!important;
