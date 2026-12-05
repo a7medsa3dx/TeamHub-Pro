@@ -129,7 +129,11 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/008_manager_controls_and_ui.proposed.sql
-      - name: Verify company-scoped attendance policies, schedules, and state transitions
+      - name: Execute server-verified manager controls bootstrap proposal
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/010_manager_controls_bootstrap.proposed.sql
+      - name: Verify company-scoped attendance, manager controls, and bootstrap scopes
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/tests/009_attendance_policy.sql
