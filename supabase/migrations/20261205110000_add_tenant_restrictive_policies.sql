@@ -26,9 +26,9 @@ create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
 
 create table if not exists private.company_session_contexts (
-  session_id uuid primary key,
-  profile_id uuid not null,
-  company_id uuid not null,
+  session_id uuid primary key references auth.sessions(id) on delete cascade,
+  profile_id uuid not null references public.profiles(id) on delete cascade,
+  company_id uuid not null references public.companies(id) on delete cascade,
   selected_at timestamptz not null default now()
 );
 alter table private.company_session_contexts enable row level security;
