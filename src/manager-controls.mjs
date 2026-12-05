@@ -17,6 +17,71 @@ const SAFE_STYLE_VALUES = {
   text_size: new Set(['small','normal','large'])
 };
 
+
+const PLACEMENT_SELECTOR = {
+  sidebar: '[data-th-placement="sidebar"]',
+  topbar: '[data-th-placement="topbar"]',
+  dashboard: '[data-th-placement="dashboard"]',
+  manager_home: '[data-th-placement="manager_home"]',
+  employee_home: '[data-th-placement="employee_home"]',
+  section: '[data-th-placement="section"]'
+};
+const TOKEN_STYLES = {
+  density: { compact: { padding:'8px', gap:'8px' }, comfortable: { padding:'14px', gap:'14px' }, spacious: { padding:'20px', gap:'20px' } },
+  surface: { plain: { background:'transparent', boxShadow:'none' }, soft: { background:'var(--surface-soft,#f5f9fb)', boxShadow:'none' }, raised: { background:'var(--surface,#fff)', boxShadow:'0 5px 18px #102b3f14' } },
+  border: { none: { border:'0' }, subtle: { border:'1px solid var(--line,#dce8ee)' }, strong: { border:'2px solid var(--line-strong,#9bb2c0)' } },
+  radius: { none: { borderRadius:'0' }, small: { borderRadius:'6px' }, medium: { borderRadius:'12px' }, large: { borderRadius:'18px' }, pill: { borderRadius:'999px' } },
+  columns: { '1': { gridTemplateColumns:'1fr' }, '2': { gridTemplateColumns:'repeat(2,minmax(0,1fr))' }, '3': { gridTemplateColumns:'repeat(3,minmax(0,1fr))' }, '4': { gridTemplateColumns:'repeat(4,minmax(0,1fr))' }, auto: { gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))' } },
+  text_size: { small: { fontSize:'12px' }, normal: { fontSize:'14px' }, large: { fontSize:'17px' } },
+  accent: { brand: { '--th-accent':'var(--brand,#176477)' }, navy: { '--th-accent':'#1b1f5c' }, teal: { '--th-accent':'#176477' }, blue: { '--th-accent':'#3b82f6' }, green: { '--th-accent':'#16a34a' }, amber: { '--th-accent':'#d97706' }, neutral: { '--th-accent':'#64748b' } }
+};
+
+/** Resolve effective component settings with explicit specificity: member > team > role > company default. */
+export function resolveComponentSettings(componentKey, rows, context = {}) {
+  const matches = (row, scope) => row.component_key === componentKey && (
+    scope === 'member' ? row.target_membership_id === context.membershipId :
+    scope === 'team' ? row.target_team_id && (context.teamIds || []).includes(row.target_team_id) :
+    scope === 'role' ? row.target_role_id === context.roleId :
+    !row.target_membership_id && !row.target_team_id && !row.target_role_id
+  );
+  const priority = ['default','role','team','member'];
+  let winner = null;
+  for (const scope of priority) {
+    const candidate = rows.find(row => matches(row, scope));
+    if (candidate) winner = candidate;
+  }
+  return winner;
+}
+
+/** Apply server-loaded settings to already registered UI components; never creates executable markup. */
+export function applyCompanyComponentSettings({ root, registry, rows, context = {} }) {
+  if (!root || !Array.isArray(registry) || !Array.isArray(rows)) throw new Error('Invalid component renderer inputs');
+  const placements = new Map(Object.entries(PLACEMENT_SELECTOR).map(([key, selector]) => [key, root.querySelector(selector)]));
+  const applied = [];
+  for (const item of registry) {
+    if (!COMPONENT_KEY.test(String(item.key || ''))) continue;
+    const node = root.querySelector(`[data-th-component-key="${item.key}"]`);
+    if (!node) continue;
+    const setting = resolveComponentSettings(item.key, rows, context);
+    if (!setting) { applied.push({ key:item.key, visible:true, source:'registry-default' }); continue; }
+    const visible = setting.is_enabled !== false;
+    node.hidden = !visible;
+    node.setAttribute('aria-hidden', visible ? 'false' : 'true');
+    node.dataset.thLayout = SAFE_LAYOUTS.has(setting.layout_variant) ? setting.layout_variant : 'default';
+    const destination = placements.get(setting.placement);
+    if (destination && node.parentElement !== destination) destination.append(node);
+    const order = Number(setting.display_order);
+    if (Number.isInteger(order)) node.style.order = String(order);
+    const tokens = setting.style_tokens && typeof setting.style_tokens === 'object' ? setting.style_tokens : {};
+    for (const [key, value] of Object.entries(tokens)) {
+      const styles = TOKEN_STYLES[key]?.[String(value)];
+      if (styles) Object.assign(node.style, styles);
+    }
+    applied.push({ key:item.key, visible, source:setting.target_membership_id?'member':setting.target_team_id?'team':setting.target_role_id?'role':'company' });
+  }
+  return applied;
+}
+
 export function validateOfficePolicy(input) {
   const latitude = Number(input.latitude);
   const longitude = Number(input.longitude);
