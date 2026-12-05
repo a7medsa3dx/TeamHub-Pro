@@ -5,14 +5,14 @@ import {
   resolveTenantActor,
 } from "../supabase/functions/_shared/tenant-auth.ts";
 
-function mockAdmin(profile: Record<string, unknown> | null, memberships: Record<string, unknown>[]) {
+function mockAdmin(profile: Record<string, unknown> | null, memberships: Record<string, unknown>[], companyStatus = "active") {
   return {
     from(table: string) {
       const filters: Record<string, string> = {};
       const query: any = {
         select() { return query; },
         eq(column: string, value: string) { filters[column] = value; return query; },
-        maybeSingle() { return Promise.resolve({ data: profile, error: null }); },
+        maybeSingle() {\n          const data = table === "profiles" ? profile : table === "companies" ? { status: companyStatus } : null;\n          return Promise.resolve({ data, error: null });\n        },
         then(resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) {
           const data = table === "profiles"
             ? profile
@@ -59,6 +59,20 @@ Deno.test("requested company must match one active membership and returns databa
 
   const denied = await resolveTenantActor(admin, "u1", "c3");
   if (denied.ok || denied.code !== "COMPANY_ACCESS_DENIED") throw new Error("Expected COMPANY_ACCESS_DENIED");
+});
+
+
+Deno.test("tenant actor resolution rejects suspended or archived companies", async () => {
+  const result = await resolveTenantActor(
+    mockAdmin({ account_status: "active" }, [
+      { user_id: "u1", company_id: "c1", role: "owner", status: "active" },
+    ], "suspended"),
+    "u1",
+    "c1",
+  );
+  if (result.ok || result.code !== "COMPANY_ACCESS_DENIED") {
+    throw new Error("Expected suspended company to deny access");
+  }
 });
 
 Deno.test("privileged company actions require same-company active membership and scoped role", async () => {
