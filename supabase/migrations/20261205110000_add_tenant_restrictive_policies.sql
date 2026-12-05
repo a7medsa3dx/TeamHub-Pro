@@ -194,6 +194,17 @@ revoke all on function teamhub_private.has_current_company_role(text[]) from pub
 grant execute on function teamhub_private.has_current_company_role(text[]) to authenticated;
 grant execute on function public.set_current_company(uuid) to authenticated;
 
+-- A user may inspect their own memberships across companies to choose a tenant.
+-- Admins may inspect other members only in the currently selected company.
+drop policy if exists company_memberships_selected_context on public.company_memberships;
+create policy company_memberships_selected_context
+  on public.company_memberships as restrictive
+  for select to authenticated
+  using (
+    profile_id = (select auth.uid())
+    or company_id = (select teamhub_private.current_company_id())
+  );
+
 -- Foundation settings and company metadata also need the selected session context.
 -- Membership lists remain readable across a user's own memberships for the selector,
 -- but company settings and company mutations are confined to the selected tenant.
