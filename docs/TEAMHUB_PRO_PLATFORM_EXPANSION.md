@@ -470,3 +470,62 @@ Other policies commonly combine `is_active_employee()` and `is_owner()`, or use 
 8. Keep the current production grants, functions, views, and Auth settings unchanged until a reviewed change plan and explicit production approval exist.
 
 **Review boundary:** This section is based on catalog/metadata and function-definition reads. No grants, function bodies, view definitions, Auth settings, extensions, policies, or live data were changed.
+
+
+## Target identity and tenant data model (conceptual; no executable migration)
+
+### Separation of concerns
+The platform must distinguish a person from their employment in a company:
+- **Global person identity (`profiles`)**: one Auth user ID, globally unique normalized username, platform display name/avatar/bio, global account status, and profile discovery/privacy preferences. No company role or employee code should define the person's global identity.
+- **Company (`companies`)**: tenant root with public company profile, operational settings, verification/status, and lifecycle state.
+- **Company membership (`company_memberships`)**: relationship between one person and one company. Holds company role (owner/admin/manager/employee), membership status, employee code, job title, department, employment dates, and company-specific profile overrides.
+- **Platform role assignment**: a separate least-privilege platform authorization record for moderator/support/verification roles. It is never inferred from company role and never grants tenant operational access.
+- **Social graph**: connections, follows, blocks, reports, and direct conversations are platform-level relationships between global person IDs. Company content and private workspaces remain tenant-scoped.
+
+### Proposed logical keys and constraints
+This is a design contract, not SQL:
+- `companies.id` is the tenant primary key.
+- `company_memberships` has a primary key and unique `(company_id,user_id)`; normalized employee code is unique on `(company_id, lower(trim(employee_code)))` where non-null.
+- `profiles.username` remains globally unique after lower/trim normalization. Do not scope username uniqueness by company.
+- Operational tables carry `company_id` and preserve their current row IDs/history. Employee-owned rows keep `employee_id` as global profile ID but require a composite reference `(company_id,employee_id)` to a unique `(company_id,user_id)` membership key. This prevents attaching an employee from another tenant.
+- Tenant-owned parent/child rows use composite references such as `(company_id,parent_id)` to a unique `(company_id,id)` key. This applies to customer/app rows, campaign/report rows, sale/execution rows, note/reply/reaction rows, leave/approval rows, and chat/thread/attachment rows as appropriate.
+- Any relation to a company-owned entity must validate both entity ID and company ID. A UUID alone is not authorization.
+- Company settings and singleton configuration become company-keyed rows; no global singleton such as `id=true` remains for tenant-specific operational configuration.
+- Customer records, customer identities, app amounts, assignments, and customer history remain isolated per company by default. Cross-company customer sharing is not implied by global person connections.
+
+### Authorization helper contract
+Implement helpers only after membership schema exists:
+- `is_active_company_member(company_id)`: true only when `auth.uid()` has an active membership in that exact company and the global account is eligible.
+- `has_company_role(company_id, allowed_roles[])`: checks both active membership and allowed role in the exact company.
+- `can_access_conversation(conversation_id)`: derives access from active conversation membership and block/suspension policy.
+- `can_discover_profile(profile_id)`: enforces global account eligibility, discoverability, field allowlist, and block rules.
+- `is_platform_moderator()`: grants only platform moderation actions; never returns true for company membership and is never substituted for `has_company_role`.
+- Helpers must derive the actor from `auth.uid()`; callers cannot pass an actor ID as authority. Avoid trusting client-settable JWT metadata for company roles.
+
+### Canonical first-company backfill
+1. Create one canonical company record representing the current TEAMHUB company.
+2. Create one company membership for every existing profile; transfer owner/employee role, employee code, job title, active employment status, and relevant work metadata to that membership without deleting historical profile identity.
+3. Backfill every operational row using the reviewed 58-table ownership matrix and trusted parent/employee relationships. Do not guess when ownership is ambiguous; quarantine unresolved rows for manual review.
+4. Preserve all existing primary IDs, timestamps, relationships, attachments, sales, customer history, attendance, reports, leave history, and audit records.
+5. Validate exact row counts before/after, zero unassigned operational rows, zero cross-tenant parent links, zero invalid employee memberships, and reconciled aggregate totals for sales/reports/customers.
+6. Add tenant-aware unique constraints and composite FKs only after the backfill validation passes.
+7. Update helper functions, RLS policies, views, RPCs, triggers, Edge Functions, Storage policies, and Realtime configuration in dependency order.
+8. Keep a compatibility period where the existing company behaves exactly as before; do not expose company creation/multi-tenant onboarding until the isolation suite passes.
+
+### Ordered delivery phases
+- **Phase A — model and inventory:** finish schema mapping, classify global vs tenant-owned data, map all RPC/view/trigger/Edge Function dependencies, define acceptance criteria.
+- **Phase B — staging migration rehearsal:** create isolated staging copy, add company/membership model, backfill canonical company, verify counts and composite relationships. No production writes.
+- **Phase C — authorization conversion:** add tenant-aware helpers and policies; update each RPC/trigger/view and service-role function; add Storage/Realtime scoping; run negative tests under actual JWT roles.
+- **Phase D — app compatibility:** add company context selection only where a person has multiple active memberships; retain simple sign-in for one-company users; route all operational reads/writes through the active membership; preserve the current single-company UI.
+- **Phase E — social platform:** release global discoverable profile, company public pages, connection/follow/block/report, and pairwise messaging behind feature flags; keep internal company chat and records distinct.
+- **Phase F — controlled launch:** migrate production only after explicit approval, backups, maintenance window, rehearsed rollback, verified no data loss, and all security/regression gates green.
+
+### Rollback and operational safety
+- Never drop or repurpose legacy columns in the first migration. Add, backfill, dual-read/dual-write only when safe, verify, then plan later cleanup separately.
+- Take and verify a recoverable backup before production DDL/data migration.
+- Migration must be restartable or have a documented checkpoint strategy; do not rely on a single irreversible transaction for a long backfill.
+- Do not enable new company signup or cross-company discovery until tenant enforcement is complete on every API surface.
+- Keep a written rollback path for schema, application build, Edge Functions, Storage policies, and Realtime.
+- Production migration and security grant changes remain gated by explicit approval; "continue development" authorizes branch/staging work, not unreviewed changes to live Supabase.
+
+**Status:** Conceptual architecture and rollout sequence only. No SQL migration file was created or executed in this step.
