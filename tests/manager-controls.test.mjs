@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { validateOfficePolicy, validateComponentSetting, resolveComponentSettings, applyCompanyComponentSettings } from '../src/manager-controls.mjs';
+import { validateOfficePolicy, validateComponentSetting, resolveComponentSettings, applyCompanyComponentSettings, registerTeamHubComponents } from '../src/manager-controls.mjs';
 
 const office = validateOfficePolicy({latitude:'31.201',longitude:'29.902',radius:'70',accuracy:'100',timezone:'Africa/Cairo'});
 assert.deepEqual(office,{latitude:31.201,longitude:29.902,radius:70,accuracy:100,timezone:'Africa/Cairo'});
@@ -76,6 +76,26 @@ assert.equal(componentNode.style.borderRadius,'12px');
 assert.equal(componentNode.style['--th-accent'],'#85ced1');
 assert.equal(componentNode.parentElement,null);
 assert.equal(componentNode.dataset.thPlacement,'dashboard');
+
+
+const liveManagerHome = fakeNode();
+const liveManagerNav = fakeNode();
+const liveEmployeeToday = fakeNode();
+const registryRoot = {
+  querySelectorAll(selector) {
+    if (selector === '#dashboardSection') return [liveManagerHome];
+    if (selector === '#mgrSidebar [data-nav="home"]') return [liveManagerNav];
+    if (selector === '.emp-tab[data-tab="today"]') return [liveEmployeeToday];
+    return [];
+  }
+};
+const registered = registerTeamHubComponents(registryRoot);
+assert.ok(registered.some(item => item.key === 'manager.home'));
+assert.ok(registered.some(item => item.key === 'manager.nav.home' && item.lockedVisibility));
+assert.ok(registered.some(item => item.key === 'employee.today'));
+assert.equal(liveManagerHome.dataset.thComponentKey,'manager.home');
+assert.equal(liveManagerNav.dataset.thComponentKey,'manager.nav.home');
+assert.equal(liveEmployeeToday.dataset.thComponentKey,'employee.today');
 
 const protectedNode=fakeNode();
 const protectedApplied=applyCompanyComponentSettings({
