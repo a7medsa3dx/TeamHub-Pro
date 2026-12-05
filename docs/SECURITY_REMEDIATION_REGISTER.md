@@ -108,3 +108,10 @@ A read-only grouped query of `public.profiles` returned one owner with `active=t
 - Realtime currently publishes six operational tables; each subscription needs active-membership and company-scope validation.
 
 No live employee status, Auth user, Edge Function, RPC grant, Storage policy, view, or Realtime publication was changed.
+
+
+## Tenant authorization scaffold checkpoint
+
+The development branch now contains `supabase/functions/_shared/tenant-auth.ts`, which resolves an authenticated user's global account state, active company memberships, explicit workspace selection for multi-membership users, company lifecycle status, database-loaded role, and same-company target eligibility. Deno tests cover these conditions, including suspended workspace denial and cross-company password-reset denial. The shared module passes Deno type-checking in CI.
+
+This module is not yet wired into the existing account Edge Functions, and no staging integration has been run. It is a tested server-side contract, not active production authorization. The separate `20261205_workspace_membership_rls.sql.draft` remains a review artifact and has not been applied.
