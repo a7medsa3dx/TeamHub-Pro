@@ -590,3 +590,6 @@ These helpers are not an authorization boundary. Production integration still re
 - `platform/safety-policy.mjs`: follow eligibility for people/companies, active-state checks, reciprocal block prevention, report target/reason validation, and public-company page visibility.
 - `platform/achievement-policy.mjs`: achievements are private by default; only the subject can publish with explicit consent; public projections use an allowlist and reject confidential operational fields (customer details, sales amounts, attendance, salary, internal notes, employee codes, reports, and chat content).
 - Both modules have dedicated Node test suites and are included in GitHub Actions.
+
+
+- `platform/profile-visibility.mjs`: profile visibility modes (public, accepted connections, shared company, private), reciprocal block checks, active-account checks, and explicit employee consent before listing on a company page. Dedicated tests are included in CI.
