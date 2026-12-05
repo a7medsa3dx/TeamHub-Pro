@@ -53,7 +53,7 @@ await db.exec(`insert into auth.sessions(id,user_id) values
 ('${SID.multi}','${U.multi}')`);
 await db.exec(`
 insert into public.profiles values
-('${U.ownerA}','EMP001','Ahmed Owner','owner',true,'CEO','ahmedowner'),
+('${U.ownerA}','EMP001','Ahmed Mohamed Owner','owner',true,'CEO','ahmedowner'),
 ('${U.empA}','EMP002','Mohamed Tarek','employee',true,'Rep','mtarek'),
 ('${U.inactive}','EMP003','Inactive Person','employee',false,'Rep','inactive'),
 ('${U.empB}','EMP004','B Employee','employee',false,'Rep','bemployee'),
