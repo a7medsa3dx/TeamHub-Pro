@@ -65,6 +65,9 @@ begin
   if not found then
     raise exception using errcode = 'P0002', message = 'Company attendance policy is not configured';
   end if;
+  if not exists (select 1 from pg_catalog.pg_timezone_names z where z.name = v_policy.timezone_name) then
+    raise exception using errcode = '22023', message = 'Company timezone is not a recognized IANA timezone';
+  end if;
 
   v_local_now := now() at time zone v_policy.timezone_name;
   v_local_date := v_local_now::date;
