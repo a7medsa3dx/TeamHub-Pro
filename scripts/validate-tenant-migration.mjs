@@ -16,6 +16,8 @@ const professionalPath = path.resolve("supabase/migrations/20261205120000_add_pr
 const professionalSql = fs.readFileSync(professionalPath, "utf8");
 const roleCutoverPath = path.resolve("supabase/migrations/20261205130000_cutover_core_configuration_policies.sql");
 const roleCutoverSql = fs.readFileSync(roleCutoverPath, "utf8");
+const workforceCutoverPath = path.resolve("supabase/migrations/20261205140000_cutover_workforce_self_service_policies.sql");
+const workforceCutoverSql = fs.readFileSync(workforceCutoverPath, "utf8");
 const usernamePath = path.resolve(
   "supabase/migrations/20261205040000_enforce_global_unique_usernames.sql",
 );
@@ -134,6 +136,12 @@ requireMatch(roleCutoverSql, /create policy active_account_required on public\.%
 requireMatch(roleCutoverSql, /create policy "owner manages campaigns"[\s\S]*?teamhub_private\.has_current_company_role/i, "Campaign management must use selected company owner membership.");
 requireMatch(roleCutoverSql, /create policy "Read own schedule or owner reads all"[\s\S]*?employee_id = \(select auth\.uid\(\)\)/i, "Work schedule self-visibility must remain intact.");
 forbidMatch(roleCutoverSql, /is_owner\(\)|is_active_employee\(\)|is_primary_owner\(\)/i, "Core configuration role cutover must not depend on global legacy role helpers.");
+
+
+requireMatch(workforceCutoverSql, /v_tables text\[\] := array\[[\s\S]*'attendance'[\s\S]*'monthly_employee_targets'[\s\S]*'employee_leave_settings'[\s\S]*'employee_days_off'[\s\S]*'employee_deductions'[\s\S]*'employee_deduction_notifications'[\s\S]*'employee_work_schedules'/i, "All seven workforce tables must be included in the membership-role cutover.");
+requireMatch(workforceCutoverSql, /create policy "Read own attendance or owner reads all"[\s\S]*?employee_id = \(select auth\.uid\(\)\)/i, "Attendance employee self-read must be preserved.");
+requireMatch(workforceCutoverSql, /create policy employee_read_own_deduction_notifications[\s\S]*?employee_id = \(select auth\.uid\(\)\)/i, "Deduction notification self-read must be preserved.");
+forbidMatch(workforceCutoverSql, /is_owner\(\)|is_active_employee\(\)|is_primary_owner\(\)/i, "Workforce policy cutover must not depend on global legacy role helpers.");
 
 if (failures.length) {
   console.error("Tenant migration safety validation failed:");
