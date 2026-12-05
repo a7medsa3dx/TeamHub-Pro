@@ -75,7 +75,9 @@ as $$
     select 1
     from public.company_memberships m
     join public.profiles p on p.id = m.profile_id
-    where m.company_id = p_company_id
+    join public.companies c on c.id = m.company_id
+    where c.status = 'active'
+      and m.company_id = p_company_id
       and m.profile_id = (select auth.uid())
       and m.status = 'active'
       and p.active is true
