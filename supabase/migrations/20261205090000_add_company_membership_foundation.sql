@@ -131,7 +131,10 @@ select
   c.id,
   p.id,
   p.employee_code,
-  case when p.role = 'owner' then 'owner' else 'employee' end,
+  case
+    when p.role in ('owner', 'admin', 'manager', 'employee') then p.role
+    else 'employee'
+  end,
   case when p.active then 'active' else 'suspended' end,
   p.job_title
 from public.companies c
