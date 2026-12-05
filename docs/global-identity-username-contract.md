@@ -31,7 +31,7 @@ The deployed `employee-login`, `admin-create-employee`, and `employee-account-up
 
 `supabase/tenant-foundation/004_global_username_identity.proposed.sql` is a staging-only proposal. It fails closed on missing, invalid, or colliding usernames; normalizes existing usernames; makes username required; adds a lowercase/format check and a global case-insensitive unique index; and normalizes future changes in a trigger.
 
-The matching test is `supabase/tenant-foundation/tests/005_global_username_identity.sql`. GitHub Actions applies the proposal only to its disposable PostgreSQL 17 database and tests case-insensitive collisions, updates, malformed values, required values, and the unique-index contract.
+The matching test is `supabase/tenant-foundation/tests/005_global_username_identity.sql`. GitHub Actions applies the proposal only to its disposable PostgreSQL 17 database and tests case-insensitive collisions, updates, malformed values, required values, and the unique-index contract. It also runs a static identity-flow contract validator and Deno type-checks the three proposed Edge Functions.
 
 ## Production safety gate
 
