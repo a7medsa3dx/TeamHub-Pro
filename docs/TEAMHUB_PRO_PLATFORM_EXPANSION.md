@@ -637,3 +637,10 @@ The employee-creation endpoint and the 60 frontend employee-code call sites stil
 A second migration draft, `supabase/drafts/20261205_stable_auth_email.sql.draft`, adds a stable global `profiles.auth_email` mapping backfilled from the actual `auth.users.email` values. The precheck found all six current profiles have a matching Auth user and non-empty email, with no duplicate Auth emails. The draft retains the legacy employee-code column and its global unique constraint until the frontend cutover is complete.
 
 On the development branch, `employee-login` now authenticates using `profiles.auth_email` instead of deriving an Auth email from employee_code. `admin-create-employee` generates a unique synthetic Auth email independent of employee_code and stores it in `auth_email`. These changes require the draft migration before deployment. Employee code remains globally unique for now because the current UI still has 60 employee-code references and no company context; relaxing that constraint is a later phase.
+
+
+## Tenant-aware employee creation
+
+The development-branch `admin-create-employee` endpoint now resolves the actor's active company membership, requires owner/admin in that company, checks the username globally, checks the employee code against both the legacy profile constraint and the selected company's membership, creates a stable Auth email independent of employee code, and inserts the new profile plus an active `member` membership. If membership creation fails, it compensates by removing the newly created profile/Auth user. Existing single-company callers can omit `company_id`; multi-company callers must select a company.
+
+**Temporary compatibility limitation:** the legacy `profiles.employee_code` global unique constraint is intentionally retained until the 60 frontend call sites move to membership data. Therefore, duplicate employee codes across different companies are still blocked in this intermediate branch. The final company-scoped employee-code behavior requires the UI cutover and a later approved migration that removes the legacy global constraint.
