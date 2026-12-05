@@ -74,7 +74,7 @@ assert.match(managerControls, /company\.ui\.configure_team/i, 'Team leaders must
 assert.match(managerControls, /p_target_team_id <> v_actor_team_id/i, 'Team leader UI changes must be restricted to their own team');
 assert.match(managerControls, /jsonb_each_text/i, 'UI style values must be validated against safe tokens');
 assert.match(managerControls, /revoke all on function public\.set_company_ui_component_setting[\s\S]*from public, anon/i, 'UI configuration RPC must revoke PUBLIC/anon execution');
-assert.match(managerControls, /grant execute on function public\.set_company_ui_component_setting\(uuid,text,boolean,text,jsonb,uuid,uuid,uuid\)[\s\S]*to authenticated/i, 'UI configuration RPC must be authenticated only');
+assert.match(managerControls, /grant execute on function public\.set_company_ui_component_setting\(uuid,text,boolean,text,jsonb,uuid,uuid,uuid,integer,text\)[\s\S]*to authenticated/i, 'UI configuration RPC must be authenticated only');
 assert.match(readme, /Not a production migration/i, 'Proposal must be clearly marked non-production');
 assert.match(readme, /Required staging tests/i, 'Staging test requirements must be documented');
 
