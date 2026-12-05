@@ -76,6 +76,7 @@ function rememberComponentBaseline(node) {
   COMPONENT_BASELINES.set(node, {
     hidden: Boolean(node.hidden),
     ariaHidden: node.getAttribute?.('aria-hidden') ?? null,
+    accent: node.style?.getPropertyValue?.('--th-accent') || node.style?.['--th-accent'] || '',
     styles,
     layout: node.dataset?.thLayout,
     placement: node.dataset?.thPlacement,
@@ -91,6 +92,10 @@ function restoreComponentBaseline(node) {
   }
   if (baseline.ariaHidden === null) node.removeAttribute?.('aria-hidden');
   else node.setAttribute?.('aria-hidden', baseline.ariaHidden);
+  if (node.style?.setProperty) {
+    if (baseline.accent) node.style.setProperty('--th-accent', baseline.accent);
+    else node.style.removeProperty('--th-accent');
+  } else if (node.style) node.style['--th-accent'] = baseline.accent;
   if (node.dataset) {
     if (baseline.layout === undefined) delete node.dataset.thLayout;
     else node.dataset.thLayout = baseline.layout;
