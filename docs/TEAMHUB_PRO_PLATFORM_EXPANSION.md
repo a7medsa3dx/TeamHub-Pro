@@ -98,3 +98,58 @@ A catalog-level read-only inspection of the live project found:
 The first database migration must establish a canonical company record for the existing business and map every existing profile and operational row to that company before any second company can be onboarded. Because all 58 current tables lack a tenant key, the migration inventory must classify each table as (a) company-owned, (b) user-owned, (c) platform-global/reference, or (d) derived/audit data. Foreign-key chains and trigger/RPC behavior must be mapped so tenant identity cannot be forged or changed by clients. RLS policies must then verify active membership in the row's company for every read/write path, including nested child tables and privileged functions.
 
 No tenant columns, records, policies, grants, functions, or live data were changed. The above are findings and design requirements only.
+
+
+## Relationship, trigger, view, and RPC dependency audit (read-only, 2026-12-05)
+
+### Referential integrity
+- The live schema contains 100 foreign-key constraints across 51 child tables and 18 referenced tables.
+- Most operational records reach a person through `profiles.id`; many child tables reach their parent record through a second FK. Tenant enforcement must validate the tenant of both sides of each relationship, not only the row being written.
+- Examples of critical chains: `daily_reports -> profiles`, `daily_report_customers -> daily_reports -> profiles`, `daily_report_customer_apps -> daily_report_customers`; `employee_customers -> profiles/master_customers/ad_campaigns`, `employee_customer_apps -> employee_customers`; `sales_transactions -> profiles`, `customer_sale_executions -> sales_transactions/employee_sale_requests/master_customers`; and notes/chat/reactions/replies through their parent rows.
+- Before tenant migration, inventory and reconcile all composite/atypical FKs. The current catalog includes unusual multi-column constraints around employee chat reply threading and employment terms acknowledgements/responses; do not drop or rewrite these as part of a broad automated migration.
+
+### Trigger dependency groups
+- Attendance: attendance insert/update triggers apply deductions and mirror late-attendance alerts.
+- Sales/customer identity: employee customer intake/normalization, synchronization to master customer records, app synchronization, identity-conflict tracking, and assignment alerts.
+- Employee communications: note sharing scope, note due guards, note reaction alerts, manager/deduction/smart-message mirroring into employee chat.
+- HR/policy: leave-limit enforcement, employment-term publication/immutability, and policy vote processing.
+- Platformization must preserve trigger behavior while ensuring each trigger derives tenant identity from trusted parent ownership and cannot synchronize records across tenants. Trigger functions must be audited individually before any tenant-aware rewrite.
+
+### Views and derived data
+The public schema includes views such as `campaign_summary`, `master_app_summary`, `master_customer_employee_apps`, `monthly_company_sales_performance`, `monthly_employee_sales_performance`, and `owner_customer_overview`. Several are company-wide or owner-oriented aggregations. Each view must be reviewed for invoker/definer security behavior and tenant filtering; adding tenant columns to base tables alone does not make existing aggregates tenant-safe.
+
+### Security-definer RPC review
+- The 10 security-definer functions with anon execute grants are not all equivalent. Some explicitly require `auth.uid()` and bind the requested employee to the caller (e.g. daily-report eligibility, attendance check-in/out, employee ownership, active-employee checks, avatar update); one admin-oriented voting function checks owner role. Others, including a missing-checkout notification helper, need closer review of why anonymous execution is granted and whether it is intended.
+- Do not mass-revoke EXECUTE grants. Build an explicit per-function matrix of caller identity, tenant scope, input validation, side effects, search_path safety, and required grants, then test existing workflows before changing any grant.
+- Some security-definer functions set `search_path` to `public` only; others use an empty or explicit path. Any rewrite must schema-qualify objects and use a safe fixed search_path to avoid object-shadowing risks.
+
+### Global username uniqueness — existing state
+The live `profiles` table already has two unique indexes enforcing case-insensitive username uniqueness: `profiles_username_global_unique_idx` on `lower(btrim(username))` and `profiles_username_lower_uidx` on `lower(username)`. The first also trims whitespace. This means global uniqueness is already enforced at the database index level for the existing profile namespace; do not add a third index. The two overlapping indexes are redundant candidates for a later reviewed cleanup, not an immediate change. `employee_code` currently has a unique index on the table and must become company-scoped only after tenant identity is introduced and collisions are checked.
+
+## Proposed tenant classification and migration sequence (proposal only)
+
+### Classification
+- Company-owned operational data: attendance, schedules, leave, reports, campaigns, sales, employee customer records, assignments, deductions, HR terms, company targets, notes/tasks, manager alerts, work-policy content, custom sections/records, and employee chat/preferences. These require a direct tenant key or an unambiguous, enforced path to a tenant-owned parent.
+- User-owned identity/preferences: `profiles` identity and personal settings, avatar, chat preferences, push subscriptions. A person may eventually have multiple memberships; user identity must not be duplicated per company. Membership-specific role, employee code, employment status, and job title belong in `platform_memberships`, not in the global identity row.
+- Company configuration: `company_settings` must transition from a single-row singleton assumption to one settings record per company; app-wide settings must be classified key-by-key as platform-global or company-specific.
+- Platform-global/reference data: application/reference catalogs only if confirmed to be shared; otherwise clone or scope them per company. This classification must be explicit rather than inferred from table names.
+- Derived/audit data: views, summary data, notifications, audit rows, and trigger-created records inherit tenant scope from their source row and must not be independently exposed without tenant filtering.
+
+### Safe rollout order
+1. Freeze a baseline: schema dump, row counts, constraints, policies, grants, trigger definitions, function definitions, view definitions, and storage bucket policies.
+2. Add the platform company registry and memberships in a non-production migration branch; create one canonical company for the existing operation and map the current owner/employees to it.
+3. Add nullable tenant keys to company-owned root tables first, backfill every existing row to the canonical company, validate zero unmapped rows, then enforce NOT NULL and tenant-aware unique constraints.
+4. Propagate tenant identity to dependent tables with composite foreign keys or validated parent joins; reject mismatched parent/child company IDs. Preserve all existing IDs and business history.
+5. Rewrite RLS around active membership and role within the row's company; test owner, employee, suspended member, unrelated tenant, anonymous, and platform moderator separately.
+6. Rewrite triggers, RPCs, views, Edge Functions, Storage policies, Realtime publication access, and frontend queries to carry tenant context from trusted membership. Client-supplied company IDs are never authority.
+7. Introduce global search through a dedicated allowlisted RPC/Edge Function. It returns only public fields for discoverable active profiles/companies and applies block/visibility rules; never query the private `profiles` table directly from global search.
+8. Run regression tests for all current workflows and tenant-crossing negative tests. Only then enable multi-company onboarding behind a feature flag.
+
+### Explicit unresolved checks before a production SQL proposal
+- Export and review complete table definitions and all constraints, including check constraints, unique constraints, generated columns, and composite FKs.
+- Review all 192 RLS policies in table groups with the full policy expressions and test cases, not just policy counts.
+- Inspect Storage bucket/object policies and Edge Function authorization, including employee account create/reset/update and attendance endpoints.
+- Inspect Realtime publications and subscriptions, scheduled jobs, and any external integrations that bypass normal RLS.
+- Confirm how the existing company is represented in application configuration and whether all 58 tables contain only this company's operational data.
+
+**No live database objects, policies, grants, records, or deployments were modified. This section is an engineering proposal, not executable migration SQL.**
