@@ -46,6 +46,13 @@ jobs:
         run: node scripts/validate-inline.mjs
       - name: Validate tenant foundation safety contracts
         run: node scripts/validate-tenant-foundation.mjs
+      - name: Validate global username and login contracts
+        run: node scripts/validate-global-identity.mjs
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check proposed Edge Functions
+        run: deno check supabase/functions/employee-login/index.ts supabase/functions/admin-create-employee/index.ts supabase/functions/employee-account-update/index.ts
       - name: Bootstrap disposable PostgreSQL test database
         env:
           PGPASSWORD: postgres
