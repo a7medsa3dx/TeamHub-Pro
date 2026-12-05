@@ -6,7 +6,7 @@ begin;
 
 alter table public.company_attendance_policies
   add column timezone_name text not null default 'UTC'
-    check (timezone_name ~ '^[A-Za-z0-9_+/-]{1,64}
+    check (length(timezone_name) between 1 and 64);
 
 alter table public.membership_schedule_exceptions
   drop constraint membership_schedule_exceptions_exception_type_check,
@@ -291,7 +291,7 @@ begin
   if v_user_id is null then
     raise exception using errcode = '28000', message = 'Authentication is required';
   end if;
-  if p_action not in ('check_in','offsite_check_in','check_out','break_start','break_end') then
+  if p_action is null or p_action not in ('check_in','offsite_check_in','check_out','break_start','break_end') then
     raise exception using errcode = '22023', message = 'Unsupported attendance action';
   end if;
 
