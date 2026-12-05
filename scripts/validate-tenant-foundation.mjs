@@ -29,10 +29,10 @@ assert.match(sql, /grant execute on function private\.has_company_permission\(uu
 assert.doesNotMatch(sql, /grant all|to anon/i, 'Tenant foundation must not grant broad or anonymous access');
 assert.match(tests, /tenant_contract/i, 'Database schema contract test block is missing');
 assert.match(onboarding, /security definer/i, 'Company onboarding RPC must use a controlled server-side execution context');
-assert.match(onboarding, /auth\\.uid\\(\\)/i, 'Company onboarding RPC must derive the caller from auth.uid()');
-assert.match(onboarding, /revoke all on function public\\.request_company_onboarding/i, 'Company onboarding RPC must revoke default PUBLIC execution');
-assert.match(onboarding, /grant execute on function public\\.request_company_onboarding[\\s\\S]*to authenticated/i, 'Company onboarding RPC must be limited to authenticated users');
-assert.doesNotMatch(onboarding, /grant execute on function public\\.request_company_onboarding[\\s\\S]*to anon/i, 'Anonymous users must not execute company onboarding');
+assert.match(onboarding, /auth\.uid\(\)/i, 'Company onboarding RPC must derive the caller from auth.uid()');
+assert.match(onboarding, /revoke all on function public\.request_company_onboarding/i, 'Company onboarding RPC must revoke default PUBLIC execution');
+assert.match(onboarding, /grant execute on function public\.request_company_onboarding[\s\S]*to authenticated/i, 'Company onboarding RPC must be limited to authenticated users');
+assert.doesNotMatch(onboarding, /grant execute on function public\.request_company_onboarding[\s\S]*to anon/i, 'Anonymous users must not execute company onboarding');
 assert.match(readme, /Not a production migration/i, 'Proposal must be clearly marked non-production');
 assert.match(readme, /Required staging tests/i, 'Staging test requirements must be documented');
 
