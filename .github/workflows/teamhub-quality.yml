@@ -85,6 +85,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/tests/005_global_username_identity.sql
+      - name: Verify negative authorization and least-privilege boundaries
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/tests/006_authorization_negative.sql
 
   production-smoke:
     if: github.ref == 'refs/heads/main'
