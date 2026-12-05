@@ -11,11 +11,19 @@ const reset = read("admin-reset-employee-password");
 const update = read("employee-account-update");
 
 test("employee login accepts username only and verifies the Auth identity matches the profile", () => {
-  assert.match(login, /\.from\(["']profiles["']\)[\s\S]*?\.eq\(["']username["'],\s*loginName\)/);
+  assert.match(login, /\.from\(["']profiles["']\)[\s\S]*?\.select\(["'][^"']*auth_email[^"']*["']\)[\s\S]*?\.eq\(["']username["'],\s*loginName\)/);
   assert.match(login, /data\.user\.id\s*!==\s*profile\.id/);
   assert.match(login, /profile\.active\s*!==\s*true/);
   assert.doesNotMatch(login, /\.eq\(["']employee_code["'],\s*loginName\)/);
   assert.doesNotMatch(login, /SUPABASE_SERVICE_ROLE_KEY[\s\S]{0,500}return\s+respond\([\s\S]{0,100}serviceKey/);
+});
+
+test("Auth email is stable and no longer derived from employee code", () => {
+  assert.match(login, /profile\.auth_email/);
+  assert.doesNotMatch(login, /employee_code\.toLowerCase\(\)\s*\+/);
+  assert.match(create, /crypto\.randomUUID\(\).*login\.teamhub-pro\.example\.com/);
+  assert.match(create, /auth_email:\s*authEmail/);
+  assert.doesNotMatch(create, /employee_code\.toLowerCase\(\)\s*\+/);
 });
 
 test("privileged employee endpoints validate bearer tokens through Supabase Auth", () => {
