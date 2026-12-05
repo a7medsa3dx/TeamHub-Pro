@@ -45,6 +45,8 @@
 - [ ] Replace hard-coded EMP001–EMP005 assumptions throughout UI, SQL, RPC and Edge Functions.
 - [ ] Rebuild employee creation, password reset, account update and login around membership lifecycle.
 - [ ] Refactor attendance, reporting, sales, customer, notes, tasks, chat and policy workflows.
+- [x] Draft manager-controlled company geofence and optional per-membership attendance enforcement, including team-leader opt-out.
+- [x] Draft manager-wide/role/member UI configuration and delegated team-leader team-only layout configuration with safe style tokens.
 - [ ] Tenant-scope push dispatch and recipient resolution.
 - [ ] Tenant-scope Storage paths, signed URLs and policies.
 - [ ] Tenant-scope Realtime channels and subscriptions.
@@ -72,6 +74,7 @@
 - [ ] Light/dark/system theme and company branding.
 - [ ] Responsive PWA behavior across mobile, tablet and desktop.
 - [ ] Per-user/per-device navigation preferences.
+- [ ] Central component registry consumed by all app shells: company/role/team/member visibility, section/list/panel/card ordering, safe layout variants and theme tokens; hidden UI never replaces API authorization.
 - [ ] Accessibility, keyboard and screen-reader checks.
 - [ ] Performance, offline and service-worker regression tests.
 - [ ] End-to-end tests for every role and company lifecycle.
