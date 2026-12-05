@@ -8,12 +8,12 @@ const SAFE_LAYOUTS = new Set(['default','compact','comfortable','wide','card','l
 const SAFE_PLACEMENTS = new Set(['sidebar','topbar','dashboard','manager_home','employee_home','section']);
 const SAFE_STYLE_KEYS = new Set(['density','surface','border','radius','columns','accent','text_size']);
 const SAFE_STYLE_VALUES = {
-  density: new Set(['compact','comfortable','spacious']),
-  surface: new Set(['plain','soft','raised']),
+  density: new Set(['compact','comfortable']),
+  surface: new Set(['plain','card','raised']),
   border: new Set(['none','subtle','strong']),
-  radius: new Set(['none','small','medium','large','pill']),
-  columns: new Set(['1','2','3','4','auto']),
-  accent: new Set(['brand','navy','teal','blue','green','amber','neutral']),
+  radius: new Set(['none','small','medium','large']),
+  columns: new Set(['1','2','3','4']),
+  accent: new Set(['default','turquoise','blue','green','amber']),
   text_size: new Set(['small','normal','large'])
 };
 
@@ -28,21 +28,21 @@ const PLACEMENT_SELECTOR = {
 };
 const TOKEN_STYLES = {
   density: { compact: { padding:'8px', gap:'8px' }, comfortable: { padding:'14px', gap:'14px' }, spacious: { padding:'20px', gap:'20px' } },
-  surface: { plain: { background:'transparent', boxShadow:'none' }, soft: { background:'var(--surface-soft,#f5f9fb)', boxShadow:'none' }, raised: { background:'var(--surface,#fff)', boxShadow:'0 5px 18px #102b3f14' } },
+  surface: { plain: { background:'transparent', boxShadow:'none' }, card: { background:'var(--surface-soft,#f5f9fb)', boxShadow:'none' }, raised: { background:'var(--surface,#fff)', boxShadow:'0 5px 18px #102b3f14' } },
   border: { none: { border:'0' }, subtle: { border:'1px solid var(--line,#dce8ee)' }, strong: { border:'2px solid var(--line-strong,#9bb2c0)' } },
-  radius: { none: { borderRadius:'0' }, small: { borderRadius:'6px' }, medium: { borderRadius:'12px' }, large: { borderRadius:'18px' }, pill: { borderRadius:'999px' } },
-  columns: { '1': { gridTemplateColumns:'1fr' }, '2': { gridTemplateColumns:'repeat(2,minmax(0,1fr))' }, '3': { gridTemplateColumns:'repeat(3,minmax(0,1fr))' }, '4': { gridTemplateColumns:'repeat(4,minmax(0,1fr))' }, auto: { gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))' } },
+  radius: { none: { borderRadius:'0' }, small: { borderRadius:'6px' }, medium: { borderRadius:'12px' }, large: { borderRadius:'18px' }, large: { borderRadius:'18px' } },
+  columns: { '1': { gridTemplateColumns:'1fr' }, '2': { gridTemplateColumns:'repeat(2,minmax(0,1fr))' }, '3': { gridTemplateColumns:'repeat(3,minmax(0,1fr))' }, '4': { gridTemplateColumns:'repeat(4,minmax(0,1fr))' }, '4': { gridTemplateColumns:'repeat(4,minmax(0,1fr))' } },
   text_size: { small: { fontSize:'12px' }, normal: { fontSize:'14px' }, large: { fontSize:'17px' } },
-  accent: { brand: { '--th-accent':'var(--brand,#176477)' }, navy: { '--th-accent':'#1b1f5c' }, teal: { '--th-accent':'#176477' }, blue: { '--th-accent':'#3b82f6' }, green: { '--th-accent':'#16a34a' }, amber: { '--th-accent':'#d97706' }, neutral: { '--th-accent':'#64748b' } }
+  accent: { default: { '--th-accent':'var(--brand,#176477)' }, turquoise: { '--th-accent':'#85ced1' }, blue: { '--th-accent':'#3b82f6' }, green: { '--th-accent':'#16a34a' }, amber: { '--th-accent':'#d97706' } }
 };
 
 /** Resolve effective component settings with explicit specificity: member > team > role > company default. */
 export function resolveComponentSettings(componentKey, rows, context = {}) {
   const matches = (row, scope) => row.component_key === componentKey && (
-    scope === 'member' ? row.target_membership_id === context.membershipId :
-    scope === 'team' ? row.target_team_id && (context.teamIds || []).includes(row.target_team_id) :
-    scope === 'role' ? row.target_role_id === context.roleId :
-    !row.target_membership_id && !row.target_team_id && !row.target_role_id
+    scope === 'member' ? (row.membership_id ?? row.target_membership_id) === context.membershipId :
+    scope === 'team' ? (row.team_id ?? row.target_team_id) && (context.teamIds || []).includes(row.team_id ?? row.target_team_id) :
+    scope === 'role' ? (row.role_id ?? row.target_role_id) === context.roleId :
+    !(row.membership_id ?? row.target_membership_id) && !(row.team_id ?? row.target_team_id) && !(row.role_id ?? row.target_role_id)
   );
   const priority = ['default','role','team','member'];
   let winner = null;
@@ -77,7 +77,7 @@ export function applyCompanyComponentSettings({ root, registry, rows, context = 
       const styles = TOKEN_STYLES[key]?.[String(value)];
       if (styles) Object.assign(node.style, styles);
     }
-    applied.push({ key:item.key, visible, source:setting.target_membership_id?'member':setting.target_team_id?'team':setting.target_role_id?'role':'company' });
+    applied.push({ key:item.key, visible, source:(setting.membership_id ?? setting.target_membership_id)?'member':(setting.team_id ?? setting.target_team_id)?'team':(setting.role_id ?? setting.target_role_id)?'role':'company' });
   }
   return applied;
 }
