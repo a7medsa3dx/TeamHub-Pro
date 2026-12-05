@@ -21,7 +21,9 @@ jobs:
         with:
           node-version: 22
       - name: Validate inline JavaScript and required UI
-        run: node scripts/validate-inline.mjs\n      - name: Validate platform expansion preview\n        run: node tests/validate-platform-preview.mjs
+        run: node scripts/validate-inline.mjs
+      - name: Validate platform expansion preview
+        run: node tests/validate-platform-preview.mjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
