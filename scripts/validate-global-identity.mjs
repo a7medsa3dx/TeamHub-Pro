@@ -5,6 +5,7 @@ const app = read("../index.html");
 const login = read("../supabase/functions/employee-login/index.ts");
 const create = read("../supabase/functions/admin-create-employee/index.ts");
 const update = read("../supabase/functions/employee-account-update/index.ts");
+const reset = read("../supabase/functions/admin-reset-employee-password/index.ts");
 const sql = read("../supabase/tenant-foundation/004_global_username_identity.proposed.sql");
 const doc = read("../docs/global-identity-username-contract.md");
 
@@ -22,6 +23,9 @@ const checks = [
   ["database enforces global case-insensitive uniqueness", /create unique index profiles_username_global_ci_uidx\s+on public\.profiles \(lower\(username\)\)/i.test(sql)],
   ["database normalizes username changes in a trigger", /create trigger profiles_normalize_username/i.test(sql)],
   ["login and account design keeps auth email private", /never expose its email/i.test(doc)],
+  ["employee creation enforces uppercase and digit password policy", /!\/\[A-Z\]\/\.test\(password\)/.test(create) && /!\/\[0-9\]\/\.test\(password\)/.test(create)],
+  ["admin reset enforces uppercase and digit password policy", /!\/\[A-Z\]\/\.test\(new_password\)/.test(reset) && /!\/\[0-9\]\/\.test\(new_password\)/.test(reset)],
+  ["self-service account updates enforce uppercase and digit password policy", /uppercase English letter and a number/i.test(app)],
 ];
 
 const failed = checks.filter(([, ok]) => !ok);
