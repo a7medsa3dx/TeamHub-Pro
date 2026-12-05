@@ -4,10 +4,12 @@ begin;
 
 insert into auth.users(id) values
   ('93000000-0000-0000-0000-000000000003'),
-  ('94000000-0000-0000-0000-000000000004');
+  ('94000000-0000-0000-0000-000000000004'),
+  ('95000000-0000-0000-0000-000000000005');
 insert into public.profiles(id, username) values
   ('93000000-0000-0000-0000-000000000003', 'lifecycle.member'),
-  ('94000000-0000-0000-0000-000000000004', 'lifecycle.platform');
+  ('94000000-0000-0000-0000-000000000004', 'lifecycle.platform'),
+  ('95000000-0000-0000-0000-000000000005', 'metadata.attacker');
 
 insert into public.companies(id, slug, legal_name, display_name, status) values
   ('ffffffff-0000-0000-0000-000000000006', 'lifecycle-tenant', 'Lifecycle Tenant', 'Lifecycle', 'active');
@@ -102,5 +104,26 @@ begin
   end;
 end
 $revoked_platform_admin$;
+
+-- A forged user_metadata role/company claim must not create any authority.
+select set_config('request.jwt.claim.sub', '95000000-0000-0000-0000-000000000005', true);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"95000000-0000-0000-0000-000000000005","user_metadata":{"role":"owner","company_id":"ffffffff-0000-0000-0000-000000000006","is_platform_admin":true}}',
+  true
+);
+do $forged_metadata$
+begin
+  if private.has_company_permission('ffffffff-0000-0000-0000-000000000006', 'projects.read') then
+    raise exception 'User-editable metadata granted tenant permission';
+  end if;
+  if private.is_platform_admin() then
+    raise exception 'User-editable metadata granted platform-admin authority';
+  end if;
+  if (select count(*) from public.companies) <> 0 then
+    raise exception 'Forged user metadata exposed company data';
+  end if;
+end
+$forged_metadata$;
 
 rollback;
