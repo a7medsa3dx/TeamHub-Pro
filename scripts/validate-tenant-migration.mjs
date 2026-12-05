@@ -117,6 +117,7 @@ requireMatch(professionalSql, /grant execute on function public\.list_my_blocked
 const rlsPath = path.resolve("supabase/migrations/20261205110000_add_tenant_restrictive_policies.sql");
 const rlsSql = fs.readFileSync(rlsPath, "utf8");
 requireMatch(rlsSql, /create policy tenant_isolation on public\.%I as restrictive for all to authenticated/i, "Tenant restrictive policy for authenticated users is missing.");
+requireMatch(rlsSql, /with active_memberships as \([\s\S]*?where \(select count\(\*\) from active_memberships\) = 1/i, "Multi-company users must fail closed until an explicit company context is selected.");
 requireMatch(rlsSql, /create policy tenant_deny_anon on public\.%I as restrictive for all to anon[\s\S]*?using \(false\) with check \(false\)/i, "Anonymous access must be explicitly denied on every tenant table.");
 
 // Preserve operator-managed trigger states around the company_id backfill.
