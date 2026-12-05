@@ -199,7 +199,7 @@ export async function mountManagerControls({
   locale = document.documentElement.lang || 'ar', appRoot = document, componentRows = [], membershipId = null, roleId = null
 }) {
   if (!root || !supabase || !companyId) throw new Error('Manager controls require a root, Supabase client and company ID');
-  const allowed = new Set(permissions);
+  let currentComponentRows = Array.isArray(componentRows) ? componentRows : [];\n  const allowed = new Set(permissions);
   const canPolicy = allowed.has('attendance.policy.manage');
   const canAttendance = allowed.has('attendance.manage') && ['owner','manager'].includes(actorRole);
   const canCompanyUI = allowed.has('company.ui.configure');
@@ -339,7 +339,14 @@ export async function mountManagerControls({
           p_display_order:setting.order,p_placement:setting.placement
         });
         if(error) throw error;
-        status(panel,t('تم حفظ إعدادات المكوّن.','Component settings saved.'));
+        const refreshed = await supabase.from('company_ui_component_settings').select('*').eq('company_id',companyId);
+        if (refreshed.error) throw refreshed.error;
+        currentComponentRows = Array.isArray(refreshed.data) ? refreshed.data : [];
+        const freshRegistry = registerTeamHubComponents(appRoot);
+        applyCompanyComponentSettings({ root:appRoot, registry:freshRegistry, rows:currentComponentRows, context:{
+          membershipId, teamIds:teams.filter(t => t.is_mine).map(t => t.id), roleId:roleId || roles.find(r => r.role_key === actorRole)?.id || null
+        }});
+        status(panel,t('تم حفظ إعدادات المكوّن وتطبيقها.','Component settings saved and applied.'));
       }catch(error){status(panel,error.message || 'Save failed',true);}
     });
     card.append(grid,show,el('div',{className:'thmc-actions'})); card.querySelector('.thmc-actions').append(save);
@@ -354,7 +361,8 @@ export async function mountManagerControls({
       .select('*').eq('company_id', companyId);
     if (rowsError) status(panel, rowsError.message, true);
     else {
-      appliedComponents = applyCompanyComponentSettings({ root:appRoot, registry, rows:Array.isArray(rows) ? rows : componentRows, context:{
+      currentComponentRows = Array.isArray(rows) ? rows : currentComponentRows;
+      appliedComponents = applyCompanyComponentSettings({ root:appRoot, registry, rows:currentComponentRows, context:{
         membershipId,
         teamIds:teams.filter(t => t.is_mine).map(t => t.id),
         roleId:roleId || roles.find(r => r.role_key === actorRole)?.id || null
@@ -362,7 +370,7 @@ export async function mountManagerControls({
       if (typeof MutationObserver !== 'undefined' && appRoot?.documentElement) {
         observer = new MutationObserver(() => {
           const fresh = registerTeamHubComponents(appRoot);
-          applyCompanyComponentSettings({ root:appRoot, registry:fresh, rows:Array.isArray(rows) ? rows : componentRows, context:{
+          applyCompanyComponentSettings({ root:appRoot, registry:fresh, rows:currentComponentRows, context:{
             membershipId:members.find(m => m.is_self)?.id || null,
             teamIds:teams.filter(t => t.is_mine).map(t => t.id),
             roleId:roles.find(r => r.role_key === actorRole)?.id || null
