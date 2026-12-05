@@ -31,7 +31,7 @@ Read-only inspection of project `xksqddhhnrpmutkxjjaj` and repository `a7medsa3d
 
 No public base table currently has a `company_id` column. All 58 public base tables have RLS enabled, but their current policies and helper functions largely express a single-company model. RLS being enabled is not equivalent to tenant isolation.
 
-There is migration-history drift: Supabase reports the latest migration as `20261205061036 enforce_global_unique_usernames`, while the checked-in migration file is named `20261205040000_enforce_global_unique_usernames.sql`. The repository contains only five migration files while the database reports 78 applied migrations. This must be reconciled before treating Git migrations as a reproducible schema history.
+There is migration-history drift: Supabase reports the latest migration as `20261205061036 enforce_global_unique_usernames`, while the checked-in migration file is named `20261205040000_enforce_global_unique_usernames.sql`. The repository initially contained five migration files while the database reports 78 applied migrations; this working branch now includes a sixth proposal-only foundation migration. The migration-history/source reconciliation remains unresolved. This must be reconciled before treating Git migrations as a reproducible schema history.
 
 The deployed functions are `employee-login`, `employee-account-update`, `admin-create-employee`, `admin-reset-employee-password`, `employee-attendance`, `push-dispatch`, and `send-chat-push`. The last three were missing from the initial Git tree; their live source has now been exported into this working branch. The CI workflow now includes this branch and type-checks all seven.
 
@@ -75,7 +75,7 @@ The 58 current public tables are not all independent tenant roots. The implement
 - Workforce and access: `profiles` identity (global), `work_schedules`, `employee_work_schedules`, `employee_leave_settings`, `employee_task_settings`, `employee_task_settings_audit`, `employee_employment_terms`, `employee_employment_acknowledgements`, `employee_employment_responses`.
 - Attendance and leave: `attendance`, `employee_days_off`, `leave_requests`, `leaves`.
 - Sales, targets and reporting: `sales_transactions`, `monthly_company_targets`, `monthly_employee_targets`, `daily_reports`, `daily_report_customers`, `daily_report_customer_apps`, `daily_report_deferrals`, `daily_report_exemptions`, `employee_deductions`, `employee_deduction_notifications`, `attendance_deduction_settings`, `daily_report_deduction_settings`.
-- Campaigns and customer data: `ad_campaigns`, `application_types`, `employee_customers`, `employee_customer_apps`, `master_customers`, `master_customer_apps`, `master_customer_employee_apps`, `customer_assignments`, `customer_identity_conflicts`, `customer_sale_executions`.
+- Campaigns and customer data: `ad_campaigns`, `application_types`, `employee_customers`, `employee_customer_apps`, `master_customers`, `master_customer_apps`, `customer_assignments`, `customer_identity_conflicts`, `customer_sale_executions`.
 - Internal collaboration: `employee_chat_messages`, `employee_chat_preferences`, `employee_chat_reactions`, `employee_push_subscriptions`, `employee_daily_notes`, `employee_note_audience`, `employee_note_reactions`, `employee_note_replies`, `employee_smart_messages`, `employee_smart_message_deliveries`, `manager_alerts`.
 - Company workspaces and policy: `custom_sections`, `custom_fields`, `custom_records`, `work_policy_releases`, `work_policy_articles`, `work_policy_proposals`, `work_policy_vote_rounds`, `work_policy_round_members`, `work_policy_votes`, `work_policy_acknowledgements`.
 
@@ -84,11 +84,14 @@ The 58 current public tables are not all independent tenant roots. The implement
 - `profiles`: global account identity; company role/code/status belong to memberships.
 - `company_settings`: currently a singleton row keyed by boolean `id=true`; do not simply add a company ID and assume it supports multiple companies. Introduce a tenant-aware settings structure and a compatibility bridge for the first company.
 - `app_settings`: classify each key as platform-global or company-scoped before migration; do not blindly tenant-scope all keys.
-- `campaign_summary`, `master_app_summary`, `monthly_company_sales_performance`, `monthly_employee_sales_performance`, `owner_customer_overview`: derived views; rebuild with tenant-scoped joins and invoker security. Never expose them as global aggregates.
-- `employee_chat_preferences` and `employee_push_subscriptions`: user/device preferences are identity-related, but subscription delivery and message authorization must resolve a company-scoped conversation/membership before dispatch.
+- `campaign_summary`, `master_app_summary`, `master_customer_employee_apps`, `monthly_company_sales_performance`, `monthly_employee_sales_performance`, `owner_customer_overview`: six derived views; rebuild with tenant-scoped joins and invoker security. Never expose them as global aggregates.
+- `employee_chat_preferences`: decide whether preferences are global per person or company-specific per membership; its current primary key is `user_id`.
+- `employee_push_subscriptions`: device endpoints are global to a user/device, but delivery must resolve company authorization for the event before dispatch.
 - Storage buckets are separate from these tables and need their own tenant authorization.
 
 This is a first-pass classification. The migration authoring step must verify every FK path and every column-level dependency before adding or inheriting tenant keys.
+
+The read-only profile snapshot shows one active owner and five employee profiles currently marked inactive. The foundation seed preserves the current flags (inactive profiles become suspended memberships); it does not reactivate accounts. Current sampled row counts include 66 attendance rows, 75 sales transactions, 6 daily reports, 799 employee customer records, 674 master customers and 75 chat messages. See `tenant-data-ownership-matrix.md` for the complete first-pass ownership mapping and additional schema edge cases.
 
 ## 5. Migration stages
 
@@ -96,14 +99,14 @@ This is a first-pass classification. The migration authoring step must verify ev
 
 - Export all 78 migration records and recover the missing migration SQL/source from the repository's history or Supabase migration source where available.
 - [x] Export all seven deployed Edge Function sources and check them into Git on the working branch.
-- [ ] Reconcile the 78-entry applied migration history with the five migration files currently tracked in the repository.
+- [ ] Reconcile the 78-entry applied migration history with the six migration files currently tracked in this branch; recover or formally document the missing migration source history.
 - Record exact view definitions, trigger/function definitions, RLS policies, grants, Realtime publication membership, storage bucket policies, and table row counts.
 - Reconcile the username migration timestamp discrepancy. Do not rewrite applied history.
 - Produce a schema snapshot and a reproducible migration baseline.
 
 ### Stage 1 — additive tenant foundation
 
-A first SQL draft is checked in at `supabase/migrations/20261205090000_add_company_membership_foundation.sql`. It creates only `companies`, `company_memberships`, and `company_settings_v2`, copies the existing singleton WANEES settings, and backfills the six current profiles as memberships. It does not alter any existing operational table, profile, Auth user, or legacy settings row. It is a proposal file only and has not been applied.
+A first SQL draft is checked in at `supabase/migrations/20261205090000_add_company_membership_foundation.sql`. It creates only `companies`, `company_memberships`, and `company_settings_v2`, copies the existing singleton WANEES settings, and backfills the six current profiles as memberships while preserving their active/inactive states. It does not alter any existing operational table, profile, Auth user, or legacy settings row. Static safety checks run through `scripts/validate-tenant-migration.mjs`. It is a proposal file only and has not been applied. The complete first-pass table ownership map is `docs/tenant-data-ownership-matrix.md`.
 
 Proposed new objects:
 - `companies`
