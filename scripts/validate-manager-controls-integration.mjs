@@ -25,4 +25,9 @@ assert.match(html, /async function applyTenantUIForSignedInAccount\(\)/);
 assert.match(html, /db\.rpc\('get_my_company_controls_context'\)/);
 assert.match(html, /applyCompanyComponentSettings\(/);
 assert.match(html, /applyTenantUIForSignedInAccount\(\)/);
-console.log('Central manager-controls settings integration is present and uses server-derived tenant context.');
+
+assert.match(html, /get_my_company_workspaces/);
+assert.match(html, /tenantWorkspaceChoice/);
+assert.match(html, /get_my_company_controls_context', \{ p_company_id: companyId \}/);
+assert.match(html, /workspaces\.some\(item => item\.company_id === companyId\)/);
+\nconsole.log('Central manager-controls settings integration is present and uses server-derived tenant context.');
