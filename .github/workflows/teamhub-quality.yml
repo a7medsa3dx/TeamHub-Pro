@@ -2,7 +2,7 @@ name: TEAMHUB quality checks
 
 on:
   push:
-    branches: [main, feat/global-unique-usernames]
+    branches: [main, feat/global-unique-usernames, feat/platform-expansion-foundation]
   workflow_dispatch:
 
 permissions:
@@ -31,6 +31,9 @@ jobs:
           deno check supabase/functions/admin-create-employee/index.ts
           deno check supabase/functions/admin-reset-employee-password/index.ts
           deno check supabase/functions/employee-account-update/index.ts
+          deno check supabase/functions/employee-attendance/index.ts
+          deno check supabase/functions/push-dispatch/index.ts
+          deno check supabase/functions/send-chat-push/index.ts
 
   production-smoke:
     if: github.ref == 'refs/heads/main'
