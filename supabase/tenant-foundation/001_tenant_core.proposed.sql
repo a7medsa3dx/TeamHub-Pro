@@ -54,7 +54,7 @@ create table public.company_memberships (
   foreign key (company_id, role_id)
     references public.company_roles(company_id, id) on delete restrict,
   foreign key (company_id, manager_membership_id)
-    references public.company_memberships(company_id, id) on delete set null
+    references public.company_memberships(company_id, id)
 );
 
 create table public.role_permissions (
