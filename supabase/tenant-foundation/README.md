@@ -80,3 +80,10 @@ Run these against an isolated Supabase branch/project with at least two companie
 - The onboarding RPC is SECURITY DEFINER because it must atomically create related records without exposing table write privileges to clients. It derives the actor from `auth.uid()`, pins `search_path`, validates input, and revokes execution from PUBLIC/anon.
 - Platform-admin functions derive identity from a protected private registry, check the active status on every call, and expose only company onboarding metadata or lifecycle actions. They never grant platform administrators membership in a company.
 - Recheck current Supabase documentation, Postgres version behavior, grants, and Supabase security advisors before any deployment.
+
+
+## Attendance action RPC proposal (007)
+
+`007_attendance_actions.proposed.sql` adds one atomic, authenticated RPC for office/offsite check-in, check-out, and break start/end. It resolves the caller from `auth.uid()`, requires an active membership in an active company, resolves the company's IANA timezone and membership schedule (including after-midnight overnight shifts), enforces leave/day-off exceptions, company GPS accuracy and geofence settings, and the `attendance.offsite` permission. Per-membership/work-date advisory locking serializes state changes. Direct client table writes remain unavailable.
+
+The disposable attendance test now covers valid and out-of-radius check-in, offsite denial, active-break checkout prevention, break completion, check-out, and duplicate check-out. This RPC is still a staging proposal: the legacy deployed Edge Function is not replaced, and leave records from the existing HR system still need an explicit C GROUP backfill/mapping before production cutover.
