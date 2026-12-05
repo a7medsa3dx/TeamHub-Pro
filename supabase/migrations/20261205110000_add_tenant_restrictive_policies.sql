@@ -28,7 +28,7 @@ create table if not exists private.company_session_contexts (
 alter table private.company_session_contexts enable row level security;
 revoke all on private.company_session_contexts from public, anon, authenticated;
 
-create or replace function public.current_company_id()
+create or replace function private.current_company_id()
 returns uuid
 language plpgsql
 stable
@@ -50,6 +50,13 @@ begin
 
   if v_session_text ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
     v_session_id := v_session_text::uuid;
+  end if;
+
+  if v_session_id is null or not exists (
+    select 1 from auth.sessions s
+    where s.id = v_session_id and s.user_id = v_profile_id
+  ) then
+    return null;
   end if;
 
   if v_session_id is not null then
@@ -120,6 +127,13 @@ begin
   v_session_id := v_session_text::uuid;
 
   if not exists (
+    select 1 from auth.sessions s
+    where s.id = v_session_id and s.user_id = v_profile_id
+  ) then
+    raise exception 'The authenticated session is no longer active';
+  end if;
+
+  if not exists (
     select 1
     from public.company_memberships m
     join public.companies c on c.id = m.company_id
@@ -144,9 +158,10 @@ begin
 end
 $function$;
 
-revoke all on function public.current_company_id() from public;
+revoke all on function private.current_company_id() from public;
 revoke all on function public.set_current_company(uuid) from public, anon;
-grant execute on function public.current_company_id() to anon, authenticated;
+grant usage on schema private to anon, authenticated;
+grant execute on function private.current_company_id() to anon, authenticated;
 grant execute on function public.set_current_company(uuid) to authenticated;
 
 do $policies$
@@ -213,7 +228,7 @@ begin
     execute format('drop policy if exists tenant_isolation on public.%I', v_table);
     execute format(
       'create policy tenant_isolation on public.%I as restrictive for all to anon, authenticated '
-      'using (company_id = (select public.current_company_id())) '
+      'using (company_id = (select private.current_company_id())) '
       'with check (company_id = (select public.current_company_id()))',
       v_table
     );
