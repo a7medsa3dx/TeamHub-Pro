@@ -41,7 +41,8 @@ This is a foundation slice, not a finished multi-tenant release:
 4. It does not yet implement subscription billing, plan enforcement, support tooling, or a complete platform dashboard.
 5. It does not yet define all general membership/role/team write administration. Client writes remain unavailable by design until each operation has a server-side permission check.
 6. Attendance policy, atomic action RPC, manager-controlled geofence, per-membership attendance exemptions and team-leader delegation are staging proposals only. They do not replace the deployed `employee-attendance` Edge Function or migrate the singleton `company_settings`; C GROUP leave/attendance history still requires mapping and regression validation.
-7. It does not implement cross-company social features.\n8. The workspace picker currently selects a company for central settings only. It does not yet switch legacy sales, customer, attendance, or other business data between companies; that requires the separately tested data migration and app-wide tenant routing.
+7. It does not implement cross-company social features.
+8. The workspace picker currently selects a company for central settings only. It does not yet switch legacy sales, customer, attendance, or other business data between companies; that requires the separately tested data migration and app-wide tenant routing.
 
 ## Required staging tests before promotion
 
@@ -49,7 +50,8 @@ Run these against an isolated Supabase branch/project with at least two companie
 
 - User A can read only their active company and memberships.
 - User A cannot read Company B roles, permission rows, departments, teams, or projects.
-- A suspended membership and a suspended company grant no tenant access.\n- A user with memberships in multiple active companies sees only those workspaces; suspended memberships/companies disappear from the picker.
+- A suspended membership and a suspended company grant no tenant access.
+- A user with memberships in multiple active companies sees only those workspaces; suspended memberships/companies disappear from the picker.
 - A company-A role or department cannot be attached to a company-B membership/team.
 - The same employee code is allowed in two different companies but rejected twice in one company.
 - Arbitrary employee codes (including EMP006 and non-numeric codes) are accepted.
@@ -72,7 +74,8 @@ Run these against an isolated Supabase branch/project with at least two companie
 5. Add deeper Supabase staging coverage for tenant isolation, foreign-key boundaries, role escalation, and suspension.
 6. Rehearse an explicit C GROUP mapping report against a snapshot before designing any legacy `company_id` backfill.
 7. Inspect and refactor the existing login, employee creation, account update, and password reset flows together so username-to-auth resolution stays server-side and never exposes auth email addresses.
-8. [x] Add server-verified workspace listing, a central-settings workspace picker, and disposable PostgreSQL tests for multiple memberships and suspended workspace filtering.\n9. Only after all of the above: prepare a versioned migration and request review/approval before any live database change.
+8. [x] Add server-verified workspace listing, a central-settings workspace picker, and disposable PostgreSQL tests for multiple memberships and suspended workspace filtering.
+9. Only after all of the above: prepare a versioned migration and request review/approval before any live database change.
 
 ## Review notes
 
