@@ -57,4 +57,20 @@ begin
 end
 $onboarding_seed$;
 
+reset role;
+set local role anon;
+do $anonymous_onboarding_denied$
+begin
+  begin
+    perform * from public.request_company_onboarding(
+      'anonymous-company', 'Anonymous LLC', 'Anonymous',
+      'Anonymous Contact', 'anon@example.test', null
+    );
+    raise exception 'Anonymous user was allowed to request company onboarding';
+  exception when insufficient_privilege then
+    null;
+  end;
+end
+$anonymous_onboarding_denied$;
+
 rollback;
