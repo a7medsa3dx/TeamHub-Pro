@@ -105,10 +105,11 @@ grant execute on function public.has_company_role(uuid, text[]) to authenticated
 
 -- First tenant is seeded from the existing singleton company configuration.
 -- Slug is stable; the display name is read from the current live row.
-insert into public.companies (slug, display_name, visibility, status)
+insert into public.companies (slug, display_name, logo_url, visibility, status)
 select
   'wanees',
   coalesce(nullif(btrim(cs.company_name), ''), 'WANEES'),
+  cs.manager_logo_url,
   'private',
   'active'
 from public.company_settings cs
