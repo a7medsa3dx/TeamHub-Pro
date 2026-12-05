@@ -1,0 +1,78 @@
+-- DRAFT ONLY — NOT APPLIED TO ANY SUPABASE PROJECT.
+-- Phase 1b: fail-closed RLS for the new workspace registry and memberships.
+-- Requires 20261205_workspace_membership_foundation.sql.draft first.
+-- Test in an isolated Supabase staging database before any execution.
+begin;
+
+create or replace function private.has_active_company_membership(p_company_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+set row_security = off
+as $function$
+  select exists (
+    select 1
+    from public.company_memberships m
+    join public.profiles p on p.id = m.user_id
+    where m.company_id = p_company_id
+      and m.user_id = (select auth.uid())
+      and m.status = 'active'
+      and p.account_status = 'active'
+  );
+$function$;
+
+create or replace function private.has_company_role(
+  p_company_id uuid,
+  p_allowed_roles text[]
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+set row_security = off
+as $function$
+  select exists (
+    select 1
+    from public.company_memberships m
+    join public.profiles p on p.id = m.user_id
+    where m.company_id = p_company_id
+      and m.user_id = (select auth.uid())
+      and m.status = 'active'
+      and p.account_status = 'active'
+      and m.role = any(coalesce(p_allowed_roles, array[]::text[]))
+  );
+$function$;
+
+revoke all on function private.has_active_company_membership(uuid) from public, anon, authenticated;
+revoke all on function private.has_company_role(uuid, text[]) from public, anon, authenticated;
+grant execute on function private.has_active_company_membership(uuid) to authenticated;
+grant execute on function private.has_company_role(uuid, text[]) to authenticated;
+
+drop policy if exists companies_select_active_members on public.companies;
+create policy companies_select_active_members
+on public.companies
+for select
+to authenticated
+using (private.has_active_company_membership(id));
+
+drop policy if exists memberships_select_self on public.company_memberships;
+create policy memberships_select_self
+on public.company_memberships
+for select
+to authenticated
+using (user_id = (select auth.uid()));
+
+drop policy if exists memberships_select_company_admins on public.company_memberships;
+create policy memberships_select_company_admins
+on public.company_memberships
+for select
+to authenticated
+using (private.has_company_role(company_id, array['owner','admin']::text[]));
+
+-- Intentionally no INSERT/UPDATE/DELETE policies:
+-- membership mutations must go through trusted Edge Functions that verify
+-- the actor's active company role, target membership, and last-owner invariant.
+commit;
