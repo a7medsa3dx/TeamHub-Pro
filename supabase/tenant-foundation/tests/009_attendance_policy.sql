@@ -33,6 +33,8 @@ insert into public.company_roles(id, company_id, role_key, display_name) values
 insert into public.role_permissions(company_id, role_id, permission_key, granted) values
   ('b1111111-0000-0000-0000-000000000001', 'b1111111-1000-0000-0000-000000000001', 'attendance.read', true),
   ('b1111111-0000-0000-0000-000000000001', 'b1111111-1000-0000-0000-000000000001', 'attendance.manage', true),
+  ('b1111111-0000-0000-0000-000000000001', 'b1111111-1000-0000-0000-000000000001', 'attendance.policy.manage', true),
+  ('b1111111-0000-0000-0000-000000000001', 'b1111111-1000-0000-0000-000000000001', 'company.ui.configure', true),
   ('b2222222-0000-0000-0000-000000000002', 'b2222222-1000-0000-0000-000000000002', 'attendance.read', true);
 
 insert into public.company_memberships(id, company_id, user_id, employee_code, role_id, status, joined_at)
@@ -267,5 +269,69 @@ begin
   end if;
 end
 $attendance_audit_contract$;
+
+
+-- Manager-controlled location/radius, optional attendance requirement, and UI layout.
+reset role;
+select set_config('request.jwt.claim.sub', 'b1000000-0000-0000-0000-000000000001', true);
+select public.update_company_attendance_policy(
+  'b1111111-0000-0000-0000-000000000001', 31.201088, 29.902312, 120, 80, 'Africa/Cairo'
+);
+select public.set_member_attendance_requirement(
+  'b1111111-0000-0000-0000-000000000001',
+  'b1111111-2000-0000-0000-000000000006', false, 'Manager opted out team member attendance'
+);
+select public.set_company_ui_component_setting(
+  'b1111111-0000-0000-0000-000000000001',
+  'dashboard.sales-summary', false, 'compact',
+  '{"density":"compact","surface":"card"}'::jsonb
+);
+do $manager_controls_contract$
+begin
+  if (select office_radius_m from public.company_attendance_policies
+      where company_id = 'b1111111-0000-0000-0000-000000000001') <> 120 then
+    raise exception 'Manager did not update company geofence radius';
+  end if;
+  if (select attendance_required from public.membership_attendance_controls
+      where membership_id = 'b1111111-2000-0000-0000-000000000006') is distinct from false then
+    raise exception 'Manager could not exempt a selected membership from attendance';
+  end if;
+  if not exists (select 1 from public.company_ui_component_settings
+      where company_id = 'b1111111-0000-0000-0000-000000000001'
+        and component_key = 'dashboard.sales-summary'
+        and not is_enabled and layout_variant = 'compact') then
+    raise exception 'Manager UI visibility/layout setting was not saved';
+  end if;
+end
+$manager_controls_contract$;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'b6000000-0000-0000-0000-000000000006', true);
+do $attendance_exemption_contract$
+declare v_result jsonb;
+begin
+  v_result := public.perform_company_attendance_action(
+    'b1111111-0000-0000-0000-000000000001', 'check_in', 31.201088, 29.902312, 10
+  );
+  if v_result->>'skipped' <> 'true' or v_result->>'attendance_required' <> 'false' then
+    raise exception 'Attendance exemption was not honored by the server-side action';
+  end if;
+end
+$attendance_exemption_contract$;
+
+do $employee_ui_denial$
+begin
+  begin
+    perform public.set_company_ui_component_setting(
+      'b1111111-0000-0000-0000-000000000001',
+      'dashboard.sales-summary', true, 'default', '{}'::jsonb
+    );
+    raise exception 'Employee changed company UI settings without permission';
+  exception when insufficient_privilege then
+    null;
+  end;
+end
+$employee_ui_denial$;
+
 
 rollback;
