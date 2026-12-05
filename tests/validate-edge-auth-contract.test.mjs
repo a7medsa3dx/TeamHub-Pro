@@ -35,10 +35,15 @@ test("privileged employee endpoints validate bearer tokens through Supabase Auth
   }
 });
 
-test("legacy employee creation remains restricted to an active owner", () => {
-  assert.match(create, /role,\s*active/);
-  assert.match(create, /owner\?\.role\s*!==\s*["']owner["']/);
-  assert.match(create, /owner\?\.active\s*!==\s*true/);
+test("employee creation is scoped to an active owner/admin membership", () => {
+  assert.match(create, /resolveTenantActor\([\s\S]*?authData\.user\.id[\s\S]*?company_id/);
+  assert.match(create, /requireTenantRole\(actor, \["owner", "admin"\]\)/);
+  assert.match(create, /\.eq\(["']company_id["'],\s*actor\.companyId\)/);
+  assert.match(create, /company_id:\s*actor\.companyId/);
+  assert.match(create, /user_id:\s*created\.user\.id/);
+  assert.match(create, /role:\s*["']member["']/);
+  assert.match(create, /status:\s*["']active["']/);
+  assert.doesNotMatch(create, /body\.(role|active|account_status)/);
 });
 
 test("employee password reset is authorized by the same active company membership", () => {
