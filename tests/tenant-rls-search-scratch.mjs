@@ -141,7 +141,9 @@ ok('company and job title stay hidden when the profile owner opts out',(await se
 ok('search includes country and department',(await search(U.empB,SID.empB,'ahmed'))[0]?.country==='Egypt');
 ok('short search terms return no results',(await search(U.empB,SID.empB,'mo')).length===0);
 ok('LIKE wildcard characters are searched literally',(await search(U.empB,SID.empB,'%%%')).length===0 && (await search(U.empB,SID.empB,'___')).length===0);
-await db.exec(`insert into user_blocks(blocker_id,blocked_id) values ('${U.empA}','${U.empB}')`);
+await as(U.empA,SID.empA,()=>db.exec(`insert into user_blocks(blocker_id,blocked_id) values ('${U.empA}','${U.empB}')`));
+ok('a user cannot forge another blocker identity',await as(U.empB,SID.empB,async()=>{try{await db.exec(`insert into user_blocks(blocker_id,blocked_id) values ('${U.empA}','${U.ownerA}')`);return false;}catch{return true;}}));
+ok('a user cannot block their own identity',await as(U.empA,SID.empA,async()=>{try{await db.exec(`insert into user_blocks(blocker_id,blocked_id) values ('${U.empA}','${U.empA}')`);return false;}catch{return true;}}));
 ok('blocking hides both directions',(await search(U.empA,SID.empA,'b employee')).length===0 && !(await search(U.empB,SID.empB,'mohamed')).some(p=>p.profile_id===U.empA));
 const secondSession='10000000-0000-0000-0000-000000000099';
 await db.exec(`insert into auth.sessions(id,user_id) values ('${secondSession}','${U.multi}')`);
