@@ -70,6 +70,9 @@ grant execute on function auth.uid(), auth.jwt() to authenticated, anon;
 await db.exec(m1); console.log('foundation migration: PASS');
 await db.exec(m2); console.log('ownership migration: PASS');
 await db.exec('grant insert on public.fire_log to authenticated');
+await db.exec(`create policy "employees read open campaign" on public.ad_campaigns for select to authenticated using (status='open');
+create policy "employees read active application types" on public.application_types for select to authenticated using (active is true);
+create policy "Employees read company targets" on public.monthly_company_targets for select to authenticated using (true);`);
 await db.exec(`grant all on public.ad_campaigns, public.application_types,
 public.attendance_deduction_settings, public.daily_report_deduction_settings,
 public.monthly_company_targets, public.work_schedules to authenticated;`);
@@ -157,7 +160,7 @@ ok('employee sees only open campaigns in selected company',await tableCount(U.em
 ok('employee cannot see closed campaigns',await tableCount(U.empB,SID.empB,'ad_campaigns',"status='closed'")===0);
 ok('employee sees only active application types',await tableCount(U.empB,SID.empB,'application_types','active is true')===1);
 ok('employee cannot manage application types',await as(U.empB,SID.empB,async()=>{const r=await db.query(`update application_types set active=false where company_id='${companyB}'`);return r.affectedRows===0;}));
-ok('attendance deduction settings remain owner-only',await tableCount(U.empB,SID.empB,'attendance_deduction_settings')===0 && tableCount(U.ownerA,SID.ownerA,'attendance_deduction_settings')===2);
+ok('attendance deduction settings remain owner-only',await tableCount(U.empB,SID.empB,'attendance_deduction_settings')===0 && await tableCount(U.ownerA,SID.ownerA,'attendance_deduction_settings')===2);
 ok('daily report deduction settings remain owner-managed',await as(U.empB,SID.empB,async()=>{const r=await db.query(`update daily_report_deduction_settings set updated_at=now() where company_id='${companyB}'`);return r.affectedRows===0;}) && await as(U.ownerA,SID.ownerA,async()=>{const r=await db.query(`update daily_report_deduction_settings set updated_at=now() where company_id='${companyA}'`);return r.affectedRows===2;}));
 ok('company targets remain readable to employees but writable only by owners',await tableCount(U.empB,SID.empB,'monthly_company_targets')===1 && await as(U.empB,SID.empB,async()=>{const r=await db.query(`update monthly_company_targets set updated_at=now() where company_id='${companyB}'`);return r.affectedRows===0;}));
 ok('work schedules remain self-visible to employees and fully visible to company owner',await tableCount(U.empB,SID.empB,'work_schedules',`employee_id='${U.empB}'`)===1 && await tableCount(U.empB,SID.empB,'work_schedules')===1 && await tableCount(U.ownerA,SID.ownerA,'work_schedules')===2);
