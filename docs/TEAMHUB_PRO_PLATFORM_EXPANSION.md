@@ -245,3 +245,157 @@ Before generating the full migration SQL, create a per-table tenant map containi
 | `work_schedules` | Company-owned; employee is a member | |
 
 This matrix is an initial ownership classification based on current column names and FK relationships. It is not a final DDL plan: each row still requires validation against actual data, all constraints, policies, triggers, and frontend/Edge Function usage. In particular, global-vs-company scope for `app_settings` and `application_types` must be decided explicitly before migration.
+
+## Role and permission matrix (design baseline; not active)
+
+### Role definitions
+- Anonymous: no authenticated session.
+- Authenticated without active membership: valid platform identity, but no active company membership.
+- Employee member: active employee membership in the relevant company.
+- Company owner/admin: active administrative membership; authority is limited to that company.
+- Platform moderator: platform safety/verification role; it does not imply company membership or company-data access.
+- Suspended/inactive member: membership is inactive/suspended; no operational access through that membership.
+
+### Permission matrix
+| Action / data | Anonymous | No active membership | Employee member | Company owner/admin | Platform moderator | Suspended/inactive |
+|---|---|---|---|---|---|---|
+| Discover/search people | Public discoverable allowlist only | Same, if platform account eligible | Same | Same | Same; moderation metadata only | Public only if global account remains eligible |
+| Public profile | Published fields only | Published fields only | Published fields only | Published fields only | Published fields plus narrowly scoped moderation indicators | Published fields only |
+| Private profile fields | No | No | Self; colleague fields only if authorized | Own-company fields required for admin duty | No by default; audited support grant only | No |
+| Public company page | Published content | Published content | Published content | Published content plus own-company page controls | Moderation queue/actions only | Published content |
+| Internal company directory | No | No | Active same-company colleagues, visibility permitting | Active members of own company | No by default | No |
+| Connection request | No | If platform access and recipient settings allow | If recipient allows; block rules apply | Same; no admin bypass | No moderator bypass | No |
+| Accept/decline request | No | Own inbound request only if enabled | Own inbound request | Own inbound request | No | No |
+| Follow/unfollow | No | If platform access enabled | Yes, subject to blocks | Yes | Ordinary-user rules only | No |
+| Direct messages | No | No absent an eligible relationship | Same-company authorized chat; cross-company only after accepted connection | Own-company authorized chat; cross-company only after accepted connection | No by moderator role | No |
+| Ratings/achievements | Published items only | Published items only | Own private items; explicit publish; shared items | Authorized own-company evaluation workflow; no publishing for employee absent consent | Reported public content moderation only | No private items |
+| Block/report | Report public content | If platform account enabled | Yes | Yes | Process reports; no silent bypass of blocks | No new interactions |
+| Attendance | No | No | Own records | Own-company authorized HR/admin scope | No | No |
+| Sales/customers | No | No | Same-company records permitted by job role | Own-company admin scope | No | No |
+| HR/leave/terms | No | No | Own records and permitted workflows | Own-company HR/admin scope | No | No |
+| Reports/targets | No | No | Own reports and explicitly shared metrics | Own-company reports/configuration | No | No |
+| Notes/tasks | No | No | Own and explicitly shared same-company items | Own-company management scope | No | No |
+| Private files/signatures | No | No | Own and authorized same-company files | Own-company files for authorized duties | No by default | No |
+| Manage company members/settings | No | No | No | Own company only | No; verification is separate platform action | No |
+| Platform moderation | No | No | No | No unless separately assigned | Yes, least-privilege and audited | No |
+
+### Mandatory authorization invariants
+1. Company role is valid only with active membership for the exact tenant owning the row.
+2. Owner/admin authority never crosses companies. Platform moderator is not a company owner.
+3. Client-supplied company, employee, sender, recipient, parent, or storage identifiers are not proof of authority. Derive actor from validated JWT and tenant from trusted membership/parent rows.
+4. Suspended membership loses operational access immediately. A person active in another company may access only that other company.
+5. Global search uses a narrow allowlisted projection and never grants direct read access to private profiles.
+6. Blocks apply to discovery/contact actions. Pending connection is not messaging permission; accepted connection is required for cross-company DMs.
+7. Moderator access to private company data requires a separately approved, time-limited, reason-coded, audited support grant. No default grant exists.
+8. Service-role Edge Functions must re-check actor, membership, role, tenant, target ownership, and action on every request; service role bypasses RLS.
+
+## Cross-tenant and platform authorization test plan (required before multi-company activation)
+
+### Test fixtures
+Use isolated synthetic tenants A and B. Each has an owner/admin, active employees, a suspended member, attendance, sales, customer, report, notes/tasks, private files, and chat participants. Add a moderator with no company membership, an authenticated identity with no active membership, an anonymous client, and users with blocked, pending, and accepted relationship states.
+
+### RLS and tenant-boundary negative tests
+- [ ] Tenant A employee SELECT against every tenant-B operational root and child table returns zero rows.
+- [ ] Tenant A employee INSERT/UPDATE/DELETE using tenant-B company ID is rejected.
+- [ ] Tenant A owner/admin cannot read or mutate tenant-B attendance, sales, customers, reports, HR, notes, tasks, or files.
+- [ ] Platform moderator cannot query private operational rows through tables, views, RPCs, SECURITY DEFINER functions, or Realtime.
+- [ ] No-membership and suspended-membership users cannot access operational data.
+- [ ] A user suspended in A but active in B can access B only.
+- [ ] Anonymous clients cannot read private profiles, operational tables, or private objects.
+- [ ] Test SELECT/INSERT/UPDATE/DELETE independently; verify USING and WITH CHECK and prevent tenant reassignment.
+
+### Forged identifiers and relational integrity
+- [ ] Forged company ID cannot grant access or create a cross-tenant row.
+- [ ] Forged employee ID cannot create attendance, sales, reports, notes, or tasks for another user without explicit company permission.
+- [ ] Forged parent ID cannot attach a child row to a parent in another tenant.
+- [ ] Forged sender/recipient IDs cannot impersonate or redirect notifications.
+- [ ] Composite FKs or equivalent trusted validation reject child-parent tenant mismatch.
+- [ ] Employee, reviewer, assignee, campaign, customer, sale, and report references resolve to the same tenant where applicable.
+- [ ] Username remains globally unique after consistent case/whitespace normalization; employee codes become tenant-scoped only after approved migration.
+- [ ] Concurrent duplicate username creation is rejected by the unique index, not just a preflight lookup.
+
+### Social graph and discoverability
+- [ ] Search returns only active, discoverable profiles and approved public fields.
+- [ ] Search excludes employee codes, login aliases, phone/email, private profile metadata, attendance, customer/sales data, private ratings, and internal notes.
+- [ ] Private profiles are omitted from search and cannot be opened by guessing IDs.
+- [ ] Blocks prevent search/contact actions per policy and cannot be bypassed through alternate endpoints.
+- [ ] Pending connection cannot create a conversation or send a DM.
+- [ ] Accepted connection enables only the intended pairwise conversation; declined request does not.
+- [ ] Unfollow does not change connection status; block overrides follow/connection and stops new delivery.
+- [ ] Company employee listings honor each employee's visibility setting.
+
+### Storage and signed URLs
+- [ ] Tenant A cannot list, upload, overwrite, delete, or download tenant-B private objects by guessing bucket/path.
+- [ ] Changing path prefix or metadata cannot move an object into another tenant's authorization scope.
+- [ ] Employee signatures remain private; access is limited to employee and explicitly authorized same-company HR roles.
+- [ ] DM attachments require current conversation membership; uploader identity alone is insufficient.
+- [ ] Revoked membership/block/conversation access prevents new signed URL issuance; signed URL lifetime is bounded.
+- [ ] Public company media contains only intentionally public assets, never private HR/customer/chat documents.
+
+### Realtime and notifications
+- [ ] Tenant-A subscriptions never receive tenant-B events for every published table.
+- [ ] Parent/child event payloads do not leak data through nested IDs or fields.
+- [ ] Suspended members and removed conversation participants stop receiving subsequent events.
+- [ ] Push recipient is derived from the authorized source row, never a client-supplied recipient.
+- [ ] Lock-screen previews obey privacy settings and do not disclose confidential content by default.
+- [ ] Platform moderator receives no company events by virtue of moderator role.
+
+### Edge Functions and privileged paths
+- [ ] Every endpoint validates method, JWT/session, global account status, active membership, role, and target tenant as applicable.
+- [ ] Every service-role query is scoped using server-derived actor/membership context.
+- [ ] Create/reset/update employee endpoints cannot affect another company and audit actor, target, and tenant.
+- [ ] Attendance derives employee identity only from JWT; schedules, company settings, attendance, and deductions derive from that employee's active membership.
+- [ ] Push endpoints verify source-event authorization and derive recipient from trusted message/task relationships.
+- [ ] Scheduled/secret dispatch rejects missing/incorrect secrets, is rate-limited, observable, and safely rotatable.
+- [ ] SECURITY DEFINER RPCs have explicit EXECUTE allowlists, safe fixed search_path, schema-qualified references, caller checks, and tenant predicates.
+- [ ] Errors do not expose service-role details, secrets, or private record existence.
+
+### Regression and release gates
+- [ ] Existing single-company login, attendance, offsite attendance, breaks, checkout, leave, sales, reports, notes/tasks, legacy chat, and push pass in staging.
+- [ ] Existing history and row IDs remain intact after backfill.
+- [ ] Backfill has zero unmapped operational rows and zero cross-tenant FK mismatches before constraints are enforced.
+- [ ] RLS tests use actual anon/authenticated JWT claims, not only service-role SQL sessions.
+- [ ] Automated tests cover each table, view, RPC, Edge Function, Storage bucket, and Realtime publication.
+- [ ] Feature flag remains off until all negative tests and regression gates pass; rollback is rehearsed.
+
+## Additional read-only Edge Function review (2026-12-05)
+
+### employee-login (ACTIVE; gateway JWT verification disabled; password auth occurs inside function)
+- Normalizes submitted username to lowercase and accepts username only; employee codes are not login aliases.
+- Uses service role to find profile, maps employee code to the legacy Auth email alias, signs in with password, and verifies Auth user ID equals profile ID.
+- Checks global profile active status before returning the session. An inactive profile does not receive a session from this function.
+- Multi-company gap: authentication remains tied to one global profile and legacy employee-code email mapping. After authentication, establish allowed active membership context; distinguish global account suspension from a single-company membership suspension.
+- Tests: unknown username/password indistinguishable; inactive identity gets no session; normalization matches global unique index; employee code is not accepted as username.
+
+### employee-account-update (ACTIVE; gateway JWT verification disabled; manual JWT validation)
+- Validates bearer token with auth.getUser; allows active owner/employee profiles to update only their own username.
+- Preflight duplicate lookup is convenience only; database unique index remains concurrency-safe.
+- Username is a global identity attribute. Ensure normalization matches lower(btrim(username)); endpoint must never update another profile.
+- CORS includes current and legacy Pages origins; legacy origin cleanup is a separate release decision.
+
+### admin-reset-employee-password (ACTIVE; gateway JWT verification disabled; manual JWT validation)
+- Validates caller JWT and requires active global profile role owner; target must be a profile with role employee.
+- Service-role target lookup is global and does not verify target belongs to caller's company.
+- Multi-tenant blocker: require active owner/admin membership and verify target has active membership in that same company before reset. Add audit logging and explicit rules for suspended employees and privileged targets.
+
+### employee-attendance (ACTIVE; gateway JWT verification disabled; manual JWT validation)
+- Validates bearer token and derives employee profile ID from auth.getUser; employee ID is not accepted from request body.
+- Requires profile role employee and active=true; loads the single company settings row and accesses attendance by authenticated profile ID.
+- Request body selects action and GPS values. Office GPS accuracy/radius checks and attendance transitions are server-side.
+- Multi-tenant blocker: settings, schedules, offsite authorization, attendance rows, and deductions must derive from authenticated employee's active membership, never an untrusted tenant field.
+- Tests: forged employee/company ID, suspended membership, multiple memberships, cross-tenant settings, duplicate attendance race, all action transitions.
+
+### send-chat-push (ACTIVE; gateway JWT verification enabled; user token also validated)
+- Authenticates caller, checks active profile, loads legacy chat message, and verifies message sender equals caller before deriving recipient from legacy thread.
+- Caller cannot directly supply recipient; test mode sends only to caller.
+- Multi-tenant gap: active global owner lookup must become same-tenant/thread membership lookup. Future DMs must respect conversation membership, blocks, and suspensions.
+- Push preview currently includes message body or attachment name; expanded platform needs privacy-controlled preview detail.
+
+### push-dispatch (ACTIVE; gateway JWT verification disabled; custom dispatch secret)
+- Uses server-side dispatch secret, then privileged queries for chat notices and due task reminders.
+- Message path selects a legacy message by supplied message ID and sends to its employee_id; authorization relies on dispatch secret and source-row logic, not a user JWT actor.
+- Task path scans due employee_daily_notes and sends to employee_id; current implementation is a service-role single-company scheduled workflow.
+- Multi-tenant blocker: source row tenant, recipient membership, task audience/assignment, and visibility must all be checked. Verify invocation is scheduler-only; add secret rotation, rate limits, and audit.
+- Tests: forged message IDs, invalid/missing secret, repeated invocation, task ownership/audience, inactive recipient, cross-tenant dispatch.
+
+**Review boundary:** Source inspection only. No Edge Function, SQL, policy, grant, live record, or deployment was changed.
