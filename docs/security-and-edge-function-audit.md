@@ -72,11 +72,14 @@ The live catalog lists 64 public routine signatures (including overloads); many 
 
 ### 7. Trigger and policy conversion is not optional
 
-The live catalog snapshot contains:
-- 47 public triggers;
-- 192 public RLS policies;
+The latest read-only catalog query on 2026-12-05 contains:
+- 58 public tables, all 58 with RLS enabled;
+- 192 public RLS policies (all assigned to `authenticated`);
+- 33 user-defined public triggers (excluding PostgreSQL internal triggers);
 - 10 Storage policies;
-- 6 views.
+- 6 public views, all six configured with `security_invoker=true`;
+- 150 public indexes;
+- 64 public routine signatures, of which 44 are `SECURITY DEFINER`.
 
 Triggers that create alerts, mirror messages, update master customers, apply deductions or advance policy releases can accidentally cross tenant boundaries unless they preserve and validate the company ID. Every policy and view must be rebuilt around memberships and resource scope.
 
@@ -99,6 +102,15 @@ This is a repository-only CI correction. No deployment was triggered by this aud
 6. Add tenant-aware Realtime and push dispatch.
 7. Validate existing C GROUP workflows and reconcile all records before any production cutover.
 
+### Additional routine-grant finding
+
+Catalog inspection found 10 `SECURITY DEFINER` public routine signatures that are executable by the `anon` database role: `can_employee_submit_daily_report`, `check_in`, `check_out`, `employee_owns_customer`, both `employee_sales_contribution` overloads, `is_active_employee`, `notify_missing_checkout`, `set_my_avatar_url`, and `start_work_policy_vote`. Source spot-checks confirmed caller/owner checks in these bodies (for example `auth.uid()`, active profile checks, or `is_owner()`), so this is not by itself proof of an unauthenticated data leak. However, anonymous EXECUTE is unnecessary for authenticated employee operations and should be narrowed in a reviewed migration after verifying every client call path and trigger dependency.
+
+Three SELECT policies use `qual=true` for `app_settings`, `company_settings`, and `monthly_company_targets`. This is consistent with the current single-company application model but must become explicit company membership/resource scope before multi-tenant activation.
+
+### Username enforcement already partly exists in production
+
+The live `profiles` table has a valid unique expression index named `profiles_username_lower_uidx` on `lower(username)`, and the latest aggregate preflight found no missing or case-insensitive duplicate usernames among six profiles. The column is still nullable and has no normalization trigger. The proposal was updated to reuse an equivalent existing unique index instead of creating a duplicate one.
 ## 8. Exact deployed Edge Function inventory — read-only source retrieval
 
 The current deployed source was retrieved directly from Supabase on 2026-12-05. No function was changed.
