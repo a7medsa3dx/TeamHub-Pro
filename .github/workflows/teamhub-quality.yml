@@ -24,6 +24,8 @@ jobs:
         run: node scripts/validate-inline.mjs
       - name: Validate platform expansion preview
         run: node tests/validate-platform-preview.mjs
+      - name: Test tenant domain invariants
+        run: node --test tests/tenant-core.test.mjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
