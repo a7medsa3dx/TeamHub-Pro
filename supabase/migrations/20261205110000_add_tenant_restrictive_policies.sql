@@ -229,7 +229,7 @@ begin
     execute format(
       'create policy tenant_isolation on public.%I as restrictive for all to anon, authenticated '
       'using (company_id = (select private.current_company_id())) '
-      'with check (company_id = (select public.current_company_id()))',
+      'with check (company_id = (select private.current_company_id()))',
       v_table
     );
   end loop;
