@@ -263,6 +263,18 @@ begin
      or p_layout_variant not in ('default','compact','comfortable','wide','card','list','table','minimal')
      or jsonb_typeof(coalesce(p_style_tokens, '{}'::jsonb)) <> 'object'
      or coalesce(p_style_tokens, '{}'::jsonb) - array['density','surface','border','radius','columns','accent','text_size'] <> '{}'::jsonb
+     or exists (
+       select 1 from jsonb_each_text(coalesce(p_style_tokens, '{}'::jsonb)) token
+       where not (
+         (token.key = 'density' and token.value in ('compact','comfortable'))
+         or (token.key = 'surface' and token.value in ('plain','card','raised'))
+         or (token.key = 'border' and token.value in ('none','subtle','strong'))
+         or (token.key = 'radius' and token.value in ('none','small','medium','large'))
+         or (token.key = 'columns' and token.value in ('1','2','3','4'))
+         or (token.key = 'accent' and token.value in ('default','turquoise','blue','green','amber'))
+         or (token.key = 'text_size' and token.value in ('small','normal','large'))
+       )
+     )
      or (num_nonnulls(p_target_role_id, p_target_membership_id, p_target_team_id) > 1) then
     raise exception using errcode = '22023', message = 'Invalid UI component configuration';
   end if;
@@ -312,7 +324,7 @@ $$;
 
 revoke all on function public.set_company_ui_component_setting(uuid,text,boolean,text,jsonb,uuid,uuid,uuid)
   from public, anon;
-grant execute on function public.set_company_ui_component_setting(uuid,text,boolean,text,jsonb,uuid,uuid)
+grant execute on function public.set_company_ui_component_setting(uuid,text,boolean,text,jsonb,uuid,uuid,uuid)
   to authenticated;
 
 commit;
