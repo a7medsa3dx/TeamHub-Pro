@@ -46,9 +46,11 @@ export function transitionConnection(connection, nextStatus, actorUserId) {
 }
 
 export function canStartConversation({
-  userA, userB, memberships = [], connection = null, blocks = []
+  userA, userB, accounts = [], memberships = [], connection = null, blocks = []
 }) {
   if (!userA || !userB || userA === userB || isBlocked(userA, userB, blocks)) return false;
+  const activeAccounts = new Set(accounts.filter(a => a.status === "active").map(a => a.userId));
+  if (!activeAccounts.has(userA) || !activeAccounts.has(userB)) return false;
   if (shareActiveCompany(userA, userB, memberships)) return true;
   return Boolean(connection &&
     connection.status === "accepted" &&
