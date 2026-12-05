@@ -2,7 +2,7 @@ name: TEAMHUB quality checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/global-unique-usernames]
   workflow_dispatch:
 
 permissions:
@@ -24,6 +24,7 @@ jobs:
         run: node scripts/validate-inline.mjs
 
   production-smoke:
+    if: github.ref == 'refs/heads/main'
     needs: static-validation
     runs-on: ubuntu-latest
     steps:
