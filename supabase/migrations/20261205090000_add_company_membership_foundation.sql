@@ -93,9 +93,11 @@ as $$
   select exists (
     select 1
     from public.company_memberships m
+    join public.profiles p on p.id = m.profile_id
     where m.company_id = p_company_id
       and m.profile_id = (select auth.uid())
       and m.status = 'active'
+      and p.active is true
       and m.role = any (p_roles)
   );
 $$;
