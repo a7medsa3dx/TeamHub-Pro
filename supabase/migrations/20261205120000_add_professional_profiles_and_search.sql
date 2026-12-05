@@ -171,15 +171,14 @@ stable
 security definer
 set search_path = ''
 set row_security = off
-as $
+as $blocked$
   select p.id, p.full_name, p.username, b.created_at
   from public.user_blocks b
   join public.profiles p on p.id = b.blocked_id
   where b.blocker_id = (select auth.uid())
   order by b.created_at desc
   limit 100
-$;
-
+$blocked$;
 revoke all on function public.list_my_blocked_professionals() from public, anon;
 grant execute on function public.list_my_blocked_professionals() to authenticated;
 
