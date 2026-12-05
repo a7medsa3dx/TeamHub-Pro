@@ -88,7 +88,7 @@ assert.equal(componentNode.hidden,false);
 assert.equal(componentNode.style.padding,'');
 assert.equal(componentNode.style.order,'');
 assert.equal(componentNode.dataset.thLayout,undefined);
-assert.equal(componentNode.dataset.thPlacement,undefined);
+assert.equal(componentNode.dataset.thPlacement,undefined);\nassert.equal(componentNode.style['--th-accent'],'');
 
 
 
