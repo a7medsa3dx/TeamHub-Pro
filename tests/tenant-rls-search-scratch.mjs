@@ -83,7 +83,10 @@ create policy "employees read active application types" on public.application_ty
 create policy "Employees read company targets" on public.monthly_company_targets for select to authenticated using (true);`);
 await db.exec(`grant all on public.ad_campaigns, public.application_types,
 public.attendance_deduction_settings, public.daily_report_deduction_settings,
-public.monthly_company_targets, public.work_schedules to authenticated;`);
+public.monthly_company_targets, public.work_schedules, public.attendance,
+public.monthly_employee_targets, public.employee_leave_settings, public.employee_days_off,
+public.employee_deductions, public.employee_deduction_notifications,
+public.employee_work_schedules to authenticated;`);
 const q=async sql=>(await db.query(sql)).rows;
 const ok=(label,condition)=>{console.log((condition?'PASS ':'FAIL ')+label);if(!condition)process.exitCode=1;};
 const as=async(uid,sid,fn)=>{
