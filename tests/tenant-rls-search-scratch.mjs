@@ -11,6 +11,7 @@ const m2=read('20261205100000_add_company_ownership_columns.sql');
 const m3=read('20261205110000_add_tenant_restrictive_policies.sql');
 const m4=read('20261205120000_add_professional_profiles_and_search.sql');
 const m5=read('20261205130000_cutover_core_configuration_policies.sql');
+const m6=read('20261205140000_cutover_workforce_self_service_policies.sql');
 const names=[...m2.matchAll(/^\s+'([a-z_]+)',?$/gm)].map(x=>x[1]);
 const tables=[...new Set(names)];
 if(tables.length!==53) throw new Error('Expected 53 tenant-owned tables; got '+tables.length);
@@ -37,6 +38,13 @@ for(const t of tables){
 await db.exec(`alter table public.ad_campaigns add column status text;
 alter table public.application_types add column active boolean;
 alter table public.work_schedules add column employee_id uuid;`);
+await db.exec(`alter table public.attendance add column employee_id uuid;
+alter table public.monthly_employee_targets add column employee_id uuid;
+alter table public.employee_leave_settings add column employee_id uuid;
+alter table public.employee_days_off add column employee_id uuid;
+alter table public.employee_deductions add column employee_id uuid;
+alter table public.employee_deduction_notifications add column employee_id uuid;
+alter table public.employee_work_schedules add column employee_id uuid;`);
 const U={
  ownerA:'00000000-0000-0000-0000-000000000001',
  empA:'00000000-0000-0000-0000-000000000002',
@@ -92,6 +100,20 @@ await as(U.empA,SID.empA,()=>db.exec('insert into attendance(id) values (gen_ran
 ok('legacy write is tagged to the only company',(await q('select count(*)::int n from attendance where company_id is null'))[0].n===0);
 const companyA=(await q("select id from companies where slug='wanees'"))[0].id;
 await db.exec(`update companies set visibility='public' where id='${companyA}'; update profiles set active=true where id='${U.empB}';`);
+await db.exec(`update attendance set employee_id='${U.empA}';
+update attendance set employee_id='${U.ownerA}' where id=(select id from attendance order by id limit 1);
+update monthly_employee_targets set employee_id='${U.ownerA}' where id=(select id from monthly_employee_targets order by id limit 1);
+update monthly_employee_targets set employee_id='${U.empA}' where id=(select id from monthly_employee_targets order by id offset 1 limit 1);
+update employee_leave_settings set employee_id='${U.ownerA}' where id=(select id from employee_leave_settings order by id limit 1);
+update employee_leave_settings set employee_id='${U.empA}' where id=(select id from employee_leave_settings order by id offset 1 limit 1);
+update employee_days_off set employee_id='${U.ownerA}' where id=(select id from employee_days_off order by id limit 1);
+update employee_days_off set employee_id='${U.empA}' where id=(select id from employee_days_off order by id offset 1 limit 1);
+update employee_deductions set employee_id='${U.ownerA}' where id=(select id from employee_deductions order by id limit 1);
+update employee_deductions set employee_id='${U.empA}' where id=(select id from employee_deductions order by id offset 1 limit 1);
+update employee_deduction_notifications set employee_id='${U.ownerA}' where id=(select id from employee_deduction_notifications order by id limit 1);
+update employee_deduction_notifications set employee_id='${U.empA}' where id=(select id from employee_deduction_notifications order by id offset 1 limit 1);
+update employee_work_schedules set employee_id='${U.ownerA}' where id=(select id from employee_work_schedules order by id limit 1);
+update employee_work_schedules set employee_id='${U.empA}' where id=(select id from employee_work_schedules order by id offset 1 limit 1);`);
 await db.exec(`update ad_campaigns set status='closed' where id=(select id from ad_campaigns order by id limit 1);
 update ad_campaigns set status='open' where id=(select id from ad_campaigns order by id offset 1 limit 1);
 update application_types set active=false where id=(select id from application_types order by id limit 1);
@@ -127,6 +149,24 @@ alter table public.monthly_company_targets enable trigger trg_set_company_id;
 alter table public.work_schedules disable trigger trg_set_company_id;
 insert into public.work_schedules(company_id,employee_id) values ('${companyB}','${U.empB}'),('${companyB}','${U.ownerA}');
 alter table public.work_schedules enable trigger trg_set_company_id;
+alter table public.monthly_employee_targets disable trigger trg_set_company_id;
+insert into public.monthly_employee_targets(company_id,employee_id) values ('${companyB}','${U.empB}'),('${companyB}','${U.ownerA}');
+alter table public.monthly_employee_targets enable trigger trg_set_company_id;
+alter table public.employee_leave_settings disable trigger trg_set_company_id;
+insert into public.employee_leave_settings(company_id,employee_id) values ('${companyB}','${U.empB}'),('${companyB}','${U.ownerA}');
+alter table public.employee_leave_settings enable trigger trg_set_company_id;
+alter table public.employee_days_off disable trigger trg_set_company_id;
+insert into public.employee_days_off(company_id,employee_id) values ('${companyB}','${U.empB}'),('${companyB}','${U.ownerA}');
+alter table public.employee_days_off enable trigger trg_set_company_id;
+alter table public.employee_deductions disable trigger trg_set_company_id;
+insert into public.employee_deductions(company_id,employee_id) values ('${companyB}','${U.empB}'),('${companyB}','${U.ownerA}');
+alter table public.employee_deductions enable trigger trg_set_company_id;
+alter table public.employee_deduction_notifications disable trigger trg_set_company_id;
+insert into public.employee_deduction_notifications(company_id,employee_id) values ('${companyB}','${U.empB}'),('${companyB}','${U.ownerA}');
+alter table public.employee_deduction_notifications enable trigger trg_set_company_id;
+alter table public.employee_work_schedules disable trigger trg_set_company_id;
+insert into public.employee_work_schedules(company_id,employee_id) values ('${companyB}','${U.empB}'),('${companyB}','${U.ownerA}');
+alter table public.employee_work_schedules enable trigger trg_set_company_id;
 -- Add a legacy permissive anon policy to prove the restrictive tenant policy
 -- also applies to anon and cannot be OR-bypassed.
 grant usage on schema public to anon;
@@ -134,10 +174,12 @@ grant select on public.attendance to anon;
 create policy legacy_anon_read on public.attendance for select to anon using (true);
 -- Seed a Company B row as migration owner, bypassing the legacy single-tenant guard.
 alter table public.attendance disable trigger trg_set_company_id;
-insert into public.attendance(id,company_id) values (gen_random_uuid(),'${companyB}');
-alter table public.attendance enable trigger trg_set_company_id;`);
+insert into public.attendance(id,company_id,employee_id) values (gen_random_uuid(),'${companyB}','${U.empB}'),(gen_random_uuid(),'${companyB}','${U.ownerA}');
+alter table public.attendance enable trigger trg_set_company_id;
+`);
 await db.exec(m3); console.log('session-scoped restrictive RLS migration: PASS');
 await db.exec(m5); console.log('core configuration membership-role cutover: PASS');
+await db.exec(m6); console.log('workforce self-service membership-role cutover: PASS');
 // Disable only the temporary legacy single-company guard in this disposable DB;
 // the biz triggers remain active so the assertions exercise the RLS policies.
 await db.exec(`alter table public.ad_campaigns disable trigger trg_set_company_id;
