@@ -159,12 +159,12 @@ alter table public.departments enable row level security;
 alter table public.teams enable row level security;
 alter table public.projects enable row level security;
 
--- Read access is intentionally narrow; provisioning and role assignment are
--- performed by a separately-reviewed server-side RPC in a later stage.
+-- A suspended company is hidden from ordinary tenant members.
 create policy tenant_company_read on public.companies
 for select to authenticated
 using (
-  exists (
+  status = 'active'
+  and exists (
     select 1 from public.company_memberships m
     where m.company_id = companies.id
       and m.user_id = (select auth.uid())
