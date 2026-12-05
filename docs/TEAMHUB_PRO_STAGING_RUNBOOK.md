@@ -160,3 +160,10 @@ The first additive phase intentionally does **not** add tenant IDs to all 58 ope
 ### Backfill status reconciliation required
 
 A read-only grouped query found six profiles: one legacy owner with `active = true` and five legacy employees with `active = false`. The draft intentionally preserves those values by creating five suspended memberships and one active owner membership. This is a data-preservation rule, not a claim that the five employees should remain suspended. Before any staging migration, reconcile the intended account states with the product owner and verify why all five employee rows are currently inactive. Do not silently flip them to active during migration.
+
+
+### RLS and server resolver draft
+
+A second review-only SQL artifact exists at `supabase/drafts/20261205_workspace_membership_rls.sql.draft`. It defines private SECURITY DEFINER membership predicates with an empty search_path and row_security=off, grants execution only to authenticated users, allows only membership-scoped reads of companies/memberships, and deliberately omits client-side membership write policies. This is a design draft; its function ownership, schema privileges, behavior under PostgREST, and RLS bypass assumptions must be verified in staging.
+
+The server-side resolver scaffold is `supabase/functions/_shared/tenant-auth.ts`. It is Deno-tested and type-checked, but not yet imported by the legacy account Edge Functions. Do not treat the scaffold as active authorization until those functions are migrated and integration-tested.
