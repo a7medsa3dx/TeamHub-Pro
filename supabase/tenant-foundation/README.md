@@ -38,8 +38,8 @@ This is a foundation slice, not a finished multi-tenant release:
 2. It does not backfill C GROUP users or business records.
 3. The initial platform-admin registry must be seeded through a trusted service-role/server-side process. There is deliberately no public self-promotion path.
 4. It does not yet implement subscription billing, plan enforcement, support tooling, or a complete platform dashboard.
-5. It does not yet define general membership/role/team write administration. Client writes remain unavailable by design until each operation has a server-side permission check.
-6. The attendance schema is a proposal only; it does not yet replace the deployed `employee-attendance` Edge Function or migrate the singleton `company_settings`. The attendance write RPC/Edge Function, timezone resolution, geofence calculation, leave/day-off integration, and state-transition logic still require implementation and tests.
+5. It does not yet define all general membership/role/team write administration. Client writes remain unavailable by design until each operation has a server-side permission check.
+6. Attendance policy, atomic action RPC, manager-controlled geofence, per-membership attendance exemptions and team-leader delegation are staging proposals only. They do not replace the deployed `employee-attendance` Edge Function or migrate the singleton `company_settings`; C GROUP leave/attendance history still requires mapping and regression validation.
 7. It does not implement cross-company social features.
 
 ## Required staging tests before promotion
@@ -95,6 +95,6 @@ The disposable attendance test now covers valid and out-of-radius check-in, offs
 
 The company office coordinates, geofence radius, GPS accuracy threshold and timezone are changed through an authenticated RPC requiring `attendance.policy.manage`. A manager/owner may grant that permission to a team-leader role; the team leader's authority is therefore explicit and revocable, and it never crosses company boundaries.
 
-The same proposal adds component-level interface configuration. Managers can enable/disable registered app sections, lists, panels and cards for the whole company, a role or one membership, and choose supported layout variants and safe visual tokens (density, surface, border, radius, columns, accent and text size). Team leaders can configure only their own assigned team, and only with `company.ui.configure_team`. The system stores configuration, not arbitrary HTML, CSS or JavaScript. Frontend rollout will consume these settings centrally so newly registered components inherit the right visibility/layout without editing every employee account individually.
+The same proposal adds component-level interface configuration. Managers can enable/disable registered app sections, lists, panels and cards for the whole company, a role or one membership, and choose placement (sidebar, topbar, dashboard, manager home, employee home or section), display order, supported layout variants and safe visual tokens (density, surface, border, radius, columns, accent and text size). Team leaders can configure only their own assigned team, and only with `company.ui.configure_team`. The system stores configuration, not arbitrary HTML, CSS or JavaScript. Frontend rollout will consume these settings centrally so newly registered components inherit the right visibility/layout without editing every employee account individually.
 
 These are schema/RPC proposals with disposable PostgreSQL contract coverage; they are not live migrations and do not change the deployed C GROUP attendance function.
