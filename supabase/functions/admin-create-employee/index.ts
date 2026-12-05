@@ -6,6 +6,18 @@ const ALLOWED_ORIGINS = new Set([
   "https://el-lithy-group.pages.dev",
 ]);
 
+async function rollbackCreatedUser(admin: ReturnType<typeof createClient>, userId: string) {
+  const { error: profileCleanupError } = await admin.from("profiles").delete().eq("id", userId);
+  const { error: authCleanupError } = await admin.auth.admin.deleteUser(userId);
+  if (profileCleanupError || authCleanupError) {
+    console.error("admin-create-employee rollback incomplete", {
+      profileCleanupError,
+      authCleanupError,
+      userId,
+    });
+  }
+}
+
 function corsHeaders(req: Request) {
   const origin = req.headers.get("Origin") ?? "";
   const headers: Record<string, string> = {
@@ -51,12 +63,16 @@ Deno.serve(async (req) => {
 
     const body = await req.json();
     const {
-      employee_code,
+      employee_code: rawEmployeeCode,
       full_name,
       username: rawUsername,
       password,
       company_id,
     } = body ?? {};
+
+    const employee_code = typeof rawEmployeeCode === "string"
+      ? rawEmployeeCode.trim().toUpperCase()
+      : "";
 
     if (
       (company_id !== undefined && company_id !== null &&
@@ -155,8 +171,7 @@ Deno.serve(async (req) => {
     });
 
     if (membershipError) {
-      await admin.from("profiles").delete().eq("id", created.user.id);
-      await admin.auth.admin.deleteUser(created.user.id);
+      await rollbackCreatedUser(admin, created.user.id);
       if (membershipError.code === "23505") {
         return respond({ error: "كود الموظف مستخدم بالفعل داخل الشركة" }, 409);
       }
