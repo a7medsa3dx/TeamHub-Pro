@@ -1,0 +1,167 @@
+-- Attendance policy and schedule tests. Disposable PostgreSQL only.
+begin;
+
+insert into auth.users(id) values
+  ('b1000000-0000-0000-0000-000000000001'),
+  ('b2000000-0000-0000-0000-000000000002'),
+  ('b3000000-0000-0000-0000-000000000003'),
+  ('b4000000-0000-0000-0000-000000000004'),
+  ('b5000000-0000-0000-0000-000000000005'),
+  ('b6000000-0000-0000-0000-000000000006'),
+  ('b7000000-0000-0000-0000-000000000007'),
+  ('b8000000-0000-0000-0000-000000000008');
+
+insert into public.profiles(id, username) values
+  ('b1000000-0000-0000-0000-000000000001', 'attendance.manager.a'),
+  ('b2000000-0000-0000-0000-000000000002', 'attendance.staff.a1'),
+  ('b3000000-0000-0000-0000-000000000003', 'attendance.staff.a2'),
+  ('b4000000-0000-0000-0000-000000000004', 'attendance.staff.a3'),
+  ('b5000000-0000-0000-0000-000000000005', 'attendance.staff.a4'),
+  ('b6000000-0000-0000-0000-000000000006', 'attendance.staff.a5'),
+  ('b7000000-0000-0000-0000-000000000007', 'attendance.staff.a6'),
+  ('b8000000-0000-0000-0000-000000000008', 'attendance.manager.b');
+
+insert into public.companies(id, slug, legal_name, display_name, status) values
+  ('b1111111-0000-0000-0000-000000000001', 'attendance-company-a', 'Attendance A LLC', 'Attendance A', 'active'),
+  ('b2222222-0000-0000-0000-000000000002', 'attendance-company-b', 'Attendance B LLC', 'Attendance B', 'active');
+
+insert into public.company_roles(id, company_id, role_key, display_name) values
+  ('b1111111-1000-0000-0000-000000000001', 'b1111111-0000-0000-0000-000000000001', 'manager', 'Manager'),
+  ('b1111111-1000-0000-0000-000000000002', 'b1111111-0000-0000-0000-000000000001', 'staff', 'Staff'),
+  ('b2222222-1000-0000-0000-000000000002', 'b2222222-0000-0000-0000-000000000002', 'manager', 'Manager');
+
+insert into public.role_permissions(company_id, role_id, permission_key, granted) values
+  ('b1111111-0000-0000-0000-000000000001', 'b1111111-1000-0000-0000-000000000001', 'attendance.read', true),
+  ('b1111111-0000-0000-0000-000000000001', 'b1111111-1000-0000-0000-000000000001', 'attendance.manage', true),
+  ('b2222222-0000-0000-0000-000000000002', 'b2222222-1000-0000-0000-000000000002', 'attendance.read', true);
+
+insert into public.company_memberships(id, company_id, user_id, employee_code, role_id, status, joined_at)
+values
+  ('b1111111-2000-0000-0000-000000000001', 'b1111111-0000-0000-0000-000000000001', 'b1000000-0000-0000-0000-000000000001', 'ADMIN001', 'b1111111-1000-0000-0000-000000000001', 'active', now()),
+  ('b1111111-2000-0000-0000-000000000002', 'b1111111-0000-0000-0000-000000000001', 'b2000000-0000-0000-0000-000000000002', 'EMP001', 'b1111111-1000-0000-0000-000000000002', 'active', now()),
+  ('b1111111-2000-0000-0000-000000000003', 'b1111111-0000-0000-0000-000000000001', 'b3000000-0000-0000-0000-000000000003', 'EMP002', 'b1111111-1000-0000-0000-000000000002', 'active', now()),
+  ('b1111111-2000-0000-0000-000000000004', 'b1111111-0000-0000-0000-000000000001', 'b4000000-0000-0000-0000-000000000004', 'EMP003', 'b1111111-1000-0000-0000-000000000002', 'active', now()),
+  ('b1111111-2000-0000-0000-000000000005', 'b1111111-0000-0000-0000-000000000001', 'b5000000-0000-0000-0000-000000000005', 'EMP004', 'b1111111-1000-0000-0000-000000000002', 'active', now()),
+  ('b1111111-2000-0000-0000-000000000006', 'b1111111-0000-0000-0000-000000000001', 'b6000000-0000-0000-0000-000000000006', 'EMP005', 'b1111111-1000-0000-0000-000000000002', 'active', now()),
+  ('b1111111-2000-0000-0000-000000000007', 'b1111111-0000-0000-0000-000000000001', 'b7000000-0000-0000-0000-000000000007', 'EMP006', 'b1111111-1000-0000-0000-000000000002', 'active', now()),
+  ('b2222222-2000-0000-0000-000000000008', 'b2222222-0000-0000-0000-000000000002', 'b8000000-0000-0000-0000-000000000008', 'EMP001', 'b2222222-1000-0000-0000-000000000002', 'active', now());
+
+insert into public.company_attendance_policies(
+  company_id, office_latitude, office_longitude, office_radius_m, max_gps_accuracy_m, allow_offsite_check_in
+) values
+  ('b1111111-0000-0000-0000-000000000001', 31.201088, 29.902312, 70, 100, true),
+  ('b2222222-0000-0000-0000-000000000002', 30.044420, 31.235712, 250, 50, false);
+
+-- Seven weekdays for every membership: no employee-code map and no five-person ceiling.
+insert into public.membership_work_schedules(
+  company_id, membership_id, weekday, is_workday, start_time, end_time, grace_minutes, break_minutes
+)
+select
+  m.company_id,
+  m.id,
+  days.weekday::smallint,
+  days.weekday <> 0,
+  case when days.weekday = 0 then null::time when days.weekday = 5 then time '13:00' else time '10:00' end,
+  case when days.weekday = 0 then null::time when days.weekday = 5 then time '19:00' else time '18:00' end,
+  15,
+  60
+from public.company_memberships m
+cross join generate_series(0, 6) as days(weekday)
+where m.company_id = 'b1111111-0000-0000-0000-000000000001'
+   or m.company_id = 'b2222222-0000-0000-0000-000000000002';
+
+insert into public.membership_schedule_exceptions(
+  company_id, membership_id, work_date, exception_type, note
+) values (
+  'b1111111-0000-0000-0000-000000000001',
+  'b1111111-2000-0000-0000-000000000002',
+  date '2026-12-11',
+  'day_off',
+  'Approved day off'
+);
+
+insert into public.company_attendance_records(
+  company_id, membership_id, work_date, check_in_at, check_in_mode,
+  check_in_latitude, check_in_longitude, check_in_accuracy_m, status
+) values
+  ('b1111111-0000-0000-0000-000000000001', 'b1111111-2000-0000-0000-000000000002', date '2026-12-05', timestamptz '2026-12-05 08:00:00+00', 'office', 31.201088, 29.902312, 12, 'present'),
+  ('b2222222-0000-0000-0000-000000000002', 'b2222222-2000-0000-0000-000000000008', date '2026-12-05', timestamptz '2026-12-05 08:00:00+00', 'office', 30.044420, 31.235712, 10, 'present');
+
+insert into public.company_attendance_breaks(company_id, attendance_id, started_at, ended_at)
+values (
+  'b1111111-0000-0000-0000-000000000001',
+  (select id from public.company_attendance_records where membership_id = 'b1111111-2000-0000-0000-000000000002'),
+  timestamptz '2026-12-05 12:00:00+00',
+  timestamptz '2026-12-05 12:30:00+00'
+);
+
+do $attendance_schema_contract$
+begin
+  if (select count(*) from public.company_memberships where company_id = 'b1111111-0000-0000-0000-000000000001') <> 7 then
+    raise exception 'Attendance model does not support more than five employees';
+  end if;
+  if (select count(*) from public.membership_work_schedules where company_id = 'b1111111-0000-0000-0000-000000000001') <> 49 then
+    raise exception 'Attendance schedules are not independently stored for all seven weekdays and memberships';
+  end if;
+  if (select office_radius_m from public.company_attendance_policies where company_id = 'b1111111-0000-0000-0000-000000000001') <> 70
+     or (select office_radius_m from public.company_attendance_policies where company_id = 'b2222222-0000-0000-0000-000000000002') <> 250 then
+    raise exception 'Attendance radius is not independently configurable per company';
+  end if;
+  if has_table_privilege('authenticated', 'public.company_attendance_records', 'INSERT') then
+    raise exception 'Clients have direct attendance write privileges';
+  end if;
+end
+$attendance_schema_contract$;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'b2000000-0000-0000-0000-000000000002', true);
+
+do $staff_isolation$
+begin
+  if (select count(*) from public.membership_work_schedules) <> 7 then
+    raise exception 'Employee must read only their own schedule without attendance.read';
+  end if;
+  if (select count(*) from public.company_attendance_records) <> 1 then
+    raise exception 'Employee must read only their own attendance record';
+  end if;
+  if (select count(*) from public.company_attendance_policies) <> 0 then
+    raise exception 'Employee without attendance.read must not read office policy';
+  end if;
+  if (select count(*) from public.company_attendance_breaks) <> 1 then
+    raise exception 'Employee must read own attendance breaks';
+  end if;
+end
+$staff_isolation$;
+
+select set_config('request.jwt.claim.sub', 'b1000000-0000-0000-0000-000000000001', true);
+do $manager_scope$
+begin
+  if (select count(*) from public.membership_work_schedules) <> 49 then
+    raise exception 'Attendance manager must read all schedules in own company';
+  end if;
+  if (select count(*) from public.company_attendance_records) <> 1 then
+    raise exception 'Attendance manager must read all attendance records in own company only';
+  end if;
+  if (select count(*) from public.company_attendance_policies) <> 1 then
+    raise exception 'Attendance manager must read only their company attendance policy';
+  end if;
+end
+$manager_scope$;
+
+select set_config('request.jwt.claim.sub', 'b8000000-0000-0000-0000-000000000008', true);
+do $second_company_scope$
+begin
+  if (select count(*) from public.membership_work_schedules) <> 7 then
+    raise exception 'Second company cannot read its own schedules';
+  end if;
+  if (select count(*) from public.company_attendance_policies) <> 1
+     or (select office_radius_m from public.company_attendance_policies) <> 250 then
+    raise exception 'Second company attendance policy is not isolated';
+  end if;
+  if exists (select 1 from public.membership_work_schedules where company_id = 'b1111111-0000-0000-0000-000000000001') then
+    raise exception 'Second company can read first company schedules';
+  end if;
+end
+$second_company_scope$;
+
+rollback;
