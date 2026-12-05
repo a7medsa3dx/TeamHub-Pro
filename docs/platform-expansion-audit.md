@@ -15,7 +15,7 @@ This audit used repository reads and read-only Supabase metadata/SELECT queries.
 - Main PWA source is `index.html` (1,187,446 bytes, 22,188 lines), plus `service-worker.js`, `manifest.json`, and scripts/tests.
 - The frontend contains 270 literal `.from(...)` references across 54 unique relation/bucket names, 10 RPC names, and six explicit Edge Function invocation names. This confirms that a tenant change must cover a large number of existing data-access paths; changing only login or adding a company selector would not isolate the application.
 - CI originally covered four Edge Functions and omitted this branch. The workflow has now been updated to include `feat/platform-expansion-foundation` and type-check all seven deployed functions. GitHub Actions run #278 completed successfully: inline JavaScript validation and all seven Deno type-checks passed; production smoke was correctly skipped on the feature branch.
-- Repository tree contains five SQL migration files. Supabase reports 78 applied migrations. The latest applied migration is `20261205061036 enforce_global_unique_usernames`, while the checked-in username migration file is timestamped `20261205040000`. This is a migration-history/source-of-truth discrepancy that must be reconciled without rewriting production history.
+- Repository tree initially contained five SQL migration files; the working branch now adds one proposal-only tenant foundation migration (six tracked migration files total). Supabase reports 78 applied migrations. The latest applied migration is `20261205061036 enforce_global_unique_usernames`, while the checked-in username migration file is timestamped `20261205040000`. This is a migration-history/source-of-truth discrepancy that must be reconciled without rewriting production history.
 
 ## Verified production database inventory
 
@@ -53,10 +53,10 @@ Note: the category list is a functional grouping, not a replacement for the comp
 
 ### Configuration and storage observations
 
-- `profiles` has six current rows and currently holds globally unique `employee_code`, role, active state, username, and person attributes. In the target model, username remains global; employee code and company role move to company membership scope.
-- `company_settings` has one row and a boolean primary key constrained to `true`; this singleton design cannot directly represent multiple companies without a compatibility migration.
+- `profiles` has six current rows and currently holds globally unique `employee_code`, role, active state, username, and person attributes. The read-only snapshot shows the owner is active and the five employee profiles currently have `active = false`; the proposed membership seed preserves those states as suspended memberships. In the target model, username remains global; employee code and company role move to company membership scope.
+- `company_settings` has one row for `WANEES` in Alexandria, with a boolean primary key constrained to `true`; this singleton design cannot directly represent multiple companies without a compatibility migration. The current row's 70m radius, 15m grace period, 60m break, Africa/Cairo timezone, work times and logo URLs are copied by the proposal into `company_settings_v2` without changing the legacy row.
 - Storage buckets: `company-media` (public, 4 MiB, image MIME types), `employee-chat-files` (private, 15 MiB, documents/images), and `employee-signatures` (private).
-- Storage has its own RLS policies. Existing public read on `company-media` means new public professional media must be separated from internal company documents; private objects must use company-scoped paths and membership checks.
+- Storage has its own 10 policies. Existing public read on `company-media` means new public professional media must be separated from internal company documents; private objects must use company-scoped paths and membership checks.
 - The deployed attendance Edge Function currently reads the singleton company settings and includes hard-coded staff-specific Friday schedules and a hard-coded 70m office radius. Those assumptions must become company configuration before multiple companies can safely use attendance.
 
 ## Edge Function inventory
@@ -67,11 +67,11 @@ Note: the category list is a functional grouping, not a replacement for the comp
 | `employee-account-update` | Active, version 5 | Yes |
 | `admin-create-employee` | Active, version 4 | Yes |
 | `admin-reset-employee-password` | Active, version 4 | Yes |
-| `employee-attendance` | Active, version 17 | No |
-| `push-dispatch` | Active, version 2 | No |
-| `send-chat-push` | Active, version 3 | No |
+| `employee-attendance` | Active, version 17 | Yes (recovered on working branch) |
+| `push-dispatch` | Active, version 2 | Yes (recovered on working branch) |
+| `send-chat-push` | Active, version 3 | Yes (recovered on working branch) |
 
-The three missing deployed sources must be recovered and versioned before changing their behavior. The live sources were inspected read-only; all service-role paths require explicit tenant-membership authorization because service-role access bypasses RLS.
+The three previously missing deployed sources have been recovered and versioned on this working branch. The live sources were inspected read-only; all service-role paths require explicit tenant-membership authorization because service-role access bypasses RLS.
 
 ## Architectural conclusions
 
@@ -87,4 +87,4 @@ The three missing deployed sources must be recovered and versioned before changi
 
 The detailed staged migration proposal is in [platform-expansion-migration-proposal.md](platform-expansion-migration-proposal.md). It covers the identity model, existing-company backfill, table classification, policy/function/view/trigger/Edge Function/Storage changes, test matrix, rollback, and release gates.
 
-A first additive-only tenant foundation SQL draft is now checked in at `supabase/migrations/20261205090000_add_company_membership_foundation.sql`. It creates the companies, memberships and tenant settings foundation, seeds the existing WANEES company and six current memberships, and leaves all existing operational tables untouched. It has not been applied. The remaining implementation step is to reconcile migration source history and author the full tenant ownership/RLS migration set. All seven deployed Edge Functions are now checked in, and CI type-checks all seven. Those SQL files will be reviewed but **not applied** to the live Supabase project until the user explicitly approves the exact migration.
+A first additive-only tenant foundation SQL draft is checked in at `supabase/migrations/20261205090000_add_company_membership_foundation.sql`. It creates the companies, memberships and tenant settings foundation, seeds the existing WANEES company and six current memberships, and leaves all existing operational tables untouched. It has not been applied. Static safety checks are now in `scripts/validate-tenant-migration.mjs` and are included in CI. A complete table-by-table ownership matrix is in [tenant-data-ownership-matrix.md](tenant-data-ownership-matrix.md). The next step is to reconcile migration source history and author the tenant ownership/FK/RLS migration set. All seven deployed Edge Functions are now checked in, and CI type-checks all seven. None of the SQL drafts will be applied to live Supabase until the user explicitly approves the exact reviewed migration.
