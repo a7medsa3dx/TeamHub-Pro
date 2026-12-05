@@ -202,6 +202,18 @@ using (
     select 1 from public.company_memberships m
     where m.company_id = company_ui_component_settings.company_id
       and m.user_id = (select auth.uid()) and m.status = 'active'
+      and (
+        company_ui_component_settings.role_id is null
+        or company_ui_component_settings.role_id = m.role_id
+      )
+      and (
+        company_ui_component_settings.membership_id is null
+        or company_ui_component_settings.membership_id = m.id
+      )
+      and (
+        company_ui_component_settings.team_id is null
+        or company_ui_component_settings.team_id = m.team_id
+      )
   )
 );
 grant select on public.company_ui_component_settings to authenticated;
