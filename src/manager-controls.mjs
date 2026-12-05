@@ -117,7 +117,7 @@ export function applyCompanyComponentSettings({ root, registry, rows, context = 
     else if (layout === 'comfortable') { node.style.padding = '16px'; node.style.gap = '16px'; }
     else if (layout === 'wide') { node.style.width = '100%'; node.style.maxWidth = 'none'; }
     else if (layout === 'card') { node.style.borderRadius = '14px'; node.style.boxShadow = '0 5px 18px #102b3f14'; }
-    else if (layout === 'list') { node.style.display = 'flex'; node.style.flexDirection = 'column'; }
+    else if (layout === 'list') { node.style.gridAutoFlow = 'row'; node.style.gridTemplateColumns = '1fr'; }
     else if (layout === 'table') { node.style.overflowX = 'auto'; node.style.maxWidth = '100%'; }
     else if (layout === 'minimal') { node.style.boxShadow = 'none'; node.style.border = '0'; }
     const destination = placements.get(setting.placement);
