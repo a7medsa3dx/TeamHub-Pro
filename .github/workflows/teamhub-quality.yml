@@ -38,6 +38,8 @@ jobs:
         run: node --test tests/safety-policy.test.mjs
       - name: Test private-first achievement publication
         run: node --test tests/achievement-policy.test.mjs
+      - name: Test profile visibility and directory consent
+        run: node --test tests/profile-visibility.test.mjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
