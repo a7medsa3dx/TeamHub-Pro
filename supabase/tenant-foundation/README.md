@@ -12,6 +12,8 @@ The SQL files in this folder are deliberately outside `supabase/migrations/`. Th
 - Versioned proposal sources for username-only login, employee creation with a required username, and owner/employee self-service username changes. These Edge Function files are not deployed.
 - Company-scoped roles and permission keys.
 - Company-scoped departments, teams, and projects.
+- Company-scoped attendance policies with independent office radius/GPS accuracy/offsite settings.
+- Membership-scoped effective-dated weekly schedules for all seven weekdays, per-date exceptions, attendance records, and breaks; no schedule is keyed to EMP001–EMP005.
 - Composite foreign keys that prevent a membership, role, department, or team reference from crossing company boundaries.
 - RLS enabled on every new public tenant table.
 - A narrowly-scoped permission helper that uses `auth.uid()`, a fixed search path, and no user-editable metadata.
@@ -24,7 +26,7 @@ The SQL files in this folder are deliberately outside `supabase/migrations/`. Th
 
 ## Free automated test coverage
 
-GitHub Actions starts a disposable PostgreSQL 17 service for each run, runs static global-identity contracts, and type-checks the proposed Edge Function sources with Deno. It creates minimal local stubs for Supabase Auth roles and `auth.uid()`, applies these proposals only to that temporary database, then checks schema grants, RLS catalog settings, two-company tenant isolation, cross-company key constraints, employee-code uniqueness, suspended membership/company access, authenticated-only onboarding, platform-admin lifecycle controls and revocation, audit logging, the platform-admin boundary against private company data, forged user-metadata escalation attempts, and global username uniqueness/normalization/required-value constraints.
+GitHub Actions starts a disposable PostgreSQL 17 service for each run, runs static global-identity contracts, and type-checks the proposed Edge Function sources with Deno. It creates minimal local stubs for Supabase Auth roles and `auth.uid()`, applies these proposals only to that temporary database, then checks schema grants, RLS catalog settings, two-company tenant isolation, cross-company key constraints, employee-code uniqueness, suspended membership/company access, authenticated-only onboarding, platform-admin lifecycle controls and revocation, audit logging, the platform-admin boundary against private company data, forged user-metadata escalation attempts, global username uniqueness/normalization/required-value constraints, employee-code reuse across different companies with within-company duplicate rejection, and company-specific attendance policies/schedules with own-record and manager permission boundaries.
 
 This is real PostgreSQL execution, not a paid Supabase branch and not a full Supabase emulator. Supabase-specific staging tests are still required before any promotion.
 
@@ -37,7 +39,7 @@ This is a foundation slice, not a finished multi-tenant release:
 3. The initial platform-admin registry must be seeded through a trusted service-role/server-side process. There is deliberately no public self-promotion path.
 4. It does not yet implement subscription billing, plan enforcement, support tooling, or a complete platform dashboard.
 5. It does not yet define general membership/role/team write administration. Client writes remain unavailable by design until each operation has a server-side permission check.
-6. It does not migrate the singleton `company_settings` or any other legacy singleton configuration.
+6. The attendance schema is a proposal only; it does not yet replace the deployed `employee-attendance` Edge Function or migrate the singleton `company_settings`. The attendance write RPC/Edge Function, timezone resolution, geofence calculation, leave/day-off integration, and state-transition logic still require implementation and tests.
 7. It does not implement cross-company social features.
 
 ## Required staging tests before promotion
@@ -63,7 +65,8 @@ Run these against an isolated Supabase branch/project with at least two companie
 
 1. [x] Complete disposable PostgreSQL integration tests for tenant isolation, username identity, negative authorization, membership/company suspension, platform-admin revocation, and forged user-metadata claims.
 2. Obtain an isolated Supabase development database/branch only if a free option is available (do not merge or reset production).
-3. Add audited membership administration RPCs with authorization checks.
+3. [x] Add audited membership administration RPCs with authorization checks.
+4. [x] Add company-scoped attendance policy and membership-based weekly schedule schema with disposable PostgreSQL isolation tests.
 4. Add subscription lifecycle and plan enforcement without coupling platform admin to company operational data.
 5. Add deeper Supabase staging coverage for tenant isolation, foreign-key boundaries, role escalation, and suspension.
 6. Rehearse an explicit C GROUP mapping report against a snapshot before designing any legacy `company_id` backfill.
