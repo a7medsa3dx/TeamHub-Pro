@@ -34,6 +34,8 @@ jobs:
         run: node --test tests/discovery-policy.test.mjs
       - name: Test connection and messaging policies
         run: node --test tests/relationship-policy.test.mjs
+      - name: Test platform safety policies
+        run: node --test tests/safety-policy.test.mjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
