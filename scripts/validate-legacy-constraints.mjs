@@ -11,7 +11,7 @@ const register = readFileSync(new URL('../docs/legacy-constraints-register.md', 
 // The UI may show EMP001 as an example, but it must not enumerate or cap real users.
 assert.doesNotMatch(html, /const\s+STAFF_ORDER\s*=/, 'Employee ordering must not be hard-coded to a fixed staff roster');
 assert.doesNotMatch(html, /\^EMP00\[1-5\]\$/, 'Frontend must not enforce the old five-employee code ceiling');
-assert.match(html, /employee_code.{0,120}3,20|3,20.{0,120}employee_code/s, 'Frontend must retain generic employee-code validation');
+assert.match(html, /\^\[A-Z0-9_-\]\{3,20\}\$/, 'Frontend must retain generic employee-code validation');
 
 // Legacy compatibility function is still present but its new branch implementation must be unbounded by a fixed roster.
 assert.match(createEmployee, /\^\[A-Z0-9_-\]\{3,20\}\$/, 'Employee creation must accept general 3-20 character company codes');
