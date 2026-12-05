@@ -41,7 +41,8 @@ The replacement login flow must resolve a global identity, validate an active me
 
 - `admin-create-employee` version 3: owner authorization reads `profiles.role` and `profiles.active`; fixed employee-code regex; creates Auth user and profile.
 - `admin-reset-employee-password` version 3: owner authorization reads legacy role/active; target selection is a profile with role `employee`; no company membership scope.
-- `employee-account-update` version 4: allows active employee to change a username in global `profiles`; collision checks username and employee code globally.
+- `employee-account-update` version 4: allows only active `employee` profiles (not the owner) to change a username in global `profiles`; collision checks both username and employee code globally.
+- `admin-reset-employee-password` version 3: enforces only an 8-character minimum, not the requested uppercase-plus-digit rule; it selects target profiles by `role='employee'` but does not check the target's active status.
 
 These must be replaced as a coherent identity/membership lifecycle, not patched independently. Password policy must be centrally validated on server-side account creation and reset (minimum 8 characters, uppercase letter and digit as currently requested for the platform).
 
@@ -97,6 +98,26 @@ This is a repository-only CI correction. No deployment was triggered by this aud
 5. Refactor all seven Edge Functions and client calls as one versioned API contract.
 6. Add tenant-aware Realtime and push dispatch.
 7. Validate existing C GROUP workflows and reconcile all records before any production cutover.
+
+## 8. Exact deployed Edge Function inventory — read-only source retrieval
+
+The current deployed source was retrieved directly from Supabase on 2026-12-05. No function was changed.
+
+| Function | Deployed version | JWT gateway | Confirmed behavior / risk to address |
+|---|---:|---|---|
+| `employee-login` | 7 | Off; function validates token-less login payload | Accepts `username` **or** `employee_code` fallback; resolves Auth email from employee code; hard-coded ADMIN001 email; active flag checked after password sign-in. |
+| `admin-create-employee` | 3 | Off; function validates owner bearer token | Hard ceiling `EMP001–EMP005`; no username required; global profile employee-code lookup; legacy owner profile authorization. |
+| `employee-account-update` | 4 | Off; function validates bearer token | Employee-only; owner cannot use this route; global username/code collision checks; no company membership scope. |
+| `admin-reset-employee-password` | 3 | Off; function validates owner bearer token | Password length only (8); missing uppercase/digit server validation; target is a legacy employee profile without company scoping. |
+| `employee-attendance` | 17 | Off; function validates bearer token | Wildcard CORS; hard-coded 70m radius; Friday schedule map only for EMP001–EMP005; company settings are singleton; authorization uses legacy profile role/active. |
+| `push-dispatch` | 2 | Off; uses private dispatch-secret RPC/header | Dispatches by global user IDs; task reminders and chat push do not carry a company context; must be tenant-scoped before multi-company release. |
+| `send-chat-push` | 3 | On | Wildcard CORS; sender ownership is checked; employee-to-owner recipient resolution queries globally active owners; no tenant conversation/membership check. |
+
+### Exact account-flow compatibility gates
+
+The proposed feature-branch replacements for the four account functions are not production-compatible until the global username column is populated and the database uniqueness/not-null proposal is approved and applied. The current live `profiles.username` is nullable and has only a format check; it has no global unique index. Do not deploy the replacement login/create/update functions before that schema transition.
+
+The attendance and push functions remain legacy-only in the current proposal slice. Their conversion requires a company-scoped attendance and push contract, not just CORS or regex edits.
 
 ## Production safety
 
