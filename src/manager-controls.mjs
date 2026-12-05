@@ -41,7 +41,7 @@ const TOKEN_STYLES = {
  * no HTML is generated from tenant data and no application logic is replaced.
  */
 export const TEAMHUB_COMPONENT_CATALOG = [
-  { key:'manager.sidebar', label:'القائمة الجانبية للمدير', label_en:'Manager sidebar', selector:'#mgrSidebar', group:'manager', placement:'sidebar' },
+  { key:'manager.sidebar', label:'القائمة الجانبية للمدير', label_en:'Manager sidebar', selector:'#mgrSidebar', group:'manager', placement:'sidebar', lockedVisibility:true },
   { key:'manager.topbar', label:'الشريط العلوي للمدير', label_en:'Manager top bar', selector:'#mgrTopbar', group:'manager', placement:'topbar' },
   { key:'manager.home', label:'لوحة المدير الرئيسية', label_en:'Manager dashboard', selector:'#dashboardSection', group:'manager', placement:'dashboard' },
   { key:'manager.home-widgets', label:'بطاقات ملخص المدير', label_en:'Manager summary cards', selector:'#homeWidgets', group:'manager', placement:'manager_home' },
@@ -50,14 +50,14 @@ export const TEAMHUB_COMPONENT_CATALOG = [
   { key:'manager.reports', label:'التقارير', label_en:'Reports', selector:'#reportsSection', group:'manager', placement:'section' },
   { key:'manager.customers', label:'العملاء', label_en:'Customers', selector:'#customersSection', group:'manager', placement:'section' },
   { key:'manager.settings', label:'إعدادات النظام', label_en:'System settings', selector:'#settingsSection', group:'manager', placement:'section' },
-  { key:'employee.home', label:'الصفحة الرئيسية للموظف', label_en:'Employee home', selector:'#employeeDashboardSection', group:'employee', placement:'employee_home' },
+  { key:'employee.home', label:'الصفحة الرئيسية للموظف', label_en:'Employee home', selector:'#employeeDashboardSection', group:'employee', placement:'employee_home', lockedVisibility:true },
   { key:'employee.today', label:'ملخص اليوم', label_en:'Today panel', selector:'.emp-tab[data-tab="today"]', group:'employee', placement:'employee_home' },
   { key:'employee.report', label:'التقرير اليومي', label_en:'Daily report', selector:'.emp-tab[data-tab="report"]', group:'employee', placement:'employee_home' },
   { key:'employee.sales', label:'مبيعات الموظف', label_en:'Employee sales', selector:'.emp-tab[data-tab="sales"]', group:'employee', placement:'employee_home' },
   { key:'employee.customers', label:'عملاء الموظف', label_en:'Employee customers', selector:'.emp-tab[data-tab="customers"]', group:'employee', placement:'employee_home' },
   { key:'employee.chat', label:'رسائل الموظف', label_en:'Employee messages', selector:'.emp-tab[data-tab="chat"]', group:'employee', placement:'employee_home' },
   { key:'employee.account', label:'حساب الموظف', label_en:'Employee account', selector:'.emp-tab[data-tab="account"]', group:'employee', placement:'employee_home' },
-  { key:'employee.nav', label:'شريط تنقل الموظف', label_en:'Employee navigation', selector:'#empNav', group:'employee', placement:'employee_home' },
+  { key:'employee.nav', label:'شريط تنقل الموظف', label_en:'Employee navigation', selector:'#empNav', group:'employee', placement:'employee_home', lockedVisibility:true },
   ...['home','employees','daysoff','sales','reports','dailycontrols','monthly','customers','campaigns','smart','contracts','alerts','settings']
     .map(key => ({ key:'manager.nav.'+key, label:'قائمة المدير: '+key, label_en:'Manager menu: '+key, selector:'#mgrSidebar [data-nav="'+key+'"]', group:'manager', placement:'sidebar', nav:true })),
   ...['today','report','sales','customers','chat','account']
@@ -74,7 +74,7 @@ export function registerTeamHubComponents(root = document) {
       node.dataset.thDefaultPlacement = item.placement;
       node.dataset.thComponentGroup = item.group;
     }
-    if (nodes.length) found.push({ key:item.key, label:item.label, label_en:item.label_en, placement:item.placement, group:item.group, nav:Boolean(item.nav) });
+    if (nodes.length) found.push({ key:item.key, label:item.label, label_en:item.label_en, placement:item.placement, group:item.group, nav:Boolean(item.nav), lockedVisibility:Boolean(item.lockedVisibility) });
   }
   return found;
 }
@@ -107,7 +107,7 @@ export function applyCompanyComponentSettings({ root, registry, rows, context = 
     if (!node) continue;
     const setting = resolveComponentSettings(item.key, rows, context);
     if (!setting) { applied.push({ key:item.key, visible:true, source:'registry-default' }); continue; }
-    const visible = setting.is_enabled !== false;
+    const visible = item.lockedVisibility ? true : setting.is_enabled !== false;
     node.hidden = !visible;
     node.setAttribute('aria-hidden', visible ? 'false' : 'true');
     const layout = SAFE_LAYOUTS.has(setting.layout_variant) ? setting.layout_variant : 'default';
@@ -196,7 +196,7 @@ function status(root, message, isError = false) {
 
 export async function mountManagerControls({
   root, supabase, companyId, actorRole, permissions = [], members = [], teams = [], roles = [], components = [],
-  locale = document.documentElement.lang || 'ar', appRoot = document, componentRows = []
+  locale = document.documentElement.lang || 'ar', appRoot = document, componentRows = [], membershipId = null
 }) {
   if (!root || !supabase || !companyId) throw new Error('Manager controls require a root, Supabase client and company ID');
   const allowed = new Set(permissions);
@@ -327,7 +327,7 @@ export async function mountManagerControls({
     save.addEventListener('click',async()=>{
       try{
         const tokens=Object.fromEntries(Object.entries(tokenControls).filter(([,control])=>control.value).map(([key,control])=>[key,control.value]));
-        const setting=validateComponentSetting({componentKey:componentSelect.value,enabled:enabled.checked,layout:layout.value,placement:placement.value,order:order.value,tokens});
+        const chosenComponent = selectedComponent();\n        if (chosenComponent?.lockedVisibility && !enabled.checked) throw new Error(t('لا يمكن إخفاء عنصر التنقل الأساسي.','Core navigation surfaces cannot be hidden.'));\n        const setting=validateComponentSetting({componentKey:componentSelect.value,enabled:enabled.checked,layout:layout.value,placement:placement.value,order:order.value,tokens});
         const [scopeKind,scopeId]=target.value.split(':');
         if(!scopeKind || (!canCompanyUI && (scopeKind!=='team' || !teams.find(x=>x.id===scopeId)?.is_mine))) throw new Error('Choose an authorized scope. Team leaders can only configure their own team');
         const {error}=await supabase.rpc('set_company_ui_component_setting',{
@@ -353,7 +353,7 @@ export async function mountManagerControls({
     if (rowsError) status(panel, rowsError.message, true);
     else {
       appliedComponents = applyCompanyComponentSettings({ root:appRoot, registry, rows:Array.isArray(rows) ? rows : componentRows, context:{
-        membershipId:members.find(m => m.is_self)?.id || null,
+        membershipId,
         teamIds:teams.filter(t => t.is_mine).map(t => t.id),
         roleId:roles.find(r => r.role_key === actorRole)?.id || null
       }});
