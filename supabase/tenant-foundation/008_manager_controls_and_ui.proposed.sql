@@ -167,6 +167,9 @@ create table public.company_ui_component_settings (
   membership_id uuid,
   team_id uuid,
   is_enabled boolean not null default true,
+  placement text not null default 'dashboard'
+    check (placement in ('sidebar','topbar','dashboard','manager_home','employee_home','section')),
+  display_order smallint not null default 0 check (display_order between -1000 and 1000),
   layout_variant text not null default 'default'
     check (layout_variant in ('default','compact','comfortable','wide','card','list','table','minimal')),
   style_tokens jsonb not null default '{}'::jsonb
@@ -229,7 +232,9 @@ create or replace function public.set_company_ui_component_setting(
   p_style_tokens jsonb default '{}'::jsonb,
   p_target_role_id uuid default null,
   p_target_membership_id uuid default null,
-  p_target_team_id uuid default null
+  p_target_team_id uuid default null,
+  p_display_order integer default 0,
+  p_placement text default 'dashboard'
 ) returns uuid
 language plpgsql
 security definer
@@ -264,6 +269,8 @@ begin
   end if;
   if p_component_key is null or p_component_key !~ '^[a-z][a-z0-9_.-]{1,79}$'
      or p_layout_variant not in ('default','compact','comfortable','wide','card','list','table','minimal')
+     or p_placement not in ('sidebar','topbar','dashboard','manager_home','employee_home','section')
+     or p_display_order not between -1000 and 1000
      or jsonb_typeof(coalesce(p_style_tokens, '{}'::jsonb)) <> 'object'
      or coalesce(p_style_tokens, '{}'::jsonb) - array['density','surface','border','radius','columns','accent','text_size'] <> '{}'::jsonb
      or exists (
@@ -300,10 +307,10 @@ begin
 
   insert into public.company_ui_component_settings(
     company_id, component_key, role_id, membership_id, team_id, is_enabled,
-    layout_variant, style_tokens, updated_by
+    placement, display_order, layout_variant, style_tokens, updated_by
   ) values (
     p_company_id, p_component_key, p_target_role_id, p_target_membership_id, p_target_team_id,
-    p_is_enabled, p_layout_variant, coalesce(p_style_tokens, '{}'::jsonb), v_actor
+    p_is_enabled, p_placement, p_display_order, p_layout_variant, coalesce(p_style_tokens, '{}'::jsonb), v_actor
   )
   on conflict do nothing
   returning id into v_id;
@@ -316,8 +323,8 @@ begin
       and team_id is not distinct from p_target_team_id
     limit 1;
     update public.company_ui_component_settings
-    set is_enabled = p_is_enabled, layout_variant = p_layout_variant,
-        style_tokens = coalesce(p_style_tokens, '{}'::jsonb),
+    set is_enabled = p_is_enabled, placement = p_placement, display_order = p_display_order,
+        layout_variant = p_layout_variant, style_tokens = coalesce(p_style_tokens, '{}'::jsonb),
         updated_by = v_actor, updated_at = now()
     where id = v_id;
   end if;
@@ -325,7 +332,7 @@ begin
 end;
 $$;
 
-revoke all on function public.set_company_ui_component_setting(uuid,text,boolean,text,jsonb,uuid,uuid,uuid)
+revoke all on function public.set_company_ui_component_setting(uuid,text,boolean,text,jsonb,uuid,uuid,uuid,integer,text)
   from public, anon;
 grant execute on function public.set_company_ui_component_setting(uuid,text,boolean,text,jsonb,uuid,uuid,uuid)
   to authenticated;
