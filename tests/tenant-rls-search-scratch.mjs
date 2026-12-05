@@ -136,8 +136,20 @@ await db.exec(m5); console.log('core configuration membership-role cutover: PASS
 await db.exec('alter table public.attendance disable trigger trg_set_company_id');
 const countFor=async(uid,sid,table)=>as(uid,sid,async()=>(await q(`select count(*)::int n from public.${table}`))[0].n);
 const settingsCountFor=async(uid,sid)=>as(uid,sid,async()=>(await q('select count(*)::int n from public.company_settings_v2'))[0].n);
+const tableCount=async(uid,sid,table,where='true')=>as(uid,sid,async()=>(await q(`select count(*)::int n from public.${table} where ${where}`))[0].n);
 ok('membership owner role overrides global profile employee role',await as(U.ownerA,SID.ownerA,async()=> (await q("select teamhub_private.has_current_company_role(array['owner']::text[]) r"))[0].r===true));
 ok('global profile owner does not grant owner role in employee membership',await as(U.empB,SID.empB,async()=> (await q("select teamhub_private.has_current_company_role(array['owner']::text[]) r"))[0].r===false && (await q("select teamhub_private.has_current_company_role(array['employee']::text[]) r"))[0].r===true));
+ok('membership owner can manage campaigns despite global employee profile',await as(U.ownerA,SID.ownerA,async()=>{const r=await db.query(`update ad_campaigns set status='reviewed' where company_id='${companyA}'`);return r.affectedRows===2;}));
+ok('global owner profile cannot manage campaigns with employee membership',await as(U.empB,SID.empB,async()=>{const r=await db.query(`update ad_campaigns set status='tampered' where company_id='${companyB}'`);return r.affectedRows===0;}));
+ok('employee sees only open campaigns in selected company',await tableCount(U.empB,SID.empB,'ad_campaigns',"status='open'")===1);
+ok('employee cannot see closed campaigns',await tableCount(U.empB,SID.empB,'ad_campaigns',"status='closed'")===0);
+ok('employee sees only active application types',await tableCount(U.empB,SID.empB,'application_types','active is true')===1);
+ok('employee cannot manage application types',await as(U.empB,SID.empB,async()=>{const r=await db.query(`update application_types set active=false where company_id='${companyB}'`);return r.affectedRows===0;}));
+ok('attendance deduction settings remain owner-only',await tableCount(U.empB,SID.empB,'attendance_deduction_settings')===0 && tableCount(U.ownerA,SID.ownerA,'attendance_deduction_settings')===2);
+ok('daily report deduction settings remain owner-managed',await as(U.empB,SID.empB,async()=>{const r=await db.query(`update daily_report_deduction_settings set updated_at=now() where company_id='${companyB}'`);return r.affectedRows===0;}) && await as(U.ownerA,SID.ownerA,async()=>{const r=await db.query(`update daily_report_deduction_settings set updated_at=now() where company_id='${companyA}'`);return r.affectedRows===2;}));
+ok('company targets remain readable to employees but writable only by owners',await tableCount(U.empB,SID.empB,'monthly_company_targets')===1 && await as(U.empB,SID.empB,async()=>{const r=await db.query(`update monthly_company_targets set updated_at=now() where company_id='${companyB}'`);return r.affectedRows===0;}));
+ok('work schedules remain self-visible to employees and fully visible to company owner',await tableCount(U.empB,SID.empB,'work_schedules',`employee_id='${U.empB}'`)===1 && await tableCount(U.empB,SID.empB,'work_schedules')===1 && await tableCount(U.ownerA,SID.ownerA,'work_schedules')===2);
+
 ok('single-membership Company A user sees only A rows',await countFor(U.empA,SID.empA,'attendance')===3);
 ok('single-membership Company B user sees only B rows',await countFor(U.empB,SID.empB,'attendance')===1);
 ok('Company B user sees only Company B settings',await settingsCountFor(U.empB,SID.empB)===1);
