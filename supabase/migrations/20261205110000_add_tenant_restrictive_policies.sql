@@ -1,38 +1,153 @@
 -- PROPOSAL ONLY: do not apply to live Supabase without separate explicit approval.
--- Stage 3: tenant isolation as RESTRICTIVE policies layered on top of the existing
--- policies. Existing permissive policies are not edited or removed, so a user can
--- only ever see/write rows that the old rules allowed AND that belong to one of the
--- user's active company memberships.
+-- Stage 3: restrictive tenant isolation for the 53 company-owned operational tables.
 --
--- Behaviour with the single existing company: unchanged. Every active profile has
--- an active membership in it, and every row was backfilled/tagged by Stage 2.
--- Behaviour once a second company exists: rows of other companies are invisible
--- and unwritable through the data API, even if an old policy would have allowed it.
--- Service-role code (Edge Functions) bypasses RLS and still needs the explicit
--- membership checks described in docs/tenant-edge-function-auth-contract.md.
+-- IMPORTANT: a person with memberships in multiple companies must see only the
+-- company selected for the current Supabase Auth session. Returning every active
+-- membership here would silently expose all of that person's companies together.
+-- A single-membership account keeps backward compatibility without a selector.
+--
+-- Session selection is stored server-side, keyed by the signed JWT session_id.
+-- The browser cannot write the private context table or choose a company by
+-- changing a client-side filter. set_current_company() validates membership.
+-- Existing permissive policies are intentionally retained and ANDed with this
+-- restrictive boundary. The policy applies to anon as well, so legacy anon
+-- permissive policies cannot bypass the company boundary.
+-- Service-role Edge Functions bypass RLS and still require explicit checks.
 
 begin;
 
-create or replace function public.my_company_ids()
-returns setof uuid
-language sql
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+
+create table if not exists private.company_session_contexts (
+  session_id uuid primary key,
+  profile_id uuid not null,
+  company_id uuid not null,
+  selected_at timestamptz not null default now()
+);
+alter table private.company_session_contexts enable row level security;
+revoke all on private.company_session_contexts from public, anon, authenticated;
+
+create or replace function public.current_company_id()
+returns uuid
+language plpgsql
 stable
 security definer
 set search_path = ''
 set row_security = off
-as $$
-  select m.company_id
+as $function$
+declare
+  v_profile_id uuid := (select auth.uid());
+  v_session_text text := (select auth.jwt() ->> 'session_id');
+  v_session_id uuid;
+  v_company_id uuid;
+  v_context_exists boolean := false;
+  v_membership_count integer;
+begin
+  if v_profile_id is null then
+    return null;
+  end if;
+
+  if v_session_text ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    v_session_id := v_session_text::uuid;
+  end if;
+
+  if v_session_id is not null then
+    select true, x.company_id
+      into v_context_exists, v_company_id
+    from private.company_session_contexts x
+    where x.session_id = v_session_id
+      and x.profile_id = v_profile_id;
+
+    if v_context_exists then
+      if exists (
+        select 1
+        from public.company_memberships m
+        join public.companies c on c.id = m.company_id
+        join public.profiles p on p.id = m.profile_id
+        where m.profile_id = v_profile_id
+          and m.company_id = v_company_id
+          and m.status = 'active'
+          and c.status = 'active'
+          and p.active is true
+      ) then
+        return v_company_id;
+      end if;
+      return null;
+    end if;
+  end if;
+
+  -- Backward compatibility: auto-select only when exactly one active
+  -- membership exists. Multi-company users must call set_current_company().
+  select count(*), min(m.company_id::text)::uuid
+    into v_membership_count, v_company_id
   from public.company_memberships m
   join public.companies c on c.id = m.company_id
   join public.profiles p on p.id = m.profile_id
-  where m.profile_id = (select auth.uid())
+  where m.profile_id = v_profile_id
     and m.status = 'active'
     and c.status = 'active'
-    and p.active is true
-$$;
+    and p.active is true;
 
-revoke all on function public.my_company_ids() from public, anon;
-grant execute on function public.my_company_ids() to authenticated;
+  if v_membership_count = 1 then
+    return v_company_id;
+  end if;
+
+  return null;
+end
+$function$;
+
+create or replace function public.set_current_company(p_company_id uuid)
+returns uuid
+language plpgsql
+volatile
+security definer
+set search_path = ''
+set row_security = off
+as $function$
+declare
+  v_profile_id uuid := (select auth.uid());
+  v_session_text text := (select auth.jwt() ->> 'session_id');
+  v_session_id uuid;
+begin
+  if v_profile_id is null then
+    raise exception 'Authentication required';
+  end if;
+
+  if v_session_text !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    raise exception 'A valid authenticated session is required';
+  end if;
+  v_session_id := v_session_text::uuid;
+
+  if not exists (
+    select 1
+    from public.company_memberships m
+    join public.companies c on c.id = m.company_id
+    join public.profiles p on p.id = m.profile_id
+    where m.profile_id = v_profile_id
+      and m.company_id = p_company_id
+      and m.status = 'active'
+      and c.status = 'active'
+      and p.active is true
+  ) then
+    raise exception 'Active membership in the selected company is required';
+  end if;
+
+  insert into private.company_session_contexts(session_id, profile_id, company_id, selected_at)
+  values (v_session_id, v_profile_id, p_company_id, now())
+  on conflict (session_id) do update
+    set profile_id = excluded.profile_id,
+        company_id = excluded.company_id,
+        selected_at = excluded.selected_at;
+
+  return p_company_id;
+end
+$function$;
+
+revoke all on function public.current_company_id() from public;
+revoke all on function public.set_current_company(uuid) from public, anon;
+grant execute on function public.current_company_id() to anon, authenticated;
+grant execute on function public.set_current_company(uuid) to authenticated;
 
 do $policies$
 declare
@@ -97,9 +212,9 @@ begin
     execute format('alter table public.%I enable row level security', v_table);
     execute format('drop policy if exists tenant_isolation on public.%I', v_table);
     execute format(
-      'create policy tenant_isolation on public.%I as restrictive for all to authenticated '
-      'using (company_id in (select public.my_company_ids())) '
-      'with check (company_id in (select public.my_company_ids()))',
+      'create policy tenant_isolation on public.%I as restrictive for all to anon, authenticated '
+      'using (company_id = (select public.current_company_id())) '
+      'with check (company_id = (select public.current_company_id()))',
       v_table
     );
   end loop;
