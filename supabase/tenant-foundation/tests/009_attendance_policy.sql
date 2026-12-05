@@ -362,6 +362,10 @@ select public.set_member_attendance_requirement(
   'b1111111-0000-0000-0000-000000000001',
   'b1111111-2000-0000-0000-000000000006', false, 'Manager opted out team member attendance'
 );
+select public.set_member_attendance_requirement(
+  'b1111111-0000-0000-0000-000000000001',
+  'b1111111-2000-0000-0000-000000000009', false, 'Manager opted out team leader attendance'
+);
 select public.set_company_ui_component_setting(
   'b1111111-0000-0000-0000-000000000001',
   'dashboard.sales-summary', false, 'compact',
@@ -377,6 +381,10 @@ begin
   if (select attendance_required from public.membership_attendance_controls
       where membership_id = 'b1111111-2000-0000-0000-000000000006') is distinct from false then
     raise exception 'Manager could not exempt a selected membership from attendance';
+  end if;
+  if (select attendance_required from public.membership_attendance_controls
+      where membership_id = 'b1111111-2000-0000-0000-000000000009') is distinct from false then
+    raise exception 'Manager could not optionally exempt the team leader from attendance';
   end if;
   if not exists (select 1 from public.company_ui_component_settings
       where company_id = 'b1111111-0000-0000-0000-000000000001'
