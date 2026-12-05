@@ -391,6 +391,39 @@ begin
     raise exception using errcode = '42501', message = 'This role cannot be modified by the current manager';
   end if;
   if p_permission_key is null or p_permission_key !~ '^[a-z][a-z0-9_.-]{1,99}
+    raise exception using errcode = '22023', message = 'Invalid or platform-scoped permission key';
+  end if;
+  if p_granted and not private.has_company_permission(p_company_id, p_permission_key) then
+    raise exception using errcode = '42501', message = 'You cannot delegate a permission you do not hold';
+  end if;
+  if not exists (
+    select 1 from public.role_permissions rp
+    where rp.company_id = p_company_id and rp.role_id = p_role_id
+      and rp.permission_key = p_permission_key
+  ) then
+    insert into public.role_permissions(company_id, role_id, permission_key, granted)
+    values (p_company_id, p_role_id, p_permission_key, p_granted);
+  else
+    update public.role_permissions
+    set granted = p_granted
+    where company_id = p_company_id and role_id = p_role_id
+      and permission_key = p_permission_key;
+  end if;
+
+  insert into private.company_permission_audit(
+    company_id, role_id, actor_user_id, permission_key, granted
+  ) values (p_company_id, p_role_id, v_actor, p_permission_key, p_granted);
+end;
+$;
+
+revoke all on function public.set_company_role_permission(uuid,uuid,text,boolean)
+  from public, anon;
+grant execute on function public.set_company_role_permission(uuid,uuid,text,boolean)
+  to authenticated;
+
+
+commit;
+
      or p_permission_key like 'platform.%' then
     raise exception using errcode = '22023', message = 'Invalid or platform-scoped permission key';
   end if;
