@@ -74,7 +74,8 @@ assert.equal(componentNode.style.order,'7');
 assert.equal(componentNode.style.padding,'8px');
 assert.equal(componentNode.style.borderRadius,'12px');
 assert.equal(componentNode.style['--th-accent'],'#85ced1');
-assert.equal(componentNode.parentElement,null);\nassert.equal(componentNode.dataset.thPlacement,'dashboard');
+assert.equal(componentNode.parentElement,null);
+assert.equal(componentNode.dataset.thPlacement,'dashboard');
 
 const protectedNode=fakeNode();
 const protectedApplied=applyCompanyComponentSettings({
