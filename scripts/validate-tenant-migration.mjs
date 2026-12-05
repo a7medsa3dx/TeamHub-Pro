@@ -106,6 +106,7 @@ for (const pattern of [
 requireMatch(rlsSql, /create table if not exists teamhub_private\.company_session_contexts/i, "Tenant context must be stored in a private, non-client-writable table.");
 requireMatch(rlsSql, /session_id uuid primary key references auth\.sessions\(id\) on delete cascade/i, "Private tenant context must be tied to the actual Auth session.");
 requireMatch(rlsSql, /revoke all on teamhub_private\.company_session_contexts from public, anon, authenticated/i, "Clients must not access or mutate private tenant context rows.");
+requireMatch(rlsSql, /grant usage on schema teamhub_private to anon, authenticated/i, "RLS roles must be able to invoke the private helper without exposing the schema through PostgREST.");
 requireMatch(rlsSql, /auth\.jwt\(\) \->> 'session_id'/i, "Tenant selection must be bound to the signed Auth session.");
 requireMatch(rlsSql, /from auth\.sessions s[\s\S]*?s\.id = v_session_id and s\.user_id = v_profile_id/i, "Tenant context must reject revoked or mismatched Auth sessions.");
 requireMatch(rlsSql, /create or replace function public\.set_current_company\(p_company_id uuid\)[\s\S]*?m\.company_id = p_company_id[\s\S]*?m\.status = 'active'[\s\S]*?c\.status = 'active'[\s\S]*?p\.active is true/i, "Company switching must validate active membership, company and global profile.");
