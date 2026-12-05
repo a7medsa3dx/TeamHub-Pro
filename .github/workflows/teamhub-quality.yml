@@ -44,6 +44,8 @@ jobs:
           sudo apt-get install -y postgresql-client
       - name: Validate inline JavaScript and required UI
         run: node scripts/validate-inline.mjs
+      - name: Test manager geofence and interface controls
+        run: node --test tests/manager-controls.test.mjs
       - name: Validate tenant foundation safety contracts
         run: node scripts/validate-tenant-foundation.mjs
       - name: Validate global username, employee creation, and login contracts
