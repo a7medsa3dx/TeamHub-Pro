@@ -18,6 +18,7 @@ await db.exec('create schema extensions');
 await db.exec(`
 create role anon nologin; create role authenticated nologin;
 create schema auth;
+create table auth.sessions(id uuid primary key, user_id uuid not null);
 create function auth.uid() returns uuid language sql stable as $$
  select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 create function auth.jwt() returns jsonb language sql stable as $$
@@ -46,6 +47,10 @@ const SID={
  empB:'10000000-0000-0000-0000-000000000004',
  multi:'10000000-0000-0000-0000-000000000005'
 };
+await db.exec(`insert into auth.sessions(id,user_id) values
+('${SID.ownerA}','${U.ownerA}'),('${SID.empA}','${U.empA}'),
+('${SID.inactive}','${U.inactive}'),('${SID.empB}','${U.empB}'),
+('${SID.multi}','${U.multi}')`);
 await db.exec(`
 insert into public.profiles values
 ('${U.ownerA}','EMP001','Ahmed Owner','owner',true,'CEO','ahmedowner'),
