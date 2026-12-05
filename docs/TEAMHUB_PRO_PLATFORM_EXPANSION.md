@@ -583,3 +583,10 @@ The development branch now contains isolated, testable pure-JavaScript contracts
 Matching Node test suites are wired into GitHub Actions. The preview search now runs automatically after 400 ms with a three-character minimum; the manual search button was removed. The preview remains local demo data only.
 
 These helpers are not an authorization boundary. Production integration still requires trusted server-side data loading, database constraints, RLS, RPC/Edge Function review, and tests against synthetic tenants. The live schema and frontend entrypoint remain unchanged. See [SECURITY_REMEDIATION_REGISTER.md](./SECURITY_REMEDIATION_REGISTER.md) for the read-only production findings and remediation sequence.
+
+
+## Additional safety and reputation contracts
+
+- `platform/safety-policy.mjs`: follow eligibility for people/companies, active-state checks, reciprocal block prevention, report target/reason validation, and public-company page visibility.
+- `platform/achievement-policy.mjs`: achievements are private by default; only the subject can publish with explicit consent; public projections use an allowlist and reject confidential operational fields (customer details, sales amounts, attendance, salary, internal notes, employee codes, reports, and chat content).
+- Both modules have dedicated Node test suites and are included in GitHub Actions.
