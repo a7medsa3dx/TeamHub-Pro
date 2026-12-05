@@ -130,5 +130,10 @@ ok('search includes country and department',(await search(U.empB,SID.empB,'ahmed
 ok('short search terms return no results',(await search(U.empB,SID.empB,'mo')).length===0);
 await db.exec(`insert into user_blocks(blocker_id,blocked_id) values ('${U.empA}','${U.empB}')`);
 ok('blocking hides both directions',(await search(U.empA,SID.empA,'b employee')).length===0 && !(await search(U.empB,SID.empB,'mohamed')).some(p=>p.profile_id===U.empA));
+const secondSession='10000000-0000-0000-0000-000000000099';
+await db.exec(`insert into auth.sessions(id,user_id) values ('${secondSession}','${U.multi}')`);
+ok('same person has independent company context per session',await countFor(U.multi,secondSession,'attendance')===0);
+await db.exec(`delete from auth.sessions where id='${SID.multi}'`);
+ok('revoked Auth session loses tenant access immediately',await countFor(U.multi,SID.multi,'attendance')===0);
 await db.exec('alter table public.attendance enable trigger trg_set_company_id');
 console.log('Scratch tenant isolation tests complete.');
