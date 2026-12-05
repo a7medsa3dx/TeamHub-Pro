@@ -201,9 +201,10 @@ create policy company_settings_v2_update_owner_admin
   with check ((select public.has_company_role(company_id, array['owner', 'admin']::text[])));
 
 grant select on public.companies to anon, authenticated;
-grant update on public.companies to authenticated;
+grant update (display_name, description, logo_url, cover_url, visibility, updated_at) on public.companies to authenticated;
 grant select on public.company_memberships to authenticated;
-grant select, update on public.company_settings_v2 to authenticated;
+grant select on public.company_settings_v2 to authenticated;
+grant update (address, latitude, longitude, allowed_radius_m, grace_minutes, break_minutes, timezone, work_start, work_end, manager_logo_url, employee_logo_url, updated_at) on public.company_settings_v2 to authenticated;
 
 commit;
 
