@@ -11226,8 +11226,8 @@ $("dayOffDate").value = cairoToday;
       const newPassword = $("newDashboardPassword").value;
       const confirmPassword = $("confirmDashboardPassword").value;
 
-      if (newPassword.length < 8) {
-        showMessage("كلمة المرور يجب ألا تقل عن 8 أحرف.");
+      if (newPassword.length < 8 || !/[A-Z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+        showMessage("كلمة المرور يجب أن تكون 8 أحرف على الأقل وتحتوي على حرف إنجليزي كبير ورقم.");
         return;
       }
 
