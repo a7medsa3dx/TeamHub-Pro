@@ -5,9 +5,9 @@ begin;
 insert into auth.users(id) values
   ('91000000-0000-0000-0000-000000000001'),
   ('92000000-0000-0000-0000-000000000002');
-insert into public.profiles(id) values
-  ('91000000-0000-0000-0000-000000000001'),
-  ('92000000-0000-0000-0000-000000000002');
+insert into public.profiles(id, username) values
+  ('91000000-0000-0000-0000-000000000001', 'least.viewer.a'),
+  ('92000000-0000-0000-0000-000000000002', 'least.viewer.b');
 
 insert into public.companies(id, slug, legal_name, display_name, status) values
   ('dddddddd-0000-0000-0000-000000000004', 'least-privilege-a', 'Least Privilege A', 'LP A', 'active'),
