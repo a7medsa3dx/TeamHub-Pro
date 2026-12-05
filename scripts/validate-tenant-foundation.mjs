@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 const sql = readFileSync(new URL('../supabase/tenant-foundation/001_tenant_core.proposed.sql', import.meta.url), 'utf8');
 const tests = readFileSync(new URL('../supabase/tenant-foundation/tests/001_schema_contract.sql', import.meta.url), 'utf8');
 const onboarding = readFileSync(new URL('../supabase/tenant-foundation/002_company_onboarding.proposed.sql', import.meta.url), 'utf8');
+const platformAdmin = readFileSync(new URL('../supabase/tenant-foundation/003_platform_admin.proposed.sql', import.meta.url), 'utf8');
 const readme = readFileSync(new URL('../supabase/tenant-foundation/README.md', import.meta.url), 'utf8');
 
 const requiredTables = [
@@ -33,6 +34,12 @@ assert.match(onboarding, /auth\.uid\(\)/i, 'Company onboarding RPC must derive t
 assert.match(onboarding, /revoke all on function public\.request_company_onboarding/i, 'Company onboarding RPC must revoke default PUBLIC execution');
 assert.match(onboarding, /grant execute on function public\.request_company_onboarding[\s\S]*to authenticated/i, 'Company onboarding RPC must be limited to authenticated users');
 assert.doesNotMatch(onboarding, /grant execute on function public\.request_company_onboarding[\s\S]*to anon/i, 'Anonymous users must not execute company onboarding');
+assert.match(platformAdmin, /create table private\.platform_admins/i, 'Platform administrators must use a separate protected registry');
+assert.match(platformAdmin, /security definer/i, 'Platform operations must use controlled server-side execution');
+assert.match(platformAdmin, /private\.is_platform_admin\(\)/i, 'Platform operations must check the protected platform-admin registry');
+assert.match(platformAdmin, /grant select, insert, update, delete[\s\S]*to service_role/i, 'Only the service role may administer platform-admin registry rows');
+assert.match(platformAdmin, /revoke all on function public\.review_company_onboarding[\s\S]*from public, anon/i, 'Company review function must revoke PUBLIC/anon execution');
+assert.match(platformAdmin, /grant execute on function public\.review_company_onboarding[\s\S]*to authenticated/i, 'Authenticated review calls must be guarded by platform-admin checks');
 assert.match(readme, /Not a production migration/i, 'Proposal must be clearly marked non-production');
 assert.match(readme, /Required staging tests/i, 'Staging test requirements must be documented');
 
