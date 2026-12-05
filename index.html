@@ -16188,20 +16188,67 @@ async function loadMonthlyReport(){
 // =====================================================================
 // الإعدادات (التحكم الكامل)
 // =====================================================================
+async function stTenantControls() {
+  const host = $('stBody');
+  const locale = getAppLocale();
+  const en = locale === 'en';
+  const context = window.TEAMHUB_TENANT_CONTEXT;
+  if (!context || context.ready !== true || !context.companyId || !Array.isArray(context.permissions)) {
+    host.innerHTML = '<div class="card" style="padding:18px"><h3>' +
+      (en ? 'Central team controls' : 'التحكم المركزي في الفريق') +
+      '</h3><p class="muted">' +
+      (en
+        ? 'This feature is safely staged. It becomes active only after the tenant foundation is installed and the signed-in account receives a verified company membership and permissions. No legacy company data or settings are changed.'
+        : 'الخاصية مجهزة داخل نسخة التطوير، لكنها لن تتصل بقاعدة البيانات إلا بعد تجهيز طبقة الشركات والتحقق من عضوية الحساب وصلاحياته. لم يتم تغيير إعدادات الشركة الحالية أو بياناتها.') +
+      '</p><p class="small muted">' +
+      (en ? 'The current legacy workspace remains unchanged.' : 'مساحة العمل الحالية تظل كما هي دون تغيير.') +
+      '</p></div>';
+    return;
+  }
+  host.innerHTML = '<div class="card"><p class="muted">' +
+    (en ? 'Loading verified company controls…' : 'جارٍ تحميل إعدادات الشركة بعد التحقق من الصلاحيات…') +
+    '</p></div>';
+  try {
+    const { mountManagerControls } = await import('./src/manager-controls.mjs');
+    if (!host.isConnected || $('stBody') !== host) return;
+    const mounted = await mountManagerControls({
+      root: host,
+      supabase: db,
+      companyId: context.companyId,
+      actorRole: context.actorRole,
+      permissions: context.permissions,
+      members: Array.isArray(context.members) ? context.members : [],
+      teams: Array.isArray(context.teams) ? context.teams : [],
+      roles: Array.isArray(context.roles) ? context.roles : [],
+      components: Array.isArray(context.components) ? context.components : [],
+      locale
+    });
+    window.__TEAMHUB_MANAGER_CONTROLS_MOUNT = mounted;
+  } catch (error) {
+    console.error('[TEAMHUB] Central team controls failed:', error);
+    if (host.isConnected && $('stBody') === host) {
+      host.innerHTML = '<div class="card"><h3>' +
+        (en ? 'Controls could not be loaded' : 'تعذر تحميل إعدادات التحكم') +
+        '</h3><p class="muted"></p></div>';
+      host.querySelector('p').textContent = error?.message || String(error);
+    }
+  }
+}
+
 Owner.sTab = '';
 Owner.renderSettings = async function () {
   const chatSettings = $('elChatSettings');
   if (chatSettings) { let parking = $('elChatSettingsParking'); if (!parking) { parking = document.createElement('div'); parking.id = 'elChatSettingsParking'; parking.hidden = true; document.body.appendChild(parking); } parking.appendChild(chatSettings); }
   const sec = $('settingsSection');
   sec.innerHTML = pageHead(lab('nav.settings'), 'تحكم كامل في عناوين التطبيق وترتيب القائمة والإدارات الجديدة. هذه الصفحة للمدير فقط.') +
-    tabsHtml([['tasks', 'إدارة مهام الموظفين'], ['deductions', 'الخصومات'], ['labels', 'العناوين والأسماء'], ['nav', 'القائمة والترتيب'], ['custom', 'الإدارات المخصصة'], ['apps', 'إدارة أنواع التطبيقات'], ['identity', 'الهوية والصور'], ['chat', 'الرسائل'], ['language', 'اللغة'], ['account', 'الحساب']], Owner.sTab, 'data-stab').replace('<div class="tabs"', '<div class="tabs settings-section-tabs"') + '<div id="stBody"></div>';
+    tabsHtml([['tenant-controls', 'التحكم المركزي'], ['tasks', 'إدارة مهام الموظفين'], ['deductions', 'الخصومات'], ['labels', 'العناوين والأسماء'], ['nav', 'القائمة والترتيب'], ['custom', 'الإدارات المخصصة'], ['apps', 'إدارة أنواع التطبيقات'], ['identity', 'الهوية والصور'], ['chat', 'الرسائل'], ['language', 'اللغة'], ['account', 'الحساب']], Owner.sTab, 'data-stab').replace('<div class="tabs"', '<div class="tabs settings-section-tabs"') + '<div id="stBody"></div>';
   qa('[data-stab]', sec).forEach(b => b.onclick = async () => {
     Owner.sTab = Owner.sTab === b.dataset.stab ? '' : b.dataset.stab;
     try { await Owner.renderSettings(); }
     catch (error) { console.error('[TEAMHUB] Settings tab failed:', error); toast(errMsg(error), 'err'); }
   });
   if (!Owner.sTab) { $('stBody').innerHTML = ''; return; }
-  if (Owner.sTab === 'tasks') await stEmployeeTasks(); else if (Owner.sTab === 'deductions') await stDeductions(); else if (Owner.sTab === 'labels') stLabels(); else if (Owner.sTab === 'nav') stNav(); else if (Owner.sTab === 'custom') stCustom(); 
+  if (Owner.sTab === 'tenant-controls') await stTenantControls(); else if (Owner.sTab === 'tasks') await stEmployeeTasks(); else if (Owner.sTab === 'deductions') await stDeductions(); else if (Owner.sTab === 'labels') stLabels(); else if (Owner.sTab === 'nav') stNav(); else if (Owner.sTab === 'custom') stCustom(); 
 else if (Owner.sTab === 'apps') {
   $('stBody').innerHTML = '<div id="settingsAppTypes"></div>';
   const target = $('settingsAppTypes');
