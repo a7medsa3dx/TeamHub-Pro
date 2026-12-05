@@ -12,7 +12,7 @@ for (const [index, source] of scripts.entries()) {
 for (const id of ['discover', 'profile', 'connections', 'companies', 'query', 'search', 'results', 'suggestions', 'requests', 'contacts', 'companyList']) {
   assert.match(html, new RegExp(`id=["']${id}["']`), `Missing preview element: ${id}`);
 }
-for (const marker of ['setTimeout(search,500)', 'q.length<3', 'data-tab', 'discoverable', 'Demo · Local only']) {
+for (const marker of ['setTimeout(search,500)', 'q.length<3', 'data-tab', 'discoverable', 'Demo · Local only', 'activeCompany', 'newCompanyName', 'data-company-switch', 'memberships.push', 'safeText', 'Workspace created locally.']) {
   assert.ok(html.includes(marker), `Missing expected preview behavior: ${marker}`);
 }
 assert.ok(!/supabase\.co|service_role|SUPABASE_ANON_KEY/i.test(html), 'Demo preview must not contain Supabase credentials or endpoints');
