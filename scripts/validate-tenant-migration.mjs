@@ -33,6 +33,8 @@ requireMatch(sql, /alter table public\.company_memberships enable row level secu
 requireMatch(sql, /alter table public\.company_settings_v2 enable row level security/i, "Tenant settings table must enable RLS.");
 requireMatch(sql, /create policy company_memberships_read_self_or_company_admin/i, "Membership read policy is missing.");
 requireMatch(sql, /create policy company_settings_v2_read_member/i, "Tenant settings member policy is missing.");
+requireMatch(sql, /grant update \\(display_name, description, logo_url, cover_url, visibility, updated_at\\) on public\\.companies/i, "Company identity fields must not be client-editable.");
+requireMatch(sql, /grant update \\(address, latitude, longitude, allowed_radius_m, grace_minutes, break_minutes, timezone, work_start, work_end, manager_logo_url, employee_logo_url, updated_at\\) on public\\.company_settings_v2/i, "Tenant settings grants must exclude company_id.");
 
 for (const pattern of [
   /\bdrop\s+table\b/i,
