@@ -7,7 +7,7 @@
 - [x] Read-only live catalog count snapshot (tables, views, routines, triggers, policies, FKs, indexes).
 - [x] Table-domain inventory and initial C GROUP ownership mapping.
 - [ ] Export exact table DDL, constraints, indexes, triggers and routine definitions into versioned review artifacts.
-- [ ] Inspect all Edge Function source bodies and map each DB/storage/API call.
+- [x] Review all four account Edge Function sources tracked in the feature branch and record cutover gaps.\n- [ ] Retrieve/version exact deployed attendance and push function sources; the branch currently lacks these three source folders.\n- [ ] Build deterministic frontend call-site inventory for all seven Edge Functions (automated code search returned no indexed call-site matches; inspect the exact monolithic source).
 - [ ] Inventory Realtime publications, Storage object counts/paths, cron jobs and external integrations.
 - [ ] Capture baseline row counts and business aggregates.
 
