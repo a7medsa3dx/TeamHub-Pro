@@ -327,7 +327,9 @@ export async function mountManagerControls({
     save.addEventListener('click',async()=>{
       try{
         const tokens=Object.fromEntries(Object.entries(tokenControls).filter(([,control])=>control.value).map(([key,control])=>[key,control.value]));
-        const chosenComponent = selectedComponent();\n        if (chosenComponent?.lockedVisibility && !enabled.checked) throw new Error(t('لا يمكن إخفاء عنصر التنقل الأساسي.','Core navigation surfaces cannot be hidden.'));\n        const setting=validateComponentSetting({componentKey:componentSelect.value,enabled:enabled.checked,layout:layout.value,placement:placement.value,order:order.value,tokens});
+        const chosenComponent = selectedComponent();
+        if (chosenComponent?.lockedVisibility && !enabled.checked) throw new Error(t('لا يمكن إخفاء عنصر التنقل الأساسي.','Core navigation surfaces cannot be hidden.'));
+        const setting=validateComponentSetting({componentKey:componentSelect.value,enabled:enabled.checked,layout:layout.value,placement:placement.value,order:order.value,tokens});
         const [scopeKind,scopeId]=target.value.split(':');
         if(!scopeKind || (!canCompanyUI && (scopeKind!=='team' || !teams.find(x=>x.id===scopeId)?.is_mine))) throw new Error('Choose an authorized scope. Team leaders can only configure their own team');
         const {error}=await supabase.rpc('set_company_ui_component_setting',{
