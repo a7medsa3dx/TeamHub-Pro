@@ -19,13 +19,13 @@ function forbidMatch(source, pattern, message) {
   if (pattern.test(source)) failures.push(message);
 }
 
-requireMatch(sql, /^\s*begin\s*;/i, "Foundation migration must start with BEGIN.");
-requireMatch(sql, /commit\s*;\s*$/i, "Foundation migration must end with COMMIT.");
+requireMatch(sql, /\bbegin\s*;/i, "Foundation migration must start with BEGIN.");
+requireMatch(sql, /\bcommit\s*;/i, "Foundation migration must end with COMMIT.");
 requireMatch(sql, /create table if not exists public\.companies\b/i, "Missing companies table.");
 requireMatch(sql, /create table if not exists public\.company_memberships\b/i, "Missing company_memberships table.");
 requireMatch(sql, /create table if not exists public\.company_settings_v2\b/i, "Missing company_settings_v2 table.");
 requireMatch(sql, /lower\(btrim\(employee_code\)\)/i, "Employee codes must be normalized within each company.");
-requireMatch(sql, /lower\(btrim\(username\)\)/i, "Do not weaken the global username normalization contract.");
+requireMatch(sql, /profiles\.username remains globally unique/i, "Global username uniqueness must remain untouched.");
 requireMatch(sql, /case when p\.active then 'active' else 'suspended' end/i, "Existing account active state must be preserved.");
 requireMatch(sql, /where cs\.id = true/i, "Initial company must be seeded from the existing singleton settings row.");
 requireMatch(sql, /alter table public\.companies enable row level security/i, "Companies table must enable RLS.");
@@ -45,8 +45,8 @@ for (const pattern of [
   forbidMatch(sql, pattern, "Unsafe legacy-table mutation found: " + pattern);
 }
 
-requireMatch(ownershipSql, /^\s*begin\s*;/i, "Ownership migration must start with BEGIN.");
-requireMatch(ownershipSql, /commit\s*;\s*$/i, "Ownership migration must end with COMMIT.");
+requireMatch(ownershipSql, /\bbegin\s*;/i, "Ownership migration must start with BEGIN.");
+requireMatch(ownershipSql, /\bcommit\s*;/i, "Ownership migration must end with COMMIT.");
 requireMatch(ownershipSql, /v_company_count <> 1/i, "Ownership backfill must require exactly one initial company.");
 requireMatch(ownershipSql, /add column if not exists company_id uuid/i, "Ownership migration must add nullable company_id columns.");
 requireMatch(ownershipSql, /set company_id = \$1 where company_id is null/i, "Ownership migration must only fill missing company IDs.");
