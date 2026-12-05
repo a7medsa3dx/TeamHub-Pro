@@ -607,3 +607,8 @@ The development branch now contains pure domain contracts and automated tests fo
 Conversation-message eligibility now rejects suspended global accounts even when a conversation membership row remains. The quality workflow includes these contract tests and type-checks the four existing account Edge Functions.
 
 **Important boundary:** these are domain-contract and static source tests, not a live RLS proof or integration test. The current production schema still has no tenant key on its 58 public tables, and the existing UI/Edge Functions are not yet tenant-aware. Multi-company access, global discovery, cross-company messaging, and platform pages are therefore NOT enabled in the production application. They require an approved additive schema/migration proposal, a dedicated staging Supabase project, actual RLS/Storage/Realtime/Edge Function enforcement, frontend integration, and two-tenant integration tests.
+
+
+## Tenant integration inventory
+
+The read-only ownership map is maintained in [TEAMHUB_PRO_TENANT_OWNERSHIP_MAP.md](./TEAMHUB_PRO_TENANT_OWNERSHIP_MAP.md). It records the current 58-table/6-view schema, frontend table/view/Storage/RPC/Edge Function call surfaces, tenant ownership candidates, Storage and Realtime boundaries, and the staged implementation sequence. This is an inventory and proposed map, not production activation.
