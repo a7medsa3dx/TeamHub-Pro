@@ -119,6 +119,8 @@ begin
     'ready', true,
     'companyId', v_company_id,
     'membershipId', v_membership_id,
+    'roleId', v_role_id,
+    'teamId', v_team_id,
     'actorRole', v_role_key,
     'permissions', v_permissions,
     'members', v_members,
