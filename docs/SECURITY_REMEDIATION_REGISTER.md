@@ -115,3 +115,12 @@ No live employee status, Auth user, Edge Function, RPC grant, Storage policy, vi
 The development branch now contains `supabase/functions/_shared/tenant-auth.ts`, which resolves an authenticated user's global account state, active company memberships, explicit workspace selection for multi-membership users, company lifecycle status, database-loaded role, and same-company target eligibility. Deno tests cover these conditions, including suspended workspace denial and cross-company password-reset denial. The shared module passes Deno type-checking in CI.
 
 This module is not yet wired into the existing account Edge Functions, and no staging integration has been run. It is a tested server-side contract, not active production authorization. The separate `20261205_workspace_membership_rls.sql.draft` remains a review artifact and has not been applied.
+
+
+## Tenant-aware account operations on development branch
+
+The development branch now includes a new `company-context` Edge Function that authenticates the bearer token, checks the global account status, loads active company memberships and company lifecycle state, and requires an explicit company selection when the user has multiple active memberships. It returns only the caller's available workspace summaries and the selected membership context.
+
+The development-branch `admin-reset-employee-password` implementation now authorizes the actor through `resolveTenantActor`, requires an owner/admin role in the selected company, loads the target membership under that same company, and only resets active `member` accounts. A user with exactly one active membership can continue without sending `company_id`; a user with multiple memberships receives `COMPANY_SELECTION_REQUIRED`. The endpoint does not accept client-supplied roles.
+
+These changes pass static source checks and Deno type-checking in the latest completed validation run before the latest documentation-only commits. They are not deployed, and the current production schema lacks the membership tables they query. The existing UI still calls the reset endpoint without a company context, which is backward-compatible only for a single active membership.
