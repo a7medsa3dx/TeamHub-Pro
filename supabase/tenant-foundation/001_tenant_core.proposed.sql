@@ -51,6 +51,7 @@ create table public.company_memberships (
   unique (company_id, user_id),
   unique (company_id, employee_code),
   unique (company_id, id),
+  check (team_id is null or department_id is not null),
   foreign key (company_id, role_id)
     references public.company_roles(company_id, id) on delete restrict,
   foreign key (company_id, manager_membership_id)
