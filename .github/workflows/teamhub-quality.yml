@@ -2,7 +2,7 @@ name: TEAMHUB quality checks
 
 on:
   push:
-    branches: [main, feat/global-unique-usernames, feat/platform-expansion-foundation]
+    branches: [main, feat/global-unique-usernames, feat/platform-expansion-foundation, feat/platform-expansion-hardening]
   workflow_dispatch:
 
 permissions:
@@ -26,9 +26,30 @@ jobs:
         run: node scripts/validate-tenant-migration.mjs
       - name: Validate tenant ownership table inventories (static only)
         run: node scripts/validate-tenant-inventory.mjs
+      - name: Install disposable PostgreSQL emulator
+        run: |
+          npm init -y
+          npm install --no-save @electric-sql/pglite
+      - name: Run tenant migration and RLS scratch-database tests
+        run: |
+          node tests/tenant-migration-scratch.mjs
+          node tests/tenant-rls-search-scratch.mjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - name: Install Playwright browser test dependencies
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Start local static server
+        run: |
+          python -m http.server 8765 --directory . > /tmp/teamhub-http.log 2>&1 &
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent http://127.0.0.1:8765/index.html -o /dev/null; then break; fi
+            sleep 1
+          done
+      - name: Run professional network UI checks (mobile/desktop, Arabic/English, light/dark)
+        run: python tests/ui/network-ui.playwright.py
       - name: Type-check Supabase Edge Functions
         run: |
           deno check supabase/functions/employee-login/index.ts
