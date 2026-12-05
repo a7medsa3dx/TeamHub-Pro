@@ -1,0 +1,156 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { resolveTenantActor } from "../_shared/tenant-auth.ts";
+
+const ALLOWED_ORIGINS = new Set([
+  "https://teamhub-pro.pages.dev",
+  "https://el-lithy-group.pages.dev",
+]);
+
+function corsHeaders(req: Request) {
+  const origin = req.headers.get("Origin") ?? "";
+  const headers: Record<string, string> = {
+    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-supabase-api-version",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+  if (ALLOWED_ORIGINS.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
+  return headers;
+}
+
+Deno.serve(async (req) => {
+  const cors = corsHeaders(req);
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const respond = (data: unknown, status = 200) =>
+    new Response(JSON.stringify(data), {
+      status,
+      headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
+    });
+
+  try {
+    if (req.method !== "POST") return respond({ error: "Method not allowed" }, 405);
+
+    const authorization = req.headers.get("Authorization") ?? "";
+    if (!authorization.startsWith("Bearer ")) {
+      return respond({ code: "AUTH_REQUIRED", error: "Sign in is required." }, 401);
+    }
+
+    const url = Deno.env.get("SUPABASE_URL");
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!url || !anonKey || !serviceKey) {
+      console.error("company-context missing required environment variables");
+      return respond({ error: "Service configuration error." }, 500);
+    }
+
+    const authClient = createClient(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: authData, error: authError } = await authClient.auth.getUser(authorization.slice(7));
+    if (authError || !authData.user) {
+      return respond({ code: "AUTH_REQUIRED", error: "Session is invalid." }, 401);
+    }
+
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const { data: profile, error: profileError } = await admin
+      .from("profiles")
+      .select("account_status")
+      .eq("id", authData.user.id)
+      .maybeSingle();
+    if (profileError) throw new Error("Unable to verify global account status");
+    if (profile?.account_status !== "active") {
+      return respond({ code: "ACCOUNT_INACTIVE", error: "Account access is suspended." }, 403);
+    }
+
+    const { data: memberships, error: membershipError } = await admin
+      .from("company_memberships")
+      .select("company_id, role, status, employee_code")
+      .eq("user_id", authData.user.id)
+      .eq("status", "active");
+    if (membershipError) throw new Error("Unable to load active company memberships");
+
+    const activeMemberships = Array.isArray(memberships) ? memberships : [];
+    const companyIds = [...new Set(activeMemberships
+      .map((membership) => membership.company_id)
+      .filter((id): id is string => typeof id === "string"))];
+
+    const { data: companies, error: companyError } = companyIds.length
+      ? await admin.from("companies")
+        .select("id, name, slug, status")
+        .in("id", companyIds)
+        .eq("status", "active")
+      : { data: [], error: null };
+    if (companyError) throw new Error("Unable to load active companies");
+
+    const activeCompanies = Array.isArray(companies) ? companies : [];
+    const availableCompanies = activeMemberships.flatMap((membership) => {
+      const company = activeCompanies.find((item) => item.id === membership.company_id);
+      if (!company) return [];
+      return [{
+        id: company.id,
+        name: company.name,
+        slug: company.slug,
+        role: membership.role,
+        employee_code: membership.employee_code ?? null,
+      }];
+    });
+
+    if (availableCompanies.length === 0) {
+      return respond({ code: "NO_ACTIVE_MEMBERSHIP", error: "No active company membership was found." }, 403);
+    }
+
+    let requestedCompanyId: string | null = null;
+    try {
+      const body = await req.json();
+      if (body && body.company_id !== undefined && body.company_id !== null) {
+        if (typeof body.company_id !== "string" || !body.company_id.trim()) {
+          return respond({ code: "COMPANY_ACCESS_DENIED", error: "Invalid company selection." }, 400);
+        }
+        requestedCompanyId = body.company_id.trim();
+      }
+    } catch {
+      return respond({ error: "Invalid JSON body." }, 400);
+    }
+
+    if (requestedCompanyId && !availableCompanies.some((company) => company.id === requestedCompanyId)) {
+      return respond({ code: "COMPANY_ACCESS_DENIED", error: "You do not have access to this company." }, 403);
+    }
+
+    if (!requestedCompanyId && availableCompanies.length > 1) {
+      return respond({
+        code: "COMPANY_SELECTION_REQUIRED",
+        requires_company_selection: true,
+        companies: availableCompanies,
+      }, 409);
+    }
+
+    const companyId = requestedCompanyId ?? availableCompanies[0].id;
+    const resolution = await resolveTenantActor(admin, authData.user.id, companyId);
+    if (!resolution.ok) {
+      const status = resolution.code === "AUTH_REQUIRED" ? 401 : 403;
+      return respond({ code: resolution.code, error: "Unable to resolve an active company session." }, status);
+    }
+
+    const selectedCompany = availableCompanies.find((company) => company.id === resolution.actor.companyId);
+    if (!selectedCompany) {
+      return respond({ code: "COMPANY_ACCESS_DENIED", error: "Selected company is not available." }, 403);
+    }
+
+    return respond({
+      success: true,
+      actor: {
+        user_id: resolution.actor.userId,
+        company_id: resolution.actor.companyId,
+        role: resolution.actor.role,
+        employee_code: resolution.actor.employeeCode,
+      },
+      company: selectedCompany,
+      available_companies: availableCompanies,
+    });
+  } catch (error) {
+    console.error("company-context error", error);
+    return respond({ error: "Unexpected server error." }, 500);
+  }
+});
