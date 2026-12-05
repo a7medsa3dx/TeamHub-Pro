@@ -19,6 +19,7 @@ declare
   v_role_key text;
   v_team_id uuid;
   v_company_status text;
+  v_membership_count integer;
   v_permissions jsonb;
   v_members jsonb;
   v_teams jsonb;
@@ -32,16 +33,20 @@ begin
   end if;
 
   if p_company_id is null then
-    select count(*), min(m.company_id)
-      into v_company_status, v_company_id
+    select count(*) into v_membership_count
     from public.company_memberships m
     join public.companies c on c.id = m.company_id and c.status = 'active'
     where m.user_id = v_actor and m.status = 'active';
-    if v_company_status::integer = 0 then
+    if v_membership_count = 0 then
       raise exception using errcode = '42501', message = 'No active company membership was found';
-    elsif v_company_status::integer > 1 then
+    elsif v_membership_count > 1 then
       raise exception using errcode = '22023', message = 'Choose a company workspace before loading its controls';
     end if;
+    select m.company_id into v_company_id
+    from public.company_memberships m
+    join public.companies c on c.id = m.company_id and c.status = 'active'
+    where m.user_id = v_actor and m.status = 'active'
+    limit 1;
   else
     v_company_id := p_company_id;
   end if;
@@ -74,7 +79,7 @@ begin
 
   select coalesce(jsonb_agg(jsonb_build_object(
     'id', m.id,
-    'full_name', coalesce(nullif(p.full_name, ''), p.username, 'Team member'),
+    'full_name', coalesce(p.username, 'Team member'),
     'username', p.username,
     'role', r.role_key,
     'status', m.status,
