@@ -47,7 +47,9 @@ This helper is only a foundation. The legacy functions and 192 policies are not 
 
 The branch now drafts a table-specific policy replacement for six configuration tables: `ad_campaigns`, `application_types`, `attendance_deduction_settings`, `daily_report_deduction_settings`, `monthly_company_targets`, and `work_schedules`. Their restrictive active-account gates and owner policies now use `teamhub_private.has_current_company_role(text[])` in the draft. Existing open-campaign, active-application-type, company-target read and own-schedule rules are retained. The PGlite scratch test includes opposite global-profile/membership-role combinations to catch regression.
 
-This is only the first six-table slice. The remaining policy and function callers in this document are still legacy and remain a release blocker.
+A second cutover draft `20261205140000` extends membership-role checks to `attendance`, `monthly_employee_targets`, `employee_leave_settings`, `employee_days_off`, `employee_deductions`, `employee_deduction_notifications`, and `employee_work_schedules`. It preserves employee self-read predicates and the employee's own deduction-notification update rule.
+
+Together these drafts cover 13 tables. The remaining policy and function callers in this document are still legacy and remain a release blocker.
 
 ## Required migration treatment
 
