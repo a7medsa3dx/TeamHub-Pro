@@ -39,7 +39,10 @@ insert into public.company_settings(id,company_name,timezone,allowed_radius_m,gr
 grant usage on schema public, auth, extensions to authenticated, anon;
 grant execute on function auth.uid() to authenticated, anon;
 `);
-await db.exec(m1); await db.exec(m2);
+await db.exec(m1);
+// Simulate an operator-disabled trigger before the ownership backfill runs.
+await db.exec('alter table public.attendance disable trigger biz;');
+await db.exec(m2);
 for(const t of ['attendance','employee_customers']){
   await db.exec(`alter table public.${t} enable row level security;
   create policy legacy_all on public.${t} for all to authenticated using (true) with check (true);
@@ -47,9 +50,6 @@ for(const t of ['attendance','employee_customers']){
   grant all on public.${t} to authenticated;
   grant select on public.${t} to anon;`);
 }
-// Simulate an operator-disabled trigger; the tenant backfill must not enable it.
-await db.exec('alter table public.attendance disable trigger biz;');
-
 await db.exec(m3); console.log('m3 ok'); await db.exec(m4); console.log('m4 ok');
 const as=async(uid,fn)=>{await db.exec(`set request.jwt.claim.sub='${uid}'; set role authenticated`);try{return await fn()}finally{await db.exec('reset role')}};
 const q=async s=>(await db.query(s)).rows;
