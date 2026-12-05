@@ -18,8 +18,11 @@ create schema if not exists auth;
 create table auth.users (
   id uuid primary key
 );
+-- Mirrors the live identity anchor and current username column/check.
+-- Username remains nullable only until the dedicated proposal is applied later in CI.
 create table public.profiles (
-  id uuid primary key references auth.users(id)
+  id uuid primary key references auth.users(id),
+  username text check (username ~ '^[A-Za-z0-9._-]{3,30}$')
 );
 
 create or replace function auth.uid()
