@@ -27,6 +27,7 @@ requireMatch(sql, /create table if not exists public\.company_settings_v2\b/i, "
 requireMatch(sql, /lower\(btrim\(employee_code\)\)/i, "Employee codes must be normalized within each company.");
 requireMatch(sql, /profiles\.username remains globally unique/i, "Global username uniqueness must remain untouched.");
 requireMatch(sql, /case when p\.active then 'active' else 'suspended' end/i, "Existing account active state must be preserved.");
+requireMatch(sql, /when p\.role in \('owner', 'admin', 'manager', 'employee'\) then p\.role/i, "Existing recognized company roles must be preserved during membership seed.");
 requireMatch(sql, /where cs\.id = true/i, "Initial company must be seeded from the existing singleton settings row.");
 requireMatch(sql, /alter table public\.companies enable row level security/i, "Companies table must enable RLS.");
 requireMatch(sql, /alter table public\.company_memberships enable row level security/i, "Memberships table must enable RLS.");
