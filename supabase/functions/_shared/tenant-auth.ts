@@ -85,6 +85,15 @@ export async function resolveTenantActor(
     return { ok: false, code: "COMPANY_ACCESS_DENIED" };
   }
 
+  const companyResult = await admin.from("companies")
+    .select("status")
+    .eq("id", membership.company_id)
+    .maybeSingle();
+  if (companyResult.error) throw new Error("Unable to verify company status");
+  if (companyResult.data?.status !== "active") {
+    return { ok: false, code: "COMPANY_ACCESS_DENIED" };
+  }
+
   return {
     ok: true,
     actor: {
