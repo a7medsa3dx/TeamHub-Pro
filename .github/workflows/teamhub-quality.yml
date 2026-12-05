@@ -121,6 +121,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/007_attendance_actions.proposed.sql
+      - name: Execute manager attendance and configurable UI proposal
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/008_manager_controls_and_ui.proposed.sql
       - name: Verify company-scoped attendance policies, schedules, and state transitions
         env:
           PGPASSWORD: postgres
