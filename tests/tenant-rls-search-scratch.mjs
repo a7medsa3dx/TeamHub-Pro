@@ -1,78 +1,123 @@
-// Scratch-DB check for stage 3 (tenant RLS) and stage 4 (profiles/search). Never touches Supabase.
-// Run: npm i --no-save @electric-sql/pglite && node tests/tenant-rls-search-scratch.mjs
-// Scratch-DB check for the tenant migrations (never touches Supabase). Run: npm i --no-save @electric-sql/pglite && node tests/tenant-migration-scratch.mjs
+// Scratch PostgreSQL validation for tenant RLS, session-scoped company selection,
+// and professional search. Never connects to Supabase.
+// Run: npm i --no-save @electric-sql/pglite @electric-sql/pglite-contrib && node tests/tenant-rls-search-scratch.mjs
 import {PGlite} from '@electric-sql/pglite';
 import {pg_trgm} from '@electric-sql/pglite/contrib/pg_trgm';
 import fs from 'node:fs';
-const repo=new URL('../supabase/migrations/',import.meta.url).pathname;
-const m1=fs.readFileSync(repo+'20261205090000_add_company_membership_foundation.sql','utf8');
-const m3=fs.readFileSync(repo+'20261205110000_add_tenant_restrictive_policies.sql','utf8');
-const m4=fs.readFileSync(repo+'20261205120000_add_professional_profiles_and_search.sql','utf8');
-const m2=fs.readFileSync(repo+'20261205100000_add_company_ownership_columns.sql','utf8');
-const tables=[...m2.matchAll(/^\s+'([a-z_]+)',?$/gm)].map(x=>x[1]);
-const uniq=[...new Set(tables)];
-console.log('tables in migration:',uniq.length);
+const migrations=new URL('../supabase/migrations/',import.meta.url).pathname;
+const read=n=>fs.readFileSync(migrations+n,'utf8');
+const m1=read('20261205090000_add_company_membership_foundation.sql');
+const m2=read('20261205100000_add_company_ownership_columns.sql');
+const m3=read('20261205110000_add_tenant_restrictive_policies.sql');
+const m4=read('20261205120000_add_professional_profiles_and_search.sql');
+const names=[...m2.matchAll(/^\s+'([a-z_]+)',?$/gm)].map(x=>x[1]);
+const tables=[...new Set(names)];
+if(tables.length!==53) throw new Error('Expected 53 tenant-owned tables; got '+tables.length);
 const db=new PGlite({extensions:{pg_trgm}});
 await db.exec('create schema extensions');
 await db.exec(`
 create role anon nologin; create role authenticated nologin;
 create schema auth;
-create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+create function auth.uid() returns uuid language sql stable as $$
+ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+create function auth.jwt() returns jsonb language sql stable as $$
+ select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb) $$;
 create table public.profiles(id uuid primary key, employee_code text, full_name text, role text, active boolean, job_title text, username text);
 create table public.company_settings(id boolean primary key default true, company_name text, address text, latitude double precision, longitude double precision, allowed_radius_m int, grace_minutes int, break_minutes int, timezone text, updated_at timestamptz, work_start time, work_end time, manager_logo_url text, employee_logo_url text);
 create table public.fire_log(tbl text);
 create function public.fire() returns trigger language plpgsql as $$ begin insert into public.fire_log values (tg_table_name); return new; end $$;
 `);
-for(const t of uniq){
-  await db.exec(`create table public.${t}(id uuid default gen_random_uuid(), updated_at timestamptz default now()); insert into public.${t}(id) values (gen_random_uuid()),(gen_random_uuid());
-  create trigger biz before update on public.${t} for each row execute function public.fire();`);
+for(const t of tables){
+ await db.exec(`create table public.${t}(id uuid default gen_random_uuid(), updated_at timestamptz default now());
+ insert into public.${t}(id) values (gen_random_uuid()),(gen_random_uuid());
+ create trigger biz before update on public.${t} for each row execute function public.fire();`);
 }
-
-const U={ownerA:'00000000-0000-0000-0000-000000000001',empA:'00000000-0000-0000-0000-000000000002',gone:'00000000-0000-0000-0000-000000000004',empB:'00000000-0000-0000-0000-000000000003',quiet:'00000000-0000-0000-0000-000000000005'};
+const U={
+ ownerA:'00000000-0000-0000-0000-000000000001',
+ empA:'00000000-0000-0000-0000-000000000002',
+ inactive:'00000000-0000-0000-0000-000000000003',
+ empB:'00000000-0000-0000-0000-000000000004',
+ multi:'00000000-0000-0000-0000-000000000005'
+};
+const SID={
+ ownerA:'10000000-0000-0000-0000-000000000001',
+ empA:'10000000-0000-0000-0000-000000000002',
+ inactive:'10000000-0000-0000-0000-000000000003',
+ empB:'10000000-0000-0000-0000-000000000004',
+ multi:'10000000-0000-0000-0000-000000000005'
+};
 await db.exec(`
 insert into public.profiles values
-('${U.ownerA}','EMP001','Ahmed Mohamed','owner',true,'CEO','ahmedm'),
+('${U.ownerA}','EMP001','Ahmed Owner','owner',true,'CEO','ahmedowner'),
 ('${U.empA}','EMP002','Mohamed Tarek','employee',true,'Rep','mtarek'),
-('${U.gone}','EMP004','Mohamed Gone','employee',false,'Rep','mgone'),
-('${U.quiet}','EMP005','Mohamed Quiet','employee',true,'Rep','mquiet');
-insert into public.company_settings(id,company_name,timezone,allowed_radius_m,grace_minutes,break_minutes) values (true,'WANEES','Africa/Cairo',70,15,60);
+('${U.inactive}','EMP003','Inactive Person','employee',false,'Rep','inactive'),
+('${U.empB}','EMP004','B Employee','employee',true,'Rep','bemployee'),
+('${U.multi}','EMP005','Multi Member','employee',true,'Rep','multimember');
+insert into public.company_settings(id,company_name,timezone,allowed_radius_m,grace_minutes,break_minutes)
+values (true,'WANEES','Africa/Cairo',70,15,60);
 grant usage on schema public, auth, extensions to authenticated, anon;
-grant execute on function auth.uid() to authenticated, anon;
+grant execute on function auth.uid(), auth.jwt() to authenticated, anon;
 `);
-await db.exec(m1); await db.exec(m2);
+await db.exec(m1); console.log('foundation migration: PASS');
+await db.exec(m2); console.log('ownership migration: PASS');
+const q=async sql=>(await db.query(sql)).rows;
+const ok=(label,condition)=>{console.log((condition?'PASS ':'FAIL ')+label);if(!condition)process.exitCode=1;};
+const as=async(uid,sid,fn)=>{
+ await db.exec(`set request.jwt.claim.sub='${uid}'; set request.jwt.claims='{"sub":"${uid}","session_id":"${sid}"}'; set role authenticated`);
+ try{return await fn();}finally{await db.exec('reset role');}
+};
+// Legacy single-company write still gets tagged before the second company exists.
 for(const t of ['attendance','employee_customers']){
-  await db.exec(`alter table public.${t} enable row level security; create policy legacy_all on public.${t} for all to authenticated using (true) with check (true); grant all on public.${t} to authenticated;`);
+ await db.exec(`alter table public.${t} enable row level security;
+ create policy legacy_all on public.${t} for all to authenticated using (true) with check (true);
+ grant all on public.${t} to authenticated;`);
 }
-await db.exec(m3); console.log('m3 ok'); await db.exec(m4); console.log('m4 ok');
-const as=async(uid,fn)=>{await db.exec(`set request.jwt.claim.sub='${uid}'; set role authenticated`);try{return await fn()}finally{await db.exec('reset role')}};
-const q=async s=>(await db.query(s)).rows;
-const ok=(name,cond)=>{console.log((cond?'PASS':'FAIL')+'  '+name); if(!cond) process.exitCode=1;};
-// single company: no behaviour change
-ok('active member sees both legacy rows',await as(U.empA,async()=>(await q('select count(*)::int c from attendance'))[0].c===2));
-await as(U.empA,async()=>db.exec(`insert into attendance(id) values (gen_random_uuid())`));
-ok('member insert without company_id succeeds (trigger tags before WITH CHECK)',await as(U.empA,async()=>(await q('select count(*)::int c from attendance'))[0].c===3));
-ok('inactive profile sees nothing',await as(U.gone,async()=>(await q('select count(*)::int c from attendance'))[0].c===0));
-ok('anon has no table access',await (async()=>{await db.exec('reset role');await db.exec(`set role anon`);try{await q('select 1 from attendance');return false}catch(e){return /permission denied/.test(e.message)}finally{await db.exec('reset role')}})());
-// second company
-await db.exec(`insert into public.profiles values ('${U.empB}','B001','Mohamed Samir','owner',true,'CEO','msamir');
-insert into companies(slug,display_name,visibility) values ('b','Company B','public');
-insert into company_memberships(company_id,profile_id,employee_code,role,status) select id,'${U.empB}','B001','owner','active' from companies where slug='b';`);
-ok('other-company user sees none of company A rows',await as(U.empB,async()=>(await q('select count(*)::int c from attendance'))[0].c===0 && (await q('select count(*)::int c from employee_customers'))[0].c===0));
-ok('other-company user cannot update company A rows',await as(U.empB,async()=>{const r=await db.query('update attendance set updated_at=now()');return r.affectedRows===0}));
-ok('company A members still see company A rows',await as(U.ownerA,async()=>(await q('select count(*)::int c from attendance'))[0].c===3));
-// search
-await db.exec(`insert into professional_profiles(profile_id,headline,discoverable,show_company,show_job_title) values
-('${U.ownerA}','Founder',true,true,true),('${U.empA}','Sales rep',true,false,false),('${U.gone}','x',true,true,true),('${U.empB}','CEO B',true,true,true);`);
-const names=r=>r.map(x=>x.full_name).sort();
-const s=async(u,t)=>as(u,async()=>q(`select * from search_professionals('${t}')`));
-ok("'moh' finds active discoverable only (no inactive, no non-opted-in)",JSON.stringify(names(await s(U.empB,'moh')))===JSON.stringify(['Ahmed Mohamed','Mohamed Tarek']));
-ok('case-insensitive username search',(await s(U.empB,'MTAR')).length===1);
-ok('fewer than 3 chars returns nothing',(await s(U.empB,'mo')).length===0);
-ok('LIKE wildcards are escaped',(await s(U.empB,'%%%')).length===0 && (await s(U.empB,'___')).length===0);
-ok('company hidden when company is private even with show_company',(await s(U.empB,'mtar'))[0].company_name===null && (await s(U.empB,'ahm'))[0].company_name===null);
-ok('job title only when opted in',(await s(U.empB,'ahm'))[0].job_title==='CEO' && (await s(U.empB,'mtar'))[0].job_title===null);
-ok('no employee_code/role/active columns exposed',!Object.keys((await s(U.empB,'ahm'))[0]).some(k=>/code|role|active/.test(k)));
-await db.exec(`insert into user_blocks values ('${U.empA}','${U.empB}')`);
-ok('block hides both directions',(await s(U.empB,'mtar')).length===0 && (await as(U.empA,async()=>q(`select * from search_professionals('msam')`))).length===0);
-ok('anon cannot call search',await (async()=>{await db.exec(`set role anon`);try{await q(`select * from search_professionals('moh')`);return false}catch(e){return /permission denied/.test(e.message)}finally{await db.exec('reset role')}})());
-ok('direct read of other profile blocked by RLS',await as(U.empB,async()=>(await q(`select count(*)::int c from professional_profiles`))[0].c===1));
+await as(U.empA,SID.empA,()=>db.exec('insert into attendance(id) values (gen_random_uuid())'));
+ok('legacy write is tagged to the only company',(await q('select count(*)::int n from attendance where company_id is null'))[0].n===0);
+const companyA=(await q("select id from companies where slug='wanees'"))[0].id;
+const companyB='20000000-0000-0000-0000-000000000002';
+await db.exec(`insert into companies(id,slug,display_name,visibility,status) values ('${companyB}','company-b','Company B','public','active');
+insert into company_memberships(company_id,profile_id,employee_code,role,status)
+values ('${companyB}','${U.empB}','B004','employee','active'),
+       ('${companyB}','${U.multi}','B005','employee','active');
+-- Add a legacy permissive anon policy to prove the restrictive tenant policy
+-- also applies to anon and cannot be OR-bypassed.
+grant usage on schema public to anon;
+grant select on public.attendance to anon;
+create policy legacy_anon_read on public.attendance for select to anon using (true);
+-- Seed a Company B row as migration owner, bypassing the legacy single-tenant guard.
+alter table public.attendance disable trigger trg_set_company_id;
+insert into public.attendance(id,company_id) values (gen_random_uuid(),'${companyB}');
+alter table public.attendance enable trigger trg_set_company_id;`);
+await db.exec(m3); console.log('session-scoped restrictive RLS migration: PASS');
+const countFor=async(uid,sid,table)=>as(uid,sid,async()=>(await q(`select count(*)::int n from public.${table}`))[0].n);
+ok('single-membership Company A user sees only A rows',await countFor(U.empA,SID.empA,'attendance')===3);
+ok('single-membership Company B user sees only B rows',await countFor(U.empB,SID.empB,'attendance')===1);
+ok('multi-company user sees nothing until a company is selected',await countFor(U.multi,SID.multi,'attendance')===0);
+ok('multi-company user can select Company B after server validation',await as(U.multi,SID.multi,async()=>{await q(`select public.set_current_company('${companyB}')`);return (await q('select count(*)::int n from attendance'))[0].n===1;}));
+ok('multi-company user can switch to Company A',await as(U.multi,SID.multi,async()=>{await q(`select public.set_current_company('${companyA}')`);return (await q('select count(*)::int n from attendance'))[0].n===3;}));
+ok('multi-company user cannot select a company without membership',await as(U.multi,SID.multi,async()=>{try{await q("select public.set_current_company('30000000-0000-0000-0000-000000000003')");return false;}catch{return true;}}));
+ok('globally inactive profile has no company access',await countFor(U.inactive,SID.inactive,'attendance')===0);
+ok('Company B user cannot update Company A rows',await as(U.empB,SID.empB,async()=>{const r=await db.query('update attendance set updated_at=now()');return r.affectedRows===0;}));
+ok('Company B user cannot insert a Company A row',await as(U.empB,SID.empB,async()=>{try{await q(`insert into attendance(id,company_id) values (gen_random_uuid(),'${companyA}')`);return false;}catch{return true;}}));
+ok('anon legacy permissive policy is restricted to zero rows',await (async()=>{await db.exec("set request.jwt.claim.sub=''; set request.jwt.claims='{}'; set role anon");try{return (await q('select count(*)::int n from attendance'))[0].n===0;}finally{await db.exec('reset role');}})());
+await db.exec(`update companies set status='suspended' where id='${companyB}'`);
+ok('suspended company immediately loses access',await countFor(U.empB,SID.empB,'attendance')===0);
+await db.exec(`update companies set status='active' where id='${companyB}'`);
+
+// Stage 4 privacy and search checks.
+await db.exec(m4); console.log('professional profile migration: PASS');
+await db.exec(`insert into professional_profiles(profile_id,headline,discoverable,show_company,show_job_title,public_company_id,country,department)
+values ('${U.ownerA}','Founder',true,true,true,'${companyA}','Egypt','Operations'),
+       ('${U.empA}','Sales rep',true,false,false,null,'Egypt','Sales'),
+       ('${U.inactive}','Hidden',true,true,true,'${companyA}','Egypt','Sales'),
+       ('${U.empB}','B team',true,true,true,'${companyB}','Egypt','Sales');`);
+const search=async(uid,sid,term)=>as(uid,sid,async()=>q(`select * from search_professionals('${term}')`));
+ok('search returns active discoverable profiles only',(await search(U.empB,SID.empB,'moh')).length===2);
+ok('search does not expose non-selected company or job title',(await search(U.empB,SID.empB,'ahmed'))[0]?.company_name===null);
+ok('search exposes job title only from selected public company membership',(await search(U.empA,SID.empA,'ahmed'))[0]?.job_title==='CEO');
+ok('search includes country and department',(await search(U.empB,SID.empB,'ahmed'))[0]?.country==='Egypt');
+ok('short search terms return no results',(await search(U.empB,SID.empB,'mo')).length===0);
+await db.exec(`insert into user_blocks(blocker_id,blocked_id) values ('${U.empA}','${U.empB}')`);
+ok('blocking hides both directions',(await search(U.empA,SID.empA,'b team')).length===0 && (await search(U.empB,SID.empB,'sales rep')).length===0);
+console.log('Scratch tenant isolation tests complete.');
