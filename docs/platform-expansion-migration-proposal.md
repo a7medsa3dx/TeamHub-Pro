@@ -106,7 +106,11 @@ The read-only profile snapshot shows one active owner and five employee profiles
 
 ### Stage 1 — additive tenant foundation
 
-A first SQL draft is checked in at `supabase/migrations/20261205090000_add_company_membership_foundation.sql`. It creates only `companies`, `company_memberships`, and `company_settings_v2`, copies the existing singleton WANEES settings, and backfills the six current profiles as memberships while preserving their active/inactive states. It does not alter any existing operational table, profile, Auth user, or legacy settings row. Static safety checks run through `scripts/validate-tenant-migration.mjs`. It is a proposal file only and has not been applied. The complete first-pass table ownership map is `docs/tenant-data-ownership-matrix.md`.
+The first SQL draft is `supabase/migrations/20261205090000_add_company_membership_foundation.sql`. It creates only `companies`, `company_memberships`, and `company_settings_v2`, copies the existing singleton WANEES settings, and backfills the six current profiles as memberships while preserving their active/inactive states. It does not alter any existing operational table, profile, Auth user, or legacy settings row.
+
+The second SQL draft is `supabase/migrations/20261205100000_add_company_ownership_columns.sql`. It adds nullable `company_id` to the 53 company-owned operational tables, backfills the existing rows to the one initial tenant, validates company foreign keys, adds indexes, and attaches a temporary trigger that tags legacy single-company writes while failing closed if more than one company exists. It does not yet change existing RLS policies or make columns NOT NULL. Global `profiles`, key-classified `app_settings`, the legacy singleton `company_settings`, user-level chat preferences and global device push endpoints are intentionally excluded pending their dedicated designs.
+
+Both files are proposal-only and have not been applied. Static safety checks for both run through `scripts/validate-tenant-migration.mjs`. The complete first-pass table ownership map is `docs/tenant-data-ownership-matrix.md`.
 
 Proposed new objects:
 - `companies`
