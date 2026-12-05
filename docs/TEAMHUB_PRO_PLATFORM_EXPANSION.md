@@ -81,3 +81,20 @@ Before any live Supabase change, present:
 4. The expected impact and rollback plan.
 
 Wait for explicit approval before applying any of it.
+
+
+## Expanded tenant/security audit (read-only, 2026-12-05)
+
+A catalog-level read-only inspection of the live project found:
+
+- 58 public base tables; none currently has a `company_id`, `tenant_id`, or `organization_id` column. The current operational schema is therefore not tenant-partitioned at the row level.
+- 192 RLS policies exist in the public schema. Existing policies commonly rely on the single-company `is_owner()` model and/or `auth.uid()`; these cannot simply be reused for multiple companies without adding membership-aware predicates.
+- Supabase security lint currently reports 10 `SECURITY DEFINER` functions executable by `anon`, as well as authenticated-callable privileged functions. This is a pre-existing security review item and must be triaged function-by-function; blindly revoking access could break current attendance and application workflows.
+- The current `profiles` policy is intentionally private (self or owner read). Do not broaden it for search. Search must use a purpose-built, narrow public projection/RPC or Edge Function that enforces discoverability, account status, blocks, and field allowlists.
+- The existing `employee_code` uniqueness is currently table-local; the platform-wide username requirement must be enforced globally in a dedicated identity namespace/unique index after collision analysis, while employee codes remain company-scoped.
+
+### Tenant migration implications
+
+The first database migration must establish a canonical company record for the existing business and map every existing profile and operational row to that company before any second company can be onboarded. Because all 58 current tables lack a tenant key, the migration inventory must classify each table as (a) company-owned, (b) user-owned, (c) platform-global/reference, or (d) derived/audit data. Foreign-key chains and trigger/RPC behavior must be mapped so tenant identity cannot be forged or changed by clients. RLS policies must then verify active membership in the row's company for every read/write path, including nested child tables and privileged functions.
+
+No tenant columns, records, policies, grants, functions, or live data were changed. The above are findings and design requirements only.
