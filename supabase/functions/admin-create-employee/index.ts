@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
 
     const [existingCode, existingUsername] = await Promise.all([
       admin.from("profiles").select("id").eq("employee_code", employee_code).maybeSingle(),
-      admin.from("profiles").select("id").ilike("username", username).maybeSingle(),
+      admin.from("profiles").select("id").eq("username", username).maybeSingle(),
     ]);
     if (existingCode.error || existingUsername.error) {
       return respond({ error: "تعذر التحقق من بيانات الحساب." }, 500);
