@@ -40,6 +40,8 @@ function fakeNode() {
   return {
     hidden:false, dataset:{}, style:{}, attributes:{}, parentElement:null,
     setAttribute(key,value){this.attributes[key]=value;},
+    getAttribute(key){return this.attributes[key] ?? null;},
+    removeAttribute(key){delete this.attributes[key];},
     append(node){node.parentElement=this;this.lastAppended=node;}
   };
 }
@@ -76,6 +78,18 @@ assert.equal(componentNode.style.borderRadius,'12px');
 assert.equal(componentNode.style['--th-accent'],'#85ced1');
 assert.equal(componentNode.parentElement,null);
 assert.equal(componentNode.dataset.thPlacement,'dashboard');
+
+// Switching to a workspace with no override restores the original component state.
+const restored=applyCompanyComponentSettings({
+  root, registry:[{key:'sales.summary'}], rows:[], context:{membershipId:'member-b'}
+});
+assert.equal(restored[0].source,'registry-default');
+assert.equal(componentNode.hidden,false);
+assert.equal(componentNode.style.padding,'');
+assert.equal(componentNode.style.order,'');
+assert.equal(componentNode.dataset.thLayout,undefined);
+assert.equal(componentNode.dataset.thPlacement,undefined);
+
 
 
 const liveManagerHome = fakeNode();
