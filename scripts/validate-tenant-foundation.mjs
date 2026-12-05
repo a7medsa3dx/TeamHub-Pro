@@ -7,6 +7,7 @@ const onboarding = readFileSync(new URL('../supabase/tenant-foundation/002_compa
 const platformAdmin = readFileSync(new URL('../supabase/tenant-foundation/003_platform_admin.proposed.sql', import.meta.url), 'utf8');
 const membershipLifecycle = readFileSync(new URL('../supabase/tenant-foundation/005_membership_lifecycle.proposed.sql', import.meta.url), 'utf8');
 const attendance = readFileSync(new URL('../supabase/tenant-foundation/006_attendance_policy.proposed.sql', import.meta.url), 'utf8');
+const attendanceActions = readFileSync(new URL('../supabase/tenant-foundation/007_attendance_actions.proposed.sql', import.meta.url), 'utf8');
 const readme = readFileSync(new URL('../supabase/tenant-foundation/README.md', import.meta.url), 'utf8');
 
 const requiredTables = [
@@ -56,6 +57,14 @@ assert.match(attendance, /unique \(company_id, membership_id, weekday, valid_fro
 assert.match(attendance, /office_radius_m integer not null/i, 'Office radius must be independently configurable per company');
 assert.match(attendance, /private\.has_company_permission\(company_id, 'attendance\.read'\)/i, 'Attendance reads must be permission-gated');
 assert.match(attendance, /No direct client writes/i, 'Attendance writes must remain server-controlled');
+assert.match(attendanceActions, /create or replace function public\.perform_company_attendance_action/i, 'Atomic attendance action RPC is required');
+assert.match(attendanceActions, /auth\.uid\(\)/i, 'Attendance RPC must derive the actor from the authenticated session');
+assert.match(attendanceActions, /private\.has_company_permission\(p_company_id, 'attendance\.offsite'\)/i, 'Offsite check-in must require a server-side permission');
+assert.match(attendanceActions, /pg_advisory_xact_lock/i, 'Attendance state transitions must serialize per membership and work date');
+assert.match(attendanceActions, /max_gps_accuracy_m/i, 'Attendance RPC must enforce company GPS accuracy');
+assert.match(attendanceActions, /office_radius_m/i, 'Attendance RPC must enforce company geofence radius');
+assert.match(attendanceActions, /revoke all on function public\.perform_company_attendance_action[\s\S]*from public, anon/i, 'Attendance RPC must revoke PUBLIC/anon execution');
+assert.match(attendanceActions, /grant execute on function public\.perform_company_attendance_action[\s\S]*to authenticated/i, 'Attendance RPC must be authenticated only');
 assert.match(readme, /Not a production migration/i, 'Proposal must be clearly marked non-production');
 assert.match(readme, /Required staging tests/i, 'Staging test requirements must be documented');
 
