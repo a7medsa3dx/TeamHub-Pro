@@ -87,3 +87,14 @@ Run these against an isolated Supabase branch/project with at least two companie
 `007_attendance_actions.proposed.sql` adds one atomic, authenticated RPC for office/offsite check-in, check-out, and break start/end. It resolves the caller from `auth.uid()`, requires an active membership in an active company, resolves the company's IANA timezone and membership schedule (including after-midnight overnight shifts), enforces leave/day-off exceptions, company GPS accuracy and geofence settings, and the `attendance.offsite` permission. Per-membership/work-date advisory locking serializes state changes. Direct client table writes remain unavailable.
 
 The disposable attendance test now covers valid and out-of-radius check-in, offsite denial, active-break checkout prevention, break completion, check-out, and duplicate check-out. This RPC is still a staging proposal: the legacy deployed Edge Function is not replaced, and leave records from the existing HR system still need an explicit C GROUP backfill/mapping before production cutover.
+
+
+## Manager attendance controls and configurable interface (008)
+
+`008_manager_controls_and_ui.proposed.sql` adds manager-controlled attendance requirements per company membership, including an explicit opt-out for a team leader when the manager chooses. Attendance remains required by default. The attendance action RPC honors the exemption for new check-ins while preserving checkout of an already-open attendance record.
+
+The company office coordinates, geofence radius, GPS accuracy threshold and timezone are changed through an authenticated RPC requiring `attendance.policy.manage`. A manager/owner may grant that permission to a team-leader role; the team leader's authority is therefore explicit and revocable, and it never crosses company boundaries.
+
+The same proposal adds component-level interface configuration. Managers can enable/disable registered app sections, lists, panels and cards for the whole company, a role or one membership, and choose supported layout variants and safe visual tokens (density, surface, border, radius, columns, accent and text size). Team leaders can configure only their own assigned team, and only with `company.ui.configure_team`. The system stores configuration, not arbitrary HTML, CSS or JavaScript. Frontend rollout will consume these settings centrally so newly registered components inherit the right visibility/layout without editing every employee account individually.
+
+These are schema/RPC proposals with disposable PostgreSQL contract coverage; they are not live migrations and do not change the deployed C GROUP attendance function.
