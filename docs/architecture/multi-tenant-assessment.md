@@ -67,3 +67,16 @@ Status: Read-only production audit completed; no production schema or data chang
 2. Prepare a concrete additive migration plan with exact tables, columns, constraints, indexes, and RLS policy changes.
 3. Present the production DB migration plan for explicit approval before applying anything to the live project.
 4. Build and test the application and Edge Function changes on the development branch; production deploy and merge remain blocked until validation and approval.
+
+
+## Additional dependency audit findings
+- Six public views exist: `campaign_summary`, `master_app_summary`, `master_customer_employee_apps`, `monthly_company_sales_performance`, `monthly_employee_sales_performance`, and `owner_customer_overview`.
+- Several views aggregate records across all profiles or rely on the global `is_owner()` helper. They must be rewritten with company joins and tenant predicates; simply adding `company_id` to base tables will not isolate these views.
+- The `monthly_company_sales_performance` view currently aggregates all employee sales into a single company result; `monthly_employee_sales_performance` joins all employees to all monthly company targets. Both require a company dimension.
+- Existing triggers perform cross-table operations for customer identity synchronization, attendance deductions, chat notifications, report alerts, note sharing, and policy votes. Each trigger/RPC must either derive the tenant from trusted parent rows or receive a validated company context; never trust a client-supplied company id alone.
+- Storage currently has RLS policies for `company-media`, `employee-chat-files`, and `employee-signatures`. Some paths are user-id based and the company-media bucket is publicly readable. The multi-tenant design must introduce company-scoped paths/authorization while preserving private employee signatures and current public media behavior where explicitly intended.
+- Current helper functions `is_owner()` and `is_active_employee()` are global role checks. They must not remain the sole authorization boundary after membership support is introduced.
+- The deployed login function uses the global username to find a profile, but derives the Auth email from `employee_code` (plus a hard-coded owner email). With company-scoped employee codes, the login lookup must instead resolve the Auth identity from the matched global profile ID or another immutable identity mapping.
+- The current create-employee and reset-password functions authorize against one global owner profile. Their future equivalents must verify that the caller is an active company admin and that the target employee belongs to that same company.
+- The account-update function changes the global username. That remains appropriate for the global identity, but company-specific display name/title/employee code must be managed as membership fields.
+- The Edge Function inventory includes seven active functions. Several have `verify_jwt=false`; their handlers therefore need explicit token verification and authorization checks. This setting is not itself a vulnerability when the handler verifies tokens correctly, but every function must be audited before multi-company onboarding.
