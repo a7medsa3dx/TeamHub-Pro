@@ -57,7 +57,7 @@ Before second-company onboarding:
 
 The current RLS boundary uses the signed JWT `session_id`, checks that it still exists in `auth.sessions`, and stores selection in a private table inaccessible to client roles. A single active membership is selected automatically for compatibility. More than one active membership requires the authenticated `set_current_company(company_id)` RPC, which checks the live profile, company and membership. Client-supplied filters, metadata or a bare company UUID do not establish authority.
 
-The private context lookup is in the non-exposed `private` schema. The public RPC is an intentional authenticated endpoint with explicit membership checks.
+The private context lookup is in the non-exposed `teamhub_private` schema. The public RPC is an intentional authenticated endpoint with explicit membership checks.
 
 ## Release gate
 
