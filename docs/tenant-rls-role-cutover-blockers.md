@@ -37,14 +37,14 @@ Likewise, `is_primary_owner()` is a platform-global hard-coded privilege and mus
 
 The global `profiles` table also has owner-wide legacy read/manage policies. It is not in the 53-table tenant ownership list and needs its own person-identity/member-visibility policy design. The singleton `company_settings` must transition to `company_settings_v2` before multiple companies can use separate settings. The unconditional `app_settings` and `monthly_company_targets` policies need explicit global-versus-tenant classification.
 
-The branch now includes `private.has_current_company_role(text[])` as the selected-company role primitive. The disposable PostgreSQL test deliberately makes a global profile say `owner` while the Company B membership says `employee`, and the inverse for Company A; the helper follows the membership. This does not yet alter any of the 192 production policy definitions or legacy RPC callers.
+The branch now includes `teamhub_private.has_current_company_role(text[])` as the selected-company role primitive. The disposable PostgreSQL test deliberately makes a global profile say `owner` while the Company B membership says `employee`, and the inverse for Company A; the helper follows the membership. This does not yet alter any of the 192 production policy definitions or legacy RPC callers.
 
 ## Required role-cutover work
 
 Before second-company onboarding:
 
 1. Capture the exact current definitions for all 192 policies and the functions/RPCs called from their predicates.
-2. For every tenant table, replace legacy global role checks with membership-role checks scoped to `private.current_company_id()`.
+2. For every tenant table, replace legacy global role checks with membership-role checks scoped to `teamhub_private.current_company_id()`.
 3. Preserve employee self-service and workflow predicates (own attendance, own reports, assignments, notes, chat, leave, employment terms, policy votes) while validating all referenced parent rows are in the same company.
 4. Replace the hard-coded primary-owner policy with an explicitly designed platform-level permission that cannot grant company-wide data access by accident.
 5. Design `profiles` as a global identity: self access plus only the minimum fields visible to people sharing a company; company admins manage membership records, not another person's global identity or global active status.
