@@ -612,3 +612,12 @@ Conversation-message eligibility now rejects suspended global accounts even when
 ## Tenant integration inventory
 
 The read-only ownership map is maintained in [TEAMHUB_PRO_TENANT_OWNERSHIP_MAP.md](./TEAMHUB_PRO_TENANT_OWNERSHIP_MAP.md). It records the current 58-table/6-view schema, frontend table/view/Storage/RPC/Edge Function call surfaces, tenant ownership candidates, Storage and Realtime boundaries, and the staged implementation sequence. This is an inventory and proposed map, not production activation.
+
+
+## Server-side tenant authorization scaffold
+
+Added `supabase/functions/_shared/tenant-auth.ts` as a server-only contract for future Edge Function integration. It resolves global account status, active memberships, explicit company selection when multiple memberships exist, active company state, database-loaded role, same-company target membership, and same-company employee password-reset eligibility. It intentionally fails closed until the membership schema exists.
+
+The Deno test suite `tests/tenant-auth-edge.test.ts` covers unauthenticated/inactive identities, no membership, multiple memberships, forged company selection, suspended company denial, and same-company versus cross-company privileged actions. CI runs these tests and type-checks the shared module.
+
+This resolver is **not yet wired into the existing production account Edge Functions**. They continue to implement the legacy single-company profile model. The new migration and RLS SQL files remain `.sql.draft` artifacts, not applied migrations. A staging Supabase database and two-tenant integration run are still required before any frontend or server cutover.
