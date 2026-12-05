@@ -21213,14 +21213,14 @@ body[data-mode="auth"] #thNetFab{display:none!important}
  }
  function card(p){
   var b=document.createElement('button');b.type='button';b.className='thn-card';
-  var sub=[p.job_title,p.company_name].filter(Boolean).map(esc).join(' · ');
+  var sub=[p.job_title,p.company_name,p.department,p.country].filter(Boolean).map(esc).join(' · ');
   b.innerHTML='<span class="thn-av">'+avatar(p)+'</span><span class="thn-meta"><b>'+esc(p.full_name||'')+(p.company_verified?'<span class="thn-verified" title="Verified">✔</span>':'')+'</b><span dir="ltr" style="text-align:start">@'+esc(p.username||'')+'</span>'+(p.headline?'<span>'+esc(p.headline)+'</span>':'')+(sub?'<span>'+sub+'</span>':'')+'</span>';
   b.onclick=function(){detail(p);};
   return b;
  }
  function avatar(p){var u=safeUrl(p.avatar_url);return u?'<img alt="" loading="lazy" src="'+esc(u)+'">':esc(initials(p.full_name));}
  function detail(p){
-  var sub=[p.job_title,p.company_name].filter(Boolean).map(esc).join(' · ');
+  var sub=[p.job_title,p.company_name,p.department,p.country].filter(Boolean).map(esc).join(' · ');
   $('thNetBody').innerHTML='<div class="thn-detail"><span class="thn-av">'+avatar(p)+'</span><b style="font-size:17px">'+esc(p.full_name||'')+(p.company_verified?'<span class="thn-verified">✔</span>':'')+'</b><span dir="ltr" class="thn-hint">@'+esc(p.username||'')+'</span>'+(p.headline?'<div>'+esc(p.headline)+'</div>':'')+(sub?'<div class="thn-hint">'+sub+'</div>':'')+'</div><button type="button" class="thn-btn" id="thNetBack">'+esc(tr('رجوع للنتائج','Back to results'))+'</button>';
   $('thNetBack').onclick=function(){setTab('search');};
  }
