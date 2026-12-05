@@ -44,6 +44,7 @@ test("employee creation is scoped to an active owner/admin membership", () => {
   assert.match(create, /role:\s*["']member["']/);
   assert.match(create, /status:\s*["']active["']/);
   assert.doesNotMatch(create, /body\.(role|active|account_status)/);
+  assert.equal((create.match(/rollbackCreatedUser\(admin, created\.user\.id\)/g) || []).length, 2);
 });
 
 test("employee password reset is authorized by the same active company membership", () => {
