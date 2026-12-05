@@ -166,6 +166,7 @@ $second_company_scope$;
 
 
 -- Atomic attendance actions: no client table writes, validated GPS, schedule, and state transitions.
+reset role;
 update public.company_attendance_policies
 set timezone_name = 'Africa/Cairo'
 where company_id = 'b1111111-0000-0000-0000-000000000001';
@@ -181,6 +182,7 @@ where company_id = 'b1111111-0000-0000-0000-000000000001'
   and membership_id = 'b1111111-2000-0000-0000-000000000007'
   and weekday = extract(dow from (now() at time zone 'Africa/Cairo'))::smallint;
 
+set local role authenticated;
 select set_config('request.jwt.claim.sub', 'b7000000-0000-0000-0000-000000000007', true);
 do $attendance_action_contract$
 declare
