@@ -196,7 +196,7 @@ function status(root, message, isError = false) {
 
 export async function mountManagerControls({
   root, supabase, companyId, actorRole, permissions = [], members = [], teams = [], roles = [], components = [],
-  locale = document.documentElement.lang || 'ar', appRoot = document, componentRows = [], membershipId = null
+  locale = document.documentElement.lang || 'ar', appRoot = document, componentRows = [], membershipId = null, roleId = null
 }) {
   if (!root || !supabase || !companyId) throw new Error('Manager controls require a root, Supabase client and company ID');
   const allowed = new Set(permissions);
@@ -357,7 +357,7 @@ export async function mountManagerControls({
       appliedComponents = applyCompanyComponentSettings({ root:appRoot, registry, rows:Array.isArray(rows) ? rows : componentRows, context:{
         membershipId,
         teamIds:teams.filter(t => t.is_mine).map(t => t.id),
-        roleId:roles.find(r => r.role_key === actorRole)?.id || null
+        roleId:roleId || roles.find(r => r.role_key === actorRole)?.id || null
       }});
       if (typeof MutationObserver !== 'undefined' && appRoot?.documentElement) {
         observer = new MutationObserver(() => {
