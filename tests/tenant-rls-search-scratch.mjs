@@ -190,13 +190,7 @@ alter table public.employee_days_off disable trigger trg_set_company_id;
 alter table public.employee_deductions disable trigger trg_set_company_id;
 alter table public.employee_deduction_notifications disable trigger trg_set_company_id;
 alter table public.employee_work_schedules disable trigger trg_set_company_id;`);
-ok('attendance self-read is scoped to the employee and owner sees all company rows',await tableCount(U.empB,SID.empB,'attendance',`employee_id='${U.empB}'`)===1 && await tableCount(U.empB,SID.empB,'attendance')===1 && await tableCount(U.ownerA,SID.ownerA,'attendance')===3);
-ok('monthly employee targets preserve self-read and owner management',await tableCount(U.empB,SID.empB,'monthly_employee_targets')===1 && await tableCount(U.ownerA,SID.ownerA,'monthly_employee_targets')===2);
-ok('employee leave settings remain owner-managed only',await tableCount(U.empB,SID.empB,'employee_leave_settings')===0 && await tableCount(U.ownerA,SID.ownerA,'employee_leave_settings')===2);
-ok('employee days off preserve self-read',await tableCount(U.empB,SID.empB,'employee_days_off')===1 && await tableCount(U.ownerA,SID.ownerA,'employee_days_off')===2);
-ok('employee deductions preserve self-read',await tableCount(U.empB,SID.empB,'employee_deductions')===1 && await tableCount(U.ownerA,SID.ownerA,'employee_deductions')===2);
-ok('employee work schedules preserve self-read',await tableCount(U.empB,SID.empB,'employee_work_schedules')===1 && await tableCount(U.ownerA,SID.ownerA,'employee_work_schedules')===2);
-ok('deduction notifications preserve own-row read and update only',await tableCount(U.empB,SID.empB,'employee_deduction_notifications')===1 && await tableCount(U.ownerA,SID.ownerA,'employee_deduction_notifications')===2 && await as(U.empB,SID.empB,async()=>{const r=await db.query(`update employee_deduction_notifications set updated_at=now() where company_id='${companyB}' and employee_id='${U.empB}'`);return r.affectedRows===1;}) && await as(U.empB,SID.empB,async()=>{const r=await db.query(`update employee_deduction_notifications set updated_at=now() where company_id='${companyB}' and employee_id='${U.ownerA}'`);return r.affectedRows===0;}));
+
 
 // Disable only the temporary legacy single-company guard in this disposable DB;
 // the biz triggers remain active so the assertions exercise the RLS policies.
@@ -212,6 +206,13 @@ await db.exec('alter table public.attendance disable trigger trg_set_company_id'
 const countFor=async(uid,sid,table)=>as(uid,sid,async()=>(await q(`select count(*)::int n from public.${table}`))[0].n);
 const settingsCountFor=async(uid,sid)=>as(uid,sid,async()=>(await q('select count(*)::int n from public.company_settings_v2'))[0].n);
 const tableCount=async(uid,sid,table,where='true')=>as(uid,sid,async()=>(await q(`select count(*)::int n from public.${table} where ${where}`))[0].n);
+ok('attendance self-read is scoped to the employee and owner sees all company rows',await tableCount(U.empB,SID.empB,'attendance',`employee_id='${U.empB}'`)===1 && await tableCount(U.empB,SID.empB,'attendance')===1 && await tableCount(U.ownerA,SID.ownerA,'attendance')===3);
+ok('monthly employee targets preserve self-read and owner management',await tableCount(U.empB,SID.empB,'monthly_employee_targets')===1 && await tableCount(U.ownerA,SID.ownerA,'monthly_employee_targets')===2);
+ok('employee leave settings remain owner-managed only',await tableCount(U.empB,SID.empB,'employee_leave_settings')===0 && await tableCount(U.ownerA,SID.ownerA,'employee_leave_settings')===2);
+ok('employee days off preserve self-read',await tableCount(U.empB,SID.empB,'employee_days_off')===1 && await tableCount(U.ownerA,SID.ownerA,'employee_days_off')===2);
+ok('employee deductions preserve self-read',await tableCount(U.empB,SID.empB,'employee_deductions')===1 && await tableCount(U.ownerA,SID.ownerA,'employee_deductions')===2);
+ok('employee work schedules preserve self-read',await tableCount(U.empB,SID.empB,'employee_work_schedules')===1 && await tableCount(U.ownerA,SID.ownerA,'employee_work_schedules')===2);
+ok('deduction notifications preserve own-row read and update only',await tableCount(U.empB,SID.empB,'employee_deduction_notifications')===1 && await tableCount(U.ownerA,SID.ownerA,'employee_deduction_notifications')===2 && await as(U.empB,SID.empB,async()=>{const r=await db.query(`update employee_deduction_notifications set updated_at=now() where company_id='${companyB}' and employee_id='${U.empB}'`);return r.affectedRows===1;}) && await as(U.empB,SID.empB,async()=>{const r=await db.query(`update employee_deduction_notifications set updated_at=now() where company_id='${companyB}' and employee_id='${U.ownerA}'`);return r.affectedRows===0;}));
 ok('membership owner role overrides global profile employee role',await as(U.ownerA,SID.ownerA,async()=> (await q("select teamhub_private.has_current_company_role(array['owner']::text[]) r"))[0].r===true));
 ok('global profile owner does not grant owner role in employee membership',await as(U.empB,SID.empB,async()=> (await q("select teamhub_private.has_current_company_role(array['owner']::text[]) r"))[0].r===false && (await q("select teamhub_private.has_current_company_role(array['employee']::text[]) r"))[0].r===true));
 ok('membership owner can manage campaigns despite global employee profile',await as(U.ownerA,SID.ownerA,async()=>{const r=await db.query(`update ad_campaigns set status='reviewed' where company_id='${companyA}'`);return r.affectedRows===2;}));
