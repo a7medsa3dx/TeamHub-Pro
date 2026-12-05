@@ -16336,10 +16336,16 @@ async function stTenantControls() {
     picker.addEventListener('change', () => {
       if (picker.value !== currentCompanyId) status.textContent = t('اضغط فتح لتحميل إعدادات الشركة المحددة.','Press Open to load the selected company settings.');
     });
+    const preferredWorkspace = workspaces.find(item =>
+      item.company_id === localStorage.getItem('teamhub.activeWorkspaceId')
+    );
     if (workspaces.length === 1) {
       picker.disabled = true;
       openButton.textContent = t('فتح الإعدادات','Open settings');
       await openWorkspace(workspaces[0].company_id);
+    } else if (preferredWorkspace) {
+      picker.value = preferredWorkspace.company_id;
+      await openWorkspace(preferredWorkspace.company_id);
     } else {
       status.textContent = t('حسابك مرتبط بأكثر من شركة. اختر مساحة العمل المطلوبة.','Your account belongs to multiple companies. Choose the workspace you want.');
     }
