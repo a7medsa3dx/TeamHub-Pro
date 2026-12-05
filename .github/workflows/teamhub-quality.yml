@@ -52,7 +52,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check proposed Edge Functions
-        run: deno check supabase/functions/employee-login/index.ts supabase/functions/admin-create-employee/index.ts supabase/functions/employee-account-update/index.ts
+        run: deno check supabase/functions/employee-login/index.ts supabase/functions/admin-create-employee/index.ts supabase/functions/employee-account-update/index.ts supabase/functions/admin-reset-employee-password/index.ts
       - name: Bootstrap disposable PostgreSQL test database
         env:
           PGPASSWORD: postgres
