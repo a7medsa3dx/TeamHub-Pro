@@ -111,6 +111,15 @@ Three SELECT policies use `qual=true` for `app_settings`, `company_settings`, an
 ### Username enforcement already partly exists in production
 
 The live `profiles` table has a valid unique expression index named `profiles_username_lower_uidx` on `lower(username)`, and the latest aggregate preflight found no missing or case-insensitive duplicate usernames among six profiles. The column is still nullable and has no normalization trigger. The proposal was updated to reuse an equivalent existing unique index instead of creating a duplicate one.
+### Supabase Security Advisor snapshot — 2026-12-05
+
+The live Security Advisor returned these warnings (read-only check):
+- 10 public `SECURITY DEFINER` signatures are executable by `anon` (same functions listed above).
+- 22 public `SECURITY DEFINER` signatures are executable by `authenticated`; this is not automatically a defect, but every function must be checked for actor, role, and resource authorization.
+- `pg_net` is installed in the exposed `public` schema.
+- Auth leaked-password protection is disabled.
+
+No advisor remediation was applied. The function grants require call-site and trigger dependency review; moving `pg_net` or changing Auth password-protection settings also requires a separately reviewed production change.
 ## 8. Exact deployed Edge Function inventory — read-only source retrieval
 
 The current deployed source was retrieved directly from Supabase on 2026-12-05. No function was changed.
