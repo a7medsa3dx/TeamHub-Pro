@@ -74,7 +74,7 @@ begin
     raise exception using errcode = '42501', message = 'Platform administrator access is required';
   end if;
 
-  if p_status not in ('pending','active','suspended','rejected') then
+  if p_status is null or p_status not in ('pending','active','suspended','rejected') then
     raise exception using errcode = '22023', message = 'Unsupported company status';
   end if;
 
@@ -112,6 +112,10 @@ begin
   v_actor := (select auth.uid());
   if v_actor is null or not private.is_platform_admin() then
     raise exception using errcode = '42501', message = 'Platform administrator access is required';
+  end if;
+
+  if p_reason is not null and length(btrim(p_reason)) > 1000 then
+    raise exception using errcode = '22023', message = 'Review reason is too long';
   end if;
 
   select c.status into v_current_status
