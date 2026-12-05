@@ -88,6 +88,7 @@ ok('LIKE wildcards are escaped',(await s(U.empB,'%%%')).length===0 && (await s(U
 await db.exec(`update public.companies set visibility='public' where slug='wanees'`);
 ok('public employer and job title are shown only for the single active membership',(await s(U.empB,'ahm'))[0].company_name==='WANEES' && (await s(U.empB,'ahm'))[0].job_title==='CEO' && (await s(U.empB,'mtar'))[0].job_title===null);
 await db.exec(`insert into company_memberships(company_id,profile_id,employee_code,role,status,job_title) select id,'${U.ownerA}','B002','employee','active','Regional lead' from companies where slug='b'`);
+ok('multi-company user is denied tenant rows until an explicit company context exists',await as(U.ownerA,async()=>(await q('select count(*)::int c from attendance'))[0].c===0));
 ok('multiple public company memberships do not expose an arbitrary employer or role',(await s(U.empB,'ahm'))[0].company_name===null && (await s(U.empB,'ahm'))[0].job_title===null);
 await db.exec(`update public.companies set visibility='private' where slug='wanees'`);
 ok('private employer is hidden while the single remaining public membership is shown',(await s(U.empB,'ahm'))[0].company_name==='Company B' && (await s(U.empB,'ahm'))[0].company_name!=='WANEES' && (await s(U.empB,'ahm'))[0].job_title==='Regional lead');
