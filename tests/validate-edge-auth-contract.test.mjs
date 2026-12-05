@@ -34,11 +34,12 @@ test("legacy employee creation remains restricted to an active owner", () => {
 });
 
 test("employee password reset is authorized by the same active company membership", () => {
-  assert.match(reset, /resolveTenantActor\(admin, authData\.user\.id, company_id\)/);
+  assert.match(reset, /resolveTenantActor\([\s\S]*?authData\.user\.id[\s\S]*?company_id/);
   assert.match(reset, /requireTenantRole\(actor, \["owner", "admin"\]\)/);
   assert.match(reset, /\.eq\(["']company_id["'],\s*actor\.companyId\)/);
   assert.match(reset, /canResetCompanyMemberPassword\(actor, targetMembership\)/);
   assert.match(reset, /targetResolution\.actor\.role\s*!==\s*["']member["']/);
+  assert.match(reset, /COMPANY_SELECTION_REQUIRED/);
   assert.doesNotMatch(reset, /body\.(role|active|account_status)/);
 });
 
