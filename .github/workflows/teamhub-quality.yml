@@ -85,6 +85,15 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/tests/005_global_username_identity.sql
+      - name: Verify username proposal reuses an existing equivalent unique index
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h localhost -U postgres teamhub_existing_index_test
+          psql -h localhost -U postgres -d teamhub_existing_index_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/tests/000_postgres_bootstrap.sql
+          psql -h localhost -U postgres -d teamhub_existing_index_test -v ON_ERROR_STOP=1 -c "create unique index profiles_username_lower_uidx on public.profiles (lower(username))"
+          psql -h localhost -U postgres -d teamhub_existing_index_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/004_global_username_identity.proposed.sql
+          psql -h localhost -U postgres -d teamhub_existing_index_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/tests/005_global_username_identity.sql
       - name: Verify negative authorization and least-privilege boundaries
         env:
           PGPASSWORD: postgres
