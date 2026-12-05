@@ -64,12 +64,50 @@ export const TEAMHUB_COMPONENT_CATALOG = [
     .map(key => ({ key:'employee.nav.'+key, label:'تنقل الموظف: '+key, label_en:'Employee tab: '+key, selector:'#empNav [data-etab="'+key+'"]', group:'employee', placement:'employee_home', nav:true }))
 ];
 
+const COMPONENT_BASELINES = new WeakMap();
+const COMPONENT_STYLE_PROPERTIES = [
+  'padding','gap','width','maxWidth','borderRadius','boxShadow','gridAutoFlow',
+  'gridTemplateColumns','overflowX','border','background','fontSize','order'
+];
+function rememberComponentBaseline(node) {
+  if (!node || COMPONENT_BASELINES.has(node)) return;
+  const styles = {};
+  for (const property of COMPONENT_STYLE_PROPERTIES) styles[property] = node.style?.[property] || '';
+  COMPONENT_BASELINES.set(node, {
+    hidden: Boolean(node.hidden),
+    ariaHidden: node.getAttribute?.('aria-hidden') ?? null,
+    styles,
+    layout: node.dataset?.thLayout,
+    placement: node.dataset?.thPlacement,
+    displayOrder: node.dataset?.thDisplayOrder
+  });
+}
+function restoreComponentBaseline(node) {
+  const baseline = COMPONENT_BASELINES.get(node);
+  if (!baseline) return;
+  node.hidden = baseline.hidden;
+  for (const property of COMPONENT_STYLE_PROPERTIES) {
+    if (node.style) node.style[property] = baseline.styles[property];
+  }
+  if (baseline.ariaHidden === null) node.removeAttribute?.('aria-hidden');
+  else node.setAttribute?.('aria-hidden', baseline.ariaHidden);
+  if (node.dataset) {
+    if (baseline.layout === undefined) delete node.dataset.thLayout;
+    else node.dataset.thLayout = baseline.layout;
+    if (baseline.placement === undefined) delete node.dataset.thPlacement;
+    else node.dataset.thPlacement = baseline.placement;
+    if (baseline.displayOrder === undefined) delete node.dataset.thDisplayOrder;
+    else node.dataset.thDisplayOrder = baseline.displayOrder;
+  }
+}
+
 export function registerTeamHubComponents(root = document) {
   const found = [];
   for (const item of TEAMHUB_COMPONENT_CATALOG) {
     let nodes = [];
     try { nodes = [...root.querySelectorAll(item.selector)]; } catch (_) {}
     for (const node of nodes) {
+      rememberComponentBaseline(node);
       node.dataset.thComponentKey = item.key;
       node.dataset.thDefaultPlacement = item.placement;
       node.dataset.thComponentGroup = item.group;
@@ -104,6 +142,8 @@ export function applyCompanyComponentSettings({ root, registry, rows, context = 
     if (!COMPONENT_KEY.test(String(item.key || ''))) continue;
     const node = root.querySelector(`[data-th-component-key="${item.key}"]`);
     if (!node) continue;
+    rememberComponentBaseline(node);
+    restoreComponentBaseline(node);
     const setting = resolveComponentSettings(item.key, rows, context);
     if (!setting) { applied.push({ key:item.key, visible:true, source:'registry-default' }); continue; }
     const visible = item.lockedVisibility ? true : setting.is_enabled !== false;
