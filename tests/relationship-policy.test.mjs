@@ -52,7 +52,7 @@ test("cross-company chat requires accepted connection and no block", () => {
     connection: { ...pending, status: "accepted" }
   }), true);
   assert.equal(canStartConversation({
-    userA: "u1", userB: "u2", memberships,
+    userA: "u1", userB: "u2", accounts, memberships,
     connection: { ...pending, status: "accepted" },
     blocks: [{ blockerId: "u1", blockedId: "u2" }]
   }), false);
