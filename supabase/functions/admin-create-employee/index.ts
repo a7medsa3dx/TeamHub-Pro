@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { requireTenantRole, resolveTenantActor } from "../_shared/tenant-auth.ts";
 
 const ALLOWED_ORIGINS = new Set([
   "https://teamhub-pro.pages.dev",
@@ -20,54 +21,105 @@ Deno.serve(async (req) => {
   const cors = corsHeaders(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const respond = (data: unknown, status = 200) =>
-    new Response(JSON.stringify(data), { status, headers: { ...cors, "Content-Type": "application/json" } });
+    new Response(JSON.stringify(data), {
+      status,
+      headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
+    });
 
   try {
     if (req.method !== "POST") return respond({ error: "طريقة الطلب غير مسموحة" }, 405);
-    const authorization = req.headers.get("Authorization");
-    if (!authorization?.startsWith("Bearer ")) return respond({ error: "يجب تسجيل دخول المدير أولاً" }, 401);
-
-    const url = Deno.env.get("SUPABASE_URL")!;
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const authClient = createClient(url, anonKey);
-    const { data: authData, error: authError } = await authClient.auth.getUser(authorization.slice(7));
-    if (authError || !authData.user) return respond({ error: "جلسة الدخول غير صالحة" }, 401);
-
-    const admin = createClient(url, serviceKey);
-    const { data: owner, error: ownerError } = await admin.from("profiles")
-      .select("role, active").eq("id", authData.user.id).single();
-    if (ownerError || owner?.role !== "owner" || owner?.active !== true) {
-      return respond({ error: "غير مسموح إلا لمدير النظام" }, 403);
+    const authorization = req.headers.get("Authorization") ?? "";
+    if (!authorization.startsWith("Bearer ")) {
+      return respond({ code: "AUTH_REQUIRED", error: "يجب تسجيل دخول المدير أولاً" }, 401);
     }
 
-    const { employee_code, full_name, username: rawUsername, password } = await req.json();
-    const username = String(rawUsername ?? "").trim().toLowerCase();
+    const url = Deno.env.get("SUPABASE_URL");
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!url || !anonKey || !serviceKey) {
+      console.error("admin-create-employee missing required environment variables");
+      return respond({ error: "تعذر إعداد خدمة إنشاء الموظف" }, 500);
+    }
+
+    const authClient = createClient(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: authData, error: authError } = await authClient.auth.getUser(authorization.slice(7));
+    if (authError || !authData.user) {
+      return respond({ code: "AUTH_REQUIRED", error: "جلسة الدخول غير صالحة" }, 401);
+    }
+
+    const body = await req.json();
+    const {
+      employee_code,
+      full_name,
+      username: rawUsername,
+      password,
+      company_id,
+    } = body ?? {};
+
     if (
+      (company_id !== undefined && company_id !== null &&
+        (typeof company_id !== "string" ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(company_id))) ||
       typeof employee_code !== "string" ||
       !/^[A-Z0-9_-]{3,20}$/.test(employee_code) ||
       typeof full_name !== "string" ||
       !full_name.trim() ||
       full_name.trim().length > 100 ||
-      !/^[a-z0-9._-]{3,30}$/.test(username) ||
+      !/^[a-z0-9._-]{3,30}$/.test(String(rawUsername ?? "").trim().toLowerCase()) ||
       typeof password !== "string" ||
       password.length < 8
     ) {
       return respond({ error: "تأكد من كود الموظف والاسم واسم المستخدم وكلمة المرور (8 أحرف على الأقل)" }, 400);
     }
 
-    const [existingCode, existingUsername] = await Promise.all([
+    const username = String(rawUsername).trim().toLowerCase();
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const actorResolution = await resolveTenantActor(
+      admin,
+      authData.user.id,
+      typeof company_id === "string" ? company_id : null,
+    );
+    if (!actorResolution.ok) {
+      const status = actorResolution.code === "COMPANY_SELECTION_REQUIRED" ? 409 : 403;
+      return respond({ code: actorResolution.code, error: "الحساب أو عضوية الشركة غير نشطة أو غير مصرح بها" }, status);
+    }
+
+    const actor = actorResolution.actor;
+    if (!requireTenantRole(actor, ["owner", "admin"])) {
+      return respond({ error: "غير مسموح إلا لمالك الشركة أو مديرها" }, 403);
+    }
+
+    // Keep the legacy global profile-code check until all frontend code reads
+    // are migrated from profiles.employee_code to company_memberships.employee_code.
+    const [existingGlobalCode, existingCompanyCode, existingUsername] = await Promise.all([
       admin.from("profiles").select("id").eq("employee_code", employee_code).maybeSingle(),
+      admin.from("company_memberships").select("id")
+        .eq("company_id", actor.companyId).eq("employee_code", employee_code).maybeSingle(),
       admin.from("profiles").select("id").eq("username", username).maybeSingle(),
     ]);
-    if (existingCode.error || existingUsername.error) return respond({ error: "تعذر التحقق من بيانات الحساب" }, 500);
-    if (existingCode.data) return respond({ error: "كود الموظف مسجل بالفعل" }, 409);
-    if (existingUsername.data) return respond({ error: "اسم المستخدم مستخدم بالفعل، اختر اسمًا آخر" }, 409);
+
+    if (existingGlobalCode.error || existingCompanyCode.error || existingUsername.error) {
+      return respond({ error: "تعذر التحقق من بيانات الحساب" }, 500);
+    }
+    if (existingCompanyCode.data || existingGlobalCode.data) {
+      return respond({ error: "كود الموظف مسجل بالفعل" }, 409);
+    }
+    if (existingUsername.data) {
+      return respond({ error: "اسم المستخدم مستخدم بالفعل، اختر اسمًا آخر" }, 409);
+    }
 
     // Auth identity email is stable and independent of a company employee code.
     const authEmail = `${crypto.randomUUID()}@login.teamhub-pro.example.com`;
     const { data: created, error: createError } = await admin.auth.admin.createUser({
-      email: authEmail, password, email_confirm: true, user_metadata: { employee_code },
+      email: authEmail,
+      password,
+      email_confirm: true,
+      user_metadata: { employee_code },
     });
     if (createError || !created.user) {
       console.error("admin-create-employee create user error", createError);
@@ -83,14 +135,42 @@ Deno.serve(async (req) => {
       role: "employee",
       active: true,
     });
+
     if (profileError) {
       await admin.auth.admin.deleteUser(created.user.id);
-      if (profileError.code === "23505") return respond({ error: "اسم المستخدم أو كود الموظف مستخدم بالفعل" }, 409);
+      if (profileError.code === "23505") {
+        return respond({ error: "اسم المستخدم أو كود الموظف مستخدم بالفعل" }, 409);
+      }
       console.error("admin-create-employee profile insert error", profileError);
       return respond({ error: "تعذر حفظ بيانات الموظف. لم يكتمل إنشاء الحساب." }, 400);
     }
 
-    return respond({ success: true, message: "تم إنشاء حساب الموظف بنجاح", employee_code, username });
+    const { error: membershipError } = await admin.from("company_memberships").insert({
+      company_id: actor.companyId,
+      user_id: created.user.id,
+      employee_code,
+      role: "member",
+      status: "active",
+      joined_at: new Date().toISOString(),
+    });
+
+    if (membershipError) {
+      await admin.from("profiles").delete().eq("id", created.user.id);
+      await admin.auth.admin.deleteUser(created.user.id);
+      if (membershipError.code === "23505") {
+        return respond({ error: "كود الموظف مستخدم بالفعل داخل الشركة" }, 409);
+      }
+      console.error("admin-create-employee membership insert error", membershipError);
+      return respond({ error: "تعذر ربط الموظف بالشركة. لم يكتمل إنشاء الحساب." }, 400);
+    }
+
+    return respond({
+      success: true,
+      message: "تم إنشاء حساب الموظف وربطه بالشركة بنجاح",
+      employee_code,
+      username,
+      company_id: actor.companyId,
+    });
   } catch (error) {
     console.error("admin-create-employee error", error);
     return respond({ error: "حدث خطأ غير متوقع" }, 500);
