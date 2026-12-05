@@ -20,16 +20,24 @@ stable
 security definer
 set search_path = ''
 set row_security = off
-as $$
-  select m.company_id
-  from public.company_memberships m
-  join public.companies c on c.id = m.company_id
-  join public.profiles p on p.id = m.profile_id
-  where m.profile_id = (select auth.uid())
-    and m.status = 'active'
-    and c.status = 'active'
-    and p.active is true
-$$;
+as $
+  -- Fail closed for multi-company people until an explicit, server-validated
+  -- selected-company context is implemented. Returning every membership here
+  -- would silently mix two tenants in one browser session.
+  with active_memberships as (
+    select m.company_id
+    from public.company_memberships m
+    join public.companies c on c.id = m.company_id
+    join public.profiles p on p.id = m.profile_id
+    where m.profile_id = (select auth.uid())
+      and m.status = 'active'
+      and c.status = 'active'
+      and p.active is true
+  )
+  select company_id
+  from active_memberships
+  where (select count(*) from active_memberships) = 1
+$;
 
 revoke all on function public.my_company_ids() from public, anon;
 grant execute on function public.my_company_ids() to authenticated;
