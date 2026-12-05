@@ -1,0 +1,218 @@
+/**
+ * TEAMHUB manager controls — staged frontend module.
+ * Mount only after the tenant foundation migrations are approved and applied.
+ * The server RPCs remain the authority; client-side checks are UX only.
+ */
+const COMPONENT_KEY = /^[a-z][a-z0-9_.-]{1,79}$/;
+const SAFE_LAYOUTS = new Set(['default','compact','comfortable','wide','card','list','table','minimal']);
+const SAFE_PLACEMENTS = new Set(['sidebar','topbar','dashboard','manager_home','employee_home','section']);
+const SAFE_STYLE_KEYS = new Set(['density','surface','border','radius','columns','accent','text_size']);
+const SAFE_STYLE_VALUES = {
+  density: new Set(['compact','comfortable','spacious']),
+  surface: new Set(['plain','soft','raised']),
+  border: new Set(['none','subtle','strong']),
+  radius: new Set(['none','small','medium','large','pill']),
+  columns: new Set(['1','2','3','4','auto']),
+  accent: new Set(['brand','navy','teal','blue','green','amber','neutral']),
+  text_size: new Set(['small','normal','large'])
+};
+
+export function validateOfficePolicy(input) {
+  const latitude = Number(input.latitude);
+  const longitude = Number(input.longitude);
+  const radius = Number(input.radius);
+  const accuracy = Number(input.accuracy);
+  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) throw new Error('Invalid latitude');
+  if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) throw new Error('Invalid longitude');
+  if (!Number.isInteger(radius) || radius < 10 || radius > 5000) throw new Error('Radius must be 10–5000 metres');
+  if (!Number.isInteger(accuracy) || accuracy < 1 || accuracy > 1000) throw new Error('GPS accuracy must be 1–1000 metres');
+  const timezone = String(input.timezone || '').trim();
+  if (timezone.length > 80 || (timezone && !/^[A-Za-z_+-]+(?:\/[A-Za-z0-9_+.-]+)*$/.test(timezone))) throw new Error('Invalid IANA timezone');
+  return { latitude, longitude, radius, accuracy, timezone: timezone || null };
+}
+
+export function validateComponentSetting(input) {
+  if (!COMPONENT_KEY.test(String(input.componentKey || ''))) throw new Error('Invalid component key');
+  if (!SAFE_LAYOUTS.has(input.layout)) throw new Error('Unsupported layout');
+  if (!SAFE_PLACEMENTS.has(input.placement)) throw new Error('Unsupported placement');
+  const order = Number(input.order);
+  if (!Number.isInteger(order) || order < -1000 || order > 1000) throw new Error('Display order must be -1000–1000');
+  const tokens = input.tokens || {};
+  if (!tokens || typeof tokens !== 'object' || Array.isArray(tokens)) throw new Error('Style tokens must be an object');
+  for (const [key, value] of Object.entries(tokens)) {
+    if (!SAFE_STYLE_KEYS.has(key) || !SAFE_STYLE_VALUES[key]?.has(String(value))) throw new Error(`Unsupported style token: ${key}`);
+  }
+  return { componentKey: input.componentKey, enabled: Boolean(input.enabled), layout: input.layout,
+    placement: input.placement, order, tokens };
+}
+
+function el(tag, attrs = {}, text = '') {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (key === 'className') node.className = value;
+    else if (key === 'checked') node.checked = Boolean(value);
+    else if (key === 'value') node.value = value;
+    else node.setAttribute(key, value);
+  }
+  if (text) node.textContent = text;
+  return node;
+}
+function field(label, control) {
+  const wrap = el('label', { className: 'thmc-field' });
+  wrap.append(el('span', {}, label), control);
+  return wrap;
+}
+function optionList(select, values, selected) {
+  for (const value of values) {
+    const option = el('option', { value }, value);
+    option.selected = value === selected;
+    select.append(option);
+  }
+}
+function status(root, message, isError = false) {
+  const node = root.querySelector('[data-thmc-status]');
+  if (node) {
+    node.textContent = message;
+    node.dataset.error = isError ? 'true' : 'false';
+  }
+}
+
+export async function mountManagerControls({
+  root, supabase, companyId, actorRole, permissions = [], members = [], teams = [], components = [],
+  locale = document.documentElement.lang || 'ar'
+}) {
+  if (!root || !supabase || !companyId) throw new Error('Manager controls require a root, Supabase client and company ID');
+  const allowed = new Set(permissions);
+  const canPolicy = allowed.has('attendance.policy.manage');
+  const canAttendance = allowed.has('attendance.manage') && ['owner','manager'].includes(actorRole);
+  const canCompanyUI = allowed.has('company.ui.configure');
+  const canTeamUI = allowed.has('company.ui.configure_team');
+  if (!canPolicy && !canAttendance && !canCompanyUI && !canTeamUI) throw new Error('You do not have permission to manage these settings');
+  const en = locale === 'en';
+  const t = (ar, english) => en ? english : ar;
+  root.replaceChildren();
+  const panel = el('section', { className: 'thmc-panel', dir: en ? 'ltr' : 'rtl', 'aria-label': t('إعدادات الشركة والفريق','Company and team settings') });
+  const style = el('style');
+  style.textContent = '.thmc-panel{display:grid;gap:16px;color:var(--text,#173b55);font:inherit}.thmc-card{border:1px solid var(--line,#dce8ee);border-radius:14px;padding:14px;background:var(--surface,#fff)}.thmc-card h3{margin:0 0 12px;font-size:15px}.thmc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.thmc-field{display:grid;gap:5px;font-size:12px}.thmc-field input,.thmc-field select{width:100%;min-height:38px;border:1px solid var(--line,#dce8ee);border-radius:9px;padding:8px;background:var(--input-bg,#fff);color:inherit;font:inherit}.thmc-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.thmc-btn{border:1px solid var(--line,#cbd8df);border-radius:9px;padding:9px 13px;background:var(--button-bg,#eef5f7);color:inherit;font:inherit;cursor:pointer}.thmc-primary{background:#176477;color:#fff;border-color:#176477}.thmc-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line,#e5edf1)}.thmc-row:last-child{border-bottom:0}.thmc-status{font-size:12px;min-height:18px}.thmc-status[data-error=true]{color:#c43b45}.thmc-hint{font-size:11px;color:var(--muted,#718096)}@media(max-width:520px){.thmc-card{padding:11px}.thmc-grid{grid-template-columns:1fr 1fr}}';
+  panel.append(style, el('h2', {}, t('إدارة إعدادات الشركة','Company settings')));
+  const message = el('p', { className: 'thmc-status', 'data-thmc-status': '' });
+  panel.append(message);
+
+  if (canPolicy) {
+    const card = el('section', { className: 'thmc-card' });
+    card.append(el('h3', {}, t('موقع الشركة ونطاق الحضور','Company location and attendance radius')));
+    const grid = el('div', { className: 'thmc-grid' });
+    const lat = el('input', { type: 'number', step: 'any', inputmode: 'decimal', required: 'required' });
+    const lng = el('input', { type: 'number', step: 'any', inputmode: 'decimal', required: 'required' });
+    const radius = el('input', { type: 'number', min: '10', max: '5000', step: '1', required: 'required', value: '70' });
+    const accuracy = el('input', { type: 'number', min: '1', max: '1000', step: '1', required: 'required', value: '100' });
+    const timezone = el('input', { type: 'text', maxlength: '80', value: 'Africa/Cairo' });
+    grid.append(field(t('خط العرض','Latitude'),lat),field(t('خط الطول','Longitude'),lng),
+      field(t('نطاق السماح بالمتر','Allowed radius (m)'),radius),field(t('أقصى دقة GPS بالمتر','Maximum GPS accuracy (m)'),accuracy),
+      field(t('المنطقة الزمنية','Timezone'),timezone));
+    const actions = el('div', { className: 'thmc-actions' });
+    const locate = el('button', { type: 'button', className: 'thmc-btn' }, t('تحديد موقعي الحالي','Use current location'));
+    const save = el('button', { type: 'button', className: 'thmc-btn thmc-primary' }, t('حفظ موقع الشركة','Save company location'));
+    locate.addEventListener('click', () => {
+      if (!navigator.geolocation) return status(panel,t('تحديد الموقع غير مدعوم في هذا المتصفح','Geolocation is not supported'),true);
+      locate.disabled = true;
+      navigator.geolocation.getCurrentPosition(position => {
+        lat.value = position.coords.latitude.toFixed(7);
+        lng.value = position.coords.longitude.toFixed(7);
+        locate.disabled = false;
+        status(panel,t('تم تحديد الإحداثيات. راجعها قبل الحفظ.','Coordinates loaded. Review before saving.'));
+      }, error => { locate.disabled = false; status(panel,error.message || t('تعذر تحديد الموقع','Unable to get location'),true); },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+    });
+    save.addEventListener('click', async () => {
+      try {
+        save.disabled = true;
+        const p = validateOfficePolicy({ latitude:lat.value, longitude:lng.value, radius:radius.value, accuracy:accuracy.value, timezone:timezone.value });
+        const { error } = await supabase.rpc('update_company_attendance_policy', {
+          p_company_id:companyId,p_latitude:p.latitude,p_longitude:p.longitude,p_radius_m:p.radius,
+          p_max_accuracy_m:p.accuracy,p_timezone_name:p.timezone
+        });
+        if (error) throw error;
+        status(panel,t('تم حفظ إعدادات الموقع للشركة.','Company location settings saved.'));
+      } catch (error) { status(panel,error.message || t('فشل حفظ الإعدادات','Could not save settings'),true); }
+      finally { save.disabled = false; }
+    });
+    actions.append(locate,save);
+    card.append(grid,el('p',{className:'thmc-hint'},t('سيتم تطبيق السياسة على أعضاء الشركة وفق تحقق السيرفر. تحديد الموقع لا يحفظ تلقائياً.','The server applies this policy to company members. Location is not saved until you confirm.')),actions);
+    panel.append(card);
+    const { data, error } = await supabase.from('company_attendance_policies')
+      .select('office_latitude,office_longitude,office_radius_m,max_gps_accuracy_m,timezone_name')
+      .eq('company_id',companyId).maybeSingle();
+    if (!error && data) {
+      lat.value = data.office_latitude ?? ''; lng.value = data.office_longitude ?? '';
+      radius.value = data.office_radius_m ?? 70; accuracy.value = data.max_gps_accuracy_m ?? 100;
+      timezone.value = data.timezone_name || 'Africa/Cairo';
+    } else if (error) status(panel,error.message,true);
+  }
+
+  if (canAttendance) {
+    const card = el('section',{className:'thmc-card'});
+    card.append(el('h3',{},t('إلزام الحضور والانصراف','Attendance requirement')));
+    const list = el('div');
+    for (const member of members.filter(m => m.status === 'active' && m.role !== 'owner' && !(actorRole === 'manager' && m.role === 'manager'))) {
+      const row = el('div',{className:'thmc-row'});
+      const info = el('div'); info.append(el('strong',{},member.full_name || member.username || member.id),el('div',{className:'thmc-hint'},member.role || 'employee'));
+      const toggle = el('input',{type:'checkbox','aria-label':t('إلزام الحضور','Require attendance')});
+      toggle.checked = member.attendance_required !== false;
+      toggle.addEventListener('change',async()=>{
+        toggle.disabled=true;
+        const {error}=await supabase.rpc('set_member_attendance_requirement',{
+          p_company_id:companyId,p_target_membership_id:member.id,p_required:toggle.checked,p_reason:null
+        });
+        if(error){toggle.checked=!toggle.checked;status(panel,error.message,true);}
+        else status(panel,t('تم تحديث متطلب الحضور.','Attendance requirement updated.'));
+        toggle.disabled=false;
+      });
+      row.append(info,toggle); list.append(row);
+    }
+    card.append(list,el('p',{className:'thmc-hint'},t('يمكن للمدير تفعيل أو إيقاف حضور الموظف أو التيم ليدر. القرار النهائي يتحقق منه السيرفر.','Managers can require or exempt employees and team leaders. The server enforces the decision.')));
+    panel.append(card);
+  }
+
+  if (canCompanyUI || canTeamUI) {
+    const card=el('section',{className:'thmc-card'});
+    card.append(el('h3',{},t('التحكم في مكونات الواجهة','Interface component controls')));
+    const componentSelect=el('select');
+    for(const item of components){const op=el('option',{value:item.key},item.label || item.key);componentSelect.append(op);}
+    const enabled=el('input',{type:'checkbox'}); enabled.checked=true;
+    const layout=el('select'); optionList(layout,[...SAFE_LAYOUTS],'default');
+    const placement=el('select'); optionList(placement,[...SAFE_PLACEMENTS],'dashboard');
+    const order=el('input',{type:'number',min:'-1000',max:'1000',step:'1',value:'0'});
+    const target=el('select');
+    const scopes=[['','company default']];
+    if(canCompanyUI){for(const m of members)scopes.push([m.id,`member: ${m.full_name || m.username || m.id}`]);for(const team of teams)scopes.push([team.id,`team: ${team.name || team.id}`]);}
+    else {for(const team of teams.filter(x=>x.is_mine))scopes.push([team.id,`my team: ${team.name || team.id}`]);}
+    for(const [value,label] of scopes) target.append(el('option',{value},label));
+    const grid=el('div',{className:'thmc-grid'});
+    grid.append(field(t('المكوّن','Component'),componentSelect),field(t('النطاق','Scope'),target),
+      field(t('مكان العرض','Placement'),placement),field(t('شكل العرض','Layout'),layout),field(t('الترتيب','Display order'),order));
+    const show=el('label',{className:'thmc-field'}); show.append(el('span',{},t('إظهار المكوّن','Show component')),enabled);
+    const save=el('button',{type:'button',className:'thmc-btn thmc-primary'},t('حفظ إعدادات الواجهة','Save interface settings'));
+    save.addEventListener('click',async()=>{
+      try{
+        const setting=validateComponentSetting({componentKey:componentSelect.value,enabled:enabled.checked,layout:layout.value,placement:placement.value,order:order.value,tokens:{}});
+        const scopeId=target.value;
+        const isTeam=teams.some(x=>x.id===scopeId);
+        const isMember=members.some(x=>x.id===scopeId);
+        if(!canCompanyUI && scopeId && (!isTeam || !teams.find(x=>x.id===scopeId)?.is_mine)) throw new Error('Team leaders can only configure their own team');
+        const {error}=await supabase.rpc('set_company_ui_component_setting',{
+          p_company_id:companyId,p_component_key:setting.componentKey,p_is_enabled:setting.enabled,
+          p_layout_variant:setting.layout,p_style_tokens:setting.tokens,
+          p_target_role_id:null,p_target_membership_id:isMember?scopeId:null,p_target_team_id:isTeam?scopeId:null,
+          p_display_order:setting.order,p_placement:setting.placement
+        });
+        if(error) throw error;
+        status(panel,t('تم حفظ إعدادات المكوّن.','Component settings saved.'));
+      }catch(error){status(panel,error.message || 'Save failed',true);}
+    });
+    card.append(grid,show,el('div',{className:'thmc-actions'})); card.querySelector('.thmc-actions').append(save);
+    panel.append(card);
+  }
+  root.append(panel);
+  return { unmount(){root.replaceChildren();} };
+}
