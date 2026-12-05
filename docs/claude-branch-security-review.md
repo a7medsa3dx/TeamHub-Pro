@@ -27,7 +27,7 @@ The Claude branch was reviewed and preserved as the base of a separate hardening
 
 ## Remaining release blockers
 
-- The disposable database suite must pass on the latest commit before treating these migrations as validated.
+- The disposable PostgreSQL/PGlite suite passed on run #432 with 25 assertions, including anon policy closure, suspended-company role checks, trigger-state preservation, cross-company row isolation, profile privacy, and block management. This validates the modeled schema only; it is not a production catalog migration rehearsal.
 - The professional image fields accept HTTPS URLs only; file upload is intentionally not enabled until the separate Storage tenant-path and policy design is completed.
 - Composite same-company foreign keys and tenant-scoped unique indexes are still a separate stage and are not implied by the restrictive RLS migration.
 - All seven Edge Functions, views, triggers, Realtime and Storage still require coordinated tenant-aware implementation and integration tests before multi-company onboarding.
