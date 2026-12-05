@@ -63,7 +63,7 @@ Deno.serve(async (req) => {
 
     const duplicate = await admin.from("profiles")
       .select("id")
-      .ilike("username", username)
+      .eq("username", username)
       .neq("id", profile.id)
       .maybeSingle();
 
