@@ -1,0 +1,38 @@
+# Global username identity contract
+
+**Status:** reviewed design and isolated PostgreSQL proposal; not enabled in production.
+
+## Identity rule
+
+- Every human account has one global identity anchored to `auth.users.id` and `public.profiles.id`.
+- Every identity must own one username. A username belongs to one person only and cannot be claimed by another person in any company.
+- Username uniqueness is case-insensitive and global: `Ahmed`, `AHMED`, and `ahmed` are the same username.
+- Usernames are normalized to lowercase by a database trigger, not merely by the UI.
+- Allowed format: 3–30 ASCII letters, digits, dots, underscores, and hyphens.
+- Database `NOT NULL` plus a unique expression index on `lower(username)` are authoritative. The unique index safely serializes competing claims, including simultaneous registration attempts.
+- A disabled/suspended account does not release its username; it remains reserved to prevent impersonation.
+- Company membership is separate: one person may belong to multiple companies, with a company-specific employee code in each company. Employee codes may repeat across companies; usernames may not.
+
+## Verified current schema facts
+
+A read-only catalog inspection of the live project on 2026-12-05 confirmed that `public.profiles` already has a nullable `username` text column with a format check, and `profiles.id` references `auth.users.id`. An aggregate read-only check found six profiles, all six already have usernames, six distinct normalized usernames, and zero case-insensitive duplicate groups. No usernames were exposed in the audit output.
+
+This is a point-in-time preflight only. Re-run it immediately before any production migration because the data can change.
+
+## Login flow implications
+
+Supabase password sign-in accepts an email or phone identifier, not an arbitrary username as a native password identifier. The app must resolve a submitted username to the owning auth identity on a trusted server-side path, then perform password authentication without exposing email addresses or allowing unauthenticated profile enumeration.
+
+The resolver must normalize and validate the submitted username, resolve exactly one active global profile server-side, keep auth email/phone private, apply account status checks and rate limits, return generic failures, and never accept a company employee code as a substitute for the global username.
+
+The existing `employee-login` Edge Function and employee/admin creation and password-reset flows must be inspected and refactored together before switching production login behavior. Do not change the current login endpoint based on the schema proposal alone.
+
+## Proposed database enforcement
+
+`supabase/tenant-foundation/004_global_username_identity.proposed.sql` is a staging-only proposal. It fails closed on missing, invalid, or colliding usernames; normalizes existing usernames; makes username required; adds a lowercase/format check and a global case-insensitive unique index; and normalizes future changes in a trigger.
+
+The matching test is `supabase/tenant-foundation/tests/005_global_username_identity.sql`. GitHub Actions applies the proposal only to its disposable PostgreSQL 17 database and tests case-insensitive collisions, updates, malformed values, required values, and the unique-index contract.
+
+## Production safety gate
+
+Nothing in this proposal has been applied to the live Supabase project. Before any live change, re-run the preflight; export exact profile DDL, grants and RLS policies; inspect account Edge Function source; confirm profile/auth mappings; rehearse migration and rollback on isolated staging; coordinate login/create/update/reset flows; and obtain explicit approval for the live database migration and production deployment.
