@@ -8,12 +8,14 @@ The SQL files in this folder are deliberately outside `supabase/migrations/`. Th
 
 - A company tenant record with lifecycle status and onboarding contact details.
 - Company-scoped memberships; employee codes are unique per company, with no EMP001–EMP005 pattern or numeric ceiling.
+- A global username identity contract: one required username per person across the whole platform, normalized to lowercase and protected by a case-insensitive unique database index.
 - Company-scoped roles and permission keys.
 - Company-scoped departments, teams, and projects.
 - Composite foreign keys that prevent a membership, role, department, or team reference from crossing company boundaries.
 - RLS enabled on every new public tenant table.
 - A narrowly-scoped permission helper that uses `auth.uid()`, a fixed search path, and no user-editable metadata.
 - An authenticated company-onboarding RPC that creates a pending company, initial owner membership, and owner permission seed atomically. The creator can read the request status, but a pending company grants no operational tenant permissions.
+- A global username enforcement proposal that preflights existing profiles, requires usernames, normalizes future changes in a trigger, and prevents case-insensitive duplicates even during concurrent claims.
 - A separate protected platform-admin registry. Platform administrators can list company onboarding metadata and approve, reject, suspend, or reactivate a company through guarded server-side functions.
 - Platform administrators receive no direct membership, role, project, customer, attendance, sales, chat, or other operational-data access merely by being platform administrators.
 - Platform lifecycle actions are written to a private audit table. The platform-admin registry and audit table are not directly accessible to ordinary authenticated users.
@@ -21,7 +23,7 @@ The SQL files in this folder are deliberately outside `supabase/migrations/`. Th
 
 ## Free automated test coverage
 
-GitHub Actions starts a disposable PostgreSQL 17 service for each run. It creates minimal local stubs for Supabase Auth roles and `auth.uid()`, applies these proposals only to that temporary database, then checks schema grants, RLS catalog settings, two-company tenant isolation, cross-company key constraints, employee-code uniqueness, suspended access, authenticated onboarding, platform-admin lifecycle controls, audit logging, and the platform-admin boundary against private company data.
+GitHub Actions starts a disposable PostgreSQL 17 service for each run. It creates minimal local stubs for Supabase Auth roles and `auth.uid()`, applies these proposals only to that temporary database, then checks schema grants, RLS catalog settings, two-company tenant isolation, cross-company key constraints, employee-code uniqueness, suspended access, authenticated onboarding, platform-admin lifecycle controls, audit logging, the platform-admin boundary against private company data, and global username uniqueness/normalization/required-value constraints.
 
 This is real PostgreSQL execution, not a paid Supabase branch and not a full Supabase emulator. Supabase-specific staging tests are still required before any promotion.
 
@@ -56,13 +58,14 @@ Run these against an isolated Supabase branch/project with at least two companie
 
 ## Next implementation slice
 
-1. Complete the disposable PostgreSQL integration tests and review their results.
+1. Complete the disposable PostgreSQL integration tests and review their results, including the global username identity contract.
 2. Obtain an isolated Supabase development database/branch only if a free option is available (do not merge or reset production).
 3. Add audited membership administration RPCs with authorization checks.
 4. Add subscription lifecycle and plan enforcement without coupling platform admin to company operational data.
 5. Add deeper Supabase staging coverage for tenant isolation, foreign-key boundaries, role escalation, and suspension.
 6. Rehearse an explicit C GROUP mapping report against a snapshot before designing any legacy `company_id` backfill.
-7. Only after all of the above: prepare a versioned migration and request review/approval before any live database change.
+7. Inspect and refactor the existing login, employee creation, account update, and password reset flows together so username-to-auth resolution stays server-side and never exposes auth email addresses.
+8. Only after all of the above: prepare a versioned migration and request review/approval before any live database change.
 
 ## Review notes
 
