@@ -621,3 +621,12 @@ Added `supabase/functions/_shared/tenant-auth.ts` as a server-only contract for 
 The Deno test suite `tests/tenant-auth-edge.test.ts` covers unauthenticated/inactive identities, no membership, multiple memberships, forged company selection, suspended company denial, and same-company versus cross-company privileged actions. CI runs these tests and type-checks the shared module.
 
 This resolver is **not yet wired into the existing production account Edge Functions**. They continue to implement the legacy single-company profile model. The new migration and RLS SQL files remain `.sql.draft` artifacts, not applied migrations. A staging Supabase database and two-tenant integration run are still required before any frontend or server cutover.
+
+
+## First tenant-aware Edge Function integration
+
+Added `supabase/functions/company-context/index.ts`. It verifies the bearer token through Supabase Auth, checks global account status, loads active memberships and active companies from the database, returns the user's available workspaces, requires explicit selection when multiple active memberships exist, and resolves the selected role from database state. Its static contract checks and Deno type-check are included in CI.
+
+Updated `admin-reset-employee-password` on the development branch to resolve the acting user's active company membership, require owner/admin within that company, load the target membership within that same company, and permit password resets only for active member-role targets. It preserves the single-company flow by auto-resolving the only active membership; multi-company actors receive a company-selection response. This is branch code only and requires the membership schema before it can run.
+
+The employee-creation endpoint and the 60 frontend employee-code call sites still require the stable Auth-email and membership cutover described in the tenant ownership map. No current production endpoint or UI has been replaced or deployed.
