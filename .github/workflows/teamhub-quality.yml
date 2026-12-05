@@ -36,6 +36,8 @@ jobs:
         run: node --test tests/workspace-migration-draft.test.mjs
       - name: Validate fail-closed workspace RLS draft
         run: node --test tests/workspace-rls-draft.test.mjs
+      - name: Validate stable Auth email migration draft
+        run: node --test tests/stable-auth-email-draft.test.mjs
       - name: Test global identity and membership contracts
         run: node --test tests/identity-contract.test.mjs
       - name: Test multi-company context and permission resolution
