@@ -44,7 +44,7 @@ async def main():
                 await pg.keyboard.press('Escape')
                 closed=await pg.evaluate("!document.getElementById('thNetOverlay').classList.contains('open')")
                 if not closed: fails.append((vn,theme,lang,'esc'))
-                rp=await pg.evaluate("window.__rpc.filter(x=>x[1].p_query.length<3).length")
+                rp=await pg.evaluate("window.__rpc.filter(x=>x[1].p_query && x[1].p_query.length<3).length")
                 if rp: fails.append((vn,theme,lang,'rpc called for short query'))
                 if errs: fails.append((vn,theme,lang,'pageerror',errs[:2]))
                 print(vn,theme,lang,'hint:',hint,'| saved:',st)
