@@ -164,4 +164,106 @@ begin
 end
 $second_company_scope$;
 
+
+-- Atomic attendance actions: no client table writes, validated GPS, schedule, and state transitions.
+update public.company_attendance_policies
+set timezone_name = 'Africa/Cairo'
+where company_id = 'b1111111-0000-0000-0000-000000000001';
+
+insert into public.role_permissions(company_id, role_id, permission_key, granted)
+values ('b1111111-0000-0000-0000-000000000001',
+        'b1111111-1000-0000-0000-000000000002',
+        'attendance.offsite', true);
+
+update public.membership_work_schedules
+set is_workday = true, start_time = time '00:00', end_time = time '23:59'
+where company_id = 'b1111111-0000-0000-0000-000000000001'
+  and membership_id = 'b1111111-2000-0000-0000-000000000007'
+  and weekday = extract(dow from (now() at time zone 'Africa/Cairo'))::smallint;
+
+select set_config('request.jwt.claim.sub', 'b7000000-0000-0000-0000-000000000007', true);
+do $attendance_action_contract$
+declare
+  v_result jsonb;
+begin
+  begin
+    perform public.perform_company_attendance_action(
+      'b1111111-0000-0000-0000-000000000001',
+      'check_in', 31.30, 29.902312, 10
+    );
+    raise exception 'Out-of-radius check-in was accepted';
+  exception when invalid_parameter_value then
+    null;
+  end;
+
+  v_result := public.perform_company_attendance_action(
+    'b1111111-0000-0000-0000-000000000001',
+    'check_in', 31.201088, 29.902312, 10
+  );
+  if v_result->>'ok' <> 'true' then
+    raise exception 'Valid office check-in failed';
+  end if;
+
+  perform public.perform_company_attendance_action(
+    'b1111111-0000-0000-0000-000000000001', 'break_start'
+  );
+  begin
+    perform public.perform_company_attendance_action(
+      'b1111111-0000-0000-0000-000000000001', 'check_out'
+    );
+    raise exception 'Check-out was allowed during an active break';
+  exception when invalid_parameter_value then
+    null;
+  end;
+  perform public.perform_company_attendance_action(
+    'b1111111-0000-0000-0000-000000000001', 'break_end'
+  );
+  perform public.perform_company_attendance_action(
+    'b1111111-0000-0000-0000-000000000001', 'check_out'
+  );
+
+  begin
+    perform public.perform_company_attendance_action(
+      'b1111111-0000-0000-0000-000000000001', 'check_out'
+    );
+    raise exception 'Duplicate check-out was accepted';
+  exception when invalid_parameter_value then
+    null;
+  end;
+end
+$attendance_action_contract$;
+
+select set_config('request.jwt.claim.sub', 'b8000000-0000-0000-0000-000000000008', true);
+do $offsite_permission_contract$
+begin
+  begin
+    perform public.perform_company_attendance_action(
+      'b2222222-0000-0000-0000-000000000002',
+      'offsite_check_in', 30.044420, 31.235712, 10
+    );
+    raise exception 'Offsite check-in was allowed without company and membership permission';
+  exception when insufficient_privilege then
+    null;
+  end;
+end
+$offsite_permission_contract$;
+
+reset role;
+do $attendance_audit_contract$
+begin
+  if (select count(*) from public.company_attendance_records
+      where company_id = 'b1111111-0000-0000-0000-000000000001'
+        and membership_id = 'b1111111-2000-0000-0000-000000000007') <> 1 then
+    raise exception 'Attendance action RPC did not create exactly one attendance record';
+  end if;
+  if (select count(*) from public.company_attendance_breaks b
+      join public.company_attendance_records a
+        on a.company_id = b.company_id and a.id = b.attendance_id
+      where a.membership_id = 'b1111111-2000-0000-0000-000000000007'
+        and b.ended_at is not null) <> 1 then
+    raise exception 'Break start/end transitions were not persisted correctly';
+  end if;
+end
+$attendance_audit_contract$;
+
 rollback;
