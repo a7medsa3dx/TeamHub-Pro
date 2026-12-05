@@ -124,3 +124,10 @@ The development branch now includes a new `company-context` Edge Function that a
 The development-branch `admin-reset-employee-password` implementation now authorizes the actor through `resolveTenantActor`, requires an owner/admin role in the selected company, loads the target membership under that same company, and only resets active `member` accounts. A user with exactly one active membership can continue without sending `company_id`; a user with multiple memberships receives `COMPANY_SELECTION_REQUIRED`. The endpoint does not accept client-supplied roles.
 
 These changes pass static source checks and Deno type-checking in the latest completed validation run before the latest documentation-only commits. They are not deployed, and the current production schema lacks the membership tables they query. The existing UI still calls the reset endpoint without a company context, which is backward-compatible only for a single active membership.
+
+
+## Stable Auth email decoupling on development branch
+
+Read-only precheck found all six current profiles have a matching `auth.users` row and a non-empty Auth email, with no duplicate Auth emails. A review-only migration draft adds `profiles.auth_email`, backfills it from `auth.users.email`, and creates a case-insensitive unique index. It deliberately does not remove or relax the global employee-code constraint.
+
+The development-branch `employee-login` now uses the stable `auth_email` field rather than deriving Auth email from employee_code. `admin-create-employee` now generates a random synthetic Auth email and stores it separately from employee_code. Both changes require the draft migration and regression testing before they can be deployed. The existing employee-code field remains global and unique until all 60 frontend references have been moved to membership data.
