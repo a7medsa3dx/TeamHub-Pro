@@ -15,6 +15,12 @@ The SQL file in this folder is deliberately outside `supabase/migrations/`. It h
 - A narrowly-scoped permission helper that uses `auth.uid()`, a fixed search path, and no user-editable metadata.
 - Read-only client grants. There are no anonymous grants and no client-side write grants.
 
+## Free automated test coverage
+
+GitHub Actions starts a disposable PostgreSQL 17 service for each run. It creates minimal local stubs for Supabase Auth roles and `auth.uid()`, applies this proposal only to that temporary database, then checks schema grants, RLS catalog settings, and two-company tenant isolation (including a suspended membership).
+
+This is real PostgreSQL execution, not a paid Supabase branch and not a full Supabase emulator. Supabase-specific staging tests are still required before any promotion.
+
 ## Deliberate limitations
 
 This is a foundation slice, not a finished multi-tenant release:
@@ -44,12 +50,13 @@ Run these against an isolated Supabase branch/project with at least two companie
 
 ## Next implementation slice
 
-1. Obtain an isolated Supabase development database/branch (do not merge or reset production).
-2. Add a transaction-safe company bootstrap RPC and initial owner role/permission seed.
-3. Add explicit membership administration RPCs with authorization checks and audit events.
-4. Add pgTAP coverage for tenant isolation, foreign-key boundaries, role escalation, and suspension.
-5. Rehearse an explicit C GROUP mapping report against a snapshot before designing any legacy `company_id` backfill.
-6. Only after all of the above: prepare a versioned migration and request review/approval before any live database change.
+1. Complete the disposable PostgreSQL integration tests and review their results.
+2. Obtain an isolated Supabase development database/branch only if a free option is available (do not merge or reset production).
+3. Add a transaction-safe company bootstrap RPC and initial owner role/permission seed.
+4. Add explicit membership administration RPCs with authorization checks and audit events.
+5. Add deeper Supabase staging coverage for tenant isolation, foreign-key boundaries, role escalation, and suspension.
+6. Rehearse an explicit C GROUP mapping report against a snapshot before designing any legacy `company_id` backfill.
+7. Only after all of the above: prepare a versioned migration and request review/approval before any live database change.
 
 ## Review notes
 
