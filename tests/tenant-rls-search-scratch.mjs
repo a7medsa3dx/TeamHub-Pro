@@ -10,6 +10,7 @@ const m1=read('20261205090000_add_company_membership_foundation.sql');
 const m2=read('20261205100000_add_company_ownership_columns.sql');
 const m3=read('20261205110000_add_tenant_restrictive_policies.sql');
 const m4=read('20261205120000_add_professional_profiles_and_search.sql');
+const m5=read('20261205130000_cutover_core_configuration_policies.sql');
 const names=[...m2.matchAll(/^\s+'([a-z_]+)',?$/gm)].map(x=>x[1]);
 const tables=[...new Set(names)];
 if(tables.length!==53) throw new Error('Expected 53 tenant-owned tables; got '+tables.length);
@@ -33,6 +34,9 @@ for(const t of tables){
  insert into public.${t}(id) values (gen_random_uuid()),(gen_random_uuid());
  create trigger biz before update on public.${t} for each row execute function public.fire();`);
 }
+await db.exec(`alter table public.ad_campaigns add column status text;
+alter table public.application_types add column active boolean;
+alter table public.work_schedules add column employee_id uuid;`);
 const U={
  ownerA:'00000000-0000-0000-0000-000000000001',
  empA:'00000000-0000-0000-0000-000000000002',
@@ -81,6 +85,12 @@ await as(U.empA,SID.empA,()=>db.exec('insert into attendance(id) values (gen_ran
 ok('legacy write is tagged to the only company',(await q('select count(*)::int n from attendance where company_id is null'))[0].n===0);
 const companyA=(await q("select id from companies where slug='wanees'"))[0].id;
 await db.exec(`update companies set visibility='public' where id='${companyA}'; update profiles set active=true where id='${U.empB}';`);
+await db.exec(`update ad_campaigns set status='closed' where id=(select id from ad_campaigns order by id limit 1);
+update ad_campaigns set status='open' where id=(select id from ad_campaigns order by id offset 1 limit 1);
+update application_types set active=false where id=(select id from application_types order by id limit 1);
+update application_types set active=true where id=(select id from application_types order by id offset 1 limit 1);
+update work_schedules set employee_id='${U.ownerA}' where id=(select id from work_schedules order by id limit 1);
+update work_schedules set employee_id='${U.empA}' where id=(select id from work_schedules order by id offset 1 limit 1);`);
 await db.exec(`update profiles set role='employee' where id='${U.ownerA}';
 update profiles set role='owner' where id='${U.empB}';`);
 await db.exec(`update company_memberships set role='owner' where profile_id='${U.multi}' and company_id='${companyA}'`);
@@ -91,6 +101,25 @@ values ('${companyB}','${U.empB}','B004','employee','active'),
        ('${companyB}','${U.multi}','B005','owner','active');
 insert into company_settings_v2(company_id,address,timezone,allowed_radius_m,grace_minutes,break_minutes)
 values ('${companyB}','Company B address','Africa/Cairo',70,15,60);
+-- Seed representative tenant-B rows with the compatibility triggers paused.
+alter table public.ad_campaigns disable trigger trg_set_company_id;
+insert into public.ad_campaigns(company_id,status) values ('${companyB}','open'),('${companyB}','closed');
+alter table public.ad_campaigns enable trigger trg_set_company_id;
+alter table public.application_types disable trigger trg_set_company_id;
+insert into public.application_types(company_id,active) values ('${companyB}',true),('${companyB}',false);
+alter table public.application_types enable trigger trg_set_company_id;
+alter table public.attendance_deduction_settings disable trigger trg_set_company_id;
+insert into public.attendance_deduction_settings(company_id) values ('${companyB}');
+alter table public.attendance_deduction_settings enable trigger trg_set_company_id;
+alter table public.daily_report_deduction_settings disable trigger trg_set_company_id;
+insert into public.daily_report_deduction_settings(company_id) values ('${companyB}');
+alter table public.daily_report_deduction_settings enable trigger trg_set_company_id;
+alter table public.monthly_company_targets disable trigger trg_set_company_id;
+insert into public.monthly_company_targets(company_id) values ('${companyB}');
+alter table public.monthly_company_targets enable trigger trg_set_company_id;
+alter table public.work_schedules disable trigger trg_set_company_id;
+insert into public.work_schedules(company_id,employee_id) values ('${companyB}','${U.empB}'),('${companyB}','${U.ownerA}');
+alter table public.work_schedules enable trigger trg_set_company_id;
 -- Add a legacy permissive anon policy to prove the restrictive tenant policy
 -- also applies to anon and cannot be OR-bypassed.
 grant usage on schema public to anon;
@@ -101,6 +130,7 @@ alter table public.attendance disable trigger trg_set_company_id;
 insert into public.attendance(id,company_id) values (gen_random_uuid(),'${companyB}');
 alter table public.attendance enable trigger trg_set_company_id;`);
 await db.exec(m3); console.log('session-scoped restrictive RLS migration: PASS');
+await db.exec(m5); console.log('core configuration membership-role cutover: PASS');
 // Disable the compatibility guard only inside this disposable DB so these assertions
 // isolate RLS itself rather than the separate single-company write guard.
 await db.exec('alter table public.attendance disable trigger trg_set_company_id');
