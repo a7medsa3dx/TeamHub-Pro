@@ -63,7 +63,7 @@ Deno.serve(async (req) => {
       typeof new_password !== "string" ||
       new_password.length < 8
     ) {
-      return respond({ error: "تأكد من اختيار الشركة والموظف وأن كلمة المرور لا تقل عن 8 أحرف" }, 400);
+      return respond({ error: "تأكد من اختيار الموظف وأن كلمة المرور لا تقل عن 8 أحرف" }, 400);
     }
 
     const admin = createClient(url, serviceKey, {
