@@ -24,6 +24,8 @@ jobs:
         run: node scripts/validate-inline.mjs
       - name: Validate tenant migration safety (static only)
         run: node scripts/validate-tenant-migration.mjs
+      - name: Validate tenant ownership table inventories (static only)
+        run: node scripts/validate-tenant-inventory.mjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
