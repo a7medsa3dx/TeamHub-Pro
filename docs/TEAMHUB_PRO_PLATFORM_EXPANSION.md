@@ -630,3 +630,10 @@ Added `supabase/functions/company-context/index.ts`. It verifies the bearer toke
 Updated `admin-reset-employee-password` on the development branch to resolve the acting user's active company membership, require owner/admin within that company, load the target membership within that same company, and permit password resets only for active member-role targets. It preserves the single-company flow by auto-resolving the only active membership; multi-company actors receive a company-selection response. This is branch code only and requires the membership schema before it can run.
 
 The employee-creation endpoint and the 60 frontend employee-code call sites still require the stable Auth-email and membership cutover described in the tenant ownership map. No current production endpoint or UI has been replaced or deployed.
+
+
+## Stable Auth identity decoupling
+
+A second migration draft, `supabase/drafts/20261205_stable_auth_email.sql.draft`, adds a stable global `profiles.auth_email` mapping backfilled from the actual `auth.users.email` values. The precheck found all six current profiles have a matching Auth user and non-empty email, with no duplicate Auth emails. The draft retains the legacy employee-code column and its global unique constraint until the frontend cutover is complete.
+
+On the development branch, `employee-login` now authenticates using `profiles.auth_email` instead of deriving an Auth email from employee_code. `admin-create-employee` generates a unique synthetic Auth email independent of employee_code and stores it in `auth_email`. These changes require the draft migration before deployment. Employee code remains globally unique for now because the current UI still has 60 employee-code references and no company context; relaxing that constraint is a later phase.
