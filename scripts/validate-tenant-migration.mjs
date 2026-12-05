@@ -99,6 +99,19 @@ for (const pattern of [
 }
 
 
+// Professional profile RPCs must expose only opt-in, bounded public fields.
+const professionalPath = path.resolve("supabase/migrations/20261205120000_add_professional_profiles_and_search.sql");
+const professionalSql = fs.readFileSync(professionalPath, "utf8");
+requireMatch(professionalSql, /avatar_url text check \(avatar_url is null or avatar_url ~\* '\^https:\/\/'\)/i, "Professional avatar URLs must be HTTPS-only.");
+requireMatch(professionalSql, /cover_url text check \(cover_url is null or cover_url ~\* '\^https:\/\/'\)/i, "Professional cover URLs must be HTTPS-only.");
+requireMatch(professionalSql, /length\(q\.s\) between 3 and 60/i, "Professional search query length must be bounded.");
+requireMatch(professionalSql, /co\.membership_count = 1/i, "Professional search must not choose an arbitrary employer for multi-company people.");
+requireMatch(professionalSql, /c\.status = 'active'[\s\S]*?c\.visibility = 'public'/i, "Professional employer data must be restricted to active public companies.");
+requireMatch(professionalSql, /b\.blocker_id = p\.id and b\.blocked_id = \(select auth\.uid\(\)\)[\s\S]*?b\.blocker_id = \(select auth\.uid\(\)\) and b\.blocked_id = p\.id/i, "Professional search must enforce blocks in both directions.");
+requireMatch(professionalSql, /create or replace function public\.list_my_blocked_professionals\(\)[\s\S]*?as \$blocked\$[\s\S]*?where b\.blocker_id = \(select auth\.uid\(\)\)[\s\S]*?\$blocked\$;/i, "Blocked-user listing must be caller-scoped and correctly dollar-quoted.");
+requireMatch(professionalSql, /revoke all on function public\.list_my_blocked_professionals\(\) from public, anon/i, "Blocked-user listing must not be executable by anon or PUBLIC.");
+requireMatch(professionalSql, /grant execute on function public\.list_my_blocked_professionals\(\) to authenticated/i, "Blocked-user listing must be granted only to authenticated users.");
+
 // Stage 3 restrictive RLS must explicitly close anonymous API access, not only
 // constrain authenticated members.
 const rlsPath = path.resolve("supabase/migrations/20261205110000_add_tenant_restrictive_policies.sql");
