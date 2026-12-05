@@ -8,6 +8,7 @@ const platformAdmin = readFileSync(new URL('../supabase/tenant-foundation/003_pl
 const membershipLifecycle = readFileSync(new URL('../supabase/tenant-foundation/005_membership_lifecycle.proposed.sql', import.meta.url), 'utf8');
 const attendance = readFileSync(new URL('../supabase/tenant-foundation/006_attendance_policy.proposed.sql', import.meta.url), 'utf8');
 const attendanceActions = readFileSync(new URL('../supabase/tenant-foundation/007_attendance_actions.proposed.sql', import.meta.url), 'utf8');
+const managerControls = readFileSync(new URL('../supabase/tenant-foundation/008_manager_controls_and_ui.proposed.sql', import.meta.url), 'utf8');
 const readme = readFileSync(new URL('../supabase/tenant-foundation/README.md', import.meta.url), 'utf8');
 
 const requiredTables = [
@@ -65,6 +66,15 @@ assert.match(attendanceActions, /max_gps_accuracy_m/i, 'Attendance RPC must enfo
 assert.match(attendanceActions, /office_radius_m/i, 'Attendance RPC must enforce company geofence radius');
 assert.match(attendanceActions, /revoke all on function public\.perform_company_attendance_action[\s\S]*from public, anon/i, 'Attendance RPC must revoke PUBLIC/anon execution');
 assert.match(attendanceActions, /grant execute on function public\.perform_company_attendance_action[\s\S]*to authenticated/i, 'Attendance RPC must be authenticated only');
+assert.match(managerControls, /create table public\.membership_attendance_controls/i, 'Per-membership attendance requirement control is required');
+assert.match(managerControls, /attendance\.policy\.manage/i, 'Company geofence updates must be permission-gated');
+assert.match(managerControls, /Only an authorized company manager can change attendance requirements/i, 'Attendance exemptions must be manager-controlled');
+assert.match(managerControls, /create table public\.company_ui_component_settings/i, 'Role-aware UI component settings are required');
+assert.match(managerControls, /company\.ui\.configure_team/i, 'Team leaders must have a separately delegated team-only UI permission');
+assert.match(managerControls, /p_target_team_id <> v_actor_team_id/i, 'Team leader UI changes must be restricted to their own team');
+assert.match(managerControls, /jsonb_each_text/i, 'UI style values must be validated against safe tokens');
+assert.match(managerControls, /revoke all on function public\.set_company_ui_component_setting[\s\S]*from public, anon/i, 'UI configuration RPC must revoke PUBLIC/anon execution');
+assert.match(managerControls, /grant execute on function public\.set_company_ui_component_setting\(uuid,text,boolean,text,jsonb,uuid,uuid,uuid\)[\s\S]*to authenticated/i, 'UI configuration RPC must be authenticated only');
 assert.match(readme, /Not a production migration/i, 'Proposal must be clearly marked non-production');
 assert.match(readme, /Required staging tests/i, 'Staging test requirements must be documented');
 
