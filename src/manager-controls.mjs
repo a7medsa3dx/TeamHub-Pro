@@ -320,7 +320,7 @@ export async function mountManagerControls({
     updatePlacementOptions();
     const grid=el('div',{className:'thmc-grid'});
     grid.append(field(t('المكوّن','Component'),componentSelect),field(t('النطاق','Scope'),target),
-      field(t('مكان العرض','Placement'),placement),field(t('شكل العرض','Layout'),layout),field(t('الترتيب','Display order'),order),
+      field(t('تصنيف موضع العرض','Placement preference'),placement),field(t('شكل العرض','Layout'),layout),field(t('الترتيب','Display order'),order),
       ...Object.entries(tokenControls).map(([key,control])=>field(key,control)));
     const show=el('label',{className:'thmc-field'}); show.append(el('span',{},t('إظهار المكوّن','Show component')),enabled);
     const save=el('button',{type:'button',className:'thmc-btn thmc-primary'},t('حفظ إعدادات الواجهة','Save interface settings'));
@@ -349,7 +349,7 @@ export async function mountManagerControls({
         status(panel,t('تم حفظ إعدادات المكوّن وتطبيقها.','Component settings saved and applied.'));
       }catch(error){status(panel,error.message || 'Save failed',true);}
     });
-    card.append(grid,show,el('div',{className:'thmc-actions'})); card.querySelector('.thmc-actions').append(save);
+    card.append(grid,show,el('p',{className:'thmc-hint'},t('الإخفاء والإظهار والتنسيق والترتيب تُطبق على المكونات المسجلة. موضع العرض يُحفظ كتفضيل، لكن نقل أقسام النظام الأساسية بين الحاويات غير مفعّل حتى لا تتعطل وظائفها.','Visibility, safe layout and order apply to registered components. Placement is saved as a preference; moving core application sections between containers is intentionally disabled to preserve existing behavior.')),el('div',{className:'thmc-actions'})); card.querySelector('.thmc-actions').append(save);
     panel.append(card);
   }
   root.append(panel);
