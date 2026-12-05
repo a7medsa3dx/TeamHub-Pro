@@ -7,7 +7,7 @@
   const client={
     auth:{getSession:async()=>({data:{session:{user:{id:'u1'}}},error:null}),getUser:async()=>({data:{user:{id:'u1'}},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},
     from:(n)=>table(n),
-    rpc:async(fn,a={})=>{window.__rpc=(window.__rpc||[]);window.__rpc.push([fn,a]);if(fn==='list_my_professional_blocks')return {data:[],error:null};const t=(a.p_query||'').toLowerCase();const m=PEOPLE.filter(p=>p.full_name.toLowerCase().includes(t)||p.username.includes(t));return {data:m.slice(a.p_offset,a.p_offset+a.p_limit),error:null};},
+    rpc:async(fn,a={})=>{if(fn==='list_my_professional_blocks')return {data:[],error:null};window.__rpc=(window.__rpc||[]);window.__rpc.push([fn,a]);const t=(a.p_query||'').toLowerCase();const m=PEOPLE.filter(p=>p.full_name.toLowerCase().includes(t)||p.username.includes(t));return {data:m.slice(a.p_offset,a.p_offset+a.p_limit),error:null};},
     channel:()=>({on(){return this},subscribe(){return this}}),removeChannel(){},
     functions:{invoke:async()=>({data:null,error:null})},
     storage:{from:()=>({getPublicUrl:()=>({data:{publicUrl:''}})})}
