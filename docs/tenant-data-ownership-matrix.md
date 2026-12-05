@@ -82,6 +82,10 @@ Source: Supabase catalog inspection for project `xksqddhhnrpmutkxjjaj`, 2026-12-
 - `monthly_employee_sales_performance`: employee performance; company membership and role must replace global profile role.
 - `owner_customer_overview`: sensitive CRM overview; owner/admin membership check and company-scoped joins required.
 
+## Realtime publication
+
+The `supabase_realtime` publication currently includes six tables: `customer_sale_executions`, `employee_chat_messages`, `employee_daily_notes`, `employee_note_reactions`, `employee_note_replies`, and `employee_sale_requests`. Realtime delivery must be tested under tenant RLS after cutover; client subscriptions must be filtered by company context and must not rely on a client-side filter as the authorization boundary.
+
 ## High-risk schema details found
 
 1. Several settings tables use a singleton boolean primary key (`attendance_deduction_settings`, `daily_report_deduction_settings`, and `company_settings`). Adding a company_id without redesigning their primary keys will not support multiple companies.
@@ -89,8 +93,9 @@ Source: Supabase catalog inspection for project `xksqddhhnrpmutkxjjaj`, 2026-12-
 3. Unique constraints such as attendance employee/date, daily report employee/date, monthly company target month, employee target employee/month, employee code, app types, campaign names, policy version, and customer app combinations must be reviewed for company scope.
 4. `employee_chat_messages` has multiple self-referential/composite FK entries involving employee_id, reply_to and id. Do not auto-generate FK replacement SQL; inspect the exact constraint definitions and message thread semantics first.
 5. The global username index on `profiles` must remain global. The current employee_code unique constraint on profiles must eventually move to `company_memberships(company_id, lower(employee_code))`.
-6. `app_settings` needs an explicit key inventory and consumer map; it must not be blindly treated as company-scoped.
-7. `employee_push_subscriptions` should remain a user/device identity endpoint only if dispatch is re-authorized per company event. Storage policies are separate from table RLS.
+6. `app_settings` currently has one key, `nav`; inspect its frontend consumers to decide whether it is a platform-wide navigation configuration or a company-specific navigation setting before changing its primary key.
+7. `app_settings` must not be blindly treated as company-scoped.
+8. `employee_push_subscriptions` should remain a user/device identity endpoint only if dispatch is re-authorized per company event. Storage policies are separate from table RLS.
 
 ## Existing data baseline sampled read-only
 
