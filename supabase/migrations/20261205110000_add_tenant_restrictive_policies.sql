@@ -110,6 +110,28 @@ begin
 end
 $function$;
 
+create or replace function private.has_current_company_role(p_roles text[])
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+set row_security = off
+as $function$
+  select exists (
+    select 1
+    from public.company_memberships m
+    join public.companies c on c.id = m.company_id
+    join public.profiles p on p.id = m.profile_id
+    where m.profile_id = (select auth.uid())
+      and m.company_id = (select private.current_company_id())
+      and m.status = 'active'
+      and c.status = 'active'
+      and p.active is true
+      and m.role = any(coalesce(p_roles, array[]::text[]))
+  )
+$function$;
+
 create or replace function public.set_current_company(p_company_id uuid)
 returns uuid
 language plpgsql
@@ -168,6 +190,8 @@ revoke all on function private.current_company_id() from public;
 revoke all on function public.set_current_company(uuid) from public, anon;
 grant usage on schema private to anon, authenticated;
 grant execute on function private.current_company_id() to anon, authenticated;
+revoke all on function private.has_current_company_role(text[]) from public, anon;
+grant execute on function private.has_current_company_role(text[]) to authenticated;
 grant execute on function public.set_current_company(uuid) to authenticated;
 
 do $policies$
