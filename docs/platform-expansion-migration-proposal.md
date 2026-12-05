@@ -31,7 +31,7 @@ Read-only inspection of project `xksqddhhnrpmutkxjjaj` and repository `a7medsa3d
 
 No public base table currently has a `company_id` column. All 58 public base tables have RLS enabled, but their current policies and helper functions largely express a single-company model. RLS being enabled is not equivalent to tenant isolation.
 
-There is migration-history drift: Supabase reports the latest migration as `20261205061036 enforce_global_unique_usernames`, while the checked-in migration file is named `20261205040000_enforce_global_unique_usernames.sql`. The repository initially contained five migration files while the database reports 78 applied migrations; this working branch now includes a sixth proposal-only foundation migration. The migration-history/source reconciliation remains unresolved. This must be reconciled before treating Git migrations as a reproducible schema history.
+There is migration-history drift: Supabase reports the latest migration as `20261205061036 enforce_global_unique_usernames`, while the checked-in migration file is named `20261205040000_enforce_global_unique_usernames.sql`. The repository initially contained five migration files while the database reports 78 applied migrations; this working branch now includes a sixth proposal-only foundation migration. The migration-history/source reconciliation remains unresolved; the full 78-record ledger is in `docs/applied-supabase-migrations-manifest.md`. This must be reconciled before treating Git migrations as a reproducible schema history.
 
 The deployed functions are `employee-login`, `employee-account-update`, `admin-create-employee`, `admin-reset-employee-password`, `employee-attendance`, `push-dispatch`, and `send-chat-push`. The last three were missing from the initial Git tree; their live source has now been exported into this working branch. The CI workflow now includes this branch and type-checks all seven.
 
@@ -99,7 +99,7 @@ The read-only profile snapshot shows one active owner and five employee profiles
 
 - Export all 78 migration records and recover the missing migration SQL/source from the repository's history or Supabase migration source where available.
 - [x] Export all seven deployed Edge Function sources and check them into Git on the working branch.
-- [ ] Reconcile the 78-entry applied migration history with the six migration files currently tracked in this branch; recover or formally document the missing migration source history.
+- [ ] Reconcile the 78-entry applied migration history with the seven migration files currently tracked in this branch; recover or formally document the missing migration source history.
 - Record exact view definitions, trigger/function definitions, RLS policies, grants, Realtime publication membership, storage bucket policies, and table row counts.
 - Reconcile the username migration timestamp discrepancy. Do not rewrite applied history.
 - Produce a schema snapshot and a reproducible migration baseline.
