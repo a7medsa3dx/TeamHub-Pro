@@ -30,7 +30,7 @@ Deno.test("tenant actor resolution requires authenticated identity and active gl
   if (noAuth.ok || noAuth.code !== "AUTH_REQUIRED") throw new Error("Expected AUTH_REQUIRED");
 
   const suspended = await resolveTenantActor(
-    mockAdmin({ account_status: "suspended" }, [{ company_id: "c1", role: "owner", status: "active" }]),
+    mockAdmin({ account_status: "suspended" }, [{ user_id: "u1", company_id: "c1", role: "owner", status: "active" }]),
     "u1",
   );
   if (suspended.ok || suspended.code !== "ACCOUNT_INACTIVE") throw new Error("Expected ACCOUNT_INACTIVE");
@@ -41,16 +41,16 @@ Deno.test("tenant actor resolution rejects no membership and requires explicit s
   if (noMembership.ok || noMembership.code !== "NO_ACTIVE_MEMBERSHIP") throw new Error("Expected NO_ACTIVE_MEMBERSHIP");
 
   const multi = await resolveTenantActor(mockAdmin({ account_status: "active" }, [
-    { company_id: "c1", role: "owner", status: "active", employee_code: "A1" },
-    { company_id: "c2", role: "member", status: "active", employee_code: "B1" },
+    { user_id: "u1", company_id: "c1", role: "owner", status: "active", employee_code: "A1" },
+    { user_id: "u1", company_id: "c2", role: "member", status: "active", employee_code: "B1" },
   ]), "u1");
   if (multi.ok || multi.code !== "COMPANY_SELECTION_REQUIRED") throw new Error("Expected COMPANY_SELECTION_REQUIRED");
 });
 
 Deno.test("requested company must match one active membership and returns database-loaded role", async () => {
   const admin = mockAdmin({ account_status: "active" }, [
-    { company_id: "c1", role: "owner", status: "active", employee_code: "A1" },
-    { company_id: "c2", role: "member", status: "active", employee_code: "B1" },
+    { user_id: "u1", company_id: "c1", role: "owner", status: "active", employee_code: "A1" },
+    { user_id: "u1", company_id: "c2", role: "member", status: "active", employee_code: "B1" },
   ]);
   const selected = await resolveTenantActor(admin, "u1", "c2");
   if (!selected.ok || selected.actor.companyId !== "c2" || selected.actor.role !== "member") {
@@ -63,7 +63,7 @@ Deno.test("requested company must match one active membership and returns databa
 
 Deno.test("privileged company actions require same-company active membership and scoped role", async () => {
   const admin = mockAdmin({ account_status: "active" }, [
-    { company_id: "c1", role: "owner", status: "active", employee_code: null },
+    { user_id: "u1", company_id: "c1", role: "owner", status: "active", employee_code: null },
   ]);
   const result = await resolveTenantActor(admin, "u1", "c1");
   if (!result.ok) throw new Error("Expected active owner");
@@ -71,19 +71,19 @@ Deno.test("privileged company actions require same-company active membership and
 
   if (!requireTenantRole(actor, ["owner", "admin"])) throw new Error("Owner role should pass");
   if (requireTenantRole(actor, ["member"])) throw new Error("Owner must not be treated as member");
-  if (!isSameCompanyMembership(actor, { company_id: "c1", status: "active" })) {
+  if (!isSameCompanyMembership(actor, { user_id: "u1", company_id: "c1", status: "active" })) {
     throw new Error("Same-company active target should pass");
   }
-  if (isSameCompanyMembership(actor, { company_id: "c2", status: "active" })) {
+  if (isSameCompanyMembership(actor, { user_id: "u1", company_id: "c2", status: "active" })) {
     throw new Error("Cross-company target must fail");
   }
-  if (!canResetCompanyMemberPassword(actor, { company_id: "c1", role: "member", status: "active" })) {
+  if (!canResetCompanyMemberPassword(actor, { user_id: "u1", company_id: "c1", role: "member", status: "active" })) {
     throw new Error("Owner should reset same-company active member password");
   }
-  if (canResetCompanyMemberPassword(actor, { company_id: "c2", role: "member", status: "active" })) {
+  if (canResetCompanyMemberPassword(actor, { user_id: "u1", company_id: "c2", role: "member", status: "active" })) {
     throw new Error("Cross-company password reset must fail");
   }
-  if (canResetCompanyMemberPassword(actor, { company_id: "c1", role: "owner", status: "active" })) {
+  if (canResetCompanyMemberPassword(actor, { user_id: "u1", company_id: "c1", role: "owner", status: "active" })) {
     throw new Error("Owner must not reset another owner through employee reset endpoint");
   }
 });
