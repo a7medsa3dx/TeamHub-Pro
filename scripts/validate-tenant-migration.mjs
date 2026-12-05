@@ -42,7 +42,7 @@ for (const pattern of [
   /\balter\s+table\s+public\.(profiles|company_settings)\b/i,
   /\bupdate\s+public\.(profiles|company_settings)\b/i,
 ]) {
-  forbidMatch(sql, pattern, \`Unsafe legacy-table mutation found: \${pattern}\`);
+  forbidMatch(sql, pattern, "Unsafe legacy-table mutation found: " + pattern);
 }
 
 requireMatch(ownershipSql, /^\s*begin\s*;/i, "Ownership migration must start with BEGIN.");
@@ -63,10 +63,10 @@ if (!tableArray) {
 } else {
   const names = [...tableArray[1].matchAll(/'([a-z_]+)'/g)].map((match) => match[1]);
   if (names.length !== 53 || new Set(names).size !== 53) {
-    failures.push(\`Expected 53 unique tenant-owned tables; found \${names.length} entries / \${new Set(names).size} unique.\`);
+    failures.push("Expected 53 unique tenant-owned tables; found " + names.length + " entries / " + new Set(names).size + " unique.");
   }
   for (const globalTable of ["profiles", "app_settings", "company_settings", "employee_chat_preferences", "employee_push_subscriptions"]) {
-    if (names.includes(globalTable)) failures.push(\`Global/legacy table \${globalTable} must not be blindly tenant-scoped.\`);
+    if (names.includes(globalTable)) failures.push("Global/legacy table " + globalTable + " must not be blindly tenant-scoped.");
   }
 }
 
@@ -77,12 +77,12 @@ for (const pattern of [
   /\btruncate\b/i,
   /\balter\s+table\s+public\.(profiles|company_settings)\b/i,
 ]) {
-  forbidMatch(ownershipSql, pattern, \`Unsafe legacy-table mutation found: \${pattern}\`);
+  forbidMatch(ownershipSql, pattern, "Unsafe legacy-table mutation found: " + pattern);
 }
 
 if (failures.length) {
   console.error("Tenant migration safety validation failed:");
-  for (const failure of failures) console.error(\`- \${failure}\`);
+  for (const failure of failures) console.error("- " + failure);
   process.exit(1);
 }
 
