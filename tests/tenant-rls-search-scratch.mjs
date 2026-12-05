@@ -61,6 +61,8 @@ ok('member insert without company_id succeeds (trigger tags before WITH CHECK)',
 ok('inactive profile sees nothing',await as(U.gone,async()=>(await q('select count(*)::int c from attendance'))[0].c===0));
 ok('legacy permissive anon policy is closed by restrictive tenant deny',await (async()=>{await db.exec('reset role');await db.exec(`set role anon`);try{return (await q('select count(*)::int c from attendance'))[0].c===0}catch(e){return false}finally{await db.exec('reset role')}})());
 ok('backfill preserves an operator-disabled trigger',await (async()=>{const r=await q(`select tgenabled from pg_trigger where tgrelid='public.attendance'::regclass and tgname='biz'`);return r[0]?.tgenabled==='D'})());
+ok('backfill restores originally enabled triggers',await (async()=>{const r=await q(`select tgenabled from pg_trigger where tgrelid='public.employee_customers'::regclass and tgname='biz'`);return r[0]?.tgenabled==='O'})());
+ok('backfill does not fire business triggers', (await q('select count(*)::int c from public.fire_log'))[0].c===0);
 // second company
 await db.exec(`insert into public.profiles values ('${U.empB}','B001','Mohamed Samir','owner',true,'CEO','msamir');
 insert into companies(slug,display_name,visibility) values ('b','Company B','public');
@@ -84,5 +86,6 @@ ok('private employer and its job title stay hidden even when opted in',(await s(
 ok('no employee_code/role/active columns exposed',!Object.keys((await s(U.empB,'ahm'))[0]).some(k=>/code|role|active/.test(k)));
 await db.exec(`insert into user_blocks values ('${U.empA}','${U.empB}')`);
 ok('block hides both directions',(await s(U.empB,'mtar')).length===0 && (await as(U.empA,async()=>q(`select * from search_professionals('msam')`))).length===0);
+ok('blocked-user list returns only the caller own block records',await as(U.empA,async()=>{const r=await q('select * from list_my_blocked_professionals()');return r.length===1&&r[0].profile_id===U.empB}));
 ok('anon cannot call search',await (async()=>{await db.exec(`set role anon`);try{await q(`select * from search_professionals('moh')`);return false}catch(e){return /permission denied/.test(e.message)}finally{await db.exec('reset role')}})());
 ok('direct read of other profile blocked by RLS',await as(U.empB,async()=>(await q(`select count(*)::int c from professional_profiles`))[0].c===1));
