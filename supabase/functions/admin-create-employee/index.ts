@@ -153,7 +153,7 @@ Deno.serve(async (req) => {
     });
 
     if (profileError) {
-      await admin.auth.admin.deleteUser(created.user.id);
+      await rollbackCreatedUser(admin, created.user.id);
       if (profileError.code === "23505") {
         return respond({ error: "اسم المستخدم أو كود الموظف مستخدم بالفعل" }, 409);
       }
