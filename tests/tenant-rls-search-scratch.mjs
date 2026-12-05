@@ -180,6 +180,14 @@ alter table public.attendance enable trigger trg_set_company_id;
 await db.exec(m3); console.log('session-scoped restrictive RLS migration: PASS');
 await db.exec(m5); console.log('core configuration membership-role cutover: PASS');
 await db.exec(m6); console.log('workforce self-service membership-role cutover: PASS');
+ok('attendance self-read is scoped to the employee and owner sees all company rows',await tableCount(U.empB,SID.empB,'attendance',`employee_id='${U.empB}'`)===1 && await tableCount(U.empB,SID.empB,'attendance')===1 && await tableCount(U.ownerA,SID.ownerA,'attendance')===3);
+ok('monthly employee targets preserve self-read and owner management',await tableCount(U.empB,SID.empB,'monthly_employee_targets')===1 && await tableCount(U.ownerA,SID.ownerA,'monthly_employee_targets')===2);
+ok('employee leave settings remain owner-managed only',await tableCount(U.empB,SID.empB,'employee_leave_settings')===0 && await tableCount(U.ownerA,SID.ownerA,'employee_leave_settings')===2);
+ok('employee days off preserve self-read',await tableCount(U.empB,SID.empB,'employee_days_off')===1 && await tableCount(U.ownerA,SID.ownerA,'employee_days_off')===2);
+ok('employee deductions preserve self-read',await tableCount(U.empB,SID.empB,'employee_deductions')===1 && await tableCount(U.ownerA,SID.ownerA,'employee_deductions')===2);
+ok('employee work schedules preserve self-read',await tableCount(U.empB,SID.empB,'employee_work_schedules')===1 && await tableCount(U.ownerA,SID.ownerA,'employee_work_schedules')===2);
+ok('deduction notifications preserve own-row read and update only',await tableCount(U.empB,SID.empB,'employee_deduction_notifications')===1 && await tableCount(U.ownerA,SID.ownerA,'employee_deduction_notifications')===2 && await as(U.empB,SID.empB,async()=>{const r=await db.query(`update employee_deduction_notifications set updated_at=now() where company_id='${companyB}' and employee_id='${U.empB}'`);return r.affectedRows===1;}) && await as(U.empB,SID.empB,async()=>{const r=await db.query(`update employee_deduction_notifications set updated_at=now() where company_id='${companyB}' and employee_id='${U.ownerA}'`);return r.affectedRows===0;}));
+
 // Disable only the temporary legacy single-company guard in this disposable DB;
 // the biz triggers remain active so the assertions exercise the RLS policies.
 await db.exec(`alter table public.ad_campaigns disable trigger trg_set_company_id;
@@ -207,12 +215,12 @@ ok('daily report deduction settings remain owner-managed',await as(U.empB,SID.em
 ok('company targets remain readable to employees but writable only by owners',await tableCount(U.empB,SID.empB,'monthly_company_targets')===1 && await as(U.empB,SID.empB,async()=>{const r=await db.query(`update monthly_company_targets set updated_at=now() where company_id='${companyB}'`);return r.affectedRows===0;}));
 ok('work schedules remain self-visible to employees and fully visible to company owner',await tableCount(U.empB,SID.empB,'work_schedules',`employee_id='${U.empB}'`)===1 && await tableCount(U.empB,SID.empB,'work_schedules')===1 && await tableCount(U.ownerA,SID.ownerA,'work_schedules')===2);
 
-ok('single-membership Company A user sees only A rows',await countFor(U.empA,SID.empA,'attendance')===3);
+ok('single-membership Company A user sees only A rows',await countFor(U.empA,SID.empA,'attendance')===2);
 ok('single-membership Company B user sees only B rows',await countFor(U.empB,SID.empB,'attendance')===1);
 ok('Company B user sees only Company B settings',await settingsCountFor(U.empB,SID.empB)===1);
 ok('multi-company user cannot read any company settings before selection',await settingsCountFor(U.multi,SID.multi)===0);
 ok('multi-company user sees nothing until a company is selected',await countFor(U.multi,SID.multi,'attendance')===0);
-ok('multi-company user can select Company B after server validation',await as(U.multi,SID.multi,async()=>{await q(`select public.set_current_company('${companyB}')`);return (await q('select count(*)::int n from attendance'))[0].n===1;}));
+ok('multi-company user can select Company B after server validation',await as(U.multi,SID.multi,async()=>{await q(`select public.set_current_company('${companyB}')`);return (await q('select count(*)::int n from attendance'))[0].n===2;}));
 ok('company admin sees other memberships only in selected company',await as(U.multi,SID.multi,async()=>{await q(`select public.set_current_company('${companyB}')`);const own=(await q(`select count(*)::int n from company_memberships where profile_id='${U.ownerA}'`))[0].n;const total=(await q('select count(*)::int n from company_memberships'))[0].n;return own===0&&total===3;}));
 ok('multi-company user can switch to Company A',await as(U.multi,SID.multi,async()=>{await q(`select public.set_current_company('${companyA}')`);return (await q('select count(*)::int n from attendance'))[0].n===3;}));
 ok('selected Company A context exposes only Company A settings',await settingsCountFor(U.multi,SID.multi)===1);
