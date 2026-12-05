@@ -82,6 +82,8 @@ const s=async(u,t)=>as(u,async()=>q(`select * from search_professionals('${t}')`
 ok("'moh' finds active discoverable only (no inactive, no non-opted-in)",JSON.stringify(names(await s(U.empB,'moh')))===JSON.stringify(['Ahmed Mohamed','Mohamed Tarek']));
 ok('case-insensitive username search',(await s(U.empB,'MTAR')).length===1);
 ok('fewer than 3 chars returns nothing',(await s(U.empB,'mo')).length===0);
+ok('overlong search input is rejected by the RPC filter',(await as(U.empB,async()=>q(`select * from search_professionals(repeat('x',61))`))).length===0);
+ok('profile image fields reject non-HTTPS URLs',await (async()=>{try{await db.exec(`update professional_profiles set avatar_url='javascript:alert(1)' where profile_id='${U.ownerA}'`);return false}catch(e){return /check constraint/i.test(e.message)}})());
 ok('LIKE wildcards are escaped',(await s(U.empB,'%%%')).length===0 && (await s(U.empB,'___')).length===0);
 await db.exec(`update public.companies set visibility='public' where slug='wanees'`);
 ok('public employer and job title are shown only for the single active membership',(await s(U.empB,'ahm'))[0].company_name==='WANEES' && (await s(U.empB,'ahm'))[0].job_title==='CEO' && (await s(U.empB,'mtar'))[0].job_title===null);
