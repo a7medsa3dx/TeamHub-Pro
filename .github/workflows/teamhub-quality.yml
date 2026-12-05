@@ -87,6 +87,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/005_membership_lifecycle.proposed.sql
+      - name: Execute company-scoped attendance policy proposal in disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/006_attendance_policy.proposed.sql
       - name: Verify global username identity constraints
         env:
           PGPASSWORD: postgres
@@ -113,6 +117,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/tests/008_membership_lifecycle.sql
+      - name: Verify company-scoped attendance policies and schedules
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d teamhub_test -v ON_ERROR_STOP=1 -f supabase/tenant-foundation/tests/009_attendance_policy.sql
 
   production-smoke:
     if: github.ref == 'refs/heads/main'
