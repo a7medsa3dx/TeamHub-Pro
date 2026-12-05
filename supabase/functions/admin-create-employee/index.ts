@@ -45,7 +45,7 @@ Deno.serve(async (req) => {
     const username = String(rawUsername ?? "").trim().toLowerCase();
     if (
       typeof employee_code !== "string" ||
-      !/^EMP00[1-5]$/.test(employee_code) ||
+      !/^[A-Z0-9_-]{3,20}$/.test(employee_code) ||
       typeof full_name !== "string" ||
       !full_name.trim() ||
       full_name.trim().length > 100 ||
