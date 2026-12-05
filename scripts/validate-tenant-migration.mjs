@@ -98,6 +98,25 @@ for (const pattern of [
   forbidMatch(ownershipSql, pattern, "Unsafe legacy-table mutation found: " + pattern);
 }
 
+
+// Stage 3 restrictive RLS must explicitly close anonymous API access, not only
+// constrain authenticated members.
+const rlsPath = path.resolve("supabase/migrations/20261205110000_add_tenant_restrictive_policies.sql");
+const rlsSql = fs.readFileSync(rlsPath, "utf8");
+requireMatch(rlsSql, /create policy tenant_isolation on public\.%I as restrictive for all to authenticated/i, "Tenant restrictive policy for authenticated users is missing.");
+requireMatch(rlsSql, /create policy tenant_deny_anon on public\.%I as restrictive for all to anon[\s\S]*?using \(false\) with check \(false\)/i, "Anonymous access must be explicitly denied on every tenant table.");
+
+// Preserve operator-managed trigger states around the company_id backfill.
+requireMatch(ownershipSql, /create temporary table tenant_backfill_trigger_state/i, "Backfill must snapshot trigger states.");
+requireMatch(ownershipSql, /t\.tgenabled <> 'D'/i, "Backfill must record only triggers that were enabled before it runs.");
+requireMatch(ownershipSql, /enable always trigger %I/i, "Backfill must restore ALWAYS triggers.");
+requireMatch(ownershipSql, /enable replica trigger %I/i, "Backfill must restore REPLICA triggers.");
+requireMatch(ownershipSql, /where table_name = v_table/i, "Backfill must restore only the saved trigger set.");
+
+// Both membership and role checks must reject globally inactive people and
+// suspended/closed companies; the role helper is security-sensitive too.
+requireMatch(sql, /create or replace function public\.has_company_role\(p_company_id uuid, p_roles text\[\]\)[\s\S]*?join public\.companies c on c\.id = m\.company_id[\s\S]*?c\.status = 'active'[\s\S]*?p\.active is true/i, "Company role helper must reject inactive profiles and suspended companies.");
+
 if (failures.length) {
   console.error("Tenant migration safety validation failed:");
   for (const failure of failures) console.error("- " + failure);
