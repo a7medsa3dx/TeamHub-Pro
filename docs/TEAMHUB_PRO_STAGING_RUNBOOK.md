@@ -125,3 +125,33 @@ Prefer expand → backfill → verify → switch reads/writes → contract. Dest
 Production database changes, including DDL, data backfills, RLS policies, grants, functions, Auth configuration, Storage policies, and Realtime publication changes, require the owner's explicit approval after the exact change and impact are presented. Approval to continue general development is not approval to mutate the live database.
 
 Production deployment or merge to `main` is a separate release action and must not be inferred from staging approval.
+
+
+## 10. Verified production tenant baseline (read-only, 2026-12-05)
+
+The current production inventory was rechecked without writes:
+
+- 58 public base tables, 0 columns named `company_id`, `tenant_id`, or `organization_id`.
+- 192 public RLS policies and 94 foreign-key constraints.
+- 44 public `SECURITY DEFINER` functions in the current catalog inventory.
+- `profiles` still contains global account and employee fields, with legacy roles `owner | employee` and a global employee-code unique constraint.
+- `company_settings` remains a singleton row; current workspace display name is WANEES, Alexandria, Egypt.
+- Existing migration history ends with `20261205061036_enforce_global_unique_usernames`.
+- The current profile RLS includes owner-wide profile access, self-profile access, and an active-account guard. Company settings are readable by every authenticated user under the existing policy.
+
+The Security Advisor currently reports warnings including 10 SECURITY DEFINER signatures executable by `anon`, 22 executable by `authenticated`, leaked-password protection disabled, and `pg_net` in `public`. These require function-body/caller review; do not blanket-revoke or move extensions.
+
+## 11. Phase-1 additive migration draft
+
+A review-only draft exists at `supabase/drafts/20261205_workspace_membership_foundation.sql.draft`. It proposes:
+
+1. Add a `companies` registry and a `company_memberships` table.
+2. Add a separate global `profiles.account_status` while retaining legacy `profiles.active` for compatibility.
+3. Backfill the existing singleton workspace and the six existing profiles, preserving every profile UUID and current operational foreign key.
+4. Map legacy `owner` to company owner and legacy `employee` to company member; copy active/inactive state to membership status.
+5. Enforce employee-code uniqueness within a company while deliberately retaining the existing global unique constraint until a later verified cutover.
+6. Enable RLS on the new tables with no policies, so API access fails closed until the policy phase is separately reviewed.
+
+The file is deliberately suffixed `.sql.draft`; it is not in the Supabase migration history and has not been applied. The draft must first be tested against a disposable schema clone, then revised for exact slug/backfill mapping, RLS helper design, and rollback before any staging application. No production or staging writes have been made.
+
+The first additive phase intentionally does **not** add tenant IDs to all 58 operational tables. That is a separate, table-by-table expansion after ownership mapping for every foreign-key chain, view, RPC, Edge Function, Storage object, and Realtime publication is documented. Do not turn on multi-company reads until that work is complete.
