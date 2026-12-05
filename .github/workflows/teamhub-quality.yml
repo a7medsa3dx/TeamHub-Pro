@@ -28,6 +28,8 @@ jobs:
         run: node --test tests/tenant-core.test.mjs
       - name: Test global identity and membership contracts
         run: node --test tests/identity-contract.test.mjs
+      - name: Test multi-company context and permission resolution
+        run: node --test tests/company-context.test.mjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
