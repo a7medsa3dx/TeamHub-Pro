@@ -38,8 +38,7 @@ insert into public.role_permissions(company_id, role_id, permission_key, granted
   ('b1111111-0000-0000-0000-000000000001', 'b1111111-1000-0000-0000-000000000001', 'attendance.manage', true),
   ('b1111111-0000-0000-0000-000000000001', 'b1111111-1000-0000-0000-000000000001', 'attendance.policy.manage', true),
   ('b1111111-0000-0000-0000-000000000001', 'b1111111-1000-0000-0000-000000000001', 'company.ui.configure', true),
-  ('b1111111-0000-0000-0000-000000000001', 'b1111111-1000-0000-0000-000000000003', 'attendance.policy.manage', true),
-  ('b1111111-0000-0000-0000-000000000001', 'b1111111-1000-0000-0000-000000000003', 'company.ui.configure_team', true),
+  ('b1111111-0000-0000-0000-000000000001', 'b1111111-1000-0000-0000-000000000001', 'company.permissions.assign', true),
   ('b2222222-0000-0000-0000-000000000002', 'b2222222-1000-0000-0000-000000000002', 'attendance.read', true);
 
 insert into public.departments(id, company_id, name) values
@@ -287,6 +286,35 @@ end
 $attendance_audit_contract$;
 
 
+
+-- Manager explicitly delegates only permissions already held by the manager.
+select set_config('request.jwt.claim.sub', 'b1000000-0000-0000-0000-000000000001', true);
+select public.set_company_role_permission(
+  'b1111111-0000-0000-0000-000000000001',
+  'b1111111-1000-0000-0000-000000000003', 'attendance.policy.manage', true
+);
+select public.set_company_role_permission(
+  'b1111111-0000-0000-0000-000000000001',
+  'b1111111-1000-0000-0000-000000000003', 'company.ui.configure_team', true
+);
+do $permission_delegation_contract$
+begin
+  if not exists (select 1 from private.company_permission_audit
+      where role_id = 'b1111111-1000-0000-0000-000000000003'
+        and permission_key = 'company.ui.configure_team' and granted) then
+    raise exception 'Team leader permission delegation was not audited';
+  end if;
+  begin
+    perform public.set_company_role_permission(
+      'b1111111-0000-0000-0000-000000000001',
+      'b1111111-1000-0000-0000-000000000003', 'company.settings.update', true
+    );
+    raise exception 'Manager delegated a permission they do not hold';
+  exception when insufficient_privilege then
+    null;
+  end;
+end
+$permission_delegation_contract$;
 
 -- Team leader receives only explicitly delegated policy/team UI controls.
 select set_config('request.jwt.claim.sub', 'b9000000-0000-0000-0000-000000000009', true);
