@@ -25,13 +25,13 @@ Read-only inspection of project `xksqddhhnrpmutkxjjaj` and repository `a7medsa3d
 | Public RLS policies | 192 across 58 tables |
 | Storage buckets | 3 |
 | Applied migration history | 78 |
-| Migration files in this repository branch | 6 (including the new proposal-only draft) |
+| Migration files in this repository branch | 7 (including two proposal-only tenant drafts) |
 | Deployed Edge Functions | 7 |
 | Edge Function source directories tracked in Git | 7 after recovery on the working branch |
 
 No public base table currently has a `company_id` column. All 58 public base tables have RLS enabled, but their current policies and helper functions largely express a single-company model. RLS being enabled is not equivalent to tenant isolation.
 
-There is migration-history drift: Supabase reports the latest migration as `20261205061036 enforce_global_unique_usernames`, while the checked-in migration file is named `20261205040000_enforce_global_unique_usernames.sql`. The repository initially contained five migration files while the database reports 78 applied migrations; this working branch now includes a sixth proposal-only foundation migration. The migration-history/source reconciliation remains unresolved; the full 78-record ledger is in `docs/applied-supabase-migrations-manifest.md`. This must be reconciled before treating Git migrations as a reproducible schema history.
+There is migration-history drift: Supabase reports the latest migration as `20261205061036 enforce_global_unique_usernames`, while the checked-in migration file is named `20261205040000_enforce_global_unique_usernames.sql`. The repository initially contained five migration files while the database reports 78 applied migrations; this working branch now includes two proposal-only tenant migrations (seven tracked migration files total). The migration-history/source reconciliation remains unresolved; the full 78-record ledger is in `docs/applied-supabase-migrations-manifest.md`. This must be reconciled before treating Git migrations as a reproducible schema history.
 
 The deployed functions are `employee-login`, `employee-account-update`, `admin-create-employee`, `admin-reset-employee-password`, `employee-attendance`, `push-dispatch`, and `send-chat-push`. The last three were missing from the initial Git tree; their live source has now been exported into this working branch. The CI workflow now includes this branch and type-checks all seven.
 
@@ -131,6 +131,8 @@ Add nullable tenant keys to company-owned roots and child tables where required 
 - Create a backup/export checkpoint before any constraint enforcement.
 
 ### Stage 3 — tenant-aware authorization
+
+The current 44-function privileged inventory is documented in `docs/security-definer-function-inventory.md`. Only two functions currently use an empty search path; review the remaining function definitions, extension schemas and grants individually before rewriting them.
 
 - Add tenant-scoped restrictive policies to every company-owned table.
 - Rewrite all 44 SECURITY DEFINER functions to verify the caller's membership and company scope; review grants and safe `search_path` for every function.
