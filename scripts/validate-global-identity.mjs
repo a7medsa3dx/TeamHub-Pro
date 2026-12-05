@@ -22,7 +22,7 @@ const checks = [
   ["database requires username", /alter column username set not null/i.test(sql)],
   ["database enforces global case-insensitive uniqueness", /create unique index profiles_username_global_ci_uidx\s+on public\.profiles \(lower\(username\)\)/i.test(sql)],
   ["database normalizes username changes in a trigger", /create trigger profiles_normalize_username/i.test(sql)],
-  ["login and account design keeps auth email private", /never expose its email/i.test(doc)],
+  ["login and account design keeps auth email private", /keep auth email\/phone private/i.test(doc)],
   ["employee creation enforces uppercase and digit password policy", /!\/\[A-Z\]\/\.test\(password\)/.test(create) && /!\/\[0-9\]\/\.test\(password\)/.test(create)],
   ["admin reset enforces uppercase and digit password policy", /!\/\[A-Z\]\/\.test\(new_password\)/.test(reset) && /!\/\[0-9\]\/\.test\(new_password\)/.test(reset)],
   ["self-service account updates enforce uppercase and digit password policy", /uppercase English letter and a number/i.test(app)],
