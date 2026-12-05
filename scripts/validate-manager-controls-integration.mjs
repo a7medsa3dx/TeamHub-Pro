@@ -1,0 +1,19 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const start = html.indexOf('async function stTenantControls()');
+const end = html.indexOf("Owner.sTab = '';", start);
+assert.ok(start >= 0 && end > start, 'central controls renderer must be defined before settings renderer');
+const renderer = html.slice(start, end);
+assert.match(renderer, /window\.TEAMHUB_TENANT_CONTEXT/);
+assert.match(renderer, /context\.ready !== true/);
+assert.match(renderer, /!context\.companyId/);
+assert.match(renderer, /await import\('\.\/src\/manager-controls\.mjs'\)/);
+assert.match(renderer, /mountManagerControls\(/);
+assert.match(renderer, /permissions: context\.permissions/);
+assert.match(renderer, /companyId: context\.companyId/);
+assert.match(renderer, /No legacy company data|مساحة العمل الحالية/);
+assert.match(html, /\['tenant-controls', 'التحكم المركزي'\]/);
+assert.match(html, /Owner\.sTab === 'tenant-controls'\) await stTenantControls\(\)/);
+console.log('Central manager-controls settings integration is present and safely gated by verified tenant context.');
