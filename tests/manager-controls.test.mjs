@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { validateOfficePolicy, validateComponentSetting, resolveComponentSettings } from '../src/manager-controls.mjs';
+import { validateOfficePolicy, validateComponentSetting, resolveComponentSettings, applyCompanyComponentSettings } from '../src/manager-controls.mjs';
 
 const office = validateOfficePolicy({latitude:'31.201',longitude:'29.902',radius:'70',accuracy:'100',timezone:'Africa/Cairo'});
 assert.deepEqual(office,{latitude:31.201,longitude:29.902,radius:70,accuracy:100,timezone:'Africa/Cairo'});
@@ -34,4 +34,46 @@ assert.equal(resolveComponentSettings('sales.summary',settingRows,{roleId:'manag
 assert.equal(resolveComponentSettings('sales.summary',settingRows,{roleId:'manager-role',teamIds:[],membershipId:'other'}),settingRows[1]);
 assert.equal(resolveComponentSettings('sales.summary',settingRows,{roleId:'employee-role',teamIds:[],membershipId:'other'}),settingRows[0]);
 
-console.log('Manager controls validation tests passed (office geofence, GPS bounds, timezone, component scope tokens).');
+
+
+function fakeNode() {
+  return {
+    hidden:false, dataset:{}, style:{}, attributes:{}, parentElement:null,
+    setAttribute(key,value){this.attributes[key]=value;},
+    append(node){node.parentElement=this;this.lastAppended=node;}
+  };
+}
+const componentNode=fakeNode();
+const dashboard=fakeNode();
+const root={
+  querySelector(selector){
+    if(selector==='[data-th-placement="dashboard"]') return dashboard;
+    if(selector==='[data-th-placement="sidebar"]') return null;
+    if(selector==='[data-th-placement="topbar"]') return null;
+    if(selector==='[data-th-placement="manager_home"]') return null;
+    if(selector==='[data-th-placement="employee_home"]') return null;
+    if(selector==='[data-th-placement="section"]') return null;
+    if(selector==='[data-th-component-key="sales.summary"]') return componentNode;
+    return null;
+  }
+};
+const applied=applyCompanyComponentSettings({
+  root, registry:[{key:'sales.summary'}],
+  rows:[{component_key:'sales.summary',membership_id:'member-a',is_enabled:false,
+    placement:'dashboard',layout_variant:'compact',display_order:7,
+    style_tokens:{density:'compact',accent:'turquoise',radius:'medium'}}],
+  context:{membershipId:'member-a'}
+});
+assert.equal(applied.length,1);
+assert.equal(applied[0].visible,false);
+assert.equal(applied[0].source,'member');
+assert.equal(componentNode.hidden,true);
+assert.equal(componentNode.attributes['aria-hidden'],'true');
+assert.equal(componentNode.dataset.thLayout,'compact');
+assert.equal(componentNode.style.order,'7');
+assert.equal(componentNode.style.padding,'8px');
+assert.equal(componentNode.style.borderRadius,'12px');
+assert.equal(componentNode.style['--th-accent'],'#85ced1');
+assert.equal(dashboard.lastAppended,componentNode);
+
+console.log('Manager controls tests passed (geofence, validation, scope precedence, DOM visibility, placement, order and safe styles).');
