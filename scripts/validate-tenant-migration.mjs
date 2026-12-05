@@ -14,6 +14,8 @@ const rlsPath = path.resolve("supabase/migrations/20261205110000_add_tenant_rest
 const rlsSql = fs.readFileSync(rlsPath, "utf8");
 const professionalPath = path.resolve("supabase/migrations/20261205120000_add_professional_profiles_and_search.sql");
 const professionalSql = fs.readFileSync(professionalPath, "utf8");
+const roleCutoverPath = path.resolve("supabase/migrations/20261205130000_cutover_core_configuration_policies.sql");
+const roleCutoverSql = fs.readFileSync(roleCutoverPath, "utf8");
 const usernamePath = path.resolve(
   "supabase/migrations/20261205040000_enforce_global_unique_usernames.sql",
 );
@@ -125,6 +127,15 @@ requireMatch(professionalSql, /c\.visibility = 'public'/i, "Professional search 
 requireMatch(professionalSql, /p\.active is true/i, "Professional search must exclude globally inactive profiles.");
 requireMatch(professionalSql, /create or replace function public\.list_my_professional_blocks/i, "Users need a server-side list of their own blocked accounts.");
 requireMatch(professionalSql, /b\.blocker_id = \(select auth\.uid\(\)\)/i, "Blocked-account listing must be scoped to the authenticated blocker.");
+
+
+for (const table of ["ad_campaigns","application_types","attendance_deduction_settings","daily_report_deduction_settings","monthly_company_targets","work_schedules"]) {
+  const pattern = new RegExp(String.raw`create policy active_account_required on public\\.${table}[\\s\\S]*?teamhub_private\\.has_current_company_role`, "i");
+  requireMatch(roleCutoverSql, pattern, "Core configuration active-account gate must use selected membership role: " + table);
+}
+requireMatch(roleCutoverSql, /create policy "owner manages campaigns"[\\s\\S]*?teamhub_private\\.has_current_company_role/i, "Campaign management must use selected company owner membership.");
+requireMatch(roleCutoverSql, /create policy "Read own schedule or owner reads all"[\\s\\S]*?employee_id = \\(select auth\\.uid\\(\\)\\)/i, "Work schedule self-visibility must remain intact.");
+forbidMatch(roleCutoverSql, /is_owner\\(\\)|is_active_employee\\(\\)|is_primary_owner\\(\\)/i, "Core configuration role cutover must not depend on global legacy role helpers.");
 
 if (failures.length) {
   console.error("Tenant migration safety validation failed:");
