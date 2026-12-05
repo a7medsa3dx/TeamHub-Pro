@@ -14609,6 +14609,42 @@ window.showSection = function (id) {
   }).observe(m, { childList: true, characterData: true, subtree: true });
 })();
 
+// Apply centrally configured component visibility/layout after the signed-in
+// account has rendered its own navigation. Tenant identity and scopes come only
+// from the authenticated server RPC; legacy C GROUP accounts safely no-op.
+let tenantUiObserver = null;
+async function applyTenantUIForSignedInAccount() {
+  try {
+    const { data: context, error } = await db.rpc('get_my_company_controls_context');
+    if (error || !context || context.ready !== true || !context.companyId) return;
+    const { registerTeamHubComponents, applyCompanyComponentSettings } = await import('./src/manager-controls.mjs');
+    const apply = rows => {
+      const registry = registerTeamHubComponents(document);
+      return applyCompanyComponentSettings({
+        root:document, registry, rows,
+        context:{
+          membershipId:context.membershipId || null,
+          roleId:context.roleId || null,
+          teamIds:context.teamId ? [context.teamId] : []
+        }
+      });
+    };
+    const { data: rows, error: rowsError } = await db.from('company_ui_component_settings')
+      .select('*').eq('company_id', context.companyId);
+    if (rowsError) throw rowsError;
+    apply(Array.isArray(rows) ? rows : []);
+    if (tenantUiObserver) tenantUiObserver.disconnect();
+    if (typeof MutationObserver !== 'undefined' && document.documentElement) {
+      tenantUiObserver = new MutationObserver(() => apply(Array.isArray(rows) ? rows : []));
+      tenantUiObserver.observe(document.documentElement, { childList:true, subtree:true });
+    }
+  } catch (error) {
+    // The tenant foundation is intentionally not installed on legacy production.
+    // A missing proposal RPC must not interrupt sign-in or dashboard rendering.
+    console.info('[TEAMHUB] Central UI preferences are not active for this workspace yet.');
+  }
+}
+
 // ---------------- بعد تسجيل الدخول ----------------
 const origShowDashboard = window.showDashboard;
 window.showDashboard = async function () {
@@ -14716,6 +14752,7 @@ async function afterLogin() {
     // lists must never block the sidebar or the home dashboard from appearing.
     document.body.dataset.mode = 'manager';
     buildSidebar();
+    Promise.resolve().then(() => applyTenantUIForSignedInAccount());
     document.body.classList.add('el-app-ready');
     Owner.renderHome();
     Owner.refreshBell();
@@ -14730,6 +14767,7 @@ async function afterLogin() {
   } else {
     clearInterval(A.bellTimer);
     Emp.init();
+    Promise.resolve().then(() => applyTenantUIForSignedInAccount());
 
     let employeeTaskSyncInitialized = false;
     let appliedEmployeeTaskSettings = null;
