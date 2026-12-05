@@ -1,0 +1,94 @@
+# TEAMHUB PRO — Tenant ownership and integration map
+
+**Status:** read-only inventory + design map. No live schema, RLS, Storage, Realtime, or frontend changes are performed by this document.
+
+## Verified integration surface (2026-12-05)
+
+A source scan of the production-branch `index.html` found:
+
+- 45 distinct direct table references (unique `.from(...)` names after excluding views and Storage bucket names).
+- 6 view references: `campaign_summary`, `master_app_summary`, `master_customer_employee_apps`, `monthly_company_sales_performance`, `monthly_employee_sales_performance`, `owner_customer_overview`.
+- 2 Storage bucket references in the frontend: `company-media`, `employee-chat-files`. The `employee-signatures` bucket is also present in production but not among those direct `.from(...)` references.
+- 10 RPC names called from the frontend: `add_customer_to_master`, `admin_add_employee_deduction`, `approve_employee_sale_request`, `employee_sales_contribution`, `list_colleagues`, `mark_employee_deduction_notification_seen`, `notify_missing_checkout`, `set_deduction_policy_settings`, `set_employee_task_setting`, `set_my_avatar_url`.
+- 6 Edge Functions invoked directly: `admin-create-employee`, `admin-reset-employee-password`, `employee-account-update`, `employee-attendance`, `employee-login`, `send-chat-push`. Production also has a deployed `push-dispatch` function used by scheduled dispatch.
+
+The database inventory contains 58 public base tables, 6 public views, 94 foreign-key constraints, 192 public RLS policies, and no existing tenant-key columns. This is why a company switcher alone cannot provide isolation.
+
+## Proposed ownership model
+
+- `profiles`: global identity only over time (auth UUID and globally unique username, global account state, personal profile/consent). Preserve all existing profile UUIDs and Auth foreign keys.
+- `companies`: one row per workspace, with lifecycle and public company-page metadata.
+- `company_memberships`: one row per user/company pair; company-scoped role, status, employee code, join/leave history. Employee code uniqueness is scoped to company. Global username uniqueness remains on `profiles`.
+- Operational rows: explicit `company_id` or a composite tenant-safe parent FK, plus RLS using the actor's server-verified active membership. A caller-provided company ID is only a requested context, never proof of access.
+- Cross-company connections and messaging: separate platform-level relationship/conversation tables, with explicit participant rows and reciprocal block checks. Do not reuse company chat tables as global DMs.
+- Public discovery: a narrow allowlisted projection only. Do not expose employee code, customer data, sales, attendance, reports, internal notes, pay, or chat through public profile/company pages.
+
+## Existing base tables — provisional ownership groups
+
+The following is a first-pass classification based on table names, FK graph, and current frontend use. It is a review map, not permission to add tenant keys without examining every column, trigger, RPC, and parent relationship.
+
+### Identity and workspace configuration
+- `profiles` — global identity root; migrate role/employee code to membership gradually.
+- `company_settings` — current singleton; preserve as legacy during compatibility window, then move settings into workspace-scoped settings.
+- `app_settings`, `application_types` — candidate platform catalogs or tenant-overridable configuration; product decision required before classification.
+- `attendance_deduction_settings`, `daily_report_deduction_settings` — likely workspace policy configuration; verify singleton/owner semantics and audit history.
+- `employee_leave_settings` — employee-specific settings, tenant inherited through employee membership.
+
+### Workforce and attendance
+- `attendance`, `work_schedules`, `employee_work_schedules`, `employee_days_off`, `leave_requests`, `leaves`, `employee_deductions`, `employee_deduction_notifications`, `manager_alerts`.
+- `employee_task_settings`, `employee_task_settings_audit`, `employee_employment_terms`, `employee_employment_acknowledgements`, `employee_employment_responses`.
+- These rows are company-owned even where the direct FK is only `employee_id` or `created_by`; membership ownership must be checked for every actor and target.
+
+### Sales, customers, and reports
+- `ad_campaigns`, `daily_reports`, `daily_report_deferrals`, `daily_report_exemptions`, `daily_report_customer_apps`, `daily_report_customers`.
+- `employee_customers`, `employee_customer_apps`, `master_customers`, `master_customer_apps`, `customer_assignments`, `customer_identity_conflicts`.
+- `sales_transactions`, `monthly_company_targets`, `monthly_employee_targets`, `employee_sale_requests`, `customer_sale_executions`.
+- Customer identity and deduplication need an explicit company boundary. Phone/WhatsApp matches must never merge customer records across companies by default.
+
+### Communication and collaboration
+- `employee_chat_messages`, `employee_chat_preferences`, `employee_chat_reactions`, `employee_push_subscriptions`.
+- `employee_daily_notes`, `employee_note_audience`, `employee_note_reactions`, `employee_note_replies`.
+- `employee_smart_messages`, `employee_smart_message_deliveries`.
+- Company chat remains tenant-scoped. Cross-company DMs need new conversation + participant tables, attachment membership validation, block enforcement, and push-recipient derivation from participants.
+
+### Custom records and policy governance
+- `custom_sections`, `custom_fields`, `custom_records`.
+- `work_policy_articles`, `work_policy_releases`, `work_policy_proposals`, `work_policy_vote_rounds`, `work_policy_round_members`, `work_policy_votes`, `work_policy_acknowledgements`.
+- Custom sections/fields and policy publications are likely company-scoped; votes and acknowledgements inherit company ownership from their parent release/round. Composite FKs or trigger validation must prevent cross-company parent/child links.
+
+## Views that must be revalidated after tenant conversion
+
+All six inspected public views currently have `security_invoker=true`, which is a useful baseline. It does not itself create tenant filtering. Their source queries must be checked after company ownership is introduced:
+
+- `campaign_summary` and `master_app_summary` — owner-filtered summaries.
+- `master_customer_employee_apps` — joins customer/app/employee records; every join must stay inside one company.
+- `monthly_company_sales_performance` and `monthly_employee_sales_performance` — aggregate sales and targets; current definitions aggregate across the whole existing company context and must become company-aware.
+- `owner_customer_overview` — exposes employee/customer information to the owner; must be tenant-bound.
+
+## RPC caller and tenant obligations
+
+- `list_colleagues`: currently a company colleague lookup. Must become membership-scoped; never global across workspaces.
+- `employee_sales_contribution`: company denominator and employee numerator must be scoped to the same resolved company.
+- `add_customer_to_master`, `approve_employee_sale_request`, `admin_add_employee_deduction`, `set_deduction_policy_settings`, `set_employee_task_setting`: privileged target rows must be resolved through same-company membership, not a profile ID alone.
+- `mark_employee_deduction_notification_seen`, `notify_missing_checkout`, `set_my_avatar_url`: retain self-only semantics and enforce active global account + active membership as appropriate.
+
+## Storage and Realtime findings
+
+Read-only production inspection found these buckets:
+- `company-media`: public read; current upload/update/delete rules allow owner or the employee's own profile folder. Public content must remain limited to intentionally public company branding/profile media.
+- `employee-chat-files`: private; current read/insert/delete policy is based on owner or the uploader's first path segment matching `auth.uid()`. This is not enough for shared chat attachments: recipients in the same conversation cannot be authorized solely from uploader ownership. Before enabling recipient downloads, replace this with a server/database check that the requester is an active conversation participant and tenant/relationship policy permits the conversation.
+- `employee-signatures`: private; current upload/read is user-folder scoped with owner read. Keep private and do not use signed URL leakage as an access model.
+
+Realtime publication currently includes `customer_sale_executions`, `employee_chat_messages`, `employee_daily_notes`, `employee_note_reactions`, `employee_note_replies`, and `employee_sale_requests`. Each subscription and row policy must be tested for company scope and active membership. Push dispatch must independently resolve recipients; client filters are not authorization.
+
+## Required next implementation sequence
+
+1. Finalize this ownership map by inspecting every table's complete FK graph, triggers, views, policies, RPC bodies, and frontend call sites.
+2. Test the additive `companies` + `company_memberships` draft on a disposable schema clone. Reconcile the current legacy employee `active=false` statuses before accepting the backfill output.
+3. Add trusted membership resolver and company-scoped admin Edge Function contracts; never trust client-supplied roles or membership IDs.
+4. Add company ownership to operational tables in dependency batches, preserving legacy IDs and all existing FK semantics.
+5. Implement and test RLS, views, RPCs, Storage, Realtime, and push isolation with two synthetic tenants.
+6. Add new platform relationship/conversation/discovery tables only after tenant isolation is proven.
+7. Integrate frontend reads/writes behind a compatibility adapter and feature flags; retain current single-company behavior until all regression gates pass.
+
+No production database or application code has been changed by this map.
