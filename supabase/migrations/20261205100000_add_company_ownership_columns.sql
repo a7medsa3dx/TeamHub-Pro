@@ -116,6 +116,7 @@ do $backfill$
 declare
   v_table text;
   v_company_id uuid;
+  v_trigger record;
   v_tables text[] := array[
     'ad_campaigns',
     'application_types',
@@ -206,24 +207,19 @@ begin
 
     -- Restore the exact prior mode. Triggers already disabled before this
     -- migration remain disabled; no trigger is accidentally re-enabled.
-    perform 1;
-    declare
-      v_trigger record;
-    begin
-      for v_trigger in
-        select trigger_name, enabled_mode
-        from pg_temp.tenant_backfill_trigger_state
-        where table_name = v_table
-      loop
-        if v_trigger.enabled_mode = 'A' then
-          execute format('alter table public.%I enable always trigger %I', v_table, v_trigger.trigger_name);
-        elsif v_trigger.enabled_mode = 'R' then
-          execute format('alter table public.%I enable replica trigger %I', v_table, v_trigger.trigger_name);
-        else
-          execute format('alter table public.%I enable trigger %I', v_table, v_trigger.trigger_name);
-        end if;
-      end loop;
-    end;
+    for v_trigger in
+      select trigger_name, enabled_mode
+      from pg_temp.tenant_backfill_trigger_state
+      where table_name = v_table
+    loop
+      if v_trigger.enabled_mode = 'A' then
+        execute format('alter table public.%I enable always trigger %I', v_table, v_trigger.trigger_name);
+      elsif v_trigger.enabled_mode = 'R' then
+        execute format('alter table public.%I enable replica trigger %I', v_table, v_trigger.trigger_name);
+      else
+        execute format('alter table public.%I enable trigger %I', v_table, v_trigger.trigger_name);
+      end if;
+    end loop;
   end loop;
 end
 $backfill$;
