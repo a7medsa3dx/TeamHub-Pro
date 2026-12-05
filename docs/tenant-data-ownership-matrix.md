@@ -103,7 +103,7 @@ These additions are intentionally not part of the 53 company-owned operational t
 
 | Table | Ownership scope | Authorization model |
 |---|---|---|
-| `private.company_session_contexts` | One selected company per authenticated Auth session | Private schema; no client table grants; session FK cascades on sign-out/revocation; selection RPC validates current active membership |
+| `teamhub_private.company_session_contexts` | One selected company per authenticated Auth session | Private schema; no client table grants; session FK cascades on sign-out/revocation; selection RPC validates current active membership |
 | `professional_profiles` | Global person identity / public opt-in profile | Direct table access is self-only; public discovery uses an allow-listed SECURITY DEFINER search RPC; profile is hidden unless discoverable and globally active |
 | `user_blocks` | Global person-to-person block relation | A person may create/list/remove only their own blocks; search hides either direction of a block |
 | `companies`, `company_memberships`, `company_settings_v2` | Company and membership foundation | Company membership and role are server-derived; employee codes are company-scoped; usernames remain global |
