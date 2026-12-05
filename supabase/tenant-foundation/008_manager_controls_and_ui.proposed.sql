@@ -197,7 +197,7 @@ create unique index company_ui_component_team_uidx
   where team_id is not null;
 create unique index company_ui_component_default_uidx
   on public.company_ui_component_settings(company_id, component_key)
-  where role_id is null and membership_id is null;
+  where role_id is null and membership_id is null and team_id is null;
 
 alter table public.company_ui_component_settings enable row level security;
 create policy company_ui_settings_read on public.company_ui_component_settings
@@ -334,7 +334,7 @@ $$;
 
 revoke all on function public.set_company_ui_component_setting(uuid,text,boolean,text,jsonb,uuid,uuid,uuid,integer,text)
   from public, anon;
-grant execute on function public.set_company_ui_component_setting(uuid,text,boolean,text,jsonb,uuid,uuid,uuid)
+grant execute on function public.set_company_ui_component_setting(uuid,text,boolean,text,jsonb,uuid,uuid,uuid,integer,text)
   to authenticated;
 
 commit;
