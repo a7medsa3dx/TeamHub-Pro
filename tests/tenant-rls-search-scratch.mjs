@@ -95,7 +95,10 @@ create policy legacy_anon_read on public.attendance for select to anon using (tr
 alter table public.attendance disable trigger trg_set_company_id;
 insert into public.attendance(id,company_id) values (gen_random_uuid(),'${companyB}');
 alter table public.attendance enable trigger trg_set_company_id;`);
-await db.exec(m3); console.log('session-scoped restrictive RLS migration: PASS');\n// Disable the compatibility guard only inside this disposable DB so these assertions\n// isolate RLS itself rather than the separate single-company write guard.\nawait db.exec('alter table public.attendance disable trigger trg_set_company_id');
+await db.exec(m3); console.log('session-scoped restrictive RLS migration: PASS');
+// Disable the compatibility guard only inside this disposable DB so these assertions
+// isolate RLS itself rather than the separate single-company write guard.
+await db.exec('alter table public.attendance disable trigger trg_set_company_id');
 const countFor=async(uid,sid,table)=>as(uid,sid,async()=>(await q(`select count(*)::int n from public.${table}`))[0].n);
 ok('single-membership Company A user sees only A rows',await countFor(U.empA,SID.empA,'attendance')===3);
 ok('single-membership Company B user sees only B rows',await countFor(U.empB,SID.empB,'attendance')===1);
@@ -127,4 +130,5 @@ ok('search includes country and department',(await search(U.empB,SID.empB,'ahmed
 ok('short search terms return no results',(await search(U.empB,SID.empB,'mo')).length===0);
 await db.exec(`insert into user_blocks(blocker_id,blocked_id) values ('${U.empA}','${U.empB}')`);
 ok('blocking hides both directions',(await search(U.empA,SID.empA,'b employee')).length===0 && !(await search(U.empB,SID.empB,'mohamed')).some(p=>p.profile_id===U.empA));
-await db.exec('alter table public.attendance enable trigger trg_set_company_id');\nconsole.log('Scratch tenant isolation tests complete.');
+await db.exec('alter table public.attendance enable trigger trg_set_company_id');
+console.log('Scratch tenant isolation tests complete.');
