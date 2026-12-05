@@ -188,7 +188,7 @@ $function$;
 
 revoke all on function teamhub_private.current_company_id() from public;
 revoke all on function public.set_current_company(uuid) from public, anon;
-grant usage on schema private to anon, authenticated;
+grant usage on schema teamhub_private to anon, authenticated;
 grant execute on function teamhub_private.current_company_id() to anon, authenticated;
 revoke all on function teamhub_private.has_current_company_role(text[]) from public, anon;
 grant execute on function teamhub_private.has_current_company_role(text[]) to authenticated;
