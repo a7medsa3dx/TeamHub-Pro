@@ -21221,8 +21221,17 @@ body[data-mode="auth"] #thNetFab{display:none!important}
  function avatar(p){var u=safeUrl(p.avatar_url);return u?'<img alt="" loading="lazy" src="'+esc(u)+'">':esc(initials(p.full_name));}
  function detail(p){
   var sub=[p.job_title,p.company_name,p.department,p.country].filter(Boolean).map(esc).join(' · ');
-  $('thNetBody').innerHTML='<div class="thn-detail"><span class="thn-av">'+avatar(p)+'</span><b style="font-size:17px">'+esc(p.full_name||'')+(p.company_verified?'<span class="thn-verified">✔</span>':'')+'</b><span dir="ltr" class="thn-hint">@'+esc(p.username||'')+'</span>'+(p.headline?'<div>'+esc(p.headline)+'</div>':'')+(sub?'<div class="thn-hint">'+sub+'</div>':'')+'</div><button type="button" class="thn-btn" id="thNetBack">'+esc(tr('رجوع للنتائج','Back to results'))+'</button>';
+  $('thNetBody').innerHTML='<div class="thn-detail"><span class="thn-av">'+avatar(p)+'</span><b style="font-size:17px">'+esc(p.full_name||'')+(p.company_verified?'<span class="thn-verified">✔</span>':'')+'</b><span dir="ltr" class="thn-hint">@'+esc(p.username||'')+'</span>'+(p.headline?'<div>'+esc(p.headline)+'</div>':'')+(sub?'<div class="thn-hint">'+sub+'</div>':'')+'</div><button type="button" class="thn-btn" id="thNetBack">'+esc(tr('رجوع للنتائج','Back to results'))+'</button><button type="button" class="thn-btn" id="thNetBlock">'+esc(tr('حظر هذا المستخدم','Block this user'))+'</button><div class="thn-status" id="thNetBlockStatus" role="status"></div>';
   $('thNetBack').onclick=function(){setTab('search');};
+  $('thNetBlock').onclick=function(){
+   var btn=$('thNetBlock'),status=$('thNetBlockStatus');btn.disabled=true;
+   db().from('user_blocks').insert({blocker_id:st.uid,blocked_id:p.profile_id}).then(function(r){
+    btn.disabled=false;
+    if(r.error){status.textContent=tr('تعذر الحظر.','Could not block this user.');return;}
+    status.textContent=tr('تم الحظر ولن يظهر أي منكما للآخر في البحث.','Blocked. Neither of you will appear in each other’s search results.');
+    btn.disabled=true;
+   });
+  };
  }
  /* ---------- my professional profile ---------- */
  function renderMe(){
@@ -21236,8 +21245,10 @@ body[data-mode="auth"] #thNetFab{display:none!important}
     '<label class="thn-row"><input type="checkbox" id="thShowCo"'+(d.show_company?' checked':'')+'> '+esc(tr('إظهار اسم الشركة','Show my company'))+'</label>'+
     '<label class="thn-row"><input type="checkbox" id="thShowJob"'+(d.show_job_title?' checked':'')+'> '+esc(tr('إظهار المسمى الوظيفي','Show my job title'))+'</label>'+
     '<div class="thn-hint">'+esc(tr('لا تظهر بيانات العمل الداخلية (الحضور، المبيعات، العملاء) لأي شخص خارج شركتك.','Internal work data (attendance, sales, customers) is never shown outside your company.'))+'</div>'+
-    '<div class="thn-status" id="thSaveStatus" role="status"></div><button type="button" class="thn-btn primary" id="thSave">'+esc(tr('حفظ','Save'))+'</button>';
+    '<div class="thn-status" id="thSaveStatus" role="status"></div><button type="button" class="thn-btn primary" id="thSave">'+esc(tr('حفظ','Save'))+'</button>'+
+    '<section class="thn-blocked" style="margin-top:18px"><h4>'+esc(tr('المستخدمون المحظورون','Blocked users'))+'</h4><div id="thBlockedList" class="thn-hint">'+esc(tr('جارٍ التحميل...','Loading...'))+'</div></section>';
    $('thSave').onclick=save;
+   loadBlocked();
   });
  }
  function save(){
@@ -21247,6 +21258,27 @@ body[data-mode="auth"] #thNetFab{display:none!important}
   db().from('professional_profiles').upsert(row,{onConflict:'profile_id'}).then(function(r){
    btn.disabled=false;
    s.textContent=r.error?tr('تعذر الحفظ: ','Could not save: ')+(r.error.message||''):tr('تم الحفظ.','Saved.');
+  });
+ }
+ function loadBlocked(){
+  var host=$('thBlockedList');if(!host)return;
+  db().rpc('list_my_blocked_professionals').then(function(r){
+   if(!host.isConnected)return;
+   if(r.error){host.textContent=tr('تعذر تحميل قائمة الحظر.','Could not load blocked users.');return;}
+   var rows=r.data||[];
+   if(!rows.length){host.textContent=tr('لا يوجد مستخدمون محظورون.','No blocked users.');return;}
+   host.innerHTML='';
+   rows.forEach(function(p){
+    var row=document.createElement('div');row.className='thn-card';row.style.display='flex';row.style.alignItems='center';row.style.justifyContent='space-between';row.style.gap='10px';
+    var who=document.createElement('span');who.textContent=(p.full_name||'')+'  @'+(p.username||'');
+    var btn=document.createElement('button');btn.type='button';btn.className='thn-btn';btn.textContent=tr('إلغاء الحظر','Unblock');btn.onclick=function(){
+     btn.disabled=true;
+     db().from('user_blocks').delete().eq('blocker_id',st.uid).eq('blocked_id',p.profile_id).then(function(x){
+      if(x.error){btn.disabled=false;return;}loadBlocked();
+     });
+    };
+    row.appendChild(who);row.appendChild(btn);host.appendChild(row);
+   });
   });
  }
  /* ---------- availability probe: the button stays hidden until the DB feature exists ---------- */
