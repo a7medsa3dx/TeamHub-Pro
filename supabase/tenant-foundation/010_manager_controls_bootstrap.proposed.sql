@@ -58,8 +58,7 @@ begin
   join public.companies c on c.id = m.company_id
   where m.company_id = v_company_id
     and m.user_id = v_actor
-    and m.status = 'active'
-  for share of m;
+    and m.status = 'active';
 
   if not found or v_company_status <> 'active' then
     raise exception using errcode = '42501', message = 'An active membership in an active company is required';
