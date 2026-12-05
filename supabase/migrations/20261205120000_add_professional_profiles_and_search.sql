@@ -97,7 +97,7 @@ set search_path = ''
 set row_security = off
 as $$
   with q as (
-    select replace(replace(replace(lower(btrim(coalesce(p_query, ''))), '\\', '\\\\'), '%', '\\%'), '_', '\\_') as s
+    select replace(replace(replace(lower(btrim(coalesce(p_query, ''))), E'\\', E'\\\\'), '%', E'\\%'), '_', E'\\_') as s
   )
   select
     p.id,
@@ -133,8 +133,8 @@ as $$
     and pp.discoverable
     and p.active is true
     and p.id <> (select auth.uid())
-    and (lower(p.full_name) like '%' || q.s || '%' escape '\\'
-         or lower(p.username) like '%' || q.s || '%' escape '\\')
+    and (lower(p.full_name) like '%' || q.s || '%' escape E'\\'
+         or lower(p.username) like '%' || q.s || '%' escape E'\\')
     and not exists (
       select 1 from public.user_blocks b
       where (b.blocker_id = p.id and b.blocked_id = (select auth.uid()))
@@ -142,8 +142,8 @@ as $$
     )
   order by
     (lower(p.username) = q.s) desc,
-    (lower(p.username) like q.s || '%' escape '\\') desc,
-    (lower(p.full_name) like q.s || '%' escape '\\') desc,
+    (lower(p.username) like q.s || '%' escape E'\\') desc,
+    (lower(p.full_name) like q.s || '%' escape E'\\') desc,
     p.full_name
   limit least(greatest(coalesce(p_limit, 20), 1), 50)
   offset greatest(coalesce(p_offset, 0), 0)
