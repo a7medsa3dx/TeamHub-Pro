@@ -21121,6 +21121,151 @@ button:disabled{opacity:.56;cursor:not-allowed;}
  .mt-tbl td.mt-actions::before{content:none!important}
 }
 </style>
+<style id="teamhub-network-style">
+#thNetFab{position:fixed;inset-inline-start:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 92px);z-index:9000;width:46px;height:46px;border-radius:50%;border:1px solid var(--line,#dce5eb);background:var(--card,#fff);color:var(--ink,#173449);box-shadow:0 6px 18px rgba(0,0,0,.18);display:none;align-items:center;justify-content:center;font-size:21px;cursor:pointer;padding:0}
+#thNetFab.on{display:flex}
+body[data-mode="auth"] #thNetFab{display:none!important}
+#thNetOverlay{position:fixed;inset:0;z-index:100700;background:rgba(8,20,32,.62);display:none;align-items:center;justify-content:center;padding:12px}
+#thNetOverlay.open{display:flex}
+#thNetDialog{width:min(100%,560px);max-height:min(90dvh,760px);display:flex;flex-direction:column;background:var(--card,#fff);color:var(--ink,#173449);border:1px solid var(--line,#dce5eb);border-radius:18px;box-shadow:0 18px 55px rgba(0,0,0,.3);overflow:hidden}
+.thn-head{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line,#dce5eb)}
+.thn-head h3{margin:0;font-size:16px;flex:1}
+.thn-x{width:34px;height:34px;border-radius:10px;border:1px solid var(--line,#dce5eb);background:transparent;color:inherit;cursor:pointer;font-size:16px;padding:0}
+.thn-tabs{display:flex;gap:6px;padding:10px 14px 0}
+.thn-tab{flex:1;padding:8px 10px;border-radius:10px;border:1px solid var(--line,#dce5eb);background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:700;cursor:pointer;min-height:38px}
+.thn-tab.on{background:color-mix(in srgb,var(--brand,#85CED1) 28%,transparent);border-color:var(--brand,#85CED1)}
+.thn-body{padding:14px;overflow:auto;display:grid;gap:10px;align-content:start}
+.thn-body input[type=search],.thn-body input[type=text],.thn-body textarea,.thn-body select{width:100%;box-sizing:border-box;margin:0}
+.thn-hint,.thn-status{font-size:12px;color:var(--muted,#6b7f8e)}
+.thn-card{display:flex;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line,#dce5eb);border-radius:14px;background:transparent;color:inherit;text-align:start;font:inherit;cursor:pointer;width:100%}
+.thn-card:hover{border-color:var(--brand,#85CED1)}
+.thn-av{flex:0 0 44px;width:44px;height:44px;border-radius:50%;background:color-mix(in srgb,var(--brand,#85CED1) 35%,transparent);display:grid;place-items:center;font-weight:800;overflow:hidden}
+.thn-av img{width:100%;height:100%;object-fit:cover}
+.thn-meta{min-width:0;display:grid;gap:2px}
+.thn-meta b{font-size:14px}.thn-meta span{font-size:12px;color:var(--muted,#6b7f8e);overflow-wrap:anywhere}
+.thn-verified{color:#60A5FA;margin-inline-start:4px}
+.thn-row{display:flex;align-items:center;gap:8px;font-size:13px}.thn-row input{width:auto!important}
+.thn-btn{padding:9px 14px;border-radius:10px;border:1px solid var(--line,#dce5eb);background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:700;cursor:pointer;min-height:40px}
+.thn-btn.primary{background:var(--brand,#85CED1);color:var(--on-brand,#0b2530);border-color:transparent}
+.thn-field{display:grid;gap:4px;font-size:12px;font-weight:700}
+.thn-detail{display:grid;gap:8px;justify-items:center;text-align:center;padding:6px 0}
+.thn-detail .thn-av{width:72px;height:72px;flex-basis:72px;font-size:24px}
+#thNetDialog h3,#thNetDialog button,#thNetDialog input,#thNetDialog textarea,#thNetDialog label,#thNetDialog select{margin:0!important}
+#thNetDialog .thn-tabs{padding-bottom:10px;border-bottom:1px solid var(--line,#dce5eb)}
+#thNetDialog .thn-head{align-items:center}
+#thNetDialog input[type=search],#thNetDialog input[type=text],#thNetDialog textarea{border:1px solid var(--line,#dce5eb)!important;border-radius:10px!important;padding:10px 12px!important;background:var(--card,#fff)!important;color:var(--ink,inherit)!important;font:inherit;font-size:14px;min-height:42px;box-shadow:none!important}
+#thNetDialog textarea{min-height:96px;resize:vertical}
+#thNetDialog input[type=checkbox]{width:18px;height:18px;flex:0 0 18px}
+#thNetDialog .thn-body{gap:12px}
+</style>
+<script id="TEAMHUB_NETWORK_V1">
+(function(){
+ 'use strict';
+ var PAGE=20,st={q:'',offset:0,loading:false,more:false,tab:'search',timer:null,seq:0,enabled:false,uid:null};
+ function en(){return document.documentElement.lang==='en';}
+ function tr(a,b){return en()?b:a;}
+ function $(id){return document.getElementById(id);}
+ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+ function safeUrl(u){return /^https:\/\//i.test(u||'')?u:'';}
+ function initials(n){var p=String(n||'?').trim().split(/\s+/);return ((p[0]||'?')[0]+((p[1]||'')[0]||'')).toUpperCase();}
+ function db(){return window.db;}
+ function build(){
+  if($('thNetOverlay'))return;
+  var fab=document.createElement('button');fab.id='thNetFab';fab.type='button';fab.textContent='🌐';
+  fab.setAttribute('aria-label',tr('الشبكة المهنية','Professional network'));fab.title=tr('الشبكة المهنية','Professional network');
+  fab.onclick=open;document.body.appendChild(fab);
+  var o=document.createElement('div');o.id='thNetOverlay';
+  o.innerHTML='<section id="thNetDialog" role="dialog" aria-modal="true" aria-labelledby="thNetTitle"><div class="thn-head"><h3 id="thNetTitle"></h3><button type="button" class="thn-x" id="thNetClose" aria-label="Close">✕</button></div><div class="thn-tabs"><button type="button" class="thn-tab on" data-tab="search" id="thNetTabS"></button><button type="button" class="thn-tab" data-tab="me" id="thNetTabM"></button></div><div class="thn-body" id="thNetBody"></div></section>';
+  document.body.appendChild(o);
+  o.addEventListener('click',function(e){if(e.target===o)close();});
+  $('thNetClose').onclick=close;
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&o.classList.contains('open'))close();});
+  o.querySelectorAll('.thn-tab').forEach(function(b){b.onclick=function(){setTab(b.dataset.tab);};});
+ }
+ function labels(){$('thNetTitle').textContent=tr('الشبكة المهنية','Professional network');$('thNetTabS').textContent=tr('بحث','Search');$('thNetTabM').textContent=tr('ملفي المهني','My profile');}
+ function open(){if(!st.enabled)return;build();labels();$('thNetOverlay').classList.add('open');setTab(st.tab||'search');}
+ function close(){var o=$('thNetOverlay');if(o)o.classList.remove('open');}
+ function setTab(t){st.tab=t;document.querySelectorAll('#thNetOverlay .thn-tab').forEach(function(b){b.classList.toggle('on',b.dataset.tab===t);});if(t==='search')renderSearch();else renderMe();}
+ /* ---------- search ---------- */
+ function renderSearch(){
+  var b=$('thNetBody');
+  b.innerHTML='<input type="search" id="thNetQ" autocomplete="off" maxlength="60" placeholder="'+esc(tr('ابحث بالاسم أو اسم المستخدم (3 أحرف على الأقل)','Search by name or username (min. 3 characters)'))+'" value="'+esc(st.q)+'"><div class="thn-hint" id="thNetHint"></div><div id="thNetList" style="display:grid;gap:8px"></div><button type="button" class="thn-btn" id="thNetMore" style="display:none"></button>';
+  var q=$('thNetQ');q.oninput=function(){st.q=q.value;clearTimeout(st.timer);st.timer=setTimeout(function(){run(true);},300);};
+  $('thNetMore').onclick=function(){run(false);};
+  q.focus();run(true);
+ }
+ function run(reset){
+  var list=$('thNetList'),hint=$('thNetHint'),more=$('thNetMore');if(!list)return;
+  var term=st.q.trim();
+  if(reset){st.offset=0;list.innerHTML='';}
+  more.style.display='none';
+  if(term.length<3){hint.textContent=tr('اكتب 3 أحرف على الأقل لبدء البحث.','Type at least 3 characters to search.');return;}
+  var my=++st.seq;hint.textContent=tr('جارٍ البحث...','Searching...');
+  db().rpc('search_professionals',{p_query:term,p_limit:PAGE+1,p_offset:st.offset}).then(function(r){
+   if(my!==st.seq||!$('thNetList'))return;
+   if(r.error){hint.textContent=tr('تعذر تنفيذ البحث الآن.','Search is unavailable right now.');return;}
+   var rows=r.data||[],has=rows.length>PAGE;rows=rows.slice(0,PAGE);
+   rows.forEach(function(p){list.appendChild(card(p));});
+   st.offset+=rows.length;
+   hint.textContent=list.children.length?'':tr('لا توجد نتائج مطابقة.','No matching results.');
+   if(has){more.textContent=tr('عرض المزيد','Show more');more.style.display='';}
+  });
+ }
+ function card(p){
+  var b=document.createElement('button');b.type='button';b.className='thn-card';
+  var sub=[p.job_title,p.company_name].filter(Boolean).map(esc).join(' · ');
+  b.innerHTML='<span class="thn-av">'+avatar(p)+'</span><span class="thn-meta"><b>'+esc(p.full_name||'')+(p.company_verified?'<span class="thn-verified" title="Verified">✔</span>':'')+'</b><span dir="ltr" style="text-align:start">@'+esc(p.username||'')+'</span>'+(p.headline?'<span>'+esc(p.headline)+'</span>':'')+(sub?'<span>'+sub+'</span>':'')+'</span>';
+  b.onclick=function(){detail(p);};
+  return b;
+ }
+ function avatar(p){var u=safeUrl(p.avatar_url);return u?'<img alt="" loading="lazy" src="'+esc(u)+'">':esc(initials(p.full_name));}
+ function detail(p){
+  var sub=[p.job_title,p.company_name].filter(Boolean).map(esc).join(' · ');
+  $('thNetBody').innerHTML='<div class="thn-detail"><span class="thn-av">'+avatar(p)+'</span><b style="font-size:17px">'+esc(p.full_name||'')+(p.company_verified?'<span class="thn-verified">✔</span>':'')+'</b><span dir="ltr" class="thn-hint">@'+esc(p.username||'')+'</span>'+(p.headline?'<div>'+esc(p.headline)+'</div>':'')+(sub?'<div class="thn-hint">'+sub+'</div>':'')+'</div><button type="button" class="thn-btn" id="thNetBack">'+esc(tr('رجوع للنتائج','Back to results'))+'</button>';
+  $('thNetBack').onclick=function(){setTab('search');};
+ }
+ /* ---------- my professional profile ---------- */
+ function renderMe(){
+  var b=$('thNetBody');b.innerHTML='<div class="thn-hint">'+esc(tr('جارٍ التحميل...','Loading...'))+'</div>';
+  db().from('professional_profiles').select('*').eq('profile_id',st.uid).maybeSingle().then(function(r){
+   if(r.error){b.innerHTML='<div class="thn-hint">'+esc(tr('تعذر تحميل الملف.','Could not load your profile.'))+'</div>';return;}
+   var d=r.data||{};
+   function f(id,label,val,tag,max){return '<label class="thn-field">'+esc(label)+(tag==='ta'?'<textarea id="'+id+'" maxlength="'+max+'" rows="4">'+esc(val||'')+'</textarea>':'<input type="text" id="'+id+'" maxlength="'+max+'" value="'+esc(val||'')+'">')+'</label>';}
+   b.innerHTML=f('thHeadline',tr('العنوان المهني','Headline'),d.headline,'in',160)+f('thBio',tr('نبذة','About'),d.bio,'ta',2000)+f('thCountry',tr('البلد','Country'),d.country,'in',80)+f('thDept',tr('القسم أو التخصص','Department / specialty'),d.department,'in',80)+
+    '<label class="thn-row"><input type="checkbox" id="thDisc"'+(d.discoverable?' checked':'')+'> '+esc(tr('السماح بظهوري في البحث','Let people find me in search'))+'</label>'+
+    '<label class="thn-row"><input type="checkbox" id="thShowCo"'+(d.show_company?' checked':'')+'> '+esc(tr('إظهار اسم الشركة','Show my company'))+'</label>'+
+    '<label class="thn-row"><input type="checkbox" id="thShowJob"'+(d.show_job_title?' checked':'')+'> '+esc(tr('إظهار المسمى الوظيفي','Show my job title'))+'</label>'+
+    '<div class="thn-hint">'+esc(tr('لا تظهر بيانات العمل الداخلية (الحضور، المبيعات، العملاء) لأي شخص خارج شركتك.','Internal work data (attendance, sales, customers) is never shown outside your company.'))+'</div>'+
+    '<div class="thn-status" id="thSaveStatus" role="status"></div><button type="button" class="thn-btn primary" id="thSave">'+esc(tr('حفظ','Save'))+'</button>';
+   $('thSave').onclick=save;
+  });
+ }
+ function save(){
+  var btn=$('thSave'),s=$('thSaveStatus');btn.disabled=true;
+  function v(id){var x=$(id).value.trim();return x?x:null;}
+  var row={profile_id:st.uid,headline:v('thHeadline'),bio:v('thBio'),country:v('thCountry'),department:v('thDept'),discoverable:$('thDisc').checked,show_company:$('thShowCo').checked,show_job_title:$('thShowJob').checked,updated_at:new Date().toISOString()};
+  db().from('professional_profiles').upsert(row,{onConflict:'profile_id'}).then(function(r){
+   btn.disabled=false;
+   s.textContent=r.error?tr('تعذر الحفظ: ','Could not save: ')+(r.error.message||''):tr('تم الحفظ.','Saved.');
+  });
+ }
+ /* ---------- availability probe: the button stays hidden until the DB feature exists ---------- */
+ function probe(){
+  var c=db();if(!c||!c.auth)return;
+  c.auth.getSession().then(function(r){
+   var u=r&&r.data&&r.data.session&&r.data.session.user;
+   if(!u){st.enabled=false;st.uid=null;var f=$('thNetFab');if(f)f.classList.remove('on');return;}
+   st.uid=u.id;
+   c.from('professional_profiles').select('profile_id',{count:'exact',head:true}).eq('profile_id',u.id).then(function(x){
+    st.enabled=!x.error;build();$('thNetFab').classList.toggle('on',st.enabled);
+   });
+  }).catch(function(){});
+ }
+ function boot(){var c=db();if(!c||!c.auth){return setTimeout(boot,400);}probe();c.auth.onAuthStateChange(function(){setTimeout(probe,150);});}
+ window.TeamhubNetwork={open:open,probe:probe,_state:st};
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+})();
+</script>
 </body>
 </html>
 
