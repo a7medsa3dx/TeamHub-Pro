@@ -43,6 +43,7 @@ requireMatch(sql, /create policy company_settings_v2_read_member/i, "Tenant sett
 requireMatch(sql, /create or replace function public\.is_company_member\(p_company_id uuid\)[\s\S]*?security definer[\s\S]*?set search_path = ''[\s\S]*?set row_security = off/i, "Membership lookup must be a pinned SECURITY DEFINER helper with RLS bypass explicitly controlled.");
 requireMatch(sql, /from public\.company_memberships m[\s\S]*?join public\.profiles p on p\.id = m\.profile_id[\s\S]*?and p\.active is true/i, "Membership helper must reject globally inactive profiles.");
 requireMatch(sql, /from public\.company_memberships m[\s\S]*?join public\.profiles p on p\.id = m\.profile_id[\s\S]*?and p\.active is true[\s\S]*?m\.role = any \(p_roles\)/i, "Role helper must reject globally inactive profiles.");
+requireMatch(sql, /join public\.companies c on c\.id = m\.company_id[\s\S]*?where c\.status = 'active'/i, "Membership and role helpers must reject suspended or closed companies.");
 requireMatch(sql, /create or replace function public\.has_company_role\(p_company_id uuid, p_roles text\[\]\)[\s\S]*?security definer[\s\S]*?set search_path = ''[\s\S]*?set row_security = off/i, "Role lookup must be a pinned SECURITY DEFINER helper with RLS bypass explicitly controlled.");
 requireMatch(sql, /revoke all on function public\.is_company_member\(uuid\) from public/i, "Membership helper must revoke default PUBLIC execution.");
 requireMatch(sql, /revoke all on function public\.has_company_role\(uuid, text\[\]\) from public/i, "Role helper must revoke default PUBLIC execution.");
