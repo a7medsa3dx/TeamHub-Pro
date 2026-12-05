@@ -1,11 +1,8 @@
 -- PROPOSAL ONLY: do not apply to live Supabase without separate explicit approval.
--- Stage 4: opt-in professional profiles, user blocks and a server-enforced global
--- search. Purely additive; the only change to an existing table is two trigram
--- indexes on profiles (full_name, username).
---
--- Privacy defaults: a profile is NOT discoverable until its owner opts in, and the
--- company / job title are hidden until the owner opts in per field. Public media
--- columns here are separate from internal company media and from profiles.avatar_url.
+-- Stage 4: opt-in professional profiles, user blocks and server-enforced global search.
+-- Professional profile fields are separate from internal employee/company records.
+-- Company and job title are disclosed only for one explicitly selected public company
+-- where the person still has an active membership.
 
 begin;
 
@@ -17,8 +14,9 @@ create table if not exists public.professional_profiles (
   bio text check (bio is null or length(bio) <= 2000),
   country text check (country is null or length(country) <= 80),
   department text check (department is null or length(department) <= 80),
-  avatar_url text,
-  cover_url text,
+  avatar_url text check (avatar_url is null or avatar_url ~* '^https://'),
+  cover_url text check (cover_url is null or cover_url ~* '^https://'),
+  public_company_id uuid references public.companies(id) on delete set null,
   discoverable boolean not null default false,
   show_company boolean not null default false,
   show_job_title boolean not null default false,
@@ -45,8 +43,6 @@ create index if not exists profiles_username_trgm_idx
 alter table public.professional_profiles enable row level security;
 alter table public.user_blocks enable row level security;
 
--- Direct table access: owners manage their own row only. Everyone else goes through
--- the search/read functions, which return an allow-listed column set.
 create policy professional_profiles_select_own on public.professional_profiles
   for select to authenticated using (profile_id = (select auth.uid()));
 create policy professional_profiles_insert_own on public.professional_profiles
@@ -61,16 +57,19 @@ create policy professional_profiles_delete_own on public.professional_profiles
 create policy user_blocks_select_own on public.user_blocks
   for select to authenticated using (blocker_id = (select auth.uid()));
 create policy user_blocks_insert_own on public.user_blocks
-  for insert to authenticated with check (blocker_id = (select auth.uid()));
+  for insert to authenticated with check (
+    blocker_id = (select auth.uid()) and blocked_id <> (select auth.uid())
+  );
 create policy user_blocks_delete_own on public.user_blocks
   for delete to authenticated using (blocker_id = (select auth.uid()));
 
 revoke all on public.professional_profiles, public.user_blocks from anon, authenticated, public;
 grant select, insert, delete on public.user_blocks to authenticated;
 grant select, insert, delete on public.professional_profiles to authenticated;
-grant update (headline, bio, country, department, avatar_url, cover_url,
-              discoverable, show_company, show_job_title, updated_at)
-  on public.professional_profiles to authenticated;
+grant update (
+  headline, bio, country, department, avatar_url, cover_url, public_company_id,
+  discoverable, show_company, show_job_title, updated_at
+) on public.professional_profiles to authenticated;
 
 create or replace function public.search_professionals(
   p_query text,
@@ -82,7 +81,11 @@ returns table (
   full_name text,
   username text,
   headline text,
+  bio text,
+  country text,
+  department text,
   avatar_url text,
+  cover_url text,
   job_title text,
   company_name text,
   company_verified boolean
@@ -94,29 +97,34 @@ set search_path = ''
 set row_security = off
 as $$
   with q as (
-    select replace(replace(replace(lower(btrim(coalesce(p_query, ''))), '\', '\\'), '%', '\%'), '_', '\_') as s
+    select replace(replace(replace(lower(btrim(coalesce(p_query, ''))), '\\', '\\\\'), '%', '\\%'), '_', '\\_') as s
   )
   select
     p.id,
     p.full_name,
     p.username,
     pp.headline,
+    pp.bio,
+    pp.country,
+    pp.department,
     pp.avatar_url,
-    case when pp.show_job_title then p.job_title end,
-    co.display_name,
-    co.verified
+    pp.cover_url,
+    case when pp.show_job_title and co.company_id is not null then co.job_title end,
+    case when pp.show_company then co.display_name end,
+    case when pp.show_company then co.verified end
   from public.professional_profiles pp
   join public.profiles p on p.id = pp.profile_id
   left join lateral (
-    select c.display_name, c.verified
+    select m.company_id, m.job_title, c.display_name, c.verified
     from public.company_memberships m
     join public.companies c on c.id = m.company_id
     where pp.show_company
+      and pp.public_company_id is not null
+      and m.company_id = pp.public_company_id
       and m.profile_id = p.id
       and m.status = 'active'
       and c.status = 'active'
       and c.visibility = 'public'
-    order by m.joined_at
     limit 1
   ) co on true
   cross join q
@@ -125,8 +133,8 @@ as $$
     and pp.discoverable
     and p.active is true
     and p.id <> (select auth.uid())
-    and (lower(p.full_name) like '%' || q.s || '%' escape '\'
-         or lower(p.username) like '%' || q.s || '%' escape '\')
+    and (lower(p.full_name) like '%' || q.s || '%' escape '\\'
+         or lower(p.username) like '%' || q.s || '%' escape '\\')
     and not exists (
       select 1 from public.user_blocks b
       where (b.blocker_id = p.id and b.blocked_id = (select auth.uid()))
@@ -134,14 +142,31 @@ as $$
     )
   order by
     (lower(p.username) = q.s) desc,
-    (lower(p.username) like q.s || '%' escape '\') desc,
-    (lower(p.full_name) like q.s || '%' escape '\') desc,
+    (lower(p.username) like q.s || '%' escape '\\') desc,
+    (lower(p.full_name) like q.s || '%' escape '\\') desc,
     p.full_name
   limit least(greatest(coalesce(p_limit, 20), 1), 50)
   offset greatest(coalesce(p_offset, 0), 0)
 $$;
 
+create or replace function public.list_my_professional_blocks()
+returns table (blocked_id uuid, full_name text, username text)
+language sql
+stable
+security definer
+set search_path = ''
+set row_security = off
+as $$
+  select b.blocked_id, p.full_name, p.username
+  from public.user_blocks b
+  join public.profiles p on p.id = b.blocked_id
+  where b.blocker_id = (select auth.uid())
+  order by p.full_name
+$$;
+
 revoke all on function public.search_professionals(text, integer, integer) from public, anon;
 grant execute on function public.search_professionals(text, integer, integer) to authenticated;
+revoke all on function public.list_my_professional_blocks() from public, anon;
+grant execute on function public.list_my_professional_blocks() to authenticated;
 
 commit;
