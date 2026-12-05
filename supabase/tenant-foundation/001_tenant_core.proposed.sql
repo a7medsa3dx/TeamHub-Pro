@@ -163,12 +163,15 @@ alter table public.projects enable row level security;
 create policy tenant_company_read on public.companies
 for select to authenticated
 using (
-  status = 'active'
-  and exists (
-    select 1 from public.company_memberships m
-    where m.company_id = companies.id
-      and m.user_id = (select auth.uid())
-      and m.status = 'active'
+  created_by = (select auth.uid())
+  or (
+    status = 'active'
+    and exists (
+      select 1 from public.company_memberships m
+      where m.company_id = companies.id
+        and m.user_id = (select auth.uid())
+        and m.status = 'active'
+    )
   )
 );
 
