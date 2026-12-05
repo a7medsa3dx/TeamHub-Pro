@@ -63,7 +63,7 @@ create policy memberships_select_self
 on public.company_memberships
 for select
 to authenticated
-using (user_id = (select auth.uid()));
+using (user_id = (select auth.uid()) and private.has_active_company_membership(company_id));
 
 drop policy if exists memberships_select_company_admins on public.company_memberships;
 create policy memberships_select_company_admins
