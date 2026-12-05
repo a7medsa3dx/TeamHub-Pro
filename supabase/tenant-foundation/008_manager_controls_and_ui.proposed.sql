@@ -337,4 +337,90 @@ revoke all on function public.set_company_ui_component_setting(uuid,text,boolean
 grant execute on function public.set_company_ui_component_setting(uuid,text,boolean,text,jsonb,uuid,uuid,uuid,integer,text)
   to authenticated;
 
+
+-- Delegation is explicit and bounded by the actor's own effective permissions.
+create table private.company_permission_audit (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references public.companies(id) on delete restrict,
+  role_id uuid not null,
+  actor_user_id uuid not null references auth.users(id) on delete restrict,
+  permission_key text not null,
+  granted boolean not null,
+  created_at timestamptz not null default now(),
+  foreign key (company_id, role_id)
+    references public.company_roles(company_id, id) on delete restrict
+);
+alter table private.company_permission_audit enable row level security;
+revoke all on table private.company_permission_audit from public, anon, authenticated;
+grant select, insert on table private.company_permission_audit to service_role;
+
+create or replace function public.set_company_role_permission(
+  p_company_id uuid,
+  p_role_id uuid,
+  p_permission_key text,
+  p_granted boolean
+) returns void
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $
+declare
+  v_actor uuid := (select auth.uid());
+  v_actor_role text;
+  v_target_role text;
+begin
+  if v_actor is null then
+    raise exception using errcode = '28000', message = 'Authentication is required';
+  end if;
+  select r.role_key into v_actor_role
+  from public.company_memberships m
+  join public.company_roles r on r.company_id = m.company_id and r.id = m.role_id
+  where m.company_id = p_company_id and m.user_id = v_actor and m.status = 'active';
+  if not found or v_actor_role not in ('owner','manager')
+     or not private.has_company_permission(p_company_id, 'company.permissions.assign') then
+    raise exception using errcode = '42501', message = 'Company permission delegation is restricted to authorized managers';
+  end if;
+
+  select r.role_key into v_target_role
+  from public.company_roles r
+  where r.company_id = p_company_id and r.id = p_role_id;
+  if not found then
+    raise exception using errcode = '22023', message = 'Target role belongs to another company';
+  end if;
+  if v_target_role = 'owner' or (v_actor_role = 'manager' and v_target_role = 'manager') then
+    raise exception using errcode = '42501', message = 'This role cannot be modified by the current manager';
+  end if;
+  if p_permission_key is null or p_permission_key !~ '^[a-z][a-z0-9_.-]{1,99}
+     or p_permission_key like 'platform.%' then
+    raise exception using errcode = '22023', message = 'Invalid or platform-scoped permission key';
+  end if;
+  if p_granted and not private.has_company_permission(p_company_id, p_permission_key) then
+    raise exception using errcode = '42501', message = 'You cannot delegate a permission you do not hold';
+  end if;
+  if not exists (
+    select 1 from public.role_permissions rp
+    where rp.company_id = p_company_id and rp.role_id = p_role_id
+      and rp.permission_key = p_permission_key
+  ) then
+    insert into public.role_permissions(company_id, role_id, permission_key, granted)
+    values (p_company_id, p_role_id, p_permission_key, p_granted);
+  else
+    update public.role_permissions
+    set granted = p_granted
+    where company_id = p_company_id and role_id = p_role_id
+      and permission_key = p_permission_key;
+  end if;
+
+  insert into private.company_permission_audit(
+    company_id, role_id, actor_user_id, permission_key, granted
+  ) values (p_company_id, p_role_id, v_actor, p_permission_key, p_granted);
+end;
+$;
+
+revoke all on function public.set_company_role_permission(uuid,uuid,text,boolean)
+  from public, anon;
+grant execute on function public.set_company_role_permission(uuid,uuid,text,boolean)
+  to authenticated;
+
+
 commit;
