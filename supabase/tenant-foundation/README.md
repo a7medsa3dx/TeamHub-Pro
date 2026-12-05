@@ -11,14 +11,17 @@ The SQL files in this folder are deliberately outside `supabase/migrations/`. Th
 - Company-scoped roles and permission keys.
 - Company-scoped departments, teams, and projects.
 - Composite foreign keys that prevent a membership, role, department, or team reference from crossing company boundaries.
-- RLS enabled on every new public table.
+- RLS enabled on every new public tenant table.
 - A narrowly-scoped permission helper that uses `auth.uid()`, a fixed search path, and no user-editable metadata.
 - An authenticated company-onboarding RPC that creates a pending company, initial owner membership, and owner permission seed atomically. The creator can read the request status, but a pending company grants no operational tenant permissions.
+- A separate protected platform-admin registry. Platform administrators can list company onboarding metadata and approve, reject, suspend, or reactivate a company through guarded server-side functions.
+- Platform administrators receive no direct membership, role, project, customer, attendance, sales, chat, or other operational-data access merely by being platform administrators.
+- Platform lifecycle actions are written to a private audit table. The platform-admin registry and audit table are not directly accessible to ordinary authenticated users.
 - Read-only client grants on the tenant tables. There are no anonymous grants and no client-side table write grants.
 
 ## Free automated test coverage
 
-GitHub Actions starts a disposable PostgreSQL 17 service for each run. It creates minimal local stubs for Supabase Auth roles and `auth.uid()`, applies these proposals only to that temporary database, then checks schema grants, RLS catalog settings, two-company tenant isolation, cross-company key constraints, employee-code uniqueness, suspended access, and authenticated onboarding.
+GitHub Actions starts a disposable PostgreSQL 17 service for each run. It creates minimal local stubs for Supabase Auth roles and `auth.uid()`, applies these proposals only to that temporary database, then checks schema grants, RLS catalog settings, two-company tenant isolation, cross-company key constraints, employee-code uniqueness, suspended access, authenticated onboarding, platform-admin lifecycle controls, audit logging, and the platform-admin boundary against private company data.
 
 This is real PostgreSQL execution, not a paid Supabase branch and not a full Supabase emulator. Supabase-specific staging tests are still required before any promotion.
 
@@ -28,10 +31,11 @@ This is a foundation slice, not a finished multi-tenant release:
 
 1. It does not modify legacy tables, views, triggers, routines, storage policies, Realtime publications, or Edge Functions.
 2. It does not backfill C GROUP users or business records.
-3. It does not yet implement platform-admin approval/suspension or subscription lifecycle controls. Those must use a separate platform-admin identity and must not expose private company operations.
-4. It does not yet define general membership/role/team write administration. Client writes remain unavailable by design until each operation has a server-side permission check.
-5. It does not migrate the singleton `company_settings` or any other legacy singleton configuration.
-6. It does not implement cross-company social features.
+3. The initial platform-admin registry must be seeded through a trusted service-role/server-side process. There is deliberately no public self-promotion path.
+4. It does not yet implement subscription billing, plan enforcement, support tooling, or a complete platform dashboard.
+5. It does not yet define general membership/role/team write administration. Client writes remain unavailable by design until each operation has a server-side permission check.
+6. It does not migrate the singleton `company_settings` or any other legacy singleton configuration.
+7. It does not implement cross-company social features.
 
 ## Required staging tests before promotion
 
@@ -46,14 +50,16 @@ Run these against an isolated Supabase branch/project with at least two companie
 - A role without a granted permission cannot read that permission-gated resource.
 - A user cannot self-assign a role or membership using direct table writes.
 - User-editable auth metadata cannot grant roles or permissions.
+- A platform administrator can review company metadata but cannot read company operations without a company membership.
+- A non-platform user cannot list or review company onboarding requests.
 - No platform-admin identity can read private company operations solely because of platform status.
 
 ## Next implementation slice
 
 1. Complete the disposable PostgreSQL integration tests and review their results.
 2. Obtain an isolated Supabase development database/branch only if a free option is available (do not merge or reset production).
-3. Add platform-admin approval/suspension controls using a separate protected identity and audited server-side actions.
-4. Add explicit membership administration RPCs with authorization checks and audit events.
+3. Add audited membership administration RPCs with authorization checks.
+4. Add subscription lifecycle and plan enforcement without coupling platform admin to company operational data.
 5. Add deeper Supabase staging coverage for tenant isolation, foreign-key boundaries, role escalation, and suspension.
 6. Rehearse an explicit C GROUP mapping report against a snapshot before designing any legacy `company_id` backfill.
 7. Only after all of the above: prepare a versioned migration and request review/approval before any live database change.
@@ -63,4 +69,5 @@ Run these against an isolated Supabase branch/project with at least two companie
 - The composite manager-membership foreign key intentionally uses the default RESTRICT behavior. A composite `ON DELETE SET NULL` would also attempt to null `company_id`, violating the tenant key invariant.
 - The permission helper is SECURITY DEFINER only to avoid recursive RLS when checking membership/role permission rows. It is in the non-exposed `private` schema, has a fixed search path, derives the actor from `auth.uid()`, and its execute privilege is revoked from PUBLIC/anon.
 - The onboarding RPC is SECURITY DEFINER because it must atomically create related records without exposing table write privileges to clients. It derives the actor from `auth.uid()`, pins `search_path`, validates input, and revokes execution from PUBLIC/anon.
+- Platform-admin functions derive identity from a protected private registry, check the active status on every call, and expose only company onboarding metadata or lifecycle actions. They never grant platform administrators membership in a company.
 - Recheck current Supabase documentation, Postgres version behavior, grants, and Supabase security advisors before any deployment.
