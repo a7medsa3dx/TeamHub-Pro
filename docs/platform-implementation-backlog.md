@@ -16,7 +16,7 @@
 - [ ] Define company lifecycle: request, review, approval, activation, suspension, closure.
 - [ ] Define membership lifecycle: invitation, activation, role changes, suspension, termination and rehire.
 - [ ] Resolve current profile fields into global vs company-specific attributes.
-- [ ] Design company-scoped employee codes and global username uniqueness.
+- [x] Document global username identity contract: one username per person, globally unique across all companies, case-insensitive, database-enforced; employee codes remain company-scoped.\n- [ ] Implement and test the global username constraint/resolver after verifying exact live profile DDL and collision report.
 - [ ] Define permission catalog and role assignment/audit model.
 - [ ] Validate multi-company user session and explicit active-company switching.
 
