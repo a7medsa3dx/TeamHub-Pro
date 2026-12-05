@@ -15,7 +15,7 @@
 
 ## Verified current schema facts
 
-A read-only catalog inspection of the live project on 2026-12-05 confirmed that `public.profiles` already has a nullable `username` text column with a format check, and `profiles.id` references `auth.users.id`. An aggregate read-only check found six profiles, all six already have usernames, six distinct normalized usernames, and zero case-insensitive duplicate groups. No usernames were exposed in the audit output.
+A read-only catalog inspection of the live project on 2026-12-05 confirmed that `public.profiles` already has a nullable `username` text column with a format check, and `profiles.id` references `auth.users.id`. An aggregate read-only check found six profiles, all six already have usernames, and zero case-insensitive duplicate groups. The live database also already has a valid unique expression index on `lower(username)` (`profiles_username_lower_uidx`), but the column is still nullable and has no normalization trigger. No usernames were exposed in the audit output.
 
 This is a point-in-time preflight only. Re-run it immediately before any production migration because the data can change.
 
@@ -29,7 +29,7 @@ The deployed `employee-login`, `admin-create-employee`, and `employee-account-up
 
 ## Proposed database enforcement
 
-`supabase/tenant-foundation/004_global_username_identity.proposed.sql` is a staging-only proposal. It fails closed on missing, invalid, or colliding usernames; normalizes existing usernames; makes username required; adds a lowercase/format check and a global case-insensitive unique index; and normalizes future changes in a trigger.
+`supabase/tenant-foundation/004_global_username_identity.proposed.sql` is a staging-only proposal. It fails closed on missing, invalid, or colliding usernames; normalizes existing usernames; makes username required; adds a lowercase/format check, reuses an equivalent existing case-insensitive unique index when present (avoiding duplicate indexes), and otherwise creates the global unique index; and normalizes future changes in a trigger.
 
 The matching test is `supabase/tenant-foundation/tests/005_global_username_identity.sql`. GitHub Actions applies the proposal only to its disposable PostgreSQL 17 database and tests case-insensitive collisions, updates, malformed values, required values, and the unique-index contract. It also runs a static identity-flow contract validator and Deno type-checks the four proposed Edge Functions.
 
