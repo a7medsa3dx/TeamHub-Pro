@@ -56,7 +56,7 @@ insert into public.profiles values
 ('${U.ownerA}','EMP001','Ahmed Owner','owner',true,'CEO','ahmedowner'),
 ('${U.empA}','EMP002','Mohamed Tarek','employee',true,'Rep','mtarek'),
 ('${U.inactive}','EMP003','Inactive Person','employee',false,'Rep','inactive'),
-('${U.empB}','EMP004','B Employee','employee',true,'Rep','bemployee'),
+('${U.empB}','EMP004','B Employee','employee',false,'Rep','bemployee'),
 ('${U.multi}','EMP005','Multi Member','employee',true,'Rep','multimember');
 insert into public.company_settings(id,company_name,timezone,allowed_radius_m,grace_minutes,break_minutes)
 values (true,'WANEES','Africa/Cairo',70,15,60);
