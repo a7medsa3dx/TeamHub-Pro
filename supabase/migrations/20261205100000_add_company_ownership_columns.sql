@@ -116,6 +116,7 @@ do $backfill$
 declare
   v_table text;
   v_company_id uuid;
+  v_trigger record;
   v_tables text[] := array[
     'ad_campaigns',
     'application_types',
@@ -176,18 +177,45 @@ begin
   from public.companies
   limit 1;
 
-  -- The live schema has ~30 business triggers (updated_at stamps, customer/master
-  -- sync, attendance deductions, alert and chat mirroring). A tenant-key backfill
-  -- must not fire any of them, so user triggers are paused per table for the
-  -- duration of this transaction only. ALTER TABLE ... DISABLE TRIGGER USER does
-  -- not touch internal FK triggers; the lock is released at COMMIT.
+  -- Snapshot each user trigger's original enable mode before pausing triggers.
+  -- Restore O/D/R/A exactly; blindly ENABLE TRIGGER USER would reactivate triggers
+  -- that an administrator had intentionally disabled before this migration.
+  create temporary table tenant_trigger_state (
+    table_name text not null,
+    trigger_name text not null,
+    enabled_mode "char" not null,
+    primary key (table_name, trigger_name)
+  ) on commit drop;
+
   foreach v_table in array v_tables loop
+    insert into pg_temp.tenant_trigger_state(table_name, trigger_name, enabled_mode)
+    select v_table, t.tgname, t.tgenabled
+    from pg_trigger t
+    where t.tgrelid = format('public.%I', v_table)::regclass
+      and not t.tgisinternal;
+
     execute format('alter table public.%I disable trigger user', v_table);
     execute format(
       'update public.%I set company_id = $1 where company_id is null',
       v_table
     ) using v_company_id;
-    execute format('alter table public.%I enable trigger user', v_table);
+
+    -- Restore the exact pre-migration trigger mode.
+    for v_trigger in
+      select trigger_name, enabled_mode
+      from pg_temp.tenant_trigger_state
+      where table_name = v_table
+    loop
+      if v_trigger.enabled_mode = 'D' then
+        execute format('alter table public.%I disable trigger %I', v_table, v_trigger.trigger_name);
+      elsif v_trigger.enabled_mode = 'R' then
+        execute format('alter table public.%I enable replica trigger %I', v_table, v_trigger.trigger_name);
+      elsif v_trigger.enabled_mode = 'A' then
+        execute format('alter table public.%I enable always trigger %I', v_table, v_trigger.trigger_name);
+      else
+        execute format('alter table public.%I enable trigger %I', v_table, v_trigger.trigger_name);
+      end if;
+    end loop;
   end loop;
 end
 $backfill$;
