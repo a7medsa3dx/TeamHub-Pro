@@ -41,8 +41,15 @@ grant execute on function auth.uid() to authenticated, anon;
 `);
 await db.exec(m1); await db.exec(m2);
 for(const t of ['attendance','employee_customers']){
-  await db.exec(`alter table public.${t} enable row level security; create policy legacy_all on public.${t} for all to authenticated using (true) with check (true); grant all on public.${t} to authenticated;`);
+  await db.exec(`alter table public.${t} enable row level security;
+  create policy legacy_all on public.${t} for all to authenticated using (true) with check (true);
+  create policy legacy_anon_all on public.${t} for select to anon using (true);
+  grant all on public.${t} to authenticated;
+  grant select on public.${t} to anon;`);
 }
+// Simulate an operator-disabled trigger; the tenant backfill must not enable it.
+await db.exec('alter table public.attendance disable trigger biz;');
+
 await db.exec(m3); console.log('m3 ok'); await db.exec(m4); console.log('m4 ok');
 const as=async(uid,fn)=>{await db.exec(`set request.jwt.claim.sub='${uid}'; set role authenticated`);try{return await fn()}finally{await db.exec('reset role')}};
 const q=async s=>(await db.query(s)).rows;
@@ -52,7 +59,8 @@ ok('active member sees both legacy rows',await as(U.empA,async()=>(await q('sele
 await as(U.empA,async()=>db.exec(`insert into attendance(id) values (gen_random_uuid())`));
 ok('member insert without company_id succeeds (trigger tags before WITH CHECK)',await as(U.empA,async()=>(await q('select count(*)::int c from attendance'))[0].c===3));
 ok('inactive profile sees nothing',await as(U.gone,async()=>(await q('select count(*)::int c from attendance'))[0].c===0));
-ok('anon has no table access',await (async()=>{await db.exec('reset role');await db.exec(`set role anon`);try{await q('select 1 from attendance');return false}catch(e){return /permission denied/.test(e.message)}finally{await db.exec('reset role')}})());
+ok('legacy permissive anon policy is closed by restrictive tenant deny',await (async()=>{await db.exec('reset role');await db.exec(`set role anon`);try{return (await q('select count(*)::int c from attendance'))[0].c===0}catch(e){return false}finally{await db.exec('reset role')}})());
+ok('backfill preserves an operator-disabled trigger',await (async()=>{const r=await q(`select tgenabled from pg_trigger where tgrelid='public.attendance'::regclass and tgname='biz'`);return r[0]?.tgenabled==='D'})());
 // second company
 await db.exec(`insert into public.profiles values ('${U.empB}','B001','Mohamed Samir','owner',true,'CEO','msamir');
 insert into companies(slug,display_name,visibility) values ('b','Company B','public');
