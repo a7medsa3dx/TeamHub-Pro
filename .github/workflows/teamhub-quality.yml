@@ -51,8 +51,11 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - name: Test server-side tenant authorization contracts
+        run: deno test tests/tenant-auth-edge.test.ts
       - name: Type-check Supabase Edge Functions
         run: |
+          deno check supabase/functions/_shared/tenant-auth.ts
           deno check supabase/functions/employee-login/index.ts
           deno check supabase/functions/admin-create-employee/index.ts
           deno check supabase/functions/admin-reset-employee-password/index.ts
