@@ -6514,8 +6514,10 @@ async function loadManagerEmploymentResponse(employeeId) {
       status.textContent = "تم قبول الاتفاق وتوقيعه";
 
       details.textContent +=
-        "\nاسم الموظف: " + acknowledgement.signer_name +
-        "\nتاريخ القبول: " +
+        "
+اسم الموظف: " + acknowledgement.signer_name +
+        "
+تاريخ القبول: " +
         formatDate(acknowledgement.acknowledged_at);
 
       if (acknowledgement.signature_path) {
@@ -6550,13 +6552,16 @@ async function loadManagerEmploymentResponse(employeeId) {
       }
 
       details.textContent +=
-        "\nتاريخ الرد: " + formatDate(response.responded_at) +
-        "\nملاحظات الموظف: " + response.response_note;
+        "
+تاريخ الرد: " + formatDate(response.responded_at) +
+        "
+ملاحظات الموظف: " + response.response_note;
 
     } else {
       status.textContent = "بانتظار رد الموظف";
       details.textContent +=
-        "\nلم يرسل الموظف قبولًا أو اعتراضًا أو رفضًا حتى الآن.";
+        "
+لم يرسل الموظف قبولًا أو اعتراضًا أو رفضًا حتى الآن.";
     }
 
   } catch (error) {
@@ -6831,7 +6836,8 @@ async function publishEmploymentTerms() {
   }
 
   const confirmed = confirm(
-    "هل أنت متأكد من نشر الاتفاق لهذا الموظف؟\n" +
+    "هل أنت متأكد من نشر الاتفاق لهذا الموظف؟
+" +
     "بعد النشر لن يمكن تعديل هذا الإصدار."
   );
 
@@ -6901,7 +6907,8 @@ async function deleteEmploymentTermsDraft() {
   }
 
   const confirmed = confirm(
-    "هل أنت متأكد من حذف مسودة الاتفاق؟\n" +
+    "هل أنت متأكد من حذف مسودة الاتفاق؟
+" +
     "لا يمكن التراجع عن الحذف."
   );
 
@@ -11662,7 +11669,9 @@ const EN_TEXT = {
   'اعتراض':'Object','رفض':'Reject','إرسال الرد للإدارة':'Send Response to Management'
 
   ,'↻ تحديث':'↻ Refresh','0 جنيه':'EGP 0','مرحبًا بك في نظام TEAMHUB.':'Welcome to TEAMHUB.',
-  'حفظ البيانات كمسودة لا يجعلها اتفاقًا رسميًا.\n          يجب مراجعة الملف ومعاينته قبل نشره للموظف.':'Saving as a draft does not make this an official agreement.\n          Review and preview the file before publishing it to the employee.'
+  'حفظ البيانات كمسودة لا يجعلها اتفاقًا رسميًا.
+          يجب مراجعة الملف ومعاينته قبل نشره للموظف.':'Saving as a draft does not make this an official agreement.
+          Review and preview the file before publishing it to the employee.'
 
 
   ,'لا يمكن قبول العقد أثناء وضع المعاينة.':'The agreement cannot be accepted in preview mode.'
@@ -12142,14 +12151,18 @@ Object.assign(EN_TEXT, {
   "تم حفظ المسودة بنجاح. رقم الإصدار: ": "Draft saved successfully. Version: ",
   ". لم يتم نشر العقد.": ". The agreement has not been published.",
   "تعذر حفظ المسودة: ": "Unable to save draft: ",
-  "هل أنت متأكد من نشر الاتفاق لهذا الموظف؟\n": "Are you sure you want to publish this agreement for this employee?\n",
+  "هل أنت متأكد من نشر الاتفاق لهذا الموظف؟
+": "Are you sure you want to publish this agreement for this employee?
+",
   "بعد النشر لن يمكن تعديل هذا الإصدار.": "This version cannot be edited after publication.",
   "جارٍ نشر الاتفاق...": "Publishing agreement...",
   "لا توجد مسودة محفوظة لهذا الموظف.": "No saved draft exists for this employee.",
   "تعذر النشر. ربما تغيرت حالة المسودة.": "Unable to publish. The draft status may have changed.",
   "تم نشر الاتفاق بنجاح للموظف. رقم الإصدار: ": "Agreement published successfully for employee. Version: ",
   "تعذر نشر الاتفاق: ": "Unable to publish agreement: ",
-  "هل أنت متأكد من حذف مسودة الاتفاق؟\n": "Are you sure you want to delete the agreement draft?\n",
+  "هل أنت متأكد من حذف مسودة الاتفاق؟
+": "Are you sure you want to delete the agreement draft?
+",
   "لا يمكن التراجع عن الحذف.": "This deletion cannot be undone.",
   "جارٍ حذف المسودة...": "Deleting draft...",
   "لا يمكن الحذف. أحدث إصدار ليس مسودة.": "Cannot delete. The latest version is not a draft.",
@@ -13029,17 +13042,31 @@ Object.assign(EN_TEXT, {
   ". أي تعديل وحفظ سينشئ إصدارًا جديدًا ولن يغيّر العقد المنشور.": ". Any edit and save will create a new version without changing the published agreement.",
   "تم تحميل المسودة رقم": "Draft loaded:",
   ". يمكنك معاينتها أو نشرها بعد المراجعة.": ". You can preview or publish it after review.",
-  "\\nاسم الموظف: ": "\\nEmployee Name: ",
-  "\\nتاريخ القبول: ": "\\nAcceptance Date: ",
-  "\\nتاريخ الرد: ": "\\nResponse Date: ",
-  "\\nملاحظات الموظف: ": "\\nEmployee Notes: ",
-  "\\nلم يرسل الموظف قبولًا أو اعتراضًا أو رفضًا حتى الآن.": "\\nThe employee has not accepted, objected to, or rejected the agreement yet.",
+  "\
+اسم الموظف: ": "\
+Employee Name: ",
+  "\
+تاريخ القبول: ": "\
+Acceptance Date: ",
+  "\
+تاريخ الرد: ": "\
+Response Date: ",
+  "\
+ملاحظات الموظف: ": "\
+Employee Notes: ",
+  "\
+لم يرسل الموظف قبولًا أو اعتراضًا أو رفضًا حتى الآن.": "\
+The employee has not accepted, objected to, or rejected the agreement yet.",
   "تم حفظ المسودة بنجاح. رقم الإصدار:": "Draft saved successfully. Version:",
   "تعذر حفظ المسودة:": "Unable to save draft:",
-  "هل أنت متأكد من نشر الاتفاق لهذا الموظف؟\\n": "Are you sure you want to publish this agreement for this employee?\\n",
+  "هل أنت متأكد من نشر الاتفاق لهذا الموظف؟\
+": "Are you sure you want to publish this agreement for this employee?\
+",
   "تم نشر الاتفاق بنجاح للموظف. رقم الإصدار:": "Agreement published successfully for employee. Version:",
   "تعذر نشر الاتفاق:": "Unable to publish agreement:",
-  "هل أنت متأكد من حذف مسودة الاتفاق؟\\n": "Are you sure you want to delete the agreement draft?\\n",
+  "هل أنت متأكد من حذف مسودة الاتفاق؟\
+": "Are you sure you want to delete the agreement draft?\
+",
   "تعذر حذف المسودة:": "Unable to delete draft:",
   "تعذر تحميل الإحصائيات": "Unable to load statistics",
   "لا توجد إحصائيات": "No statistics available"
@@ -13357,7 +13384,11 @@ Object.assign(EN_TEXT, {
   'تم تعديل اسم الحملة.':'Campaign name updated.',
   'إغلاق الحملة؟ لن يستطيع الموظفون إرسال تقارير جديدة.':'Close this campaign? Employees will no longer be able to submit new reports.',
   'تم إغلاق الحملة.':'Campaign closed.',
-  'أرشفة هذه الحملة؟\\n\\nلن يتم حذف أي تقارير أو عملاء أو أرقام أو مبيعات. يمكنك استعادة الحملة لاحقاً.':'Archive this campaign?\\n\\nNo reports, customers, numbers, or sales will be deleted. You can restore the campaign later.',
+  'أرشفة هذه الحملة؟\
+\
+لن يتم حذف أي تقارير أو عملاء أو أرقام أو مبيعات. يمكنك استعادة الحملة لاحقاً.':'Archive this campaign?\
+\
+No reports, customers, numbers, or sales will be deleted. You can restore the campaign later.',
   'تمت أرشفة الحملة مع الاحتفاظ بجميع بياناتها.':'Campaign archived. All its data has been preserved.',
   'استعادة الحملة إلى سجل الحملات السابقة؟':'Restore this campaign to the previous campaigns list?',
   'تمت استعادة الحملة بنجاح.':'Campaign restored successfully.',
@@ -14389,7 +14420,8 @@ function modal(html, onMount) {
   return m;
 }
 function csv(name, rows) {
-  const body = rows.map(r => r.map(c => '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+  const body = rows.map(r => r.map(c => '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"').join(',')).join('\r
+');
   const blob = new Blob(['﻿' + body], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = name + '.csv';
@@ -15444,7 +15476,11 @@ async function loadDailyReportControlsHistory() {
     const warning = isDeferral
       ? 'بعد مسح التأجيل سيعود الموعد الطبيعي: اليوم التالي خلال ساعتين من بداية دوام الموظف. إذا كان الموعد الطبيعي قد انتهى بالفعل ولم يُرسل التقرير، فقد يستحق الخصم في الفحص القادم.'
       : 'بعد مسح الإعفاء سيعود التقرير لشروط التسليم والخصم الطبيعية. إذا كان الموعد الطبيعي قد انتهى ولم يُرسل التقرير، فقد يستحق الخصم في الفحص القادم.';
-    if (!confirm('هل تريد مسح ' + label + ' لهذا الموظف وهذا التاريخ فقط؟\\n\\n' + warning + '\\n\\nأي خصم سُجل بالفعل لن يُحذف تلقائيًا.')) return;
+    if (!confirm('هل تريد مسح ' + label + ' لهذا الموظف وهذا التاريخ فقط؟\
+\
+' + warning + '\
+\
+أي خصم سُجل بالفعل لن يُحذف تلقائيًا.')) return;
     await guard(btn, async () => {
       const table = isDeferral ? 'daily_report_deferrals' : 'daily_report_exemptions';
       const result = await db.from(table).delete().eq('id', id);
@@ -16114,7 +16150,9 @@ Owner.renderCampaigns = async function () {
       const campaignId = btn.getAttribute('data-campaign-archive');
 
       if (!confirm(
-        'أرشفة هذه الحملة؟\\n\\n' +
+        'أرشفة هذه الحملة؟\
+\
+' +
         'لن يتم حذف أي تقارير أو عملاء أو أرقام أو مبيعات. ' +
         'يمكنك استعادة الحملة لاحقاً.'
       )) return;
@@ -16254,7 +16292,11 @@ async function stTenantControls() {
     }
     const { mountManagerControls, registerTeamHubComponents } = await import('./src/manager-controls.mjs');
     if (!host.isConnected || $('stBody') !== host) return;
-    const registeredComponents = registerTeamHubComponents(document);\n    const allowedComponents = context.actorRole === 'team_leader'\n      ? registeredComponents.filter(item => item.group === 'employee')\n      : registeredComponents;\n    const mounted = await mountManagerControls({
+    const registeredComponents = registerTeamHubComponents(document);
+    const allowedComponents = context.actorRole === 'team_leader'
+      ? registeredComponents.filter(item => item.group === 'employee')
+      : registeredComponents;
+    const mounted = await mountManagerControls({
       root: host,
       supabase: db,
       companyId: context.companyId,
@@ -16263,7 +16305,7 @@ async function stTenantControls() {
       members: Array.isArray(context.members) ? context.members : [],
       teams: Array.isArray(context.teams) ? context.teams : [],
       roles: Array.isArray(context.roles) ? context.roles : [],
-      components: Array.isArray(context.components) ? context.components : [],
+      components: allowedComponents,
       locale
     });
     window.__TEAMHUB_MANAGER_CONTROLS_MOUNT = mounted;
@@ -16656,7 +16698,8 @@ function editorHtml(s, fields) {
   const fieldRow = (f, i) => '<div class="card" style="padding:14px;background:#F8FBFD" data-fi="' + i + '"><div class="form-grid">' +
     field('اسم الخانة', '<input type="text" data-f="label" value="' + esc(f.label) + '">', 'span-2') + field('النوع', '<select data-f="field_type">' + FT.map(t => '<option value="' + t[0] + '"' + (t[0] === f.field_type ? ' selected' : '') + '>' + t[1] + '</option>').join('') + '</select>') +
     field('عرض الخانة', '<select data-f="width">' + WID.map(t => '<option value="' + t[0] + '"' + (t[0] === Number(f.width) ? ' selected' : '') + '>' + t[1] + '</option>').join('') + '</select>') +
-    '<div class="field span-2 opt-box' + (f.field_type === 'select' ? '' : ' hide-me') + '"><label>الاختيارات (واحد في كل سطر)</label><textarea data-f="options" style="min-height:70px">' + esc((f.options || []).join('\n')) + '</textarea></div></div>' +
+    '<div class="field span-2 opt-box' + (f.field_type === 'select' ? '' : ' hide-me') + '"><label>الاختيارات (واحد في كل سطر)</label><textarea data-f="options" style="min-height:70px">' + esc((f.options || []).join('
+')) + '</textarea></div></div>' +
     '<div class="row" style="margin-top:10px;gap:14px"><label class="row" style="gap:6px;margin:0"><input type="checkbox" data-f="required"' + (f.required ? ' checked' : '') + '> إلزامية</label><label class="row" style="gap:6px;margin:0"><input type="checkbox" data-f="show_in_table"' + (f.show_in_table ? ' checked' : '') + '> تظهر في الجدول</label><span class="sp"></span>' +
     '<button type="button" class="mini" data-fm="up" aria-label="أعلى">' + icon('up', 14) + '</button><button type="button" class="mini" data-fm="down" aria-label="أسفل">' + icon('down', 14) + '</button><button type="button" class="mini danger" data-fm="del" aria-label="حذف الخانة">' + icon('trash', 14) + '</button></div></div>';
   return '<div class="card"><h3>' + (s.id ? 'تعديل الإدارة' : 'إدارة جديدة') + '</h3><div class="form-grid">' + field('اسم الإدارة', '<input id="cbTitle" type="text" value="' + esc(s.title) + '">', 'span-2') +
@@ -16675,7 +16718,8 @@ function bindEditor(s, fields, after, afterDelete) {
     state.fields = qa('#cbFields > [data-fi]').map(el => {
       const old = fields[Number(el.dataset.fi)] || {}, g = k => q('[data-f=' + k + ']', el);
       return { id: old.id || null, label: g('label').value.trim(), field_type: g('field_type').value, width: Number(g('width').value), required: g('required').checked, show_in_table: g('show_in_table').checked,
-        options: g('options') ? g('options').value.split('\n').map(x => x.trim()).filter(Boolean) : [] };
+        options: g('options') ? g('options').value.split('
+').map(x => x.trim()).filter(Boolean) : [] };
     });
   };
   const redraw = () => { s = Object.assign({}, s, { title: $('cbTitle').value, description: $('cbDesc').value, tile_size: $('cbSize').value, color: state.color, icon: state.icon, active: $('cbActive').checked }); $('cbEditor').innerHTML = editorHtml(s, state.fields); bindEditor(s, state.fields, after, afterDelete); };
@@ -19574,7 +19618,8 @@ function applyChatTheme(){
  else if(p.wallpaper==='leaves')image='radial-gradient(ellipse at 20% 30%,rgba(32,166,117,.10) 0 8%,transparent 9%),radial-gradient(ellipse at 80% 70%,rgba(32,166,117,.08) 0 8%,transparent 9%)';
  else if(p.wallpaper==='custom'&&state.wallpaperUrl){
    msg.classList.add('custom-wallpaper');
-   image='url("'+String(state.wallpaperUrl).replace(/["\\\n\r]/g,'')+'")';
+   image='url("'+String(state.wallpaperUrl).replace(/["\\
+\r]/g,'')+'")';
    color='transparent';size='cover';repeat='no-repeat';
  }
  // Employee chat-page CSS previously forced background-image:none!important.
@@ -19651,7 +19696,8 @@ async function renderMessages(){
       const chatDate=new Date(m.created_at).toLocaleDateString(isEn?'en-GB':'ar-EG',{timeZone:'Africa/Cairo',day:'numeric',month:'short',year:'numeric'});const stamp='<div class="el-chat-kind"><span class="el-chat-sender-name">'+(senderName?esc(senderName):'')+'</span><span class="el-chat-sender-time">'+formatTime(m.created_at)+' · '+esc(chatDate)+'</span></div>';
       const rowStyle='display:flex!important;flex:0 0 auto!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;justify-content:'+(isRightMessage?'flex-end':'flex-start')+'!important;direction:ltr!important;';
       const lineStyle='display:flex!important;flex:0 1 auto!important;width:auto!important;max-width:94%!important;min-width:0!important;flex-direction:column!important;align-items:'+(isRightMessage?'flex-end':'flex-start')+'!important;margin-left:0!important;margin-right:0!important;';
-      return '<div class="el-chat-row '+sideClass+' '+(m.message_kind==='notice'?'is-notice':'')+'" data-sender-role="'+(isOwnerMessage?'owner':'employee')+'" data-message-id="'+esc(m.id)+'" style="'+rowStyle+'"><div class="el-chat-message-line" style="'+lineStyle+'"><div class="el-chat-message-content" style="display:flex!important;flex:0 1 auto!important;flex-direction:column!important;min-width:0!important;max-width:min(92vw,620px)!important;align-items:'+(isRightMessage?'flex-end':'flex-start')+'!important;text-align:'+(isRightMessage?'right':'left')+'!important"><div class="el-chat-bubble el-chat-bubble-'+bubbleStyle+'">'+stamp+(parent?'<div class="el-chat-reply-quote">'+esc(parent.body||parent.attachment_name||'Attachment')+'</div>':'')+(m.body?'<div class="el-chat-body">'+esc(m.body).replace(/\\n/g,'<br>')+'</div>':'')+file+editRejectedSaleButton+'</div><div class="el-chat-reactions">'+reactionButton+'<span class="el-chat-read">'+esc(readStatus)+'</span></div></div></div></div>';
+      return '<div class="el-chat-row '+sideClass+' '+(m.message_kind==='notice'?'is-notice':'')+'" data-sender-role="'+(isOwnerMessage?'owner':'employee')+'" data-message-id="'+esc(m.id)+'" style="'+rowStyle+'"><div class="el-chat-message-line" style="'+lineStyle+'"><div class="el-chat-message-content" style="display:flex!important;flex:0 1 auto!important;flex-direction:column!important;min-width:0!important;max-width:min(92vw,620px)!important;align-items:'+(isRightMessage?'flex-end':'flex-start')+'!important;text-align:'+(isRightMessage?'right':'left')+'!important"><div class="el-chat-bubble el-chat-bubble-'+bubbleStyle+'">'+stamp+(parent?'<div class="el-chat-reply-quote">'+esc(parent.body||parent.attachment_name||'Attachment')+'</div>':'')+(m.body?'<div class="el-chat-body">'+esc(m.body).replace(/\
+/g,'<br>')+'</div>':'')+file+editRejectedSaleButton+'</div><div class="el-chat-reactions">'+reactionButton+'<span class="el-chat-read">'+esc(readStatus)+'</span></div></div></div></div>';
     });
     const html=rendered.join('')||'<div id="elChatEmpty">'+(isEn?'No messages yet':'لا توجد رسائل حتى الآن')+'</div>';
     const keepReadingHistory=(host.scrollHeight-host.scrollTop-host.clientHeight)>80,previousScrollTop=host.scrollTop;
@@ -20222,7 +20268,10 @@ async function renderManager(){
  if(readError)throw readError;if(!req||req.status!=='pending')throw new Error(tr('تمت مراجعة الطلب بالفعل.','This request has already been reviewed.'));
  if(status==='recorded'){const {data:approved,error:approveError}=await db.rpc('approve_employee_sale_request',{p_request_id:req.id});if(approveError)throw approveError;if(!approved||!['recorded','already_recorded'].includes(approved.status))throw new Error('تعذر تأكيد تنفيذ العملية.');}
  if(status==='rejected'){const {error}=await db.from('employee_sale_requests').update({status,manager_comment:comment,reviewed_by:uid(),reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',req.id).eq('status','pending');if(error)throw error;}
- const offer=req.sale_type==='plus'?'Plus':'Triple Zero';const message=status==='recorded'?tr('تم اعتماد عملية البيع.','Your sale has been approved.'):(tr('تم رفض عملية البيع.','Your sale was rejected.')+'\n'+tr('العرض: ','Offer: ')+offer+'\n'+tr('المبلغ: ','Amount: ')+req.amount+' EGP'+(comment?'\n'+tr('ملاحظات الرفض: ','Rejection note: ')+comment:''));const {data:chat,error:chatError}=await db.from('employee_chat_messages').insert({employee_id:req.employee_id,sender_id:uid(),body:message,message_kind:'notice',source_kind:'sale_request_review',source_id:req.id}).select('id').single();if(chatError)console.warn('Sale review chat notice could not be sent',chatError);else db.functions.invoke('send-chat-push',{body:{message_id:chat.id}}).then(pushResult=>{if(pushResult?.error)console.warn('Sale rejection push delivery failed',pushResult.error);}).catch(e=>console.warn('Sale rejection push delivery failed',e));
+ const offer=req.sale_type==='plus'?'Plus':'Triple Zero';const message=status==='recorded'?tr('تم اعتماد عملية البيع.','Your sale has been approved.'):(tr('تم رفض عملية البيع.','Your sale was rejected.')+'
+'+tr('العرض: ','Offer: ')+offer+'
+'+tr('المبلغ: ','Amount: ')+req.amount+' EGP'+(comment?'
+'+tr('ملاحظات الرفض: ','Rejection note: ')+comment:''));const {data:chat,error:chatError}=await db.from('employee_chat_messages').insert({employee_id:req.employee_id,sender_id:uid(),body:message,message_kind:'notice',source_kind:'sale_request_review',source_id:req.id}).select('id').single();if(chatError)console.warn('Sale review chat notice could not be sent',chatError);else db.functions.invoke('send-chat-push',{body:{message_id:chat.id}}).then(pushResult=>{if(pushResult?.error)console.warn('Sale rejection push delivery failed',pushResult.error);}).catch(e=>console.warn('Sale rejection push delivery failed',e));
  await renderManager();if(status==='recorded'){try{if(typeof loadSalesList==='function')await loadSalesList();if(typeof loadMonthlySalesPerformance==='function')await loadMonthlySalesPerformance();if(typeof masterTab==='function'&&Owner.cTab==='master')await masterTab();}catch(refreshError){console.warn('Approved sale saved but sales/customer views did not refresh',refreshError);}}
  }catch(e){alert(tr('تعذر مراجعة الطلب: ','Could not review request: ')+(e.message||''));b.disabled=false;}}
 
