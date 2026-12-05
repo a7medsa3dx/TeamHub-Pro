@@ -153,3 +153,29 @@ The live `profiles` table already has two unique indexes enforcing case-insensit
 - Confirm how the existing company is represented in application configuration and whether all 58 tables contain only this company's operational data.
 
 **No live database objects, policies, grants, records, or deployments were modified. This section is an engineering proposal, not executable migration SQL.**
+
+
+## Storage, Realtime, Edge Function, and RLS surface audit (read-only, 2026-12-05)
+
+### RLS policy shape
+- The 192 public policies are spread across the 58 public tables. The current policy model repeatedly delegates company-wide access to `is_owner()` and employee self-access to `auth.uid()`. Those predicates are single-company assumptions; future policies must bind each row to the active company membership and then apply the existing role/ownership rule inside that tenant.
+- Do not replace all `is_owner()` calls with a broad platform-admin check. A platform moderator/admin must not inherit company owner access to attendance, sales, customers, payroll/terms, notes, or private chat.
+- Parent/child tables require tenant-consistent policies. For example, access to `daily_report_customer_apps` must prove access to its customer and report, and access to chat reactions/replies must prove access to the parent message/thread.
+
+### Storage
+- Current object policies use the single-company helpers `is_owner()` and `is_active_employee()`, or user-ID folder prefixes.
+- `company-media` has public read. This is suitable only for intentionally public assets; it must not become a container for private company documents when multiple companies are onboarded.
+- `employee-chat-files` access is currently based on owner or a user-ID folder prefix. A future direct-message model must authorize file reads/writes through conversation membership, not merely uploader identity.
+- `employee-signatures` is scoped to the owner or the employee's own user-ID folder. Preserve its private status and make company membership/authorized HR access explicit.
+- Storage object names and bucket policies need a tenant-aware path/authorization scheme; bucket names alone do not isolate companies.
+
+### Realtime
+Current `supabase_realtime` publication includes `customer_sale_executions`, `employee_chat_messages`, `employee_daily_notes`, `employee_note_reactions`, `employee_note_replies`, and `employee_sale_requests`. Realtime subscriptions must be tested for tenant leakage and remain subject to table RLS. New social messages should be published only after conversation-member authorization is implemented.
+
+### Edge Function sample reviewed: `admin-create-employee`
+- The function has JWT verification disabled at the gateway but explicitly validates the bearer token with `auth.getUser`, then checks that the caller has an active `owner` profile using the service-role client. It validates username/code/name/password and relies on database uniqueness as the final race-safe guard; profile insert failure triggers Auth user cleanup.
+- This is a manual-auth pattern, not an unauthenticated endpoint. It must be retained or strengthened deliberately during multi-company conversion: replace global owner assumption with an authorized company membership role, set the membership/company from trusted server-side context, and never accept a client-supplied company ID as proof of authority.
+- The employee-code check and username pre-check are convenience checks only; the unique database constraints remain the authoritative concurrency protection. The username lookup should normalize consistently with the database index.
+
+### Next security implementation artifact
+Before generating the full migration SQL, create a per-table tenant map containing: ownership class, tenant root or derivation path, parent FK chain, existing RLS predicate, triggers, views/RPC dependencies, storage/realtime exposure, backfill source, and negative cross-tenant test. This is required to avoid breaking the existing attendance, sales, HR, and messaging workflows.
