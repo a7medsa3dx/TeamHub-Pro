@@ -10,8 +10,14 @@
 -- The browser cannot write the private context table or choose a company by
 -- changing a client-side filter. set_current_company() validates membership.
 -- Existing permissive policies are intentionally retained and ANDed with this
--- restrictive boundary. The policy applies to anon as well, so legacy anon
--- permissive policies cannot bypass the company boundary.
+-- restrictive row-company boundary. The policy applies to anon as well, so legacy
+-- anon permissive policies cannot bypass the company boundary.
+--
+-- RELEASE BLOCKER: this does NOT replace legacy global is_owner()/is_primary_owner()
+-- policy semantics. It confines rows to one company, but old global owner predicates
+-- may still overgrant owner actions inside that selected company. Do not onboard a
+-- second company or treat this as final authorization until all 192 legacy policies
+-- have membership-role replacements (see docs/tenant-rls-role-cutover-blockers.md).
 -- Service-role Edge Functions bypass RLS and still require explicit checks.
 
 begin;
