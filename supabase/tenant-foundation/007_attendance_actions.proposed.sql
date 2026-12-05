@@ -65,7 +65,7 @@ begin
     from public.membership_attendance_controls ac
     where ac.company_id = p_company_id and ac.membership_id = v_membership_id
   ), true) into v_attendance_required;
-  if not v_attendance_required then
+  if not v_attendance_required and p_action in ('check_in','offsite_check_in') then
     return jsonb_build_object('ok', true, 'attendance_required', false, 'skipped', true);
   end if;
 
