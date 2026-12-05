@@ -78,7 +78,7 @@ function status(root, message, isError = false) {
 }
 
 export async function mountManagerControls({
-  root, supabase, companyId, actorRole, permissions = [], members = [], teams = [], components = [],
+  root, supabase, companyId, actorRole, permissions = [], members = [], teams = [], roles = [], components = [],
   locale = document.documentElement.lang || 'ar'
 }) {
   if (!root || !supabase || !companyId) throw new Error('Manager controls require a root, Supabase client and company ID');
@@ -184,26 +184,28 @@ export async function mountManagerControls({
     const placement=el('select'); optionList(placement,[...SAFE_PLACEMENTS],'dashboard');
     const order=el('input',{type:'number',min:'-1000',max:'1000',step:'1',value:'0'});
     const target=el('select');
-    const scopes=[['','company default']];
-    if(canCompanyUI){for(const m of members)scopes.push([m.id,`member: ${m.full_name || m.username || m.id}`]);for(const team of teams)scopes.push([team.id,`team: ${team.name || team.id}`]);}
-    else {for(const team of teams.filter(x=>x.is_mine))scopes.push([team.id,`my team: ${team.name || team.id}`]);}
-    for(const [value,label] of scopes) target.append(el('option',{value},label));
+    const scopes=canCompanyUI?[['default','','company default']]:[];
+    if(canCompanyUI){for(const role of roles)scopes.push(['role',role.id,`role: ${role.name || role.role_key || role.id}`]);for(const m of members)scopes.push(['member',m.id,`member: ${m.full_name || m.username || m.id}`]);for(const team of teams)scopes.push(['team',team.id,`team: ${team.name || team.id}`]);}
+    else {for(const team of teams.filter(x=>x.is_mine))scopes.push(['team',team.id,`my team: ${team.name || team.id}`]);}
+    for(const [kind,value,label] of scopes){const op=el('option',{value:`${kind}:${value}`},label);target.append(op);}
+    const tokenControls={};
+    for(const [key,values] of Object.entries(SAFE_STYLE_VALUES)){const select=el('select');optionList(select,['',...values],'');tokenControls[key]=select;}
     const grid=el('div',{className:'thmc-grid'});
     grid.append(field(t('المكوّن','Component'),componentSelect),field(t('النطاق','Scope'),target),
-      field(t('مكان العرض','Placement'),placement),field(t('شكل العرض','Layout'),layout),field(t('الترتيب','Display order'),order));
+      field(t('مكان العرض','Placement'),placement),field(t('شكل العرض','Layout'),layout),field(t('الترتيب','Display order'),order),
+      ...Object.entries(tokenControls).map(([key,control])=>field(key,control)));
     const show=el('label',{className:'thmc-field'}); show.append(el('span',{},t('إظهار المكوّن','Show component')),enabled);
     const save=el('button',{type:'button',className:'thmc-btn thmc-primary'},t('حفظ إعدادات الواجهة','Save interface settings'));
     save.addEventListener('click',async()=>{
       try{
-        const setting=validateComponentSetting({componentKey:componentSelect.value,enabled:enabled.checked,layout:layout.value,placement:placement.value,order:order.value,tokens:{}});
-        const scopeId=target.value;
-        const isTeam=teams.some(x=>x.id===scopeId);
-        const isMember=members.some(x=>x.id===scopeId);
-        if(!canCompanyUI && scopeId && (!isTeam || !teams.find(x=>x.id===scopeId)?.is_mine)) throw new Error('Team leaders can only configure their own team');
+        const tokens=Object.fromEntries(Object.entries(tokenControls).filter(([,control])=>control.value).map(([key,control])=>[key,control.value]));
+        const setting=validateComponentSetting({componentKey:componentSelect.value,enabled:enabled.checked,layout:layout.value,placement:placement.value,order:order.value,tokens});
+        const [scopeKind,scopeId]=target.value.split(':');
+        if(!scopeKind || (!canCompanyUI && (scopeKind!=='team' || !teams.find(x=>x.id===scopeId)?.is_mine))) throw new Error('Choose an authorized scope. Team leaders can only configure their own team');
         const {error}=await supabase.rpc('set_company_ui_component_setting',{
           p_company_id:companyId,p_component_key:setting.componentKey,p_is_enabled:setting.enabled,
           p_layout_variant:setting.layout,p_style_tokens:setting.tokens,
-          p_target_role_id:null,p_target_membership_id:isMember?scopeId:null,p_target_team_id:isTeam?scopeId:null,
+          p_target_role_id:scopeKind==='role'?scopeId:null,p_target_membership_id:scopeKind==='member'?scopeId:null,p_target_team_id:scopeKind==='team'?scopeId:null,
           p_display_order:setting.order,p_placement:setting.placement
         });
         if(error) throw error;
