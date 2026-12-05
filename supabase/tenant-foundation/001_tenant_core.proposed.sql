@@ -85,6 +85,7 @@ create table public.teams (
   created_at timestamptz not null default now(),
   unique (company_id, name),
   unique (company_id, id),
+  unique (company_id, department_id, id),
   foreign key (company_id, department_id)
     references public.departments(company_id, id) on delete restrict
 );
@@ -99,6 +100,14 @@ create table public.projects (
   updated_at timestamptz not null default now(),
   unique (company_id, id)
 );
+
+alter table public.company_memberships
+  add constraint membership_department_same_company_fk
+    foreign key (company_id, department_id)
+    references public.departments(company_id, id) on delete restrict,
+  add constraint membership_team_same_company_fk
+    foreign key (company_id, department_id, team_id)
+    references public.teams(company_id, department_id, id) on delete restrict;
 
 create index company_memberships_user_status_idx
   on public.company_memberships(user_id, status);
