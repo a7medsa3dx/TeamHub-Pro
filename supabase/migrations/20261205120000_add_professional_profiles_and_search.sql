@@ -153,4 +153,30 @@ $$;
 revoke all on function public.search_professionals(text, integer, integer) from public, anon;
 grant execute on function public.search_professionals(text, integer, integer) to authenticated;
 
+-- A user can review only the people they personally blocked. Return a minimal,
+-- allow-listed identity projection; never expose profile internals.
+create or replace function public.list_my_blocked_professionals()
+returns table (
+  profile_id uuid,
+  full_name text,
+  username text,
+  blocked_at timestamptz
+)
+language sql
+stable
+security definer
+set search_path = ''
+set row_security = off
+as $
+  select p.id, p.full_name, p.username, b.created_at
+  from public.user_blocks b
+  join public.profiles p on p.id = b.blocked_id
+  where b.blocker_id = (select auth.uid())
+  order by b.created_at desc
+  limit 100
+$;
+
+revoke all on function public.list_my_blocked_professionals() from public, anon;
+grant execute on function public.list_my_blocked_professionals() to authenticated;
+
 commit;
