@@ -12,7 +12,10 @@ function mockAdmin(profile: Record<string, unknown> | null, memberships: Record<
       const query: any = {
         select() { return query; },
         eq(column: string, value: string) { filters[column] = value; return query; },
-        maybeSingle() {\n          const data = table === "profiles" ? profile : table === "companies" ? { status: companyStatus } : null;\n          return Promise.resolve({ data, error: null });\n        },
+        maybeSingle() {
+          const data = table === "profiles" ? profile : table === "companies" ? { status: companyStatus } : null;
+          return Promise.resolve({ data, error: null });
+        },
         then(resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) {
           const data = table === "profiles"
             ? profile
