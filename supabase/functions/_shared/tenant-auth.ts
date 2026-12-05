@@ -1,0 +1,132 @@
+/**
+ * Server-only tenant identity resolver for future Edge Function integration.
+ *
+ * This module must receive a trusted Supabase admin client and a user ID obtained
+ * from auth.getUser(bearerToken). Never pass client-supplied role/status values.
+ * It intentionally fails closed until the additive membership migration exists.
+ */
+export type TenantRole = "owner" | "admin" | "manager" | "member";
+
+export type TenantActor = {
+  userId: string;
+  accountStatus: "active";
+  companyId: string;
+  role: TenantRole;
+  membershipStatus: "active";
+  employeeCode: string | null;
+};
+
+export type TenantResolution =
+  | { ok: true; actor: TenantActor }
+  | {
+      ok: false;
+      code:
+        | "AUTH_REQUIRED"
+        | "ACCOUNT_INACTIVE"
+        | "NO_ACTIVE_MEMBERSHIP"
+        | "COMPANY_SELECTION_REQUIRED"
+        | "COMPANY_ACCESS_DENIED";
+    };
+
+type QueryResult<T> = { data: T | null; error: { message?: string } | null };
+type AdminClient = {
+  from(table: string): {
+    select(columns: string): any;
+    eq(column: string, value: string): any;
+    maybeSingle(): Promise<QueryResult<Record<string, unknown>>>;
+  };
+};
+
+export async function resolveTenantActor(
+  admin: AdminClient,
+  authenticatedUserId: string | null | undefined,
+  requestedCompanyId?: string | null,
+): Promise<TenantResolution> {
+  if (!authenticatedUserId) return { ok: false, code: "AUTH_REQUIRED" };
+
+  const profileResult = await admin.from("profiles")
+    .select("account_status")
+    .eq("id", authenticatedUserId)
+    .maybeSingle();
+
+  if (profileResult.error) throw new Error("Unable to verify global account status");
+  if (profileResult.data?.account_status !== "active") {
+    return { ok: false, code: "ACCOUNT_INACTIVE" };
+  }
+
+  let membershipsQuery = admin.from("company_memberships")
+    .select("company_id, role, status, employee_code")
+    .eq("user_id", authenticatedUserId)
+    .eq("status", "active");
+
+  if (requestedCompanyId) {
+    membershipsQuery = membershipsQuery.eq("company_id", requestedCompanyId);
+  }
+
+  const membershipResult = await membershipsQuery as QueryResult<Record<string, unknown>[]>;
+  if (membershipResult.error) throw new Error("Unable to resolve company membership");
+
+  const memberships = Array.isArray(membershipResult.data) ? membershipResult.data : [];
+  if (requestedCompanyId) {
+    if (memberships.length !== 1) return { ok: false, code: "COMPANY_ACCESS_DENIED" };
+  } else if (memberships.length === 0) {
+    return { ok: false, code: "NO_ACTIVE_MEMBERSHIP" };
+  } else if (memberships.length > 1) {
+    return { ok: false, code: "COMPANY_SELECTION_REQUIRED" };
+  }
+
+  const membership = memberships[0];
+  const role = membership.role;
+  if (
+    typeof membership.company_id !== "string" ||
+    !["owner", "admin", "manager", "member"].includes(String(role)) ||
+    membership.status !== "active"
+  ) {
+    return { ok: false, code: "COMPANY_ACCESS_DENIED" };
+  }
+
+  return {
+    ok: true,
+    actor: {
+      userId: authenticatedUserId,
+      accountStatus: "active",
+      companyId: membership.company_id,
+      role: role as TenantRole,
+      membershipStatus: "active",
+      employeeCode: typeof membership.employee_code === "string"
+        ? membership.employee_code
+        : null,
+    },
+  };
+}
+
+export function requireTenantRole(
+  actor: TenantActor,
+  allowedRoles: readonly TenantRole[],
+): boolean {
+  return actor.accountStatus === "active" &&
+    actor.membershipStatus === "active" &&
+    allowedRoles.includes(actor.role);
+}
+
+export function isSameCompanyMembership(
+  actor: TenantActor,
+  target: { company_id?: unknown; status?: unknown } | null | undefined,
+): boolean {
+  return Boolean(
+    actor.accountStatus === "active" &&
+    actor.membershipStatus === "active" &&
+    target &&
+    target.company_id === actor.companyId &&
+    target.status === "active"
+  );
+}
+
+export function canResetCompanyMemberPassword(
+  actor: TenantActor,
+  target: { company_id?: unknown; role?: unknown; status?: unknown } | null | undefined,
+): boolean {
+  return requireTenantRole(actor, ["owner", "admin"]) &&
+    isSameCompanyMembership(actor, target) &&
+    target?.role === "member";
+}
