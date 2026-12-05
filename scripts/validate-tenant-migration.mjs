@@ -53,7 +53,7 @@ requireMatch(ownershipSql, /set company_id = \$1 where company_id is null/i, "Ow
 requireMatch(ownershipSql, /foreign key \(company_id\) references public\.companies\(id\) not valid/i, "Ownership migration must add company foreign keys.");
 requireMatch(ownershipSql, /validate constraint/i, "Ownership migration must validate company foreign keys.");
 requireMatch(ownershipSql, /create index if not exists/i, "Ownership migration must index company_id.");
-requireMatch(ownershipSql, /create or replace function public\\.set_legacy_company_id/i, "Legacy write guard function is missing.");
+requireMatch(ownershipSql, /create or replace function public\.set_legacy_company_id/i, "Legacy write guard function is missing.");
 requireMatch(ownershipSql, /company-scoped writes are paused until tenant-aware application authorization is enabled/i, "Legacy write guard must fail closed when more than one company exists.");
 requireMatch(ownershipSql, /create trigger trg_set_company_id before insert or update/i, "Legacy write guard triggers must be attached to tenant-owned tables.");
 
