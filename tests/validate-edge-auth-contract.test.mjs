@@ -1,0 +1,50 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const root = new URL("../supabase/functions/", import.meta.url);
+const read = (name) => readFileSync(new URL(name + "/index.ts", root), "utf8");
+
+const login = read("employee-login");
+const create = read("admin-create-employee");
+const reset = read("admin-reset-employee-password");
+const update = read("employee-account-update");
+
+test("employee login accepts username only and verifies the Auth identity matches the profile", () => {
+  assert.match(login, /\.from\(["']profiles["']\)[\s\S]*?\.eq\(["']username["'],\s*loginName\)/);
+  assert.match(login, /data\.user\.id\s*!==\s*profile\.id/);
+  assert.match(login, /profile\.active\s*!==\s*true/);
+  assert.doesNotMatch(login, /\.eq\(["']employee_code["'],\s*loginName\)/);
+  assert.doesNotMatch(login, /SUPABASE_SERVICE_ROLE_KEY[\s\S]{0,500}return\s+respond\([\s\S]{0,100}serviceKey/);
+});
+
+test("privileged employee endpoints validate bearer tokens through Supabase Auth", () => {
+  for (const [name, source] of [["create", create], ["reset", reset], ["update", update]]) {
+    assert.match(source, /Authorization/ , name + " must read Authorization");
+    assert.match(source, /Bearer\s+/ , name + " must require a bearer token");
+    assert.match(source, /auth\.getUser\(/, name + " must verify the token with Auth");
+    assert.match(source, /SUPABASE_SERVICE_ROLE_KEY/, name + " server-side admin access is expected");
+  }
+});
+
+test("employee creation and password reset require an active owner", () => {
+  for (const [name, source] of [["create", create], ["reset", reset]]) {
+    assert.match(source, /role,\s*active/);
+    assert.match(source, /owner\?\.role\s*!==\s*["']owner["']/);
+    assert.match(source, /owner\?\.active\s*!==\s*true/);
+  }
+});
+
+test("username updates are self-scoped, normalized, and handle unique-index races", () => {
+  assert.match(update, /\.eq\(["']id["'],\s*authData\.user\.id\)/);
+  assert.match(update, /\.neq\(["']id["'],\s*profile\.id\)/);
+  assert.match(update, /23505/);
+  assert.match(update, /toLowerCase\(\)/);
+});
+
+test("Edge Functions never send the service-role secret in their response bodies", () => {
+  for (const [name, source] of [["login", login], ["create", create], ["reset", reset], ["update", update]]) {
+    assert.doesNotMatch(source, /respond\(\{[^}]*serviceKey/i, name + " must not return the service role key");
+    assert.doesNotMatch(source, /JSON\.stringify\(\{[^}]*SUPABASE_SERVICE_ROLE_KEY/i, name + " must not serialize service secrets");
+  }
+});
