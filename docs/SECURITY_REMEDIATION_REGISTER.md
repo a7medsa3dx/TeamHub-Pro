@@ -81,3 +81,30 @@ Catalog review of all 44 public SECURITY DEFINER functions found:
 **Remediation direction:** build a signature-by-signature grant matrix. For functions confirmed to be authenticated-only, remove both inherited PUBLIC execute and explicit anon execute as applicable, then explicitly preserve required authenticated/service-role execution. Do not apply a blanket revoke: attendance RPCs, employee report checks, owner policy voting, profile updates, triggers, and RLS helper calls have different callers. Before drafting executable grant SQL, complete frontend/RPC/trigger/policy caller mapping and staging regression tests.
 
 The function inventory and grant review were read-only. No function, grant, RLS policy, or Auth setting was changed.
+
+
+## Frontend and Edge Function integration review (2026-12-05)
+
+A source scan of `index.html` on `main` confirms the live UI invokes 10 RPCs and 6 Edge Functions. The exact list and tenant obligations are recorded in `TEAMHUB_PRO_TENANT_OWNERSHIP_MAP.md`.
+
+### Account Edge Function findings
+
+- `employee-login` resolves the global username to a profile, signs in with the profile's legacy employee-code-derived Auth email, verifies that the Auth UUID matches the profile UUID, and rejects profiles unless `active === true`. It is a legacy single-company login flow; it does not resolve a selected company membership.
+- `admin-create-employee` verifies the bearer token with Auth and requires an active legacy owner. It creates an Auth user and profile, with a globally unique employee code. Multi-tenant creation must atomically create the company membership and enforce owner/admin role scope.
+- `admin-reset-employee-password` verifies the actor token and requires an active legacy owner, but selects the target only by profile ID and legacy role. It has no same-company membership predicate. This must be fixed before any tenant-aware admin role can use it.
+- `employee-account-update` verifies the bearer token, scopes the update to the caller's own profile, normalizes the username, and handles unique-index conflicts. Preserve this self-only rule after identity/membership separation.
+
+All four functions are typed in CI and static source contracts are tested. Those tests do not exercise real Auth sessions or prove database authorization under two tenants.
+
+### Live account-state precheck
+
+A read-only grouped query of `public.profiles` returned one owner with `active=true` and five employees with `active=false`. Since `employee-login` explicitly rejects a profile unless `active === true`, the five employee records are currently in a state that the login function treats as suspended. The additive workspace draft preserves this state as five suspended memberships; it must not auto-activate them. Reconcile the intended employee account states before staging backfill.
+
+### Additional boundary findings
+
+- The current `company_settings` SELECT policy allows every authenticated user to read the singleton settings row. This is valid only under the current one-company model; a future multi-company settings table must use membership-scoped reads.
+- Six views were inspected and all currently set `security_invoker=true`; each view still needs tenant-safe joins and RLS tests.
+- `employee-chat-files` is private, but its current Storage read policy is based on owner or uploader-folder ownership. That does not authorize legitimate recipients by conversation membership. Do not open recipient downloads until a server/database participant check is implemented.
+- Realtime currently publishes six operational tables; each subscription needs active-membership and company-scope validation.
+
+No live employee status, Auth user, Edge Function, RPC grant, Storage policy, view, or Realtime publication was changed.
