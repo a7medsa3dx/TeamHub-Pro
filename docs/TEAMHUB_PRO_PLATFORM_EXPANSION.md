@@ -568,3 +568,18 @@ The branch now includes `platform/identity-contract.mjs` with a matching Node te
 - A company must retain at least one active owner; removing its last active owner is rejected by the domain contract.
 
 These are domain-level checks and regression tests, not enforcement. Before production rollout, the same invariants must be enforced atomically by trusted backend operations and database constraints/RLS. No live database objects or records were changed as part of this work.
+
+
+## Implemented platform-domain contracts (development branch)
+
+The development branch now contains isolated, testable pure-JavaScript contracts (not yet wired to production data):
+
+- `platform/tenant-core.mjs`: canonical username and membership validation, tenant-scoped access, same-company member management, and membership lifecycle.
+- `platform/identity-contract.mjs`: global identity status, global username uniqueness, one membership per user/company, company-scoped employee-code uniqueness, invitation role restrictions, and last-active-owner protection.
+- `platform/company-context.mjs`: deterministic active-company resolution; multiple memberships require explicit company selection; global suspension overrides every membership; action permissions derive from the resolved membership.
+- `platform/discovery-policy.mjs`: minimum three Unicode characters for search, active/discoverable profile filtering, bidirectional block filtering, and a strict public-profile field allowlist.
+- `platform/relationship-policy.mjs`: connection privacy, request lifecycle, active-account checks, same-company messaging eligibility, cross-company accepted-connection requirement, block checks, and conversation-member read eligibility.
+
+Matching Node test suites are wired into GitHub Actions. The preview search now runs automatically after 400 ms with a three-character minimum; the manual search button was removed. The preview remains local demo data only.
+
+These helpers are not an authorization boundary. Production integration still requires trusted server-side data loading, database constraints, RLS, RPC/Edge Function review, and tests against synthetic tenants. The live schema and frontend entrypoint remain unchanged. See [SECURITY_REMEDIATION_REGISTER.md](./SECURITY_REMEDIATION_REGISTER.md) for the read-only production findings and remediation sequence.
