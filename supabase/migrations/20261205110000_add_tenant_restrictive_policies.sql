@@ -102,6 +102,16 @@ begin
       'with check (company_id in (select public.my_company_ids()))',
       v_table
     );
+
+    -- Explicitly deny the anonymous API role even if a legacy permissive anon
+    -- policy exists. Restrictive policies are OR-combined only within their
+    -- policy class; this restrictive false predicate closes that path.
+    execute format('drop policy if exists tenant_deny_anon on public.%I', v_table);
+    execute format(
+      'create policy tenant_deny_anon on public.%I as restrictive for all to anon '
+      'using (false) with check (false)',
+      v_table
+    );
   end loop;
 end
 $policies$;
