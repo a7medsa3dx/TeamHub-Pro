@@ -90,7 +90,7 @@ ok('public employer and job title are shown only for the single active membershi
 await db.exec(`insert into company_memberships(company_id,profile_id,employee_code,role,status,job_title) select id,'${U.ownerA}','B002','employee','active','Regional lead' from companies where slug='b'`);
 ok('multiple public company memberships do not expose an arbitrary employer or role',(await s(U.empB,'ahm'))[0].company_name===null && (await s(U.empB,'ahm'))[0].job_title===null);
 await db.exec(`update public.companies set visibility='private' where slug='wanees'`);
-ok('private employer and its job title stay hidden even when opted in',(await s(U.empB,'ahm'))[0].company_name===null && (await s(U.empB,'ahm'))[0].job_title===null);
+ok('private employer is hidden while the single remaining public membership is shown',(await s(U.empB,'ahm'))[0].company_name==='Company B' && (await s(U.empB,'ahm'))[0].company_name!=='WANEES' && (await s(U.empB,'ahm'))[0].job_title==='Regional lead');
 ok('no employee_code/role/active columns exposed',!Object.keys((await s(U.empB,'ahm'))[0]).some(k=>/code|role|active/.test(k)));
 await db.exec(`insert into user_blocks values ('${U.empA}','${U.empB}')`);
 ok('block hides both directions',(await s(U.empB,'mtar')).length===0 && (await as(U.empA,async()=>q(`select * from search_professionals('msam')`))).length===0);
