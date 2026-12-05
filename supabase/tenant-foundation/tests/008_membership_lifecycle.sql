@@ -89,9 +89,11 @@ begin
     raise exception 'Invited membership could not be activated';
   end if;
 
+  perform set_config('request.jwt.claim.sub', 'a4000000-0000-0000-0000-000000000004', true);
   if private.has_company_permission('a1111111-0000-0000-0000-000000000001', 'projects.read') then
     raise exception 'Restricted role unexpectedly received project permission';
   end if;
+  perform set_config('request.jwt.claim.sub', 'a1000000-0000-0000-0000-000000000001', true);
 
   perform public.change_company_member_role(
     'a1111111-0000-0000-0000-000000000001',
@@ -100,18 +102,22 @@ begin
     'Assign staff role'
   );
 
+  perform set_config('request.jwt.claim.sub', 'a4000000-0000-0000-0000-000000000004', true);
   if not private.has_company_permission('a1111111-0000-0000-0000-000000000001', 'projects.read') then
     raise exception 'Assigned staff permission was not activated';
   end if;
+  perform set_config('request.jwt.claim.sub', 'a1000000-0000-0000-0000-000000000001', true);
 
   perform public.change_company_membership_status(
     'a1111111-0000-0000-0000-000000000001',
     v_new_membership, 'suspended', 'Access paused'
   );
 
+  perform set_config('request.jwt.claim.sub', 'a4000000-0000-0000-0000-000000000004', true);
   if private.has_company_permission('a1111111-0000-0000-0000-000000000001', 'projects.read') then
     raise exception 'Suspended member retained project permission';
   end if;
+  perform set_config('request.jwt.claim.sub', 'a1000000-0000-0000-0000-000000000001', true);
 
   begin
     perform public.invite_company_member(
