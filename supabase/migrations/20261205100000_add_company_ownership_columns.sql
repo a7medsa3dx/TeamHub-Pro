@@ -176,11 +176,18 @@ begin
   from public.companies
   limit 1;
 
+  -- The live schema has ~30 business triggers (updated_at stamps, customer/master
+  -- sync, attendance deductions, alert and chat mirroring). A tenant-key backfill
+  -- must not fire any of them, so user triggers are paused per table for the
+  -- duration of this transaction only. ALTER TABLE ... DISABLE TRIGGER USER does
+  -- not touch internal FK triggers; the lock is released at COMMIT.
   foreach v_table in array v_tables loop
+    execute format('alter table public.%I disable trigger user', v_table);
     execute format(
       'update public.%I set company_id = $1 where company_id is null',
       v_table
     ) using v_company_id;
+    execute format('alter table public.%I enable trigger user', v_table);
   end loop;
 end
 $backfill$;
