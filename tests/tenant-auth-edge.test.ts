@@ -85,19 +85,19 @@ Deno.test("privileged company actions require same-company active membership and
 
   if (!requireTenantRole(actor, ["owner", "admin"])) throw new Error("Owner role should pass");
   if (requireTenantRole(actor, ["member"])) throw new Error("Owner must not be treated as member");
-  if (!isSameCompanyMembership(actor, { user_id: "u1", company_id: "c1", status: "active" })) {
+  if (!isSameCompanyMembership(actor, { company_id: "c1", status: "active" })) {
     throw new Error("Same-company active target should pass");
   }
-  if (isSameCompanyMembership(actor, { user_id: "u1", company_id: "c2", status: "active" })) {
+  if (isSameCompanyMembership(actor, { company_id: "c2", status: "active" })) {
     throw new Error("Cross-company target must fail");
   }
-  if (!canResetCompanyMemberPassword(actor, { user_id: "u1", company_id: "c1", role: "member", status: "active" })) {
+  if (!canResetCompanyMemberPassword(actor, { company_id: "c1", role: "member", status: "active" })) {
     throw new Error("Owner should reset same-company active member password");
   }
-  if (canResetCompanyMemberPassword(actor, { user_id: "u1", company_id: "c2", role: "member", status: "active" })) {
+  if (canResetCompanyMemberPassword(actor, { company_id: "c2", role: "member", status: "active" })) {
     throw new Error("Cross-company password reset must fail");
   }
-  if (canResetCompanyMemberPassword(actor, { user_id: "u1", company_id: "c1", role: "owner", status: "active" })) {
+  if (canResetCompanyMemberPassword(actor, { company_id: "c1", role: "owner", status: "active" })) {
     throw new Error("Owner must not reset another owner through employee reset endpoint");
   }
 });
