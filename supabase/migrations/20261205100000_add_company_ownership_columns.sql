@@ -353,6 +353,114 @@ begin
 end
 $verify$;
 
+
+-- Keep legacy single-company writes tagged during the compatibility period.
+-- This trigger intentionally fails closed if a second company exists. The
+-- membership-aware trigger must replace it before multi-company onboarding.
+create or replace function public.set_legacy_company_id()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+set row_security = off
+as $function$
+declare
+  v_company_count integer;
+  v_company_id uuid;
+begin
+  select count(*) into v_company_count from public.companies;
+  if v_company_count <> 1 then
+    raise exception 'Company-scoped writes are paused until tenant-aware application authorization is enabled';
+  end if;
+
+  select id into strict v_company_id from public.companies limit 1;
+
+  if new.company_id is null then
+    new.company_id := v_company_id;
+  elsif new.company_id <> v_company_id then
+    raise exception 'Legacy application cannot write outside its initial company';
+  end if;
+
+  if tg_op = 'UPDATE' and new.company_id is distinct from old.company_id then
+    raise exception 'A record cannot be reassigned to another company';
+  end if;
+
+  return new;
+end
+$function$;
+
+revoke all on function public.set_legacy_company_id() from public, anon, authenticated;
+
+do $legacy_triggers$
+declare
+  v_table text;
+  v_tables text[] := array[
+
+    'ad_campaigns',
+    'application_types',
+    'attendance',
+    'attendance_deduction_settings',
+    'custom_fields',
+    'custom_records',
+    'custom_sections',
+    'customer_assignments',
+    'customer_identity_conflicts',
+    'customer_sale_executions',
+    'daily_report_customer_apps',
+    'daily_report_customers',
+    'daily_report_deduction_settings',
+    'daily_report_deferrals',
+    'daily_report_exemptions',
+    'daily_reports',
+    'employee_chat_messages',
+    'employee_chat_reactions',
+    'employee_customer_apps',
+    'employee_customers',
+    'employee_daily_notes',
+    'employee_days_off',
+    'employee_deduction_notifications',
+    'employee_deductions',
+    'employee_employment_acknowledgements',
+    'employee_employment_responses',
+    'employee_employment_terms',
+    'employee_leave_settings',
+    'employee_note_audience',
+    'employee_note_reactions',
+    'employee_note_replies',
+    'employee_sale_requests',
+    'employee_smart_message_deliveries',
+    'employee_smart_messages',
+    'employee_task_settings',
+    'employee_task_settings_audit',
+    'employee_work_schedules',
+    'leave_requests',
+    'leaves',
+    'manager_alerts',
+    'master_customer_apps',
+    'master_customers',
+    'monthly_company_targets',
+    'monthly_employee_targets',
+    'sales_transactions',
+    'work_policy_acknowledgements',
+    'work_policy_articles',
+    'work_policy_proposals',
+    'work_policy_releases',
+    'work_policy_round_members',
+    'work_policy_vote_rounds',
+    'work_policy_votes',
+    'work_schedules'
+  ];
+begin
+  foreach v_table in array v_tables loop
+    execute format('drop trigger if exists trg_set_company_id on public.%I', v_table);
+    execute format(
+      'create trigger trg_set_company_id before insert or update on public.%I for each row execute function public.set_legacy_company_id()',
+      v_table
+    );
+  end loop;
+end
+$legacy_triggers$;
+
 -- Keep company_id nullable for this compatibility stage. The legacy PWA and
 -- deployed Edge Functions do not yet pass tenant context on every write.
 -- Before any second company is onboarded, the next stage must add tenant-aware
