@@ -85,6 +85,14 @@ The current login function constructs synthetic Auth email addresses from employ
 
 A safe migration must preserve every existing Auth UUID and password. Do not change Auth emails or user IDs as part of a schema-only migration. First inventory Auth identities and profile links, then design a reversible stable login-email/identity mapping and test it with existing accounts.
 
+## Selected company session context
+
+For Data API, RLS and Realtime requests, the selected tenant is resolved from the signed access-token `session_id`, which must still exist in `auth.sessions`. The context row is stored in a private schema and cannot be written by the browser. A single active membership may be selected automatically; multiple active memberships require the authenticated `set_current_company(company_id)` RPC.
+
+Edge Functions use the service role and therefore bypass this RLS boundary. Each function must independently validate the bearer token, current session, global active profile, active company and active membership. If the request includes a company ID, treat it only as a requested context and prove the membership from the database. Never trust a client-provided role, employee code, company status or selected-company claim without the server-side membership lookup.
+
+A company selection made in one browser session must not be treated as a global profile preference or copied to another device/session.
+
 ## Required negative tests
 
 - Inactive global profile + active membership: denied.
