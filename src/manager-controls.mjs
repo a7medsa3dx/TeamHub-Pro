@@ -59,7 +59,7 @@ export const TEAMHUB_COMPONENT_CATALOG = [
   { key:'employee.account', label:'حساب الموظف', label_en:'Employee account', selector:'.emp-tab[data-tab="account"]', group:'employee', placement:'employee_home' },
   { key:'employee.nav', label:'شريط تنقل الموظف', label_en:'Employee navigation', selector:'#empNav', group:'employee', placement:'employee_home', lockedVisibility:true },
   ...['home','employees','daysoff','sales','reports','dailycontrols','monthly','customers','campaigns','smart','contracts','alerts','settings']
-    .map(key => ({ key:'manager.nav.'+key, label:'قائمة المدير: '+key, label_en:'Manager menu: '+key, selector:'#mgrSidebar [data-nav="'+key+'"]', group:'manager', placement:'sidebar', nav:true })),
+    .map(key => ({ key:'manager.nav.'+key, label:'قائمة المدير: '+key, label_en:'Manager menu: '+key, selector:'#mgrSidebar [data-nav="'+key+'"]', group:'manager', placement:'sidebar', nav:true, lockedVisibility:key === 'home' || key === 'settings' })),
   ...['today','report','sales','customers','chat','account']
     .map(key => ({ key:'employee.nav.'+key, label:'تنقل الموظف: '+key, label_en:'Employee tab: '+key, selector:'#empNav [data-etab="'+key+'"]', group:'employee', placement:'employee_home', nav:true }))
 ];
