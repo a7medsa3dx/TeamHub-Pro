@@ -194,6 +194,23 @@ revoke all on function private.has_current_company_role(text[]) from public, ano
 grant execute on function private.has_current_company_role(text[]) to authenticated;
 grant execute on function public.set_current_company(uuid) to authenticated;
 
+-- Foundation settings and company metadata also need the selected session context.
+-- Membership lists remain readable across a user's own memberships for the selector,
+-- but company settings and company mutations are confined to the selected tenant.
+drop policy if exists companies_selected_context_update on public.companies;
+create policy companies_selected_context_update
+  on public.companies as restrictive
+  for update to authenticated
+  using (id = (select private.current_company_id()))
+  with check (id = (select private.current_company_id()));
+
+drop policy if exists company_settings_v2_selected_context on public.company_settings_v2;
+create policy company_settings_v2_selected_context
+  on public.company_settings_v2 as restrictive
+  for all to authenticated
+  using (company_id = (select private.current_company_id()))
+  with check (company_id = (select private.current_company_id()));
+
 do $policies$
 declare
   v_table text;
