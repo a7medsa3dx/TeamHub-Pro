@@ -121,3 +121,13 @@ The table is a safe default. Company managers may delegate narrowly through expl
 4. External company contact requests reveal only public profile/company data until accepted.
 5. Accepting an external connection grants conversation access only, never operational company data.
 6. Blocking/reporting must not expose the reporter's private data to the blocked person.
+
+
+## Delegated attendance and interface administration
+
+- `attendance.policy.manage`: update the company's shared office coordinates, allowed radius, GPS accuracy threshold and timezone. A team leader may receive this only through an explicit company role grant; the action remains scoped to that company.
+- `attendance.manage`: manager/owner authority to turn attendance enforcement on/off for an individual active membership, including a team leader. The default is required. Managers cannot exempt themselves or the company owner through this control.
+- `company.ui.configure`: manager/owner control of registered interface components company-wide, by role or by individual membership.
+- `company.ui.configure_team`: delegated team-leader control limited to the leader's own assigned team; cannot target another team, role or individual outside that scope.
+
+UI settings support visibility plus safe, enumerated layout/style tokens. They do not permit arbitrary CSS, HTML, JavaScript, or client-side permission changes. A hidden interface component is not an authorization boundary: every underlying API, query and RPC must still enforce its server-side permission independently.
