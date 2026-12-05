@@ -92,3 +92,12 @@ Realtime publication currently includes `customer_sale_executions`, `employee_ch
 7. Integrate frontend reads/writes behind a compatibility adapter and feature flags; retain current single-company behavior until all regression gates pass.
 
 No production database or application code has been changed by this map.
+
+
+## Identity and frontend cutover blockers discovered by source scan
+
+The current `index.html` contains 60 references to `employee_code`, zero references to `company_id`, and only two direct references to the singleton `company_settings` table. The UI therefore still assumes one global employee code and one company context. Do not remove the global profile employee-code constraint or switch frontend reads until these call sites are migrated to a resolved membership context.
+
+The current `employee-login` Edge Function also derives each Auth email from the legacy `employee_code` (with a special owner email). This makes employee code part of the login identity plumbing even though the desired product model makes employee code company-scoped. Before dropping the global employee-code constraint, add a stable global `profiles.auth_email` (or equivalent identity mapping) backfilled from `auth.users.email`, update login and account-creation/reset flows to use that stable Auth identity, then migrate the UI's 60 employee-code reads to company membership data. Only after those steps and regression tests may the legacy `profiles.employee_code` be made nullable and its global unique constraint removed.
+
+The current Phase-1 draft deliberately retains the global employee-code constraint. Its company-scoped membership unique index is preparatory, not proof that duplicate employee codes across companies are already supported.
