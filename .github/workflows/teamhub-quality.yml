@@ -39,6 +39,20 @@ jobs:
           deno check supabase/functions/push-dispatch/index.ts
           deno check supabase/functions/send-chat-push/index.ts
 
+  scratch-postgres:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install disposable PostgreSQL WASM test engine
+        run: |
+          npm init -y
+          npm install --no-save @electric-sql/pglite
+      - name: Run tenant isolation and professional search tests (disposable DB only)
+        run: node tests/tenant-rls-search-scratch.mjs
+
   production-smoke:
     if: github.ref == 'refs/heads/main'
     needs: static-validation
