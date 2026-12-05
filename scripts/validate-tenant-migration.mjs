@@ -40,6 +40,12 @@ requireMatch(sql, /alter table public\.company_memberships enable row level secu
 requireMatch(sql, /alter table public\.company_settings_v2 enable row level security/i, "Tenant settings table must enable RLS.");
 requireMatch(sql, /create policy company_memberships_read_self_or_company_admin/i, "Membership read policy is missing.");
 requireMatch(sql, /create policy company_settings_v2_read_member/i, "Tenant settings member policy is missing.");
+requireMatch(sql, /create or replace function public\.is_company_member\(p_company_id uuid\)[\s\S]*?security definer[\s\S]*?set search_path = ''[\s\S]*?set row_security = off/i, "Membership lookup must be a pinned SECURITY DEFINER helper with RLS bypass explicitly controlled.");
+requireMatch(sql, /create or replace function public\.has_company_role\(p_company_id uuid, p_roles text\[\]\)[\s\S]*?security definer[\s\S]*?set search_path = ''[\s\S]*?set row_security = off/i, "Role lookup must be a pinned SECURITY DEFINER helper with RLS bypass explicitly controlled.");
+requireMatch(sql, /revoke all on function public\.is_company_member\(uuid\) from public/i, "Membership helper must revoke default PUBLIC execution.");
+requireMatch(sql, /revoke all on function public\.has_company_role\(uuid, text\[\]\) from public/i, "Role helper must revoke default PUBLIC execution.");
+requireMatch(sql, /grant execute on function public\.is_company_member\(uuid\) to anon, authenticated/i, "Membership helper execution grants must be explicit.");
+requireMatch(sql, /grant execute on function public\.has_company_role\(uuid, text\[\]\) to authenticated/i, "Role helper must be limited to authenticated users.");
 requireMatch(sql, /grant update \(display_name, description, logo_url, cover_url, visibility, updated_at\) on public\.companies/i, "Company identity fields must not be client-editable.");
 requireMatch(sql, /grant update \(address, latitude, longitude, allowed_radius_m, grace_minutes, break_minutes, timezone, work_start, work_end, manager_logo_url, employee_logo_url, updated_at\) on public\.company_settings_v2/i, "Tenant settings grants must exclude company_id.");
 
