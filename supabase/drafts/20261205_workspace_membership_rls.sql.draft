@@ -16,6 +16,7 @@ as $function$
     select 1
     from public.company_memberships m
     join public.profiles p on p.id = m.user_id
+    join public.companies c on c.id = m.company_id and c.status = 'active'
     where m.company_id = p_company_id
       and m.user_id = (select auth.uid())
       and m.status = 'active'
@@ -38,6 +39,7 @@ as $function$
     select 1
     from public.company_memberships m
     join public.profiles p on p.id = m.user_id
+    join public.companies c on c.id = m.company_id and c.status = 'active'
     where m.company_id = p_company_id
       and m.user_id = (select auth.uid())
       and m.status = 'active'
