@@ -27,11 +27,11 @@ const PLACEMENT_SELECTOR = {
   section: '[data-th-placement="section"]'
 };
 const TOKEN_STYLES = {
-  density: { compact: { padding:'8px', gap:'8px' }, comfortable: { padding:'14px', gap:'14px' }, spacious: { padding:'20px', gap:'20px' } },
+  density: { compact: { padding:'8px', gap:'8px' }, comfortable: { padding:'14px', gap:'14px' } },
   surface: { plain: { background:'transparent', boxShadow:'none' }, card: { background:'var(--surface-soft,#f5f9fb)', boxShadow:'none' }, raised: { background:'var(--surface,#fff)', boxShadow:'0 5px 18px #102b3f14' } },
   border: { none: { border:'0' }, subtle: { border:'1px solid var(--line,#dce8ee)' }, strong: { border:'2px solid var(--line-strong,#9bb2c0)' } },
-  radius: { none: { borderRadius:'0' }, small: { borderRadius:'6px' }, medium: { borderRadius:'12px' }, large: { borderRadius:'18px' }, large: { borderRadius:'18px' } },
-  columns: { '1': { gridTemplateColumns:'1fr' }, '2': { gridTemplateColumns:'repeat(2,minmax(0,1fr))' }, '3': { gridTemplateColumns:'repeat(3,minmax(0,1fr))' }, '4': { gridTemplateColumns:'repeat(4,minmax(0,1fr))' }, '4': { gridTemplateColumns:'repeat(4,minmax(0,1fr))' } },
+  radius: { none: { borderRadius:'0' }, small: { borderRadius:'6px' }, medium: { borderRadius:'12px' }, large: { borderRadius:'18px' } },
+  columns: { '1': { gridTemplateColumns:'1fr' }, '2': { gridTemplateColumns:'repeat(2,minmax(0,1fr))' }, '3': { gridTemplateColumns:'repeat(3,minmax(0,1fr))' }, '4': { gridTemplateColumns:'repeat(4,minmax(0,1fr))' } },
   text_size: { small: { fontSize:'12px' }, normal: { fontSize:'14px' }, large: { fontSize:'17px' } },
   accent: { default: { '--th-accent':'var(--brand,#176477)' }, turquoise: { '--th-accent':'#85ced1' }, blue: { '--th-accent':'#3b82f6' }, green: { '--th-accent':'#16a34a' }, amber: { '--th-accent':'#d97706' } }
 };
