@@ -8,7 +8,7 @@ assert.ok(start >= 0 && end > start, 'central controls renderer must be defined 
 const renderer = html.slice(start, end);
 assert.match(renderer, /get_my_company_controls_context', \{ p_company_id: companyId \}/);
 assert.match(renderer, /context\.ready !== true/);
-assert.match(renderer, /!context\.companyId/);
+assert.match(renderer, /context\.companyId !== companyId/);
 assert.match(renderer, /await import\('\.\/src\/manager-controls\.mjs'\)/);
 assert.match(renderer, /mountManagerControls\(/);
 assert.match(renderer, /registerTeamHubComponents\(document\)/);
