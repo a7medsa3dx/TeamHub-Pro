@@ -9,7 +9,8 @@ insert into auth.users(id) values
   ('b5000000-0000-0000-0000-000000000005'),
   ('b6000000-0000-0000-0000-000000000006'),
   ('b7000000-0000-0000-0000-000000000007'),
-  ('b8000000-0000-0000-0000-000000000008');
+  ('b8000000-0000-0000-0000-000000000008'),
+  ('b9000000-0000-0000-0000-000000000009');
 
 insert into public.profiles(id, username) values
   ('b1000000-0000-0000-0000-000000000001', 'attendance.manager.a'),
@@ -19,7 +20,8 @@ insert into public.profiles(id, username) values
   ('b5000000-0000-0000-0000-000000000005', 'attendance.staff.a4'),
   ('b6000000-0000-0000-0000-000000000006', 'attendance.staff.a5'),
   ('b7000000-0000-0000-0000-000000000007', 'attendance.staff.a6'),
-  ('b8000000-0000-0000-0000-000000000008', 'attendance.manager.b');
+  ('b8000000-0000-0000-0000-000000000008', 'attendance.manager.b'),
+  ('b9000000-0000-0000-0000-000000000009', 'attendance.leader.a');
 
 insert into public.companies(id, slug, legal_name, display_name, status) values
   ('b1111111-0000-0000-0000-000000000001', 'attendance-company-a', 'Attendance A LLC', 'Attendance A', 'active'),
@@ -28,14 +30,20 @@ insert into public.companies(id, slug, legal_name, display_name, status) values
 insert into public.company_roles(id, company_id, role_key, display_name) values
   ('b1111111-1000-0000-0000-000000000001', 'b1111111-0000-0000-0000-000000000001', 'manager', 'Manager'),
   ('b1111111-1000-0000-0000-000000000002', 'b1111111-0000-0000-0000-000000000001', 'staff', 'Staff'),
-  ('b2222222-1000-0000-0000-000000000002', 'b2222222-0000-0000-0000-000000000002', 'manager', 'Manager');
+  ('b2222222-1000-0000-0000-000000000002', 'b2222222-0000-0000-0000-000000000002', 'manager', 'Manager'),
+  ('b1111111-1000-0000-0000-000000000003', 'b1111111-0000-0000-0000-000000000001', 'team_leader', 'Team Leader');
 
 insert into public.role_permissions(company_id, role_id, permission_key, granted) values
   ('b1111111-0000-0000-0000-000000000001', 'b1111111-1000-0000-0000-000000000001', 'attendance.read', true),
   ('b1111111-0000-0000-0000-000000000001', 'b1111111-1000-0000-0000-000000000001', 'attendance.manage', true),
   ('b1111111-0000-0000-0000-000000000001', 'b1111111-1000-0000-0000-000000000001', 'attendance.policy.manage', true),
   ('b1111111-0000-0000-0000-000000000001', 'b1111111-1000-0000-0000-000000000001', 'company.ui.configure', true),
+  ('b1111111-0000-0000-0000-000000000001', 'b1111111-1000-0000-0000-000000000003', 'attendance.policy.manage', true),
+  ('b1111111-0000-0000-0000-000000000001', 'b1111111-1000-0000-0000-000000000003', 'company.ui.configure_team', true),
   ('b2222222-0000-0000-0000-000000000002', 'b2222222-1000-0000-0000-000000000002', 'attendance.read', true);
+
+insert into public.teams(id, company_id, name) values
+  ('b1111111-3000-0000-0000-000000000001', 'b1111111-0000-0000-0000-000000000001', 'Team Alpha');
 
 insert into public.company_memberships(id, company_id, user_id, employee_code, role_id, status, joined_at)
 values
@@ -46,7 +54,12 @@ values
   ('b1111111-2000-0000-0000-000000000005', 'b1111111-0000-0000-0000-000000000001', 'b5000000-0000-0000-0000-000000000005', 'EMP004', 'b1111111-1000-0000-0000-000000000002', 'active', now()),
   ('b1111111-2000-0000-0000-000000000006', 'b1111111-0000-0000-0000-000000000001', 'b6000000-0000-0000-0000-000000000006', 'EMP005', 'b1111111-1000-0000-0000-000000000002', 'active', now()),
   ('b1111111-2000-0000-0000-000000000007', 'b1111111-0000-0000-0000-000000000001', 'b7000000-0000-0000-0000-000000000007', 'EMP006', 'b1111111-1000-0000-0000-000000000002', 'active', now()),
-  ('b2222222-2000-0000-0000-000000000008', 'b2222222-0000-0000-0000-000000000002', 'b8000000-0000-0000-0000-000000000008', 'EMP001', 'b2222222-1000-0000-0000-000000000002', 'active', now());
+  ('b2222222-2000-0000-0000-000000000008', 'b2222222-0000-0000-0000-000000000002', 'b8000000-0000-0000-0000-000000000008', 'EMP001', 'b2222222-1000-0000-0000-000000000002', 'active', now()),
+  ('b1111111-2000-0000-0000-000000000009', 'b1111111-0000-0000-0000-000000000001', 'b9000000-0000-0000-0000-000000000009', 'LEAD001', 'b1111111-1000-0000-0000-000000000003', 'active', now());
+
+update public.company_memberships set team_id = 'b1111111-3000-0000-0000-000000000001'
+where company_id = 'b1111111-0000-0000-0000-000000000001'
+  and id = 'b1111111-2000-0000-0000-000000000009';
 
 insert into public.company_attendance_policies(
   company_id, office_latitude, office_longitude, office_radius_m, max_gps_accuracy_m, allow_offsite_check_in
@@ -99,10 +112,10 @@ values (
 
 do $attendance_schema_contract$
 begin
-  if (select count(*) from public.company_memberships where company_id = 'b1111111-0000-0000-0000-000000000001') <> 7 then
-    raise exception 'Attendance model does not support more than five employees';
+  if (select count(*) from public.company_memberships where company_id = 'b1111111-0000-0000-0000-000000000001') <> 8 then
+    raise exception 'Attendance model does not support extended memberships';
   end if;
-  if (select count(*) from public.membership_work_schedules where company_id = 'b1111111-0000-0000-0000-000000000001') <> 49 then
+  if (select count(*) from public.membership_work_schedules where company_id = 'b1111111-0000-0000-0000-000000000001') <> 56 then
     raise exception 'Attendance schedules are not independently stored for all seven weekdays and memberships';
   end if;
   if (select office_radius_m from public.company_attendance_policies where company_id = 'b1111111-0000-0000-0000-000000000001') <> 70
@@ -138,7 +151,7 @@ $staff_isolation$;
 select set_config('request.jwt.claim.sub', 'b1000000-0000-0000-0000-000000000001', true);
 do $manager_scope$
 begin
-  if (select count(*) from public.membership_work_schedules) <> 49 then
+  if (select count(*) from public.membership_work_schedules) <> 56 then
     raise exception 'Attendance manager must read all schedules in own company';
   end if;
   if (select count(*) from public.company_attendance_records) <> 1 then
@@ -270,6 +283,42 @@ begin
 end
 $attendance_audit_contract$;
 
+
+
+-- Team leader receives only explicitly delegated policy/team UI controls.
+select set_config('request.jwt.claim.sub', 'b9000000-0000-0000-0000-000000000009', true);
+select public.update_company_attendance_policy(
+  'b1111111-0000-0000-0000-000000000001', 31.201088, 29.902312, 135, 90, null
+);
+select public.set_company_ui_component_setting(
+  'b1111111-0000-0000-0000-000000000001',
+  'team.tasks-panel', true, 'card',
+  '{"density":"comfortable","surface":"card"}'::jsonb,
+  null, null, 'b1111111-3000-0000-0000-000000000001'
+);
+do $team_leader_scope_contract$
+begin
+  if (select office_radius_m from public.company_attendance_policies
+      where company_id = 'b1111111-0000-0000-0000-000000000001') <> 135 then
+    raise exception 'Delegated team leader could not update company geofence';
+  end if;
+  if not exists (select 1 from public.company_ui_component_settings
+      where component_key = 'team.tasks-panel'
+        and team_id = 'b1111111-3000-0000-0000-000000000001') then
+    raise exception 'Team leader could not save team-only UI configuration';
+  end if;
+  begin
+    perform public.set_company_ui_component_setting(
+      'b1111111-0000-0000-0000-000000000001',
+      'team.other-panel', true, 'default', '{}'::jsonb,
+      null, null, 'b1111111-3000-0000-0000-000000000099'
+    );
+    raise exception 'Team leader changed UI outside assigned team';
+  exception when insufficient_privilege or invalid_parameter_value then
+    null;
+  end;
+end
+$team_leader_scope_contract$;
 
 -- Manager-controlled location/radius, optional attendance requirement, and UI layout.
 reset role;
