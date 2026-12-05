@@ -109,6 +109,7 @@ requireMatch(rlsSql, /revoke all on private\.company_session_contexts from publi
 requireMatch(rlsSql, /auth\.jwt\(\) \->> 'session_id'/i, "Tenant selection must be bound to the signed Auth session.");
 requireMatch(rlsSql, /from auth\.sessions s[\s\S]*?s\.id = v_session_id and s\.user_id = v_profile_id/i, "Tenant context must reject revoked or mismatched Auth sessions.");
 requireMatch(rlsSql, /create or replace function public\.set_current_company\(p_company_id uuid\)[\s\S]*?m\.company_id = p_company_id[\s\S]*?m\.status = 'active'[\s\S]*?c\.status = 'active'[\s\S]*?p\.active is true/i, "Company switching must validate active membership, company and global profile.");
+requireMatch(rlsSql, /create or replace function private\.has_current_company_role\(p_roles text\[\]\)[\s\S]*?m\.company_id = \\(select private\.current_company_id\\(\\)\\)[\s\S]*?m\.role = any/i, "Role authorization helper must use the selected company's membership role.");
 requireMatch(rlsSql, /v_membership_count = 1/i, "Automatic company selection is allowed only for a single active membership.");
 requireMatch(rlsSql, /as restrictive for all to anon, authenticated/i, "Restrictive tenant policies must also cover anon to neutralize legacy anon policies.");
 requireMatch(rlsSql, /company_id = \(select private\.current_company_id\(\)\)/i, "Tenant RLS must bind rows to one selected company, not all memberships.");
