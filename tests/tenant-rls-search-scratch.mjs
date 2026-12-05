@@ -77,8 +77,10 @@ ok("'moh' finds active discoverable only (no inactive, no non-opted-in)",JSON.st
 ok('case-insensitive username search',(await s(U.empB,'MTAR')).length===1);
 ok('fewer than 3 chars returns nothing',(await s(U.empB,'mo')).length===0);
 ok('LIKE wildcards are escaped',(await s(U.empB,'%%%')).length===0 && (await s(U.empB,'___')).length===0);
-ok('company hidden when company is private even with show_company',(await s(U.empB,'mtar'))[0].company_name===null && (await s(U.empB,'ahm'))[0].company_name===null);
-ok('job title only when opted in',(await s(U.empB,'ahm'))[0].job_title==='CEO' && (await s(U.empB,'mtar'))[0].job_title===null);
+await db.exec(`update public.companies set visibility='public' where slug='wanees'`);
+ok('public employer and job title are shown only for the single active membership',(await s(U.empB,'ahm'))[0].company_name==='WANEES' && (await s(U.empB,'ahm'))[0].job_title==='CEO' && (await s(U.empB,'mtar'))[0].job_title===null);
+await db.exec(`update public.companies set visibility='private' where slug='wanees'`);
+ok('private employer and its job title stay hidden even when opted in',(await s(U.empB,'ahm'))[0].company_name===null && (await s(U.empB,'ahm'))[0].job_title===null);
 ok('no employee_code/role/active columns exposed',!Object.keys((await s(U.empB,'ahm'))[0]).some(k=>/code|role|active/.test(k)));
 await db.exec(`insert into user_blocks values ('${U.empA}','${U.empB}')`);
 ok('block hides both directions',(await s(U.empB,'mtar')).length===0 && (await as(U.empA,async()=>q(`select * from search_professionals('msam')`))).length===0);
