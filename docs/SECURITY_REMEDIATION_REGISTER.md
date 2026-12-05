@@ -67,3 +67,17 @@ Added pure domain tests for tenant row ownership, parent/child tenant matching, 
 The current employee account Edge Functions were source-reviewed. They still implement the legacy single-company profile model. In particular, the password-reset handler authorizes an active owner globally and selects an employee by profile ID; when tenant memberships are introduced, this must be replaced with an actor/target same-company membership check derived from trusted database records. Do not activate the new multi-company UI before that change and its integration tests exist.
 
 No live database, Auth, Storage, Realtime, or Edge Function deployment changes were made.
+
+
+## Second read-only function/grant review (2026-12-05)
+
+Catalog review of all 44 public SECURITY DEFINER functions found:
+
+- All 44 have an explicit `search_path` setting in `proconfig` (no missing search_path setting in this inventory).
+- 10 are executable by `anon`; 22 are executable by `authenticated`.
+- Four of the anon-executable signatures also inherit EXECUTE from `PUBLIC`: `can_employee_submit_daily_report(uuid,date)`, `employee_owns_customer(uuid)`, `employee_sales_contribution(date)`, and `is_active_employee()`. The remaining six show an explicit anon grant in their ACL.
+- Source review of the ten anon-executable functions shows authentication/role checks at the start of their bodies (for example `auth.uid()`, `is_active_employee()`, or `is_owner()`). This reduces the apparent unauthenticated attack surface but is not a substitute for an invocation test under the anon role and review of every nested helper.
+
+**Remediation direction:** build a signature-by-signature grant matrix. For functions confirmed to be authenticated-only, remove both inherited PUBLIC execute and explicit anon execute as applicable, then explicitly preserve required authenticated/service-role execution. Do not apply a blanket revoke: attendance RPCs, employee report checks, owner policy voting, profile updates, triggers, and RLS helper calls have different callers. Before drafting executable grant SQL, complete frontend/RPC/trigger/policy caller mapping and staging regression tests.
+
+The function inventory and grant review were read-only. No function, grant, RLS policy, or Auth setting was changed.
