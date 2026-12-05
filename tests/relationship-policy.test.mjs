@@ -13,6 +13,7 @@ const memberships = [
   { userId: "u3", companyId: "co-a", status: "active" }
 ];
 const pending = { requesterId: "u1", recipientId: "u2", status: "pending" };
+const accounts = [{ userId: "u1", status: "active" }, { userId: "u2", status: "active" }, { userId: "u3", status: "active" }];
 
 test("connection requests honor recipient privacy and shared-company scope", () => {
   assert.equal(canRequestConnection({ requester, recipient, recipientPolicy: "any_teamhub_user" }), true);
@@ -45,9 +46,9 @@ test("only the recipient accepts/declines and requester cancels pending requests
 });
 
 test("cross-company chat requires accepted connection and no block", () => {
-  assert.equal(canStartConversation({ userA: "u1", userB: "u2", memberships }), false);
+  assert.equal(canStartConversation({ userA: "u1", userB: "u2", accounts, memberships }), false);
   assert.equal(canStartConversation({
-    userA: "u1", userB: "u2", memberships,
+    userA: "u1", userB: "u2", accounts, memberships,
     connection: { ...pending, status: "accepted" }
   }), true);
   assert.equal(canStartConversation({
@@ -57,8 +58,12 @@ test("cross-company chat requires accepted connection and no block", () => {
   }), false);
 });
 
+test("suspended global identities cannot message despite active memberships", () => {
+  assert.equal(canStartConversation({ userA: "u1", userB: "u3", accounts: accounts.map(a => a.userId === "u3" ? { ...a, status: "suspended" } : a), memberships }), false);
+});
+
 test("same-company colleagues can message and conversation reads require membership", () => {
-  assert.equal(canStartConversation({ userA: "u1", userB: "u3", memberships }), true);
+  assert.equal(canStartConversation({ userA: "u1", userB: "u3", accounts, memberships }), true);
   assert.equal(canReadConversationMessage("u1", ["u1", "u2"]), true);
   assert.equal(canReadConversationMessage("u3", ["u1", "u2"]), false);
 });
