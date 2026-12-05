@@ -69,6 +69,7 @@ grant execute on function auth.uid(), auth.jwt() to authenticated, anon;
 `);
 await db.exec(m1); console.log('foundation migration: PASS');
 await db.exec(m2); console.log('ownership migration: PASS');
+await db.exec('grant insert on public.fire_log to authenticated');
 await db.exec(`grant all on public.ad_campaigns, public.application_types,
 public.attendance_deduction_settings, public.daily_report_deduction_settings,
 public.monthly_company_targets, public.work_schedules to authenticated;`);
