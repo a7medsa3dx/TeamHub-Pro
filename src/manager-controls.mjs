@@ -110,7 +110,16 @@ export function applyCompanyComponentSettings({ root, registry, rows, context = 
     const visible = setting.is_enabled !== false;
     node.hidden = !visible;
     node.setAttribute('aria-hidden', visible ? 'false' : 'true');
-    node.dataset.thLayout = SAFE_LAYOUTS.has(setting.layout_variant) ? setting.layout_variant : 'default';
+    const layout = SAFE_LAYOUTS.has(setting.layout_variant) ? setting.layout_variant : 'default';
+    node.dataset.thLayout = layout;
+    // Apply only predictable presentation rules; never accept arbitrary CSS from the database.
+    if (layout === 'compact') { node.style.padding = '8px'; node.style.gap = '8px'; }
+    else if (layout === 'comfortable') { node.style.padding = '16px'; node.style.gap = '16px'; }
+    else if (layout === 'wide') { node.style.width = '100%'; node.style.maxWidth = 'none'; }
+    else if (layout === 'card') { node.style.borderRadius = '14px'; node.style.boxShadow = '0 5px 18px #102b3f14'; }
+    else if (layout === 'list') { node.style.display = 'flex'; node.style.flexDirection = 'column'; }
+    else if (layout === 'table') { node.style.overflowX = 'auto'; node.style.maxWidth = '100%'; }
+    else if (layout === 'minimal') { node.style.boxShadow = 'none'; node.style.border = '0'; }
     const destination = placements.get(setting.placement);
     if (destination && node.parentElement !== destination) destination.append(node);
     const order = Number(setting.display_order);
@@ -187,7 +196,7 @@ function status(root, message, isError = false) {
 
 export async function mountManagerControls({
   root, supabase, companyId, actorRole, permissions = [], members = [], teams = [], roles = [], components = [],
-  locale = document.documentElement.lang || 'ar'
+  locale = document.documentElement.lang || 'ar', appRoot = document, componentRows = []
 }) {
   if (!root || !supabase || !companyId) throw new Error('Manager controls require a root, Supabase client and company ID');
   const allowed = new Set(permissions);
@@ -286,7 +295,10 @@ export async function mountManagerControls({
     const card=el('section',{className:'thmc-card'});
     card.append(el('h3',{},t('التحكم في مكونات الواجهة','Interface component controls')));
     const componentSelect=el('select');
-    for(const item of components){const op=el('option',{value:item.key},item.label || item.key);componentSelect.append(op);}
+    for(const item of components){
+      const op=el('option',{value:item.key},en ? (item.label_en || item.key) : (item.label || item.key));
+      componentSelect.append(op);
+    }
     const enabled=el('input',{type:'checkbox'}); enabled.checked=true;
     const layout=el('select'); optionList(layout,[...SAFE_LAYOUTS],'default');
     const placement=el('select'); optionList(placement,[...SAFE_PLACEMENTS],'dashboard');
@@ -298,6 +310,14 @@ export async function mountManagerControls({
     for(const [kind,value,label] of scopes){const op=el('option',{value:`${kind}:${value}`},label);target.append(op);}
     const tokenControls={};
     for(const [key,values] of Object.entries(SAFE_STYLE_VALUES)){const select=el('select');optionList(select,['',...values],'');tokenControls[key]=select;}
+    const selectedComponent = () => components.find(item => item.key === componentSelect.value);
+    const updatePlacementOptions = () => {
+      const item = selectedComponent();
+      const preferred = item?.placement || (item?.group === 'employee' ? 'employee_home' : 'dashboard');
+      placement.value = preferred;
+    };
+    componentSelect.addEventListener('change', updatePlacementOptions);
+    updatePlacementOptions();
     const grid=el('div',{className:'thmc-grid'});
     grid.append(field(t('المكوّن','Component'),componentSelect),field(t('النطاق','Scope'),target),
       field(t('مكان العرض','Placement'),placement),field(t('شكل العرض','Layout'),layout),field(t('الترتيب','Display order'),order),
@@ -324,5 +344,31 @@ export async function mountManagerControls({
     panel.append(card);
   }
   root.append(panel);
-  return { unmount(){root.replaceChildren();} };
+  let observer = null;
+  let appliedComponents = [];
+  if ((canCompanyUI || canTeamUI) && Array.isArray(components) && components.length) {
+    const registry = registerTeamHubComponents(appRoot);
+    const { data: rows, error: rowsError } = await supabase.from('company_ui_component_settings')
+      .select('*').eq('company_id', companyId);
+    if (rowsError) status(panel, rowsError.message, true);
+    else {
+      appliedComponents = applyCompanyComponentSettings({ root:appRoot, registry, rows:Array.isArray(rows) ? rows : componentRows, context:{
+        membershipId:members.find(m => m.is_self)?.id || null,
+        teamIds:teams.filter(t => t.is_mine).map(t => t.id),
+        roleId:roles.find(r => r.role_key === actorRole)?.id || null
+      }});
+      if (typeof MutationObserver !== 'undefined' && appRoot?.documentElement) {
+        observer = new MutationObserver(() => {
+          const fresh = registerTeamHubComponents(appRoot);
+          applyCompanyComponentSettings({ root:appRoot, registry:fresh, rows:Array.isArray(rows) ? rows : componentRows, context:{
+            membershipId:members.find(m => m.is_self)?.id || null,
+            teamIds:teams.filter(t => t.is_mine).map(t => t.id),
+            roleId:roles.find(r => r.role_key === actorRole)?.id || null
+          }});
+        });
+        observer.observe(appRoot.documentElement, { childList:true, subtree:true });
+      }
+    }
+  }
+  return { appliedComponents, unmount(){ if(observer) observer.disconnect(); root.replaceChildren(); } };
 }
