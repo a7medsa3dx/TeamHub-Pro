@@ -2,7 +2,7 @@ name: TEAMHUB quality checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/global-unique-usernames]
   workflow_dispatch:
 
 permissions:
@@ -22,8 +22,18 @@ jobs:
           node-version: 22
       - name: Validate inline JavaScript and required UI
         run: node scripts/validate-inline.mjs
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Supabase Edge Functions
+        run: |
+          deno check supabase/functions/employee-login/index.ts
+          deno check supabase/functions/admin-create-employee/index.ts
+          deno check supabase/functions/admin-reset-employee-password/index.ts
+          deno check supabase/functions/employee-account-update/index.ts
 
   production-smoke:
+    if: github.ref == 'refs/heads/main'
     needs: static-validation
     runs-on: ubuntu-latest
     steps:

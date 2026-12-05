@@ -14,7 +14,7 @@ for (const [, attrs, source] of inline) {
   new vm.Script(source, { filename: `index.html:inline-script-${++checked}` });
 }
 
-for (const id of ['loginSection', 'loginForm', 'employeeCode', 'password', 'loginButton']) {
+for (const id of ['loginSection', 'loginForm', 'username', 'password', 'loginButton', 'newEmployeeUsername']) {
   assert.match(html, new RegExp(`id=["']${id}["']`), `Missing expected login element: ${id}`);
 }
 for (const marker of ['TEAMHUB', 'employee_daily_notes', 'employee_note_audience', 'employee_note_reactions', 'list_colleagues']) {
