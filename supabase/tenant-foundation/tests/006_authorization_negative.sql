@@ -31,7 +31,9 @@ values
   ('eeeeeeee-0000-0000-0000-000000000005', '92000000-0000-0000-0000-000000000002', 'VIEW-2', 'eeeeeeee-1000-0000-0000-000000000005', 'active', 'eeeeeeee-2000-0000-0000-000000000005', 'eeeeeeee-3000-0000-0000-000000000005');
 
 insert into public.role_permissions(company_id, role_id, permission_key, granted)
-values ('dddddddd-0000-0000-0000-000000000004', 'dddddddd-1000-0000-0000-000000000004', 'members.read', true);
+values
+  ('dddddddd-0000-0000-0000-000000000004', 'dddddddd-1000-0000-0000-000000000004', 'members.read', true),
+  ('eeeeeeee-0000-0000-0000-000000000005', 'eeeeeeee-1000-0000-0000-000000000005', 'projects.read', true);
 
 insert into public.projects(id, company_id, name) values
   ('dddddddd-5000-0000-0000-000000000004', 'dddddddd-0000-0000-0000-000000000004', 'Secret Project A'),
