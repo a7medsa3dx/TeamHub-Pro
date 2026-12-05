@@ -82,6 +82,8 @@ returns table (
   full_name text,
   username text,
   headline text,
+  country text,
+  department text,
   avatar_url text,
   job_title text,
   company_name text,
@@ -101,23 +103,30 @@ as $$
     p.full_name,
     p.username,
     pp.headline,
+    pp.country,
+    pp.department,
     pp.avatar_url,
-    case when pp.show_job_title then p.job_title end,
-    co.display_name,
-    co.verified
+    case when pp.show_job_title and co.membership_count = 1 then co.job_title end,
+    case when pp.show_company and co.membership_count = 1 then co.display_name end,
+    case when pp.show_company and co.membership_count = 1 then co.verified end
   from public.professional_profiles pp
   join public.profiles p on p.id = pp.profile_id
   left join lateral (
-    select c.display_name, c.verified
+    -- Never pick an arbitrary employer for a person with multiple memberships.
+    -- Until the UI supports an explicit featured membership, show employer and
+    -- role only when exactly one active public-company membership exists.
+    select
+      count(*)::integer as membership_count,
+      max(c.display_name) as display_name,
+      bool_or(c.verified) as verified,
+      max(m.job_title) as job_title
     from public.company_memberships m
     join public.companies c on c.id = m.company_id
-    where pp.show_company
+    where (pp.show_company or pp.show_job_title)
       and m.profile_id = p.id
       and m.status = 'active'
       and c.status = 'active'
       and c.visibility = 'public'
-    order by m.joined_at
-    limit 1
   ) co on true
   cross join q
   where (select auth.uid()) is not null
