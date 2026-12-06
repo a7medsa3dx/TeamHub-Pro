@@ -145,11 +145,13 @@ Deno.serve(async (req) => {
         (updates.daily_report_deduction_amount as number) <= 0) {
       return respond({ error: "Daily report deduction must be greater than zero when enabled." }, 400);
     }
-    if ("daily_report_activation_date" in updates &&
-        updates.daily_report_activation_date !== null &&
-        (typeof updates.daily_report_activation_date !== "string" ||
-          !/^\d{4}-\d{2}-\d{2}$/.test(updates.daily_report_activation_date))) {
-      return respond({ error: "Invalid daily report activation date." }, 400);
+    if ("daily_report_activation_date" in updates && updates.daily_report_activation_date !== null) {
+      const dateValue = updates.daily_report_activation_date;
+      if (typeof dateValue !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(dateValue) ||
+          Number.isNaN(Date.parse(dateValue)) ||
+          new Date(dateValue).toISOString().slice(0, 10) !== dateValue) {
+        return respond({ error: "Invalid daily report activation date." }, 400);
+      }
     }
 
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -164,6 +166,29 @@ Deno.serve(async (req) => {
     }
     if (!requireTenantRole(resolution.actor, ["owner", "admin"])) {
       return respond({ error: "Only a company owner or admin can update workspace settings." }, 403);
+    }
+
+    const { data: currentSettings, error: currentSettingsError } = await admin
+      .from("company_workspace_settings")
+      .select("daily_report_deduction_enabled, daily_report_deduction_amount")
+      .eq("company_id", resolution.actor.companyId)
+      .maybeSingle();
+    if (currentSettingsError) {
+      console.error("admin-update-company-settings current settings lookup failed", currentSettingsError);
+      return respond({ error: "Unable to load current company settings." }, 500);
+    }
+    if (!currentSettings) {
+      return respond({ code: "COMPANY_SETTINGS_NOT_READY", error: "Workspace settings are not initialized." }, 409);
+    }
+    const effectiveDailyReportEnabled = "daily_report_deduction_enabled" in updates
+      ? updates.daily_report_deduction_enabled
+      : currentSettings.daily_report_deduction_enabled;
+    const effectiveDailyReportAmount = "daily_report_deduction_amount" in updates
+      ? updates.daily_report_deduction_amount
+      : currentSettings.daily_report_deduction_amount;
+    if (effectiveDailyReportEnabled === true &&
+        (typeof effectiveDailyReportAmount !== "number" || effectiveDailyReportAmount <= 0)) {
+      return respond({ error: "Daily report deduction must be greater than zero when enabled." }, 400);
     }
 
     const { data, error } = await admin.from("company_workspace_settings")
