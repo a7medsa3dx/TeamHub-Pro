@@ -728,3 +728,8 @@ Prepared a replacement for the legacy global `list_colleagues()` RPC. The new `l
 ## Company-scoped sales contribution
 
 Prepared a tenant-aware replacement for `employee_sales_contribution`. The employee's sales and the company denominator are both filtered to the same selected company. The existing no-argument/date-only overloads remain compatible only for users with one active membership; multi-company users must pass the selected company. The SQL is draft-only and awaits staging validation.
+
+
+## Tenant-aware company settings mutation endpoint
+
+Added `admin-update-company-settings` on the development branch. It authenticates the bearer token, resolves the active company membership from trusted database state, permits only owner/admin membership, validates a strict allowlist of workspace fields (location, radius, working hours, timezone, branding URLs, and deduction settings), checks effective daily-report deduction settings, and updates only the selected company's `company_workspace_settings` row. It does not write the legacy singleton `company_settings` table. The endpoint is not deployed and requires the settings backfill draft first.
