@@ -738,3 +738,15 @@ Added `admin-update-company-settings` on the development branch. It authenticate
 ## Feature-gated workspace creation endpoint
 
 Added `company-create` on the development branch. It verifies the Auth bearer token and confirmed email, requires an active global account, creates the company, creates the caller's owner membership (role is never accepted from the client), and initializes company-specific settings. It performs cleanup if membership/settings creation fails. The endpoint is deliberately disabled unless the `TENANT_COMPANY_CREATION_ENABLED=true` server environment flag is set; do not enable it until the 52-table company_id backfill, restrictive tenant guards, SECURITY DEFINER RPC replacements, Storage/Realtime isolation, and frontend context switch are complete.
+
+
+## Engineering checkpoint — 2026-12-06 (run 665)
+
+- Feature branch `feat/teamhub-pro-social-expansion`: 239 commits ahead of `main`, 0 behind; 64 changed files at this checkpoint.
+- Latest completed code validation: GitHub Actions run `47623982724` / run 665. All static validation, policy/draft tests, Edge Function auth contract tests, and Deno type-checks passed. Production smoke is skipped on the feature branch.
+- New branch-only endpoints: tenant-aware employee update, avatar update, company settings update, company creation (feature-gated), company context, and same-company employee creation/password reset.
+- New draft SQL: global Auth email mapping; workspace/membership foundation and RLS; 52-table operational company_id backfill; 52 restrictive operational tenant guards; profile RLS; anon SECURITY DEFINER grant revocation; company-scoped colleague and sales contribution RPCs; deferred avatar RPC revocation.
+- The UI change is currently limited to routing avatar save/reset through the self-scoped Edge Function. The full company switcher, membership-based employee lists, company settings form, and operational table reads/writes have not been migrated.
+- Company creation is disabled unless `TENANT_COMPANY_CREATION_ENABLED=true`; do not enable before the complete tenant cutover and staging tests.
+- No production Supabase schema, data, function, grant, trigger, or cron job was changed. No merge or deploy occurred.
+
