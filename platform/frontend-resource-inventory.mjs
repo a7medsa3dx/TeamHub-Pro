@@ -55,6 +55,9 @@ export const FRONTEND_RPC_DOMAINS = Object.freeze({
 
 export const FRONTEND_EDGE_DOMAINS = Object.freeze({
   "employee-attendance": "people_hr_attendance",
+  "admin-create-employee": "people_hr_attendance",
+  "admin-reset-employee-password": "people_hr_attendance",
+  "employee-login": "identity_company",
   "employee-avatar-update": "identity_company",
   "employee-account-update": "identity_company",
   "send-chat-push": "communications_notifications"
