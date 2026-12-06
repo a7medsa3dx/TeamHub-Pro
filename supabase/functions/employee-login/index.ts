@@ -43,12 +43,6 @@ Deno.serve(async (req) => {
       return respond({ error: language === "en" ? "Account identity is not configured." : "تعذر التحقق من هوية الحساب." }, 403);
     }
 
-    const client = createClient(url, anonKey);
-    const { data, error: loginError } = await client.auth.signInWithPassword({ email, password });
-    if (loginError || !data.session || data.user.id !== profile.id) {
-      return respond({ error: language === "en" ? "Invalid username or password." : "اسم المستخدم أو كلمة المرور غير صحيحة." }, 401);
-    }
-
     if (profile.active !== true || profile.account_status !== "active") {
       return respond({
         code: "ACCOUNT_SUSPENDED",
@@ -69,6 +63,12 @@ Deno.serve(async (req) => {
         ? "Your account has no active company access. Contact a company administrator."
         : "لا توجد عضوية شركة نشطة لحسابك. تواصل مع مسؤول الشركة.";
       return respond({ code, error: message }, 403);
+    }
+
+    const client = createClient(url, anonKey);
+    const { data, error: loginError } = await client.auth.signInWithPassword({ email, password });
+    if (loginError || !data.session || data.user.id !== profile.id) {
+      return respond({ error: language === "en" ? "Invalid username or password." : "اسم المستخدم أو كلمة المرور غير صحيحة." }, 401);
     }
 
     return respond({
