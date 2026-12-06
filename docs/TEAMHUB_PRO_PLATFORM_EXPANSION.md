@@ -773,3 +773,10 @@ No live SQL, grants, function definitions, policies, or data were changed. CI ru
 The production FK graph was grouped into 32 operational parent-child links, 56 operational references to profiles, 2 operational references to Auth users, and 3 global application-type references. Added `supabase/drafts/20261206_tenant_composite_foreign_keys.sql.draft` to convert the 90 tenant-sensitive relationships into composite company-keyed FKs while retaining existing FKs. The draft fails closed if the production relationship count changes. This closes a gap that simple restrictive RLS guards cannot close when one person belongs to multiple companies: a row in company A must not reference a parent in company B.
 
 A CI test validates the draft's scope and no-destructive-change requirements. The SQL remains un-applied and requires staging validation; it has not been executed on production.
+
+
+## Tenant-aware reporting views and frontend cutover inventory
+
+The six existing public views were reviewed. All six already use `security_invoker=true`, so base-table RLS is applied, but their output/aggregations are not yet consistently company-scoped. Added an un-applied draft that appends `company_id` to all six views, groups sales by company, uses company-scoped employee task settings, scopes customer matching within a company, and removes anonymous view access.
+
+A static scan of production `index.html` measured 270 direct `.from()` chains across 45 base tables, 5 views and 3 Storage buckets; 60 `employee_code` references; zero `company_id` references; 10 literal RPC names; and 6 Edge Function names. The baseline and cutover order are documented in `docs/TEAMHUB_PRO_FRONTEND_TENANT_INVENTORY.md` and locked by a CI test. `index.html` itself remains unchanged until the backend schema and company context are proven on staging.
