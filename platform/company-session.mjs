@@ -92,8 +92,16 @@ export function normalizeCompanyContextResponse(data) {
  * invoke must be the authenticated client function invocation, never a service-role client.
  */
 function normalizeFailureCode(code) {
+  const known = {
+    AUTH_REQUIRED: "auth_required",
+    ACCOUNT_INACTIVE: "account_inactive",
+    NO_ACTIVE_MEMBERSHIP: "no_active_membership",
+    COMPANY_SELECTION_REQUIRED: "company_selection_required",
+    COMPANY_ACCESS_DENIED: "company_access_denied",
+    COMPANY_SETTINGS_NOT_READY: "company_settings_not_ready"
+  };
   if (typeof code !== "string" || !code.trim()) return "company_context_request_failed";
-  return code.trim().toLowerCase().replaceAll("_", "_");
+  return known[code.trim()] || code;
 }
 
 /**
