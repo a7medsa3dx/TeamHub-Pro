@@ -701,3 +701,8 @@ Added `supabase/drafts/20261206_operational_company_id_backfill.sql.draft`. It i
 The draft also creates `company_workspace_settings` and copies the singleton company location, timezone, working hours, attendance radius/grace/break settings, branding URLs, attendance deductions, and daily-report deduction settings into a company-keyed row. The old singleton tables remain untouched for compatibility.
 
 For the transition window only, the 52 operational tables receive a default pointing to the one legacy workspace so old single-company clients can continue inserting rows. Those defaults must be removed before multi-company memberships are enabled; new tenant-aware clients must send the resolved company context. This draft does not add tenant RLS guards. Existing global policies still apply until the restrictive tenant guard cutover is separately tested and approved.
+
+
+## Company context includes tenant settings
+
+The development-branch `company-context` endpoint now loads `company_workspace_settings` for the selected active company and returns those settings with the resolved membership context. It returns a clear `COMPANY_SETTINGS_NOT_READY` response rather than silently falling back to the legacy singleton settings if the tenant settings backfill has not been completed. This endpoint now depends on the operational company ID/settings draft and its read-only RLS grant.
