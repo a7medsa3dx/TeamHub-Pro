@@ -24,6 +24,7 @@ test("company media separates global avatars from company brand uploads", () => 
 test("private chat attachments require active membership and same-company role", () => {
   assert.match(sql, /companies[\s\S]*threads[\s\S]*private\.has_active_company_membership/i);
   assert.match(sql, /private\.has_company_role[\s\S]*array\['owner','admin'\]/i);
+  assert.match(sql, /exists \([\s\S]*?from public\.company_memberships m[\s\S]*?m\.user_id = \(storage\.foldername\(name\)\)\[4\]::uuid/i);
   assert.match(sql, /wallpapers/i);
 });
 
