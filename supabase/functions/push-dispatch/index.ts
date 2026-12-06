@@ -38,6 +38,13 @@ Deno.serve(async (req: Request) => {
         .maybeSingle();
       if (membershipError || !membership) return -2;
 
+      const { data: company, error: companyError } = await admin
+        .from("companies")
+        .select("status")
+        .eq("id", companyId)
+        .maybeSingle();
+      if (companyError || company?.status !== "active") return -2;
+
       const { data: profile, error: profileError } = await admin
         .from("profiles")
         .select("account_status")
@@ -78,7 +85,7 @@ Deno.serve(async (req: Request) => {
       const text = (task.title || task.body || "").slice(0, 110);
       const sent = task.company_id ? await pushTo(task.company_id, task.employee_id, { title: "⏰ تذكير بمهمة", body: text, url: "/?open=notes", tag: "el-task-" + task.id, kind: "task", timestamp: Date.now(), vibrate: [180, 90, 180], silent: false }, 3600) : -2;
       if (sent > 0 || sent === -1) {
-        const { data: marked, error: markError } = await admin.from("employee_daily_notes").update({ reminder_sent_at: new Date().toISOString() }).eq("id", task.id).is("reminder_sent_at", null).select("id").maybeSingle();
+        const { data: marked, error: markError } = await admin.from("employee_daily_notes").update({ reminder_sent_at: new Date().toISOString() }).eq("id", task.id).eq("company_id", task.company_id).eq("employee_id", task.employee_id).is("reminder_sent_at", null).select("id").maybeSingle();
         if (!markError && marked) completed++;
       }
       if (sent > 0) total += sent;
