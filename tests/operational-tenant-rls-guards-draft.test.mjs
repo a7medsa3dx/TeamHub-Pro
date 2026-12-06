@@ -31,7 +31,7 @@ test("restrictive tenant guard draft covers all 52 company-owned operational tab
     assert.match(sql, new RegExp("on public\\." + table));
   }
   assert.equal((sql.match(/as restrictive/gi) || []).length, 52);
-  assert.equal((sql.match(/for all/gi) || []).length, 52);
+  assert.equal((sql.match(/\nfor all\n/gi) || []).length, 52);
   assert.equal((sql.match(/with check \(private\.has_active_company_membership\(company_id\)\)/gi) || []).length, 52);
 });
 
