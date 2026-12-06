@@ -2,7 +2,14 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 
 const VAPID_PUBLIC_KEY = "BPnDJivmT3RNUqM0s3n1v7hRc4Qi0qymeQA3eFCfBuPcnvH53aQ3bHPveviXJEmSMY1UU6B8rPNQFoRPZa0Cjro";
-const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
+const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+
+function constantTimeEqual(a: string, b: string) {
+  if (a.length !== b.length) return false;
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return difference === 0;
+}
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -14,14 +21,30 @@ Deno.serve(async (req: Request) => {
 
     const { data: secret } = await admin.rpc("get_teamhub_dispatch_secret");
     const given = req.headers.get("x-dispatch-secret") || "";
-    if (!secret || given !== secret) return json({ error: "Unauthorized" }, 401);
+    if (typeof secret !== "string" || !constantTimeEqual(given, secret)) return json({ error: "Unauthorized" }, 401);
 
     const body = await req.json().catch(() => ({}));
     const { data: privateKey } = await admin.rpc("get_el_lithy_vapid_private_key");
     if (!privateKey) throw new Error("VAPID key unavailable");
     webpush.setVapidDetails("mailto:admin@teamhub.app", VAPID_PUBLIC_KEY, privateKey);
 
-    async function pushTo(userId: string, payload: Record<string, unknown>, ttl: number) {
+    async function pushTo(companyId: string, userId: string, payload: Record<string, unknown>, ttl: number) {
+      const { data: membership, error: membershipError } = await admin
+        .from("company_memberships")
+        .select("user_id")
+        .eq("company_id", companyId)
+        .eq("user_id", userId)
+        .eq("status", "active")
+        .maybeSingle();
+      if (membershipError || !membership) return -2;
+
+      const { data: profile, error: profileError } = await admin
+        .from("profiles")
+        .select("account_status")
+        .eq("id", userId)
+        .maybeSingle();
+      if (profileError || profile?.account_status !== "active") return -2;
+
       const { data: pref } = await admin.from("employee_chat_preferences").select("push_enabled").eq("user_id", userId).maybeSingle();
       if (!pref?.push_enabled) return -1;
       const { data: subs } = await admin.from("employee_push_subscriptions").select("id,endpoint,p256dh,auth_secret").eq("user_id", userId);
@@ -41,19 +64,19 @@ Deno.serve(async (req: Request) => {
 
     // 1) single chat-notice push (e.g. reaction notice)
     if (body.message_id) {
-      const { data: m } = await admin.from("employee_chat_messages").select("id,employee_id,body").eq("id", String(body.message_id)).maybeSingle();
-      if (!m) return json({ sent: 0 });
-      const sent = await pushTo(m.employee_id, { title: "TEAMHUB", body: String(m.body || "").slice(0, 120), url: "/?open=chat", tag: "el-chat-" + m.id, kind: "chat" }, 86400);
+      const { data: m } = await admin.from("employee_chat_messages").select("id,company_id,employee_id,body").eq("id", String(body.message_id)).maybeSingle();
+      if (!m?.company_id) return json({ sent: 0 });
+      const sent = await pushTo(m.company_id, m.employee_id, { title: "TEAMHUB", body: String(m.body || "").slice(0, 120), url: "/?open=chat", tag: "el-chat-" + m.id, kind: "chat" }, 86400);
       return json({ sent });
     }
 
     // 2) due task reminders: claim rows first so they fire exactly once
     const nowIso = new Date().toISOString();
-    const { data: due } = await admin.from("employee_daily_notes").select("id,employee_id,title,body").eq("kind", "task").eq("is_completed", false).is("reminder_sent_at", null).not("due_at", "is", null).lte("due_at", nowIso).limit(100);
+    const { data: due } = await admin.from("employee_daily_notes").select("id,company_id,employee_id,title,body").eq("kind", "task").eq("is_completed", false).is("reminder_sent_at", null).not("due_at", "is", null).lte("due_at", nowIso).limit(100);
     let total = 0, completed = 0;
     for (const task of due || []) {
       const text = (task.title || task.body || "").slice(0, 110);
-      const sent = await pushTo(task.employee_id, { title: "⏰ تذكير بمهمة", body: text, url: "/?open=notes", tag: "el-task-" + task.id, kind: "task", timestamp: Date.now(), vibrate: [180, 90, 180], silent: false }, 3600);
+      const sent = task.company_id ? await pushTo(task.company_id, task.employee_id, { title: "⏰ تذكير بمهمة", body: text, url: "/?open=notes", tag: "el-task-" + task.id, kind: "task", timestamp: Date.now(), vibrate: [180, 90, 180], silent: false }, 3600) : -2;
       if (sent > 0 || sent === -1) {
         const { data: marked, error: markError } = await admin.from("employee_daily_notes").update({ reminder_sent_at: new Date().toISOString() }).eq("id", task.id).is("reminder_sent_at", null).select("id").maybeSingle();
         if (!markError && marked) completed++;
