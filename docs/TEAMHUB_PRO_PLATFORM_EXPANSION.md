@@ -666,3 +666,14 @@ This checkpoint closes the initial tenant identity/backend contract work, not th
 - Added static tests for the profile RLS draft and the tenant-aware account-update endpoint.
 
 **Important release dependency:** the current UI still has 31 direct `profiles` call sites. The no-write profile RLS draft must not be applied until all legitimate profile edits (employee details, avatar, and other self-service fields) are routed through narrowly scoped authenticated Edge Functions or a reviewed column-level design. No live profile policies or account rows were changed.
+
+
+## Company-specific employee profile fields and avatar write cutover (2026-12-06)
+
+The membership foundation draft now includes company-scoped `display_name` and `job_title`, backfilled from the legacy profile fields. New employee creation initializes these fields on the new membership. The company-context endpoint returns the membership-specific display name and job title, so a person can hold different job titles/display names in different companies without changing their global identity profile.
+
+Added `admin-update-company-member` on the development branch. It authenticates the caller, requires an active owner/admin membership in the selected company, targets only a `member` membership in that same company, and updates only the membership's display name, job title, and active/suspended membership state. It never edits the target's global account status or global profile fields. A globally suspended account cannot be reactivated by changing a company membership.
+
+Added `employee-avatar-update` as a self-only endpoint. It verifies the bearer token, requires the caller's legacy active flag and global account status to be active, accepts only the caller's own avatar path under the public `company-media` bucket, and updates only that caller's `profiles.avatar_url`. The development-branch UI now routes owner and employee avatar save/reset actions through this endpoint instead of direct profile writes or the legacy `set_my_avatar_url` RPC.
+
+A separate SQL draft defers revocation of EXECUTE on the legacy public SECURITY DEFINER avatar RPC until after the new UI and Edge Function have been deployed and smoke-tested. The RPC was confirmed to have EXECUTE grants for both `anon` and `authenticated` in production; no grant has been changed.
