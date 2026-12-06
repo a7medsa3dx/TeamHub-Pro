@@ -173,7 +173,7 @@ The development branch now has `admin-update-company-settings`. It verifies the 
 
 ## 2026-12-06 privileged RPC review
 
-Read-only production catalog review found 44 SECURITY DEFINER signatures, with 10 anon-executable and 22 authenticated-executable. The ten anon-executable function bodies were reviewed and contain auth UID, active-account, or owner guards; nevertheless, anon access is not needed for these app operations. A separate draft proposes revoking `PUBLIC` and `anon` while explicitly retaining `authenticated` execution. It is not applied.
+Read-only production catalog review found 44 SECURITY DEFINER signatures, with 10 anon-executable and 22 authenticated-executable. The ten anon-executable function bodies were reviewed and contain auth UID, active-account, or owner guards; nevertheless, anon access is not needed for these app operations. The existing draft proposes revoking `PUBLIC` and `anon` while explicitly retaining `authenticated` execution. It is not applied.
 
 The 22 authenticated functions are documented in `docs/SECURITY_DEFINER_RPC_REVIEW.md`. Critical tenantization points include global sales denominator in `employee_sales_contribution`, global colleague listing in `list_colleagues`, global voter selection in `start_work_policy_vote`, legacy role checks through `is_owner()`, and hard-coded platform-owner identity in `is_primary_owner()`. These require company membership context, not blanket grants or client role claims.
 
