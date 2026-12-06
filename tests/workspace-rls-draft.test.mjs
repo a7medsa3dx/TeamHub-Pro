@@ -26,7 +26,7 @@ test("workspace API grants are explicitly read-only for authenticated users", ()
 test("company reads require active membership and membership mutations have no client policies", () => {
   assert.equal((sql.match(/c\.status = 'active'/gi) || []).length, 2);
   assert.match(sql, /using \(private\.has_active_company_membership\(id\)\)/i);
-  assert.match(sql, /company_workspace_settings_select_active_members[\\s\\S]*?using \\(private\\.has_active_company_membership\\(company_id\\)\\)/i);
+  assert.match(sql, /company_workspace_settings_select_active_members[\s\S]*?using \(private\.has_active_company_membership\(company_id\)\)/i);
   assert.match(sql, /user_id = \(select auth\.uid\(\)\) and private\.has_active_company_membership\(company_id\)/i);
   assert.match(sql, /private\.has_company_role\(company_id, array\['owner','admin'\]/i);
   assert.match(sql, /private\.has_company_role\(company_id, array\['manager'\]/i);
