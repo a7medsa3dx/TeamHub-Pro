@@ -190,3 +190,16 @@ The 52-table restrictive tenant RLS draft was not sufficient on its own for user
 All six public views were confirmed to have `security_invoker=true`, so their base-table RLS applies. However, several view definitions group or match records without `company_id` and do not expose a company filter. A development-only SQL draft updates all six views to include company identity, group sales by company, use company-scoped task settings, constrain customer identity comparisons to the same company, and revoke anonymous view access. The draft is not applied.
 
 The frontend baseline is now measured: 270 direct `.from()` chains, 45 distinct base tables, 5 views, 3 Storage buckets, 60 employee-code references, no company-id references, 10 literal RPC names and 6 Edge Function integrations. A CI test locks these counts so the UI migration can be tracked without silently missing legacy call sites.
+
+
+## Storage tenant-boundary review (2026-12-06)
+
+Read-only inspection found three buckets:
+
+- `company-media`: public read, 4 legacy brand objects and 10 profile-avatar objects. Public reads are intentional. Existing `brand/*` paths have no company identifier; the new draft keeps those legacy objects readable but makes them read-only. New company logos use `companies/<company_id>/brand/<asset>`; global avatars keep `profiles/<user_id>/avatar`.
+- `employee-chat-files`: private, 19 current objects, all under personal `<user_id>/wallpapers/*` paths. No current chat attachment objects were found. Personal wallpapers remain user-owned; new chat attachments use `companies/<company_id>/threads/<employee_user_id>/<uuid>/<file>`.
+- `employee-signatures`: private, currently zero objects. New paths use `companies/<company_id>/employees/<user_id>/<document>`.
+
+The current Storage policies use a restrictive active-account guard, but it grants a legacy `is_owner()` bypass. Other permissive policies also rely on global owner identity or first-folder user IDs. The new un-applied Storage draft replaces the owner bypass with a global `profiles.account_status='active'` restrictive guard and checks company membership/owner-admin roles for company assets, chat attachments and signatures. It preserves public read only for company-media.
+
+The frontend must switch brand uploads and chat attachment paths before the new policies can be enabled. Existing wallpaper objects and avatars do not require a path migration; old brand assets remain read-only public assets. No Storage policies or objects were changed.
