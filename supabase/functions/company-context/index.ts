@@ -140,6 +140,16 @@ Deno.serve(async (req) => {
       return respond({ code: "COMPANY_ACCESS_DENIED", error: "Selected company is not available." }, 403);
     }
 
+    const { data: workspaceSettings, error: settingsError } = await admin
+      .from("company_workspace_settings")
+      .select("address, latitude, longitude, allowed_radius_m, grace_minutes, break_minutes, timezone, work_start, work_end, manager_logo_url, employee_logo_url, late_check_in_enabled, late_check_in_amount, early_check_out_enabled, early_check_out_amount, daily_report_deduction_enabled, daily_report_activation_date, daily_report_deduction_amount")
+      .eq("company_id", resolution.actor.companyId)
+      .maybeSingle();
+    if (settingsError) throw new Error("Unable to load selected company settings");
+    if (!workspaceSettings) {
+      return respond({ code: "COMPANY_SETTINGS_NOT_READY", error: "Company settings have not been migrated yet." }, 409);
+    }
+
     return respond({
       success: true,
       actor: {
@@ -149,6 +159,7 @@ Deno.serve(async (req) => {
         employee_code: resolution.actor.employeeCode,
       },
       company: selectedCompany,
+      company_settings: workspaceSettings,
       available_companies: availableCompanies,
     });
   } catch (error) {
