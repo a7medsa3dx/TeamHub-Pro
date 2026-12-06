@@ -1,5 +1,6 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { requireTenantRole, resolveTenantActor } from "../_shared/tenant-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -200,27 +201,47 @@ Deno.serve(async (req) => {
       return respond({ error: "جلسة الدخول غير صالحة" }, 401);
     }
 
-    const admin = createClient(url, serviceKey);
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const body = await req.json();
+    const { action, latitude, longitude, accuracy, company_id } = body ?? {};
+    if (
+      company_id !== undefined &&
+      company_id !== null &&
+      (typeof company_id !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(company_id))
+    ) {
+      return respond({ error: "اختيار الشركة غير صحيح" }, 400);
+    }
+
+    const tenantResolution = await resolveTenantActor(
+      admin,
+      authData.user.id,
+      typeof company_id === "string" ? company_id : null,
+    );
+    if (!tenantResolution.ok) {
+      const status = tenantResolution.code === "COMPANY_SELECTION_REQUIRED" ? 409 : 403;
+      return respond({
+        code: tenantResolution.code,
+        error: "الحساب أو عضوية الشركة غير نشطة أو غير مصرح بها",
+      }, status);
+    }
+    const actor = tenantResolution.actor;
+    if (!requireTenantRole(actor, ["member"])) {
+      return respond({ error: "هذه الخدمة متاحة للموظفين النشطين فقط" }, 403);
+    }
 
     const { data: profile, error: profileError } = await admin
       .from("profiles")
-      .select("id, role, active, full_name, employee_code")
+      .select("id, active, full_name")
       .eq("id", authData.user.id)
-      .single();
+      .maybeSingle();
 
-    if (
-      profileError ||
-      !profile ||
-      profile.role !== "employee" ||
-      profile.active !== true
-    ) {
-      return respond({
-        error: "الحساب غير نشط أو غير مصرح له"
-      }, 403);
+    if (profileError || !profile || profile.active !== true) {
+      return respond({ error: "الحساب غير نشط أو غير مصرح له" }, 403);
     }
-
-    const body = await req.json();
-    const { action, latitude, longitude, accuracy } = body;
 
     const allowedActions = [
       "check_in",
@@ -236,10 +257,10 @@ Deno.serve(async (req) => {
 
     // تحميل إعدادات الشركة
     const { data: settings, error: settingsError } = await admin
-      .from("company_settings")
-      .select("latitude, longitude, work_start, work_end, grace_minutes")
-      .eq("id", true)
-      .single();
+      .from("company_workspace_settings")
+      .select("latitude, longitude, work_start, work_end, grace_minutes, late_check_in_enabled, late_check_in_amount, early_check_out_enabled, early_check_out_amount")
+      .eq("company_id", actor.companyId)
+      .maybeSingle();
 
     if (settingsError || !settings) {
       console.error("Settings error:", settingsError);
@@ -255,6 +276,7 @@ Deno.serve(async (req) => {
     const { data: taskSettings, error: taskSettingsError } = await admin
       .from("employee_task_settings")
       .select("setting_key, setting_value, effective_from")
+      .eq("company_id", actor.companyId)
       .eq("employee_id", profile.id)
       .lte("effective_from", date)
       .order("effective_from", { ascending: false });
@@ -277,15 +299,7 @@ Deno.serve(async (req) => {
       reason: string
     ) => {
       if (deductionMinutes <= 0 || !taskEnabled("attendance_deductions_enabled", true)) return;
-      const { data: policy, error: policyError } = await admin
-        .from("attendance_deduction_settings")
-        .select("late_check_in_enabled, late_check_in_amount, early_check_out_enabled, early_check_out_amount")
-        .eq("id", true)
-        .maybeSingle();
-      if (policyError) {
-        console.error("Attendance deduction policy error:", policyError);
-        return;
-      }
+      const policy = settings;
       const enabled = deductionType === "late_check_in"
         ? policy?.late_check_in_enabled
         : policy?.early_check_out_enabled;
@@ -294,6 +308,7 @@ Deno.serve(async (req) => {
         : policy?.early_check_out_amount);
       if (!enabled || !Number.isFinite(amount) || amount <= 0) return;
       const { error: deductionError } = await admin.from("employee_deductions").insert({
+        company_id: actor.companyId,
         employee_id: profile.id,
         report_date: date,
         amount,
@@ -328,6 +343,7 @@ Deno.serve(async (req) => {
     const { data: schedule, error: scheduleError } = await admin
       .from("employee_work_schedules")
       .select("work_start, work_end, grace_minutes, active")
+      .eq("company_id", actor.companyId)
       .eq("employee_id", profile.id)
       .maybeSingle();
 
@@ -347,7 +363,7 @@ Deno.serve(async (req) => {
 
     // مواعيد الجمعة تتقدم على الجدول الأسبوعي المعتاد
     const fridaySchedule = isFriday
-      ? fridaySchedules[profile.employee_code]
+      ? fridaySchedules[actor.employeeCode || ""]
       : null;
 
     const workStart =
@@ -376,6 +392,7 @@ Deno.serve(async (req) => {
     const { data: dayOff, error: dayOffError } = await admin
       .from("employee_days_off")
       .select("id, reason")
+      .eq("company_id", actor.companyId)
       .eq("employee_id", profile.id)
       .eq("leave_date", date)
       .maybeSingle();
@@ -411,6 +428,7 @@ Deno.serve(async (req) => {
     const { data: record, error: recordError } = await admin
       .from("attendance")
       .select("*")
+      .eq("company_id", actor.companyId)
       .eq("employee_id", profile.id)
       .eq("work_date", date)
       .maybeSingle();
@@ -461,6 +479,7 @@ Deno.serve(async (req) => {
           : 0;
 
       const { data: attendanceRow, error } = await admin.from("attendance").insert({
+        company_id: actor.companyId,
         employee_id: profile.id,
         work_date: date,
         check_in: now,
@@ -517,6 +536,7 @@ Deno.serve(async (req) => {
           : 0;
 
       const { data: attendanceRow, error } = await admin.from("attendance").insert({
+        company_id: actor.companyId,
         employee_id: profile.id,
         work_date: date,
         check_in: now,
@@ -617,6 +637,7 @@ Deno.serve(async (req) => {
         .from("attendance")
         .update({ break_start: now })
         .eq("id", record.id)
+        .eq("company_id", actor.companyId)
         .is("break_start", null)
         .select("id")
         .maybeSingle();
@@ -657,6 +678,7 @@ Deno.serve(async (req) => {
         .from("attendance")
         .update({ break_end: now })
         .eq("id", record.id)
+        .eq("company_id", actor.companyId)
         .is("break_end", null)
         .select("id")
         .maybeSingle();
@@ -703,6 +725,7 @@ Deno.serve(async (req) => {
           check_out_lon: isOffsiteRecord ? null : location!.longitude,
         })
         .eq("id", record.id)
+        .eq("company_id", actor.companyId)
         .is("check_out", null)
         .select("id")
         .maybeSingle();
