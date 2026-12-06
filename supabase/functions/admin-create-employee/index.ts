@@ -165,6 +165,8 @@ Deno.serve(async (req) => {
       company_id: actor.companyId,
       user_id: created.user.id,
       employee_code,
+      display_name: full_name.trim(),
+      job_title: null,
       role: "member",
       status: "active",
       joined_at: new Date().toISOString(),
