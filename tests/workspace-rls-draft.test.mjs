@@ -18,14 +18,15 @@ test("RLS helper execution is denied to PUBLIC and anon, and granted only to aut
 });
 
 test("workspace API grants are explicitly read-only for authenticated users", () => {
-  assert.match(sql, /revoke all on public\.companies, public\.company_memberships from public, anon, authenticated/i);
-  assert.match(sql, /grant select on public\.companies, public\.company_memberships to authenticated/i);
+  assert.match(sql, /revoke all on public\.companies, public\.company_memberships, public\.company_workspace_settings from public, anon, authenticated/i);
+  assert.match(sql, /grant select on public\.companies, public\.company_memberships, public\.company_workspace_settings to authenticated/i);
   assert.match(sql, /grant usage on schema private to authenticated/i);
 });
 
 test("company reads require active membership and membership mutations have no client policies", () => {
   assert.equal((sql.match(/c\.status = 'active'/gi) || []).length, 2);
   assert.match(sql, /using \(private\.has_active_company_membership\(id\)\)/i);
+  assert.match(sql, /company_workspace_settings_select_active_members[\\s\\S]*?using \\(private\\.has_active_company_membership\\(company_id\\)\\)/i);
   assert.match(sql, /user_id = \(select auth\.uid\(\)\) and private\.has_active_company_membership\(company_id\)/i);
   assert.match(sql, /private\.has_company_role\(company_id, array\['owner','admin'\]/i);
   assert.match(sql, /private\.has_company_role\(company_id, array\['manager'\]/i);
