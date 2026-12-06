@@ -71,3 +71,8 @@ Any trigger that creates a child row must copy company_id from its parent and re
 ## Verification boundary
 
 This document is based on current function definitions and ACL checks from production. It is an audit, not a remediation. No RPC definitions, function grants, cron jobs, triggers, or production data were modified.
+
+
+## Deferred anon EXECUTE hardening draft
+
+Added `supabase/drafts/20261206_revoke_anon_definer_rpc.sql.draft`. The live ACL catalog confirmed the 10 anon-executable SECURITY DEFINER signatures listed above, including PUBLIC grants on several helpers and explicit anon grants on others. The draft revokes only `PUBLIC` and `anon` EXECUTE from all 10 signatures while retaining `authenticated` EXECUTE for current app compatibility. It is not applied; run it only after checking current callers and validating that no anonymous/public workflow intentionally depends on these RPCs.
