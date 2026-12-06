@@ -76,3 +76,8 @@ This document is based on current function definitions and ACL checks from produ
 ## Deferred anon EXECUTE hardening draft
 
 Added `supabase/drafts/20261206_revoke_anon_definer_rpc.sql.draft`. The live ACL catalog confirmed the 10 anon-executable SECURITY DEFINER signatures listed above, including PUBLIC grants on several helpers and explicit anon grants on others. The draft revokes only `PUBLIC` and `anon` EXECUTE from all 10 signatures while retaining `authenticated` EXECUTE for current app compatibility. It is not applied; run it only after checking current callers and validating that no anonymous/public workflow intentionally depends on these RPCs.
+
+
+## Same-company colleague RPC replacement draft
+
+Added `supabase/drafts/20261206_company_scoped_colleague_rpc.sql.draft`. It introduces `list_company_members(company_id)`, which returns only active members of a company where the caller has an active membership, using company-specific display name/job title and excluding the owner just as the legacy colleague list did. The legacy `list_colleagues()` signature is replaced with a compatibility wrapper that works only when the caller has exactly one active company membership; multi-company users receive `COMPANY_SELECTION_REQUIRED` and must use the selected-company RPC. PUBLIC/anon EXECUTE is revoked in the draft.
