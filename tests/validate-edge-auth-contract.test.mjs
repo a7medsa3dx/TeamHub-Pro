@@ -20,6 +20,10 @@ test("employee login accepts username only and verifies the Auth identity matche
   assert.match(login, /data\.user\.id\s*!==\s*profile\.id/);
   assert.match(login, /profile\.active\s*!==\s*true/);
   assert.match(login, /profile\.account_status\s*!==\s*["']active["']/);
+  assert.match(login, /resolveTenantActor\(admin,\s*profile\.id\)/);
+  assert.match(login, /membershipResolution\.code\s*!==\s*["']COMPANY_SELECTION_REQUIRED["']/);
+  assert.match(login, /requires_company_selection:/);
+  assert.match(login, /resolveTenantActor[\s\S]*?signInWithPassword/);
   assert.doesNotMatch(login, /\.eq\(["']employee_code["'],\s*loginName\)/);
   assert.doesNotMatch(login, /SUPABASE_SERVICE_ROLE_KEY[\s\S]{0,500}return\s+respond\([\s\S]{0,100}serviceKey/);
 });
