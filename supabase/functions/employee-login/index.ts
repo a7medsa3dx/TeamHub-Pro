@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { resolveTenantActor } from "../_shared/tenant-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://teamhub-pro.pages.dev",
@@ -57,9 +58,25 @@ Deno.serve(async (req) => {
       }, 403);
     }
 
+    // Global identity may sign in only when at least one active company
+    // membership exists. Multiple memberships remain valid and are resolved
+    // through the explicit company-selection flow after authentication.
+    const membershipResolution = await resolveTenantActor(admin, profile.id);
+    if (!membershipResolution.ok &&
+        membershipResolution.code !== "COMPANY_SELECTION_REQUIRED") {
+      const code = membershipResolution.code;
+      const message = language === "en"
+        ? "Your account has no active company access. Contact a company administrator."
+        : "لا توجد عضوية شركة نشطة لحسابك. تواصل مع مسؤول الشركة.";
+      return respond({ code, error: message }, 403);
+    }
+
     return respond({
       success: true,
       session: data.session,
+      requires_company_selection: !membershipResolution.ok &&
+        membershipResolution.code === "COMPANY_SELECTION_REQUIRED",
+      session_company_id: membershipResolution.ok ? membershipResolution.actor.companyId : null,
       employee: { id: profile.id, employee_code: profile.employee_code, username: profile.username }
     });
   } catch (error) {
