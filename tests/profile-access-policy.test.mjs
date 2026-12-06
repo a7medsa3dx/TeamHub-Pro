@@ -8,14 +8,18 @@ import {
 
 const owner = { userId: "owner-a", companyId: "co-a", role: "owner", accountStatus: "active", membershipStatus: "active" };
 const admin = { ...owner, userId: "admin-a", role: "admin" };
+const manager = { ...owner, userId: "manager-a", role: "manager" };
 const employee = { ...owner, userId: "member-a", role: "member" };
 const otherEmployee = { ...owner, userId: "member-b", role: "member" };
 
-test("profile reads are self-only for members and company-scoped for owner/admin", () => {
+test("profile reads are self-only for members and company-scoped for owner/admin/manager", () => {
   assert.equal(canReadCompanyProfile(employee, employee), true);
   assert.equal(canReadCompanyProfile(employee, otherEmployee), false);
   assert.equal(canReadCompanyProfile(owner, employee), true);
   assert.equal(canReadCompanyProfile(admin, employee), true);
+  assert.equal(canReadCompanyProfile(manager, employee), true);
+  assert.equal(canReadCompanyProfile(manager, { ...employee, accountStatus: "suspended" }), true);
+  assert.equal(canReadCompanyProfile({ ...employee, accountStatus: "suspended" }, employee), false);
   assert.equal(canReadCompanyProfile({ ...owner, companyId: "co-b" }, employee), false);
 });
 
