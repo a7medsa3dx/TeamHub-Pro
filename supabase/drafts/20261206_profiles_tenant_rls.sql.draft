@@ -6,6 +6,10 @@
 -- trusted, authenticated Edge Functions and staging regression tests pass.
 begin;
 
+-- Keep direct profile reads under RLS; deny all browser-side profile mutations.
+revoke insert, update, delete on public.profiles from public, anon, authenticated;
+grant select on public.profiles to authenticated;
+
 drop policy if exists "Owner manages profiles" on public.profiles;
 drop policy if exists "Read own profile or owner reads all" on public.profiles;
 drop policy if exists "active_account_required" on public.profiles;
