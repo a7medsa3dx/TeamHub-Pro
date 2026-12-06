@@ -11,6 +11,7 @@ const reset = read("admin-reset-employee-password");
 const update = read("employee-account-update");
 const updateMember = read("admin-update-company-member");
 const avatar = read("employee-avatar-update");
+const updateSettings = read("admin-update-company-settings");
 const ui = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
 test("employee login accepts username only and verifies the Auth identity matches the profile", () => {
@@ -99,6 +100,19 @@ test("avatar updates are authenticated, self-scoped and restricted to the user's
   assert.match(ui, /functions\.invoke\(['"]employee-avatar-update['"]/);
   assert.doesNotMatch(ui, /rpc\(['"]set_my_avatar_url['"]/);
   assert.doesNotMatch(ui, /from\(['"]profiles['"]\)\s*\.update\(\{\s*avatar_url/);
+});
+
+test("company settings updates are restricted to same-company owner/admin memberships", () => {
+  assert.match(updateSettings, /auth\.getUser\(/);
+  assert.match(updateSettings, /resolveTenantActor\([\s\S]*?authData\.user\.id[\s\S]*?companyId/);
+  assert.match(updateSettings, /requireTenantRole\(resolution\.actor, \["owner", "admin"\]\)/);
+  assert.match(updateSettings, /\.eq\(["']company_id["'],\s*resolution\.actor\.companyId\)/);
+  assert.match(updateSettings, /ALLOWED_FIELDS/);
+  assert.match(updateSettings, /validTimezone/);
+  assert.match(updateSettings, /validLogoUrl/);
+  assert.match(updateSettings, /effectiveDailyReportEnabled/);
+  assert.doesNotMatch(updateSettings, /body\.(role|account_status|company_id)\s*:/);
+  assert.doesNotMatch(updateSettings, /\.from\(["']company_settings["']\)/);
 });
 
 test("Edge Functions never send the service-role secret in their response bodies", () => {
