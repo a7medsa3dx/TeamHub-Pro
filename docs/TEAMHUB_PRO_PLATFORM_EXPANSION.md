@@ -750,3 +750,8 @@ Added `company-create` on the development branch. It verifies the Auth bearer to
 - Company creation is disabled unless `TENANT_COMPANY_CREATION_ENABLED=true`; do not enable before the complete tenant cutover and staging tests.
 - No production Supabase schema, data, function, grant, trigger, or cron job was changed. No merge or deploy occurred.
 
+
+
+## Latest validation refresh — 2026-12-06 (run 668)
+
+The feature branch is now 242 commits ahead of `main`, 0 behind, with 64 changed files in the comparison. GitHub Actions run `47624077207` / run 668 completed successfully: all static UI checks, 19 migration/policy/RPC draft validations, platform domain tests, Edge Function auth contract tests, and Deno type-checks passed. Production smoke remains skipped because this is a feature branch. This is still engineering validation, not live RLS or two-company integration proof.
