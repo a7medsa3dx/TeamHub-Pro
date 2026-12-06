@@ -706,3 +706,10 @@ For the transition window only, the 52 operational tables receive a default poin
 ## Company context includes tenant settings
 
 The development-branch `company-context` endpoint now loads `company_workspace_settings` for the selected active company and returns those settings with the resolved membership context. It returns a clear `COMPANY_SETTINGS_NOT_READY` response rather than silently falling back to the legacy singleton settings if the tenant settings backfill has not been completed. This endpoint now depends on the operational company ID/settings draft and its read-only RLS grant.
+
+
+## Restrictive operational tenant guard draft
+
+Added `supabase/drafts/20261206_operational_tenant_rls_guards.sql.draft` with a restrictive `FOR ALL` policy for each of the 52 company-owned operational tables. It checks active account + active membership + active company through the private membership helper in both `USING` and `WITH CHECK`. Because the policies are restrictive, they AND with existing employee/owner permissions rather than being ORed with them; this is specifically designed to stop legacy global `is_owner()` policies from bypassing tenant isolation.
+
+Read-only catalog checks confirm RLS is already enabled on all 58 public tables and all 192 current policies target authenticated (none target anon/public). The new guard is still draft-only. Service-role Edge Functions and SECURITY DEFINER RPCs bypass this guard and must be independently tenant-authorized before multiple company memberships are enabled.
