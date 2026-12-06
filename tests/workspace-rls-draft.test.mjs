@@ -28,6 +28,7 @@ test("company reads require active membership and membership mutations have no c
   assert.match(sql, /using \(private\.has_active_company_membership\(id\)\)/i);
   assert.match(sql, /user_id = \(select auth\.uid\(\)\) and private\.has_active_company_membership\(company_id\)/i);
   assert.match(sql, /private\.has_company_role\(company_id, array\['owner','admin'\]/i);
+  assert.match(sql, /private\\.has_company_role\\(company_id, array\\['manager'\\]/i);
   assert.doesNotMatch(sql, /for (insert|update|delete)/i);
 });
 
