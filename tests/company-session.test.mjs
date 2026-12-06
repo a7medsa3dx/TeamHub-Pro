@@ -1,0 +1,108 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  normalizeCompanyContextResponse,
+  requestCompanyContext
+} from "../platform/company-session.mjs";
+
+const companyA = { id: "co-a", name: "Company A", slug: "company-a", role: "owner" };
+const companyB = { id: "co-b", name: "Company B", slug: "company-b", role: "member" };
+
+const success = {
+  success: true,
+  actor: { user_id: "user-1", company_id: "co-a", role: "owner", employee_code: "A001" },
+  company: companyA,
+  company_settings: { timezone: "Africa/Cairo" },
+  available_companies: [companyA, companyB]
+};
+
+test("normalizes a server-resolved active company session", () => {
+  const result = normalizeCompanyContextResponse(success);
+  assert.equal(result.ok, true);
+  assert.equal(result.actor.company_id, "co-a");
+  assert.equal(result.company.role, "owner");
+  assert.equal(result.available_companies.length, 2);
+  assert.equal(Object.isFrozen(result), true);
+  assert.equal(Object.isFrozen(result.available_companies), true);
+});
+
+test("requires explicit selection when server returns multiple memberships", () => {
+  const result = normalizeCompanyContextResponse({
+    code: "COMPANY_SELECTION_REQUIRED",
+    requires_company_selection: true,
+    companies: [companyA, companyB]
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "company_selection_required");
+  assert.deepEqual(result.companies.map(company => company.id), ["co-a", "co-b"]);
+});
+
+test("rejects duplicate or malformed company choices", () => {
+  assert.equal(normalizeCompanyContextResponse({
+    code: "COMPANY_SELECTION_REQUIRED",
+    requires_company_selection: true,
+    companies: [companyA, companyA]
+  }).reason, "invalid_company_list");
+  assert.equal(normalizeCompanyContextResponse({
+    code: "COMPANY_SELECTION_REQUIRED",
+    requires_company_selection: true,
+    companies: [{ id: "co-x" }, companyB]
+  }).reason, "invalid_company_list");
+});
+
+test("rejects a response whose selected company differs from the actor context", () => {
+  const result = normalizeCompanyContextResponse({
+    ...success,
+    actor: { ...success.actor, company_id: "co-b" }
+  });
+  assert.equal(result.reason, "company_context_mismatch");
+});
+
+test("rejects incomplete or duplicate available-company lists", () => {
+  assert.equal(normalizeCompanyContextResponse({
+    ...success,
+    available_companies: [companyA, companyA]
+  }).reason, "invalid_available_companies");
+  assert.equal(normalizeCompanyContextResponse({
+    ...success,
+    available_companies: [companyB]
+  }).reason, "invalid_available_companies");
+});
+
+test("preserves server authorization failures without inventing a session", () => {
+  assert.equal(normalizeCompanyContextResponse({
+    code: "NO_ACTIVE_MEMBERSHIP",
+    error: "No active membership"
+  }).reason, "NO_ACTIVE_MEMBERSHIP");
+});
+
+test("requests the default company context without a client-selected company", async () => {
+  let call;
+  const result = await requestCompanyContext(async (...args) => {
+    call = args;
+    return { data: success, error: null };
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(call, ["company-context", { body: {} }]);
+});
+
+test("sends explicit company selection to the server for authorization", async () => {
+  let call;
+  const result = await requestCompanyContext(async (...args) => {
+    call = args;
+    return { data: success, error: null };
+  }, "co-a");
+  assert.equal(result.ok, true);
+  assert.deepEqual(call, ["company-context", { body: { company_id: "co-a" } }]);
+});
+
+test("returns invocation failures as closed errors", async () => {
+  const error = Object.assign(new Error("network failed"), { code: "NETWORK_ERROR" });
+  const result = await requestCompanyContext(async () => ({ data: null, error }));
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "NETWORK_ERROR");
+});
+
+test("requires an invocation function", async () => {
+  await assert.rejects(() => requestCompanyContext(null), /invoke must be a function/);
+});
