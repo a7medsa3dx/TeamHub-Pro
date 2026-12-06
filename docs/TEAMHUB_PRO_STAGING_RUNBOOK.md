@@ -148,7 +148,7 @@ A review-only draft exists at `supabase/drafts/20261205_workspace_membership_fou
 1. Add a `companies` registry and a `company_memberships` table.
 2. Add a separate global `profiles.account_status` while retaining legacy `profiles.active` for compatibility.
 3. Backfill the existing singleton workspace and the six existing profiles, preserving every profile UUID and current operational foreign key.
-4. Map legacy `owner` to company owner and legacy `employee` to company member; copy active/inactive state to membership status.
+4. Map legacy `owner` to company owner and legacy `employee` to company member; map the legacy active/inactive flag to global `account_status`, while preserving the company membership as active.
 5. Enforce employee-code uniqueness within a company while deliberately retaining the existing global unique constraint until a later verified cutover.
 6. Enable RLS on the new tables with no policies, so API access fails closed until the policy phase is separately reviewed.
 
@@ -159,7 +159,7 @@ The first additive phase intentionally does **not** add tenant IDs to all 58 ope
 
 ### Backfill status reconciliation required
 
-A read-only grouped query found six profiles: one legacy owner with `active = true` and five legacy employees with `active = false`. The draft intentionally preserves those values by creating five suspended memberships and one active owner membership. This is a data-preservation rule, not a claim that the five employees should remain suspended. Before any staging migration, reconcile the intended account states with the product owner and verify why all five employee rows are currently inactive. Do not silently flip them to active during migration.
+A read-only grouped query found six profiles: one legacy owner with `active = true` and five legacy employees with `active = false`. The draft intentionally maps the five inactive employees to global `account_status = 'suspended'` and the owner to `account_status = 'active'`, while preserving all six company membership rows as active. Global suspension and company membership are separate states. This is a data-preservation rule, not a claim that the five employees should remain suspended. Before any staging migration, reconcile the intended account states with the product owner and verify why all five employee rows are currently inactive. Do not silently flip them to active during migration.
 
 
 ### RLS and server resolver draft
@@ -167,3 +167,36 @@ A read-only grouped query found six profiles: one legacy owner with `active = tr
 A second review-only SQL artifact exists at `supabase/drafts/20261205_workspace_membership_rls.sql.draft`. It defines private SECURITY DEFINER membership predicates with an empty search_path and row_security=off, grants execution only to authenticated users, allows only membership-scoped reads of companies/memberships, and deliberately omits client-side membership write policies. This is a design draft; its function ownership, schema privileges, behavior under PostgREST, and RLS bypass assumptions must be verified in staging.
 
 The server-side resolver scaffold is `supabase/functions/_shared/tenant-auth.ts`. It is Deno-tested and type-checked, but not yet imported by the legacy account Edge Functions. Do not treat the scaffold as active authorization until those functions are migrated and integration-tested.
+
+
+## 12. Phase-2 operational tenant drafts (read-only design checkpoint, 2026-12-06)
+
+The following review-only artifacts were added after the complete table/FK/RLS/function inventory:
+
+1. `supabase/drafts/20261206_operational_company_id_backfill.sql.draft` — adds `company_id`, FK, and index to the 52 company-owned operational tables; copies the singleton company/attendance/daily-report settings into `company_workspace_settings`; retains old singleton tables. It sets a temporary default to the one legacy company to preserve old single-company inserts. Remove these defaults before enabling multiple memberships.
+2. `supabase/drafts/20261205_workspace_membership_rls.sql.draft` — grants authenticated users read-only access to companies, memberships, and workspace settings through private membership predicates. It must run after the workspace foundation and operational settings backfill.
+3. `supabase/drafts/20261206_operational_tenant_rls_guards.sql.draft` — adds restrictive `FOR ALL` tenant guards to all 52 operational tables. Because these are restrictive, they AND with legacy permissive owner/employee policies. It must run only after every company_id backfill is verified.
+4. `supabase/drafts/20261206_profiles_tenant_rls.sql.draft` — replaces global-owner profile access with self and same-company staff reads and revokes direct client profile writes. It must wait until every legitimate profile edit is handled by a trusted endpoint; the manager employee-edit UI still needs cutover.
+5. `supabase/drafts/20261206_company_scoped_colleague_rpc.sql.draft` and `20261206_company_scoped_sales_contribution_rpc.sql.draft` — replace global colleague/sales functions with selected-company behavior and single-membership compatibility wrappers.
+6. `supabase/drafts/20261206_revoke_anon_definer_rpc.sql.draft` — revokes PUBLIC/anon EXECUTE from the 10 anon-executable SECURITY DEFINER signatures while retaining authenticated access. It is a separate security approval.
+7. `supabase/drafts/20261206_revoke_legacy_avatar_rpc.sql.draft` — revokes authenticated access to the legacy avatar RPC only after the new avatar Edge Function/UI has been deployed and smoke-tested.
+
+The branch now includes tenant-aware account, avatar, employee-membership, and company-settings Edge Functions, plus a company creation endpoint disabled by default unless `TENANT_COMPANY_CREATION_ENABLED=true`. These functions depend on the drafts above and are not deployed.
+
+## 13. Staging execution order and release gates
+
+Do not apply all drafts as one migration. On a disposable staging clone, use this order:
+
+1. Snapshot/restore checkpoint; verify the exact existing schema and the six legacy account states.
+2. Apply workspace foundation + stable Auth email mapping; validate one legacy company, six profiles, and all Auth email mappings.
+3. Apply company_id/settings backfill; validate all 52 tables have zero null company_id values, all company FKs validate, row counts remain unchanged, and company settings values match the singleton source.
+4. Apply workspace RLS helper/read policies; test owner, member, manager, suspended account, suspended membership, and forged company ID.
+5. Apply restrictive operational tenant guards; run the two-company matrix for SELECT/INSERT/UPDATE/DELETE and cross-company parent-child references.
+6. Apply profile RLS only after manager edits and all self-service profile/avatar paths use trusted endpoints.
+7. Apply company-scoped RPC replacements; test every direct caller and trigger side effect with two companies, including duplicate customer phones in separate companies.
+8. Revoke anon SECURITY DEFINER execution and legacy avatar RPC grants as separate reviewed changes.
+9. Only after all tests pass, deploy the new Edge Functions and tenant-aware UI to staging, run end-to-end PWA tests, then present the exact production migration/deploy plan for explicit approval.
+
+**Hard stop:** no company creation, multi-company membership invitation, or second active company membership may be enabled until operational RLS, every SECURITY DEFINER RPC/trigger, service-role Edge Function, Storage path, Realtime subscription, and frontend read/write is tenant-aware. The company-create endpoint is feature-gated for this reason.
+
+No staging database branch has been created and no staging or production SQL has been applied. Creating a Supabase branch may incur cost; do not create one without confirming pricing and receiving approval.
