@@ -154,3 +154,10 @@ Avatar writes were inventoried separately. The employee avatar UI used the publi
 A fresh read-only query of `public.profiles` returned six current accounts: the owner `ADMIN001` has `active=true`; all five employee accounts (`EMP001` through `EMP005`) currently have `active=false`. The additive workspace foundation maps this legacy flag to the new global `account_status` (`true → active`, `false → suspended`). It now deliberately creates each legacy user's company membership as `active` regardless of the global account status, so a globally suspended person retains their company relationship and can be reactivated later without reconstructing membership. No account was reactivated or changed by this read-only check.
 
 Before staging migration acceptance, the owner must review whether those five global suspensions are intentional or stale. Do not silently flip them to active as part of tenant backfill.
+
+
+## Operational company_id draft scope
+
+The 58-table production inventory classifies six tables as global or legacy singleton compatibility objects (`profiles`, `app_settings`, `application_types`, `company_settings`, `attendance_deduction_settings`, `daily_report_deduction_settings`). The remaining 52 operational tables are included in the additive `20261206_operational_company_id_backfill.sql.draft` for a company_id column, FK to `companies`, and company index. This first pass assigns existing rows to the one legacy workspace, which is correct for the current single-company production dataset. It does not yet enforce tenant access.
+
+The same draft creates `company_workspace_settings` and copies the legacy singleton settings values into a tenant-keyed record. Existing singleton settings tables are retained unchanged. Temporary company_id defaults preserve old single-company client inserts during the migration window; remove these defaults before enabling more than one active company membership. This is a compatibility bridge, not the final multi-company write model.
