@@ -21,6 +21,8 @@ export function createAuthenticatedCompanySession({ supabase, onChange = () => {
   let stopped = false;
   let subscription = null;
   let userId = null;
+  let authEventRevision = 0;
+  let pendingResolution = Promise.resolve();
   let state = { authStatus: "idle", userId: null, company: null };
 
   const publish = () => {
@@ -66,7 +68,8 @@ export function createAuthenticatedCompanySession({ supabase, onChange = () => {
     state = { authStatus: "authenticated", userId: nextUserId, company: null };
     companyController.reset();
     publish();
-    void companyController.load();
+    pendingResolution = companyController.load();
+    return pendingResolution;
   }
 
   function failAuth(error) {
@@ -88,7 +91,8 @@ export function createAuthenticatedCompanySession({ supabase, onChange = () => {
       try {
         const authResult = supabase.auth.onAuthStateChange((_event, session) => {
           // Keep the callback synchronous; do not await Supabase work inside it.
-          applySession(session);
+          authEventRevision++;
+          void applySession(session);
         });
         subscription = authResult?.data?.subscription || authResult?.subscription || null;
       } catch (error) {
@@ -97,10 +101,16 @@ export function createAuthenticatedCompanySession({ supabase, onChange = () => {
       }
 
       try {
+        const observedAuthRevision = authEventRevision;
         const result = await supabase.auth.getSession();
-        if (stopped) return this.getSnapshot();
-        if (result?.error) failAuth(result.error);
-        else applySession(result?.data?.session || null);
+        if (stopped) return getSnapshot();
+        if (authEventRevision !== observedAuthRevision) {
+          await pendingResolution;
+        } else if (result?.error) {
+          failAuth(result.error);
+        } else {
+          await applySession(result?.data?.session || null);
+        }
       } catch (error) {
         failAuth(error);
       }
