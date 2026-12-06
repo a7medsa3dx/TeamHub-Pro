@@ -59,9 +59,13 @@ test("employee password reset is authorized by the same active company membershi
 
 test("username updates are self-scoped, normalized, and handle unique-index races", () => {
   assert.match(update, /\.eq\(["']id["'],\s*authData\.user\.id\)/);
-  assert.match(update, /\.neq\(["']id["'],\s*profile\.id\)/);
+  assert.match(update, /\.neq\(["']id["'],\s*authData\.user\.id\)/);
   assert.match(update, /23505/);
   assert.match(update, /toLowerCase\(\)/);
+  assert.match(update, /resolveTenantActor\([\s\S]*?authData\.user\.id/);
+  assert.match(update, /COMPANY_SELECTION_REQUIRED/);
+  assert.doesNotMatch(update, /\.select\(["'][^"']*role[^"']*active/);
+  assert.doesNotMatch(update, /profile\.role|profile\.active/);
 });
 
 test("Edge Functions never send the service-role secret in their response bodies", () => {
