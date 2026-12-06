@@ -200,3 +200,25 @@ Do not apply all drafts as one migration. On a disposable staging clone, use thi
 **Hard stop:** no company creation, multi-company membership invitation, or second active company membership may be enabled until operational RLS, every SECURITY DEFINER RPC/trigger, service-role Edge Function, Storage path, Realtime subscription, and frontend read/write is tenant-aware. The company-create endpoint is feature-gated for this reason.
 
 No staging database branch has been created and no staging or production SQL has been applied. Creating a Supabase branch may incur cost; do not create one without confirming pricing and receiving approval.
+
+
+## Tenant cutover execution order — 2026-12-06 drafts
+
+The following artifacts are a dependency-ordered review set. None has been applied to production.
+
+1. **Staging prerequisite:** provision an isolated Supabase staging project or restore a database snapshot into an approved staging environment. Record cost/plan limits and a verified restore point. Do not create a paid branch or project without explicit approval.
+2. **Global identity:** apply the stable Auth email mapping draft, then deploy/test the login and employee-account creation/update functions against the staging schema. Preserve global username uniqueness.
+3. **Workspace foundation:** create companies and memberships, backfill the existing company and all profiles without changing profile IDs or legacy FKs, then apply fail-closed workspace RLS and verify owner/admin/manager/member visibility.
+4. **Operational tenant keys:** backfill company_id into all 52 company-owned tables and create company workspace settings. Stop if any row cannot be mapped unambiguously to the existing workspace.
+5. **Relational integrity:** add and validate the 90 composite company-keyed FKs. The migration intentionally fails if the source catalog differs from the reviewed 90-link inventory or if any cross-company parent/child row exists.
+6. **Tenant uniqueness:** replace single-company unique constraints/indexes with company-scoped equivalents. Keep global username uniqueness and retain the legacy global profile employee-code constraint until all 60 employee-code UI reads are migrated.
+7. **Profile and operational RLS:** replace global owner-wide profile access with same-company profile access; apply restrictive company guards to all operational tables; run actor A/tenant A vs tenant B tests, including an actor who belongs to both companies.
+8. **Privileged RPCs and views:** remove unnecessary anonymous execution from guarded SECURITY DEFINER functions; convert all 22 authenticated SECURITY DEFINER functions to trusted company membership context; replace all six reporting/customer views with the company-aware security-invoker versions.
+9. **Storage and Edge Functions:** migrate company brand uploads to `companies/<company_id>/brand`; retain global profile avatars and personal wallpapers; move any new chat attachments and signatures into company-prefixed paths; then enable the company-aware Storage policies. Deploy tenant-aware Edge Functions only after schema and RLS checks pass.
+10. **Frontend cutover:** add the active-company selector/context adapter, update all 270 production `.from()` chains (268 on the development branch), 9 branch RPC calls, 7 branch Edge Function calls, five view queries, all upsert conflict targets, and 60 employee-code references. Update Storage upload paths in the same release.
+11. **Two-company regression:** run owner/admin/manager/member scenarios across two synthetic companies, including duplicate employee codes across companies, globally unique usernames, same-user multiple memberships, parent-child forged IDs, RLS reads/writes, RPCs, views, Storage signed URLs, Realtime and push routing.
+12. **Production release:** only after explicit approval, schedule a maintenance window, take a fresh backup, apply migrations in order, deploy Edge Functions, deploy frontend, smoke-test the legacy workspace, then create a second company and verify isolation. Roll back by restoring the backup and previous frontend/functions if any gate fails.
+
+### Current validation boundary
+
+CI validates JavaScript/domain contracts, migration-draft structure and Edge Function TypeScript. It does **not** execute these SQL drafts against PostgreSQL, prove RLS with real JWTs, validate the 90 composite FKs against live rows, or test Storage policies. Those require an isolated staging database and authenticated A/B fixtures. Production remains unchanged.
