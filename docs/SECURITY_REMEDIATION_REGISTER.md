@@ -169,3 +169,12 @@ A draft revokes PUBLIC/anon EXECUTE from all 10 anon-executable SECURITY DEFINER
 ## Tenant workspace settings mutation endpoint (2026-12-06)
 
 The development branch now has `admin-update-company-settings`. It verifies the Auth bearer token, resolves the active company membership from database state, requires owner/admin in that company, applies a strict field allowlist and validation for timezone, coordinates, radius, work hours, logos, and deduction settings, and updates only the matching `company_workspace_settings.company_id` row. It checks the effective deduction state against existing values so toggling daily-report deductions on cannot leave a zero amount. The endpoint never writes the legacy singleton settings table and is not deployed.
+
+
+## 2026-12-06 privileged RPC review
+
+Read-only production catalog review found 44 SECURITY DEFINER signatures, with 10 anon-executable and 22 authenticated-executable. The ten anon-executable function bodies were reviewed and contain auth UID, active-account, or owner guards; nevertheless, anon access is not needed for these app operations. A separate draft proposes revoking `PUBLIC` and `anon` while explicitly retaining `authenticated` execution. It is not applied.
+
+The 22 authenticated functions are documented in `docs/SECURITY_DEFINER_RPC_REVIEW.md`. Critical tenantization points include global sales denominator in `employee_sales_contribution`, global colleague listing in `list_colleagues`, global voter selection in `start_work_policy_vote`, legacy role checks through `is_owner()`, and hard-coded platform-owner identity in `is_primary_owner()`. These require company membership context, not blanket grants or client role claims.
+
+Added pure tenant-boundary RPC specifications and tests for customer assignment, sale approval, company sales aggregation, settings, policy voting and colleague discovery. These do not prove RLS or database authorization. No production changes were made.
