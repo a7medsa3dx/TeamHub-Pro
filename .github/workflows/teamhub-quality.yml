@@ -70,6 +70,8 @@ jobs:
         run: node --test tests/profile-visibility.test.mjs
       - name: Test tenant-scoped operational profile access
         run: node --test tests/profile-access-policy.test.mjs
+      - name: Test tenant-safe privileged RPC boundaries
+        run: node --test tests/rpc-tenant-policy.test.mjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
