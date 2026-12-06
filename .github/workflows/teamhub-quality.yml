@@ -40,6 +40,8 @@ jobs:
         run: node --test tests/stable-auth-email-draft.test.mjs
       - name: Validate tenant-scoped profile RLS draft
         run: node --test tests/profiles-tenant-rls-draft.test.mjs
+      - name: Validate deferred legacy avatar RPC revocation
+        run: node --test tests/revoke-legacy-avatar-rpc-draft.test.mjs
       - name: Test global identity and membership contracts
         run: node --test tests/identity-contract.test.mjs
       - name: Test multi-company context and permission resolution
