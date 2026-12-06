@@ -1,12 +1,12 @@
 -- DRAFT ONLY — NOT APPLIED TO ANY SUPABASE PROJECT.
 -- Phase 1b: fail-closed RLS for the new workspace registry and memberships.
--- Requires 20261205_workspace_membership_foundation.sql.draft first.
+-- Requires the workspace foundation and operational company_id/settings drafts first.
 -- Test in an isolated Supabase staging database before any execution.
 begin;
 
 -- Explicit API privileges: authenticated users may read only through the RLS policies below.
-revoke all on public.companies, public.company_memberships from public, anon, authenticated;
-grant select on public.companies, public.company_memberships to authenticated;
+revoke all on public.companies, public.company_memberships, public.company_workspace_settings from public, anon, authenticated;
+grant select on public.companies, public.company_memberships, public.company_workspace_settings to authenticated;
 grant usage on schema private to authenticated;
 
 create or replace function private.has_active_company_membership(p_company_id uuid)
@@ -64,6 +64,13 @@ on public.companies
 for select
 to authenticated
 using (private.has_active_company_membership(id));
+
+create policy company_workspace_settings_select_active_members
+on public.company_workspace_settings
+for select
+to authenticated
+using (private.has_active_company_membership(company_id));
+
 
 drop policy if exists memberships_select_self on public.company_memberships;
 create policy memberships_select_self
