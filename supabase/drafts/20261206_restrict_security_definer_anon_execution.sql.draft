@@ -1,0 +1,38 @@
+-- REVIEW DRAFT ONLY — NOT APPLIED TO SUPABASE.
+-- Purpose: remove public/anonymous execution from the ten SECURITY DEFINER
+-- functions currently reported as executable by anon.
+-- Each function body was reviewed for an auth.uid()/active-account or role guard.
+-- Preserve authenticated and service_role execution explicitly.
+begin;
+
+revoke execute on function public.can_employee_submit_daily_report(uuid, date) from public, anon;
+grant execute on function public.can_employee_submit_daily_report(uuid, date) to authenticated;
+
+revoke execute on function public.check_in(double precision, double precision, text) from public, anon;
+grant execute on function public.check_in(double precision, double precision, text) to authenticated;
+
+revoke execute on function public.check_out(double precision, double precision, text) from public, anon;
+grant execute on function public.check_out(double precision, double precision, text) to authenticated;
+
+revoke execute on function public.employee_owns_customer(uuid) from public, anon;
+grant execute on function public.employee_owns_customer(uuid) to authenticated;
+
+revoke execute on function public.employee_sales_contribution(date) from public, anon;
+grant execute on function public.employee_sales_contribution(date) to authenticated;
+
+revoke execute on function public.employee_sales_contribution() from public, anon;
+grant execute on function public.employee_sales_contribution() to authenticated;
+
+revoke execute on function public.is_active_employee() from public, anon;
+grant execute on function public.is_active_employee() to authenticated;
+
+revoke execute on function public.notify_missing_checkout() from public, anon;
+grant execute on function public.notify_missing_checkout() to authenticated;
+
+revoke execute on function public.set_my_avatar_url(text) from public, anon;
+grant execute on function public.set_my_avatar_url(text) to authenticated;
+
+revoke execute on function public.start_work_policy_vote(uuid) from public, anon;
+grant execute on function public.start_work_policy_vote(uuid) to authenticated;
+
+commit;
