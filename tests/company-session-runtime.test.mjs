@@ -1,0 +1,111 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createAuthenticatedCompanySession } from "../platform/company-session-runtime.mjs";
+
+const company = { id: "co-a", name: "Alpha", role: "owner" };
+const response = {
+  success: true,
+  actor: { user_id: "user-a", company_id: "co-a", role: "owner" },
+  company,
+  available_companies: [company]
+};
+
+function mockSupabase({ session = null, invoke } = {}) {
+  let authListener;
+  let unsubscribeCalls = 0;
+  const calls = [];
+  const client = {
+    auth: {
+      getSession: async () => ({ data: { session }, error: null }),
+      onAuthStateChange: callback => {
+        authListener = callback;
+        return { data: { subscription: { unsubscribe: () => { unsubscribeCalls++; } } } };
+      }
+    },
+    functions: {
+      invoke: async (name, options) => {
+        calls.push({ name, options });
+        return invoke ? invoke(name, options) : { data: response, error: null };
+      }
+    }
+  };
+  return {
+    client,
+    calls,
+    emit: (event, nextSession) => authListener?.(event, nextSession),
+    unsubscribeCount: () => unsubscribeCalls
+  };
+}
+
+test("resolves company context only after an authenticated session is found", async () => {
+  const mock = mockSupabase({ session: { user: { id: "user-a" } } });
+  const runtime = createAuthenticatedCompanySession({ supabase: mock.client });
+  const state = await runtime.start();
+  assert.equal(state.authStatus, "authenticated");
+  assert.equal(state.userId, "user-a");
+  assert.equal(state.company.status, "ready");
+  assert.equal(state.company.active.company.id, "co-a");
+  assert.equal(mock.calls.length, 1);
+  assert.equal(mock.calls[0].name, "company-context");
+});
+
+test("does not call company context for an unauthenticated visitor", async () => {
+  const mock = mockSupabase();
+  const runtime = createAuthenticatedCompanySession({ supabase: mock.client });
+  const state = await runtime.start();
+  assert.equal(state.authStatus, "unauthenticated");
+  assert.equal(state.company.active, null);
+  assert.equal(mock.calls.length, 0);
+});
+
+test("sign-out clears active company and a later sign-in resolves a fresh context", async () => {
+  const mock = mockSupabase({ session: { user: { id: "user-a" } } });
+  const runtime = createAuthenticatedCompanySession({ supabase: mock.client });
+  await runtime.start();
+  mock.emit("SIGNED_OUT", null);
+  assert.equal(runtime.getSnapshot().authStatus, "unauthenticated");
+  assert.equal(runtime.getSnapshot().company.active, null);
+  mock.emit("SIGNED_IN", { user: { id: "user-b" } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(runtime.getSnapshot().userId, "user-b");
+  assert.equal(runtime.getSnapshot().company.status, "ready");
+  assert.equal(mock.calls.length, 2);
+});
+
+test("same-user token refresh does not issue duplicate company-context requests", async () => {
+  const mock = mockSupabase({ session: { user: { id: "user-a" } } });
+  const runtime = createAuthenticatedCompanySession({ supabase: mock.client });
+  await runtime.start();
+  mock.emit("TOKEN_REFRESHED", { user: { id: "user-a" } });
+  assert.equal(mock.calls.length, 1);
+});
+
+test("account switch invalidates the old company and resolves the new account", async () => {
+  const mock = mockSupabase({ session: { user: { id: "user-a" } } });
+  const runtime = createAuthenticatedCompanySession({ supabase: mock.client });
+  await runtime.start();
+  mock.emit("SIGNED_IN", { user: { id: "user-b" } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(runtime.getSnapshot().userId, "user-b");
+  assert.equal(mock.calls.length, 2);
+});
+
+test("company selection is blocked before authentication and after stop", async () => {
+  const mock = mockSupabase();
+  const runtime = createAuthenticatedCompanySession({ supabase: mock.client });
+  await assert.rejects(runtime.selectCompany("co-a"), /authenticated session/);
+  await runtime.start();
+  runtime.stop();
+  await assert.rejects(runtime.selectCompany("co-a"), /stopped/);
+  assert.equal(mock.unsubscribeCount(), 1);
+});
+
+test("Auth getSession errors fail closed and clear company state", async () => {
+  const mock = mockSupabase();
+  mock.client.auth.getSession = async () => ({ data: { session: null }, error: new Error("auth unavailable") });
+  const runtime = createAuthenticatedCompanySession({ supabase: mock.client });
+  const state = await runtime.start();
+  assert.equal(state.authStatus, "error");
+  assert.equal(state.company.active, null);
+  assert.equal(mock.calls.length, 0);
+});
