@@ -12,7 +12,7 @@ test("attendance authenticates the bearer token against Supabase Auth", () => {
   assert.match(attendance, /authClient\.auth\.getUser\(token\)/);
   assert.match(attendance, /\.eq\("id",\s*authData\.user\.id\)/);
   assert.match(attendance, /profile\.active\s*!==\s*true/);
-  assert.match(attendance, /profile\.role\s*!==\s*"employee"/);
+  assert.match(attendance, /requireTenantRole\(actor, \["member"\]\)/);
 });
 
 test("chat push binds the sender to Auth and to the persisted message", () => {
@@ -29,11 +29,11 @@ test("scheduled push dispatch requires its server-held dispatch secret", () => {
   assert.doesNotMatch(dispatch, /auth\.getUser\(/);
 });
 
-test("recovered legacy functions are explicitly recognized as pre-tenant handlers", () => {
-  assert.doesNotMatch(attendance, /company_id/);
+test("recovered push functions are explicitly recognized as pre-tenant handlers", () => {
+  assert.match(attendance, /resolveTenantActor/);
+  assert.match(attendance, /\.eq\("company_id", actor\.companyId\)/);
   assert.doesNotMatch(chatPush, /company_id/);
   assert.doesNotMatch(dispatch, /company_id/);
-  assert.match(attendance, /\.eq\("id",\s*true\)/);
   assert.match(chatPush, /\.eq\("role",\s*"owner"\)/);
   assert.match(dispatch, /\.eq\("kind",\s*"task"\)/);
 });
