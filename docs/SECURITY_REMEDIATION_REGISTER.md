@@ -203,3 +203,16 @@ Read-only inspection found three buckets:
 The current Storage policies use a restrictive active-account guard, but it grants a legacy `is_owner()` bypass. Other permissive policies also rely on global owner identity or first-folder user IDs. The new un-applied Storage draft replaces the owner bypass with a global `profiles.account_status='active'` restrictive guard and checks company membership/owner-admin roles for company assets, chat attachments and signatures. It preserves public read only for company-media.
 
 The frontend must switch brand uploads and chat attachment paths before the new policies can be enabled. Existing wallpaper objects and avatars do not require a path migration; old brand assets remain read-only public assets. No Storage policies or objects were changed.
+
+
+## Recovered deployed Edge Function sources (2026-12-06)
+
+The deployed source for `employee-attendance` (version 17), `send-chat-push` (version 3), and `push-dispatch` (version 2) was retrieved read-only from the live project and committed to this development branch so it can be reviewed and type-checked. No function was redeployed or changed in Supabase.
+
+### Findings
+
+- **`employee-attendance`:** `verify_jwt=false`, but the handler manually requires a Bearer token and validates it with `auth.getUser(token)`; it then binds the profile to the authenticated user ID and requires an active employee profile. This is a valid explicit authentication pattern. It remains single-company: company settings and attendance/policy/schedule queries are global or keyed only by employee ID, with no membership/company context. Multi-tenant cutover must resolve a trusted active membership before reading settings or writing attendance/deductions.
+- **`send-chat-push`:** `verify_jwt=false`, but it validates the bearer token with Auth, requires an active sender, and verifies that the persisted message's sender ID matches the caller. The routing remains legacy: employee messages select the first active global owner, owner messages target the employee ID, and preferences/subscriptions are user-global. Once company memberships exist, recipient resolution and message lookup must prove same-company membership and use a company-aware thread/recipient relation. A caller-supplied `test=true` sends only to the caller's own subscriptions.
+- **`push-dispatch`:** `verify_jwt=false`; the handler requires a server-held secret from `get_teamhub_dispatch_secret` in `x-dispatch-secret`. It uses service-role access and currently dispatches chat/task reminders without tenant membership scope. Keep this as a server-to-server endpoint, do not expose the dispatch secret to the browser, and make message/task selection and recipient subscription lookup company-aware before tenant rollout. Its current plain string secret comparison is a hardening opportunity.
+
+The three recovered functions are now included in branch CI source-contract tests and Deno type-check steps. These checks validate the current legacy authentication behavior and intentionally document the missing tenant scope; they do not prove production RLS or authorize deployment. Their deployed versions remain unchanged.
