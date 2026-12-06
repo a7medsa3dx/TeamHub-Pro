@@ -14,7 +14,7 @@ test("profile reads are self-only or delegated to active same-company owner/admi
   assert.match(sql, /id = \(select auth\.uid\(\)\) and account_status = 'active'/i);
   assert.match(sql, /target_membership\.user_id = profiles\.id/i);
   assert.match(sql, /target_membership\.status = 'active'/i);
-  assert.match(sql, /private\.has_company_role\([\s\S]*array\['owner','admin'\]/i);
+  assert.match(sql, /private\.has_company_role\([\s\S]*array\['owner','admin','manager'\]/i);
 });
 
 test("profile table privileges are read-only for browser roles", () => {
