@@ -28,7 +28,7 @@ Deno.serve(async (req) => {
     // Username is the only login identifier. Employee codes are never accepted as login aliases.
     const { data: profile, error: profileError } = await admin
       .from("profiles")
-      .select("id, employee_code, username, auth_email, active")
+      .select("id, employee_code, username, auth_email, active, account_status")
       .eq("username", loginName)
       .maybeSingle();
 
@@ -48,7 +48,7 @@ Deno.serve(async (req) => {
       return respond({ error: language === "en" ? "Invalid username or password." : "اسم المستخدم أو كلمة المرور غير صحيحة." }, 401);
     }
 
-    if (profile.active !== true) {
+    if (profile.active !== true || profile.account_status !== "active") {
       return respond({
         code: "ACCOUNT_SUSPENDED",
         error: language === "en"
