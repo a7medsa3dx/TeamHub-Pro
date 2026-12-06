@@ -72,3 +72,10 @@ Some tables have restrictive policies for active accounts and permissive employe
 - Do not trust a client-provided `company_id` or role.
 - Do not apply tenant guards before every row has a correct company ID; null/incorrect backfills can lock out users or leak rows.
 - Do not execute this plan against production without a reviewed staging run, rollback checkpoint, and explicit user approval.
+
+
+## Additional RLS catalog checks
+
+A second read-only check confirmed all 58 public base tables currently have RLS enabled. All 192 existing policies target `authenticated`; none include `anon` or `public`. This supports making the new tenant guard `TO authenticated`, but it does not protect service-role Edge Functions or SECURITY DEFINER RPCs that bypass RLS.
+
+A review-only guard draft now covers all 52 company-owned operational tables using a **restrictive** `FOR ALL` policy with both `USING` and `WITH CHECK` calling `private.has_active_company_membership(company_id)`. It is sequenced after the company_id backfill and workspace helper/RLS draft. Existing permissive employee/owner policies remain as business-level permissions, but the restrictive tenant predicate is ANDed with them. This draft has not been applied.
