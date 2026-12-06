@@ -76,7 +76,8 @@ from public.company_settings cs
 where cs.id is true
 on conflict (slug) do nothing;
 
--- Preserve legacy profile IDs and map their existing role/status into the first workspace.
+-- Preserve legacy profile IDs and map role into the first workspace. The old `profiles.active`
+-- flag maps to GLOBAL account_status only; it must not erase the company membership.
 insert into public.company_memberships
   (company_id, user_id, employee_code, display_name, job_title, role, status, joined_at)
 select
@@ -86,7 +87,7 @@ select
   p.full_name,
   p.job_title,
   case when p.role = 'owner' then 'owner' else 'member' end,
-  case when p.active is true then 'active' else 'suspended' end,
+  'active',
   p.created_at
 from public.profiles p
 cross join lateral (
