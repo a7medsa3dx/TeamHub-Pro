@@ -222,3 +222,8 @@ The following artifacts are a dependency-ordered review set. None has been appli
 ### Current validation boundary
 
 CI validates JavaScript/domain contracts, migration-draft structure and Edge Function TypeScript. It does **not** execute these SQL drafts against PostgreSQL, prove RLS with real JWTs, validate the 90 composite FKs against live rows, or test Storage policies. Those require an isolated staging database and authenticated A/B fixtures. Production remains unchanged.
+
+
+## Deployed Edge Function source reconciliation
+
+Before tenant cutover, the currently deployed source must be version-controlled and reviewed. The development branch now contains the exact source retrieved read-only for `employee-attendance` v17, `send-chat-push` v3 and `push-dispatch` v2. CI checks their existing Auth/secret contracts and type-checks all three. Their current deployed versions are unchanged. During staging integration, resolve each caller to a trusted active company membership and scope settings, attendance, messages, reminders, recipient selection, preferences and subscriptions to that company. Do not deploy the recovered legacy versions as a tenant-ready implementation.
