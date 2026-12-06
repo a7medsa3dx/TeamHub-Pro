@@ -39,6 +39,8 @@ create table if not exists public.company_memberships (
   company_id uuid not null references public.companies(id) on delete restrict,
   user_id uuid not null references public.profiles(id) on delete cascade,
   employee_code text null,
+  display_name text null,
+  job_title text null,
   role text not null check (role in ('owner','admin','manager','member')),
   status text not null default 'active'
     check (status in ('invited','active','suspended','left')),
@@ -47,6 +49,10 @@ create table if not exists public.company_memberships (
   updated_at timestamptz not null default now(),
   constraint company_memberships_company_user_key unique (company_id, user_id)
 );
+
+alter table public.company_memberships
+  add column if not exists display_name text,
+  add column if not exists job_title text;
 
 create unique index if not exists company_memberships_company_employee_code_uidx
   on public.company_memberships (company_id, lower(btrim(employee_code)))
@@ -72,11 +78,13 @@ on conflict (slug) do nothing;
 
 -- Preserve legacy profile IDs and map their existing role/status into the first workspace.
 insert into public.company_memberships
-  (company_id, user_id, employee_code, role, status, joined_at)
+  (company_id, user_id, employee_code, display_name, job_title, role, status, joined_at)
 select
   c.id,
   p.id,
   p.employee_code,
+  p.full_name,
+  p.job_title,
   case when p.role = 'owner' then 'owner' else 'member' end,
   case when p.active is true then 'active' else 'suspended' end,
   p.created_at
