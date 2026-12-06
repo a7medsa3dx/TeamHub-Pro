@@ -33,6 +33,12 @@ export function createAuthenticatedCompanySession({ supabase, onChange = () => {
     return value;
   };
 
+  const getSnapshot = () => freeze({
+    authStatus: state.authStatus,
+    userId: state.userId,
+    company: companyController.getSnapshot()
+  });
+
   const companyController = createCompanySessionController({
     invoke: (name, options) => supabase.functions.invoke(name, options),
     onChange: () => {
@@ -72,15 +78,11 @@ export function createAuthenticatedCompanySession({ supabase, onChange = () => {
   }
 
   return Object.freeze({
-    getSnapshot: () => freeze({
-      authStatus: state.authStatus,
-      userId: state.userId,
-      company: companyController.getSnapshot()
-    }),
+    getSnapshot,
 
     async start() {
       if (stopped) throw new Error("Company session runtime has been stopped");
-      if (started) return this.getSnapshot();
+      if (started) return getSnapshot();
       started = true;
 
       try {
@@ -91,7 +93,7 @@ export function createAuthenticatedCompanySession({ supabase, onChange = () => {
         subscription = authResult?.data?.subscription || authResult?.subscription || null;
       } catch (error) {
         failAuth(error);
-        return this.getSnapshot();
+        return getSnapshot();
       }
 
       try {
