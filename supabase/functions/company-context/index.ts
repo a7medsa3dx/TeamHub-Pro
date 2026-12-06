@@ -66,7 +66,7 @@ Deno.serve(async (req) => {
 
     const { data: memberships, error: membershipError } = await admin
       .from("company_memberships")
-      .select("company_id, role, status, employee_code")
+      .select("company_id, role, status, employee_code, display_name, job_title")
       .eq("user_id", authData.user.id)
       .eq("status", "active");
     if (membershipError) throw new Error("Unable to load active company memberships");
@@ -94,6 +94,8 @@ Deno.serve(async (req) => {
         slug: company.slug,
         role: membership.role,
         employee_code: membership.employee_code ?? null,
+        display_name: membership.display_name ?? null,
+        job_title: membership.job_title ?? null,
       }];
     });
 
