@@ -49,6 +49,15 @@ test("resolves company context only after an authenticated session is found", as
   assert.equal(mock.calls[0].name, "company-context");
 });
 
+test("start is safe to call repeatedly or as a detached method", async () => {
+  const mock = mockSupabase({ session: { user: { id: "user-a" } } });
+  const runtime = createAuthenticatedCompanySession({ supabase: mock.client });
+  const start = runtime.start;
+  await start();
+  await runtime.start();
+  assert.equal(mock.calls.length, 1);
+});
+
 test("does not call company context for an unauthenticated visitor", async () => {
   const mock = mockSupabase();
   const runtime = createAuthenticatedCompanySession({ supabase: mock.client });
