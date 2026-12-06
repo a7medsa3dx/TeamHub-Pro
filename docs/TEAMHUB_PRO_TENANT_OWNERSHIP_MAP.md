@@ -179,3 +179,18 @@ The operational RLS guard draft only proves that the current actor has an active
 2. Operational parent-child references become composite foreign keys with `company_id` on both child and parent sides. It creates matching unique indexes on the referenced key plus company id, including the existing composite chat-thread and employment-terms relationships.
 
 The draft is catalog-driven but fail-closed: it expects exactly 90 relationships from the current schema and raises an exception if the inventory changes. Existing FKs remain in place. It is un-applied and must be run against a staging clone first; legacy rows that contain mismatched ownership will cause validation to fail instead of silently crossing tenants.
+
+
+## Unique-index cutover dependencies (2026-12-06)
+
+The production unique-index catalog revealed several single-company assumptions that must be changed before multiple companies can create the same monthly/employee records:
+
+- One open campaign and one published work-policy release are currently unique globally; both must become unique per company.
+- Master customer phone and normalized WhatsApp username are currently globally unique; they must become company-scoped to prevent one company's customer identity index from constraining another company's records.
+- Attendance, daily reports, report deferrals/exemptions, days off, automatic deductions, smart-message deliveries, smart messages, task settings, monthly employee targets, and employment terms all have unique keys based on employee ID/date or event. These must include company ID because one global user can hold multiple company memberships.
+- `employee_work_schedules` and `employee_leave_settings` currently use employee_id as the primary key; the planned company cutover changes these to `(company_id, employee_id)`.
+- `monthly_company_targets` and `work_policy_releases` have globally unique month/version keys and must become company-scoped.
+
+The draft `supabase/drafts/20261206_tenant_unique_constraints.sql.draft` covers these changes. It intentionally retains globally unique usernames and the legacy global `profiles.employee_code` constraint until the frontend cutover; company-scoped employee codes already have a unique key in `company_memberships`, but the old profile constraint still blocks duplicates across companies until it is safely removed.
+
+The draft is not applied. Existing frontend upsert conflict targets and Edge Function conflict handling must be migrated to include company_id before this cutover is enabled.
