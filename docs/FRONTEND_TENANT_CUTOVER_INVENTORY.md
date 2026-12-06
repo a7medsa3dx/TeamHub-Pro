@@ -1,0 +1,52 @@
+# TEAMHUB PRO — Legacy Frontend Tenant Cutover Inventory
+
+Status: read-only inventory and migration planning. No live Supabase objects or records were changed.
+
+## Measured callsite baseline
+
+The current `index.html` is scanned by `platform/frontend-resource-inventory.mjs` and verified in CI:
+
+- 268 static Supabase `.from(...)` callsites.
+- 53 distinct `.from(...)` resources: 50 data tables/views and 3 Storage buckets.
+- 9 distinct RPC functions.
+- 7 distinct Edge Function endpoints.
+
+The counts are a source-code baseline, not proof that these paths are tenant-safe. The UI must not be treated as an authorization boundary.
+
+## Resource domains
+
+The authoritative machine-readable map is `platform/frontend-resource-inventory.mjs`. Every discovered static resource, RPC and Edge Function must belong to exactly one migration domain; CI fails when a new resource is added without classification.
+
+| Domain | Resources covered | Migration concern |
+|---|---|---|
+| Identity and company | `profiles`, `company_settings`, `app_settings`; employee login, avatar update, account update | Separate global identity from company membership; preserve existing profile UUIDs and login behavior |
+| HR, attendance and employment | attendance, days off, leave settings, work schedules, employment terms/acknowledgements/responses, deductions and notifications, attendance/report deduction settings, employee signatures | Every row must resolve to one company; preserve attendance triggers, leave limits, employment acknowledgements and signature privacy |
+| Sales, customers and reporting | sales transactions, monthly performance and targets, daily reports, campaigns, customer assignments and intake, master customers/apps, execution records, identity conflicts, sale requests, report deferrals/exemptions and owner overview | Tenant-scope all joins and aggregates; prevent customer, sales, target and report leakage |
+| Communications and notifications | employee smart messages/deliveries, manager alerts, employee chat preferences/messages/reactions, push subscriptions, notes, note audiences/reactions/replies | Preserve legacy owner/employee thread behavior; enforce sender, recipient, audience, parent-row and push tenant scope |
+| Workspace customization | application types, task settings, custom sections, custom fields and custom records | Configuration and custom data must belong to the selected workspace |
+| Storage assets | `company-media`, `employee-chat-files`, `employee-signatures` | Keep private signatures private; validate company ownership and membership on object paths and signed URLs |
+
+## RPC and Edge Function cutover
+
+RPC inventory is explicit in `FRONTEND_RPC_DOMAINS`; Edge Function inventory is explicit in `FRONTEND_EDGE_DOMAINS`. Each function needs a caller/role/tenant matrix and server-side authorization review. Do not mass-revoke grants or change SECURITY DEFINER behavior without individual caller and regression analysis.
+
+## Company session response contract
+
+The company-context endpoint returns HTTP 409 with `COMPANY_SELECTION_REQUIRED` when a user has multiple active memberships. Supabase JS exposes a non-2xx function response through both `result.error` and the JSON body in `result.data`. The frontend adapter now recognizes this specific response as a valid selection state before treating non-2xx responses as failures. Company IDs offered by the server are revalidated by the endpoint when selected.
+
+## Compatibility and activation gate
+
+- `platform/company-session-runtime.mjs` observes Supabase Auth and resolves company context only through the authenticated Edge Function.
+- `platform/legacy-app-company-session.mjs` is an opt-in compatibility bridge. It is disabled by default and does not rewrite legacy `APP.profile`, roles, employee codes or existing data calls.
+- The bridge is not activated in `index.html`. The current live Supabase schema does not yet have the complete tenant migration and the Edge Function is not deployed to production.
+- Do not enable the bridge until the approved schema/RLS migrations, Edge Function deployment, existing-account backfill, and staging regression tests are complete.
+
+## Next migration work
+
+1. Finish per-table ownership mapping for the 50 data resources and all foreign-key chains.
+2. Map each of the 9 RPCs and 7 Edge Functions to trusted actor/role checks, side effects, grants and rollback.
+3. Implement server-side company scope in read/write paths in small compatibility-preserving batches.
+4. Validate RLS, Storage and Realtime isolation with at least two synthetic companies.
+5. Only then wire the company switcher into the legacy UI behind a disabled-by-default release flag.
+
+All database changes remain subject to the explicit approval gate. Merge and production deployment are separate approval steps.
