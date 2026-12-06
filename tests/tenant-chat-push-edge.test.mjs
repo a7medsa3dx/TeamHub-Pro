@@ -23,6 +23,11 @@ test("employee messages route only to an active owner or admin in the same compa
   assert.doesNotMatch(source, /\.from\("profiles"\)[\s\S]*?\.eq\("role", "owner"\)/);
 });
 
+test("final recipient validation rejects globally suspended or inactive company members", () => {
+  assert.match(source, /resolveTenantActor\(admin, recipientId, actor\.companyId\)/);
+  assert.match(source, /recipient_not_active_in_company/);
+});
+
 test("notification preferences and subscriptions remain personal to the recipient", () => {
   assert.match(source, /employee_chat_preferences/);
   assert.match(source, /employee_push_subscriptions/);
