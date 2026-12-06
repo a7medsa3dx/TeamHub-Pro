@@ -18,6 +18,13 @@ test("company context loads account, memberships and company state from the data
   assert.match(source, /job_title:\s*membership\.job_title/);
 });
 
+test("company context returns settings only for the selected active company", () => {
+  assert.match(source, /\.from\(["']company_workspace_settings["']\)/);
+  assert.match(source, /\.eq\(["']company_id["'],\s*resolution\.actor\.companyId\)/);
+  assert.match(source, /company_settings:\s*workspaceSettings/);
+  assert.match(source, /COMPANY_SETTINGS_NOT_READY/);
+});
+
 test("multiple memberships require explicit company selection and unauthorized IDs are denied", () => {
   assert.match(source, /availableCompanies\.length > 1/);
   assert.match(source, /COMPANY_SELECTION_REQUIRED/);
