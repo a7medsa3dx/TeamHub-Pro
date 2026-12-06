@@ -37,7 +37,7 @@ test("customer analytics never compare customer identities across companies", ()
 test("task settings lookup is company and employee scoped, and invoker RLS applies", () => {
   assert.match(sql, /s\.company_id = p_company_id/i);
   assert.match(sql, /s\.employee_id = p_employee_id/i);
-  assert.match(sql, /language sql[\s\S]*?stable[\s\S]*?set search_path to 'public'/i);
+  assert.match(sql, /language sql[\s\S]*?stable[\s\S]*?set search_path = 'public'/i);
   assert.match(sql, /revoke all on function public\.get_company_employee_task_setting[\s\S]*?from public, anon, authenticated/i);
   assert.match(sql, /grant execute on function public\.get_company_employee_task_setting[\s\S]*?to authenticated/i);
 });
