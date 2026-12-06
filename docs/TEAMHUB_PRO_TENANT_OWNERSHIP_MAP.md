@@ -147,3 +147,10 @@ The membership foundation draft now carries `display_name` and `job_title` as co
 The owner employee-edit form's current direct profile update changes `full_name`, `job_title`, and `active`. Its intended tenant-aware replacement is `admin-update-company-member`, which updates membership `display_name`, `job_title`, and `status` only after resolving the actor and target inside the same company. The frontend edit form still needs to be switched to this endpoint and its employee lists must read the selected membership's fields before profile write policies can be tightened.
 
 Avatar writes were inventoried separately. The employee avatar UI used the public SECURITY DEFINER RPC `set_my_avatar_url(text)`; the owner avatar UI wrote `profiles.avatar_url` directly. Both now use the new self-scoped `employee-avatar-update` endpoint in the development-branch UI. Production currently grants EXECUTE on the legacy RPC to `anon` and `authenticated`; a separate revocation draft is intentionally sequenced after deployment and smoke testing of the replacement.
+
+
+## Legacy active-state reconciliation (read-only production check, 2026-12-06)
+
+A fresh read-only query of `public.profiles` returned six current accounts: the owner `ADMIN001` has `active=true`; all five employee accounts (`EMP001` through `EMP005`) currently have `active=false`. The additive workspace foundation maps this legacy flag to the new global `account_status` (`true → active`, `false → suspended`). It now deliberately creates each legacy user's company membership as `active` regardless of the global account status, so a globally suspended person retains their company relationship and can be reactivated later without reconstructing membership. No account was reactivated or changed by this read-only check.
+
+Before staging migration acceptance, the owner must review whether those five global suspensions are intentional or stale. Do not silently flip them to active as part of tenant backfill.
