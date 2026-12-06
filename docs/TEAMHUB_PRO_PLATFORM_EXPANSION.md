@@ -755,3 +755,14 @@ Added `company-create` on the development branch. It verifies the Auth bearer to
 ## Latest validation refresh — 2026-12-06 (run 668)
 
 The feature branch is now 242 commits ahead of `main`, 0 behind, with 64 changed files in the comparison. GitHub Actions run `47624077207` / run 668 completed successfully: all static UI checks, 19 migration/policy/RPC draft validations, platform domain tests, Edge Function auth contract tests, and Deno type-checks passed. Production smoke remains skipped because this is a feature branch. This is still engineering validation, not live RLS or two-company integration proof.
+
+
+## Privileged RPC security checkpoint (2026-12-06)
+
+A fresh read-only production catalog review found 44 `SECURITY DEFINER` function signatures: 10 currently executable by `anon` and 22 by `authenticated`. The ten anon-callable function bodies were inspected; each has an auth UID, active-account, or owner guard, but anonymous execution is unnecessary and has been isolated in a separate un-applied grant-restriction draft. The review matrix in `docs/SECURITY_DEFINER_RPC_REVIEW.md` records all 22 authenticated signatures and their company-scope conversion requirements.
+
+Added `platform/rpc-tenant-policy.mjs` plus tests for same-company sales aggregation, settings, customer assignment, sale approval, policy voting, and colleague directory access. These are executable authorization specifications only; trusted server/database lookups and real RLS remain required.
+
+Source scan of the current `index.html` identified 10 statically referenced RPC names: `add_customer_to_master`, `admin_add_employee_deduction`, `approve_employee_sale_request`, `employee_sales_contribution`, `list_colleagues`, `mark_employee_deduction_notification_seen`, `notify_missing_checkout`, `set_deduction_policy_settings`, `set_employee_task_setting`, and `set_my_avatar_url`. It also identifies six Edge Function integrations. Twelve of the 22 authenticated SECURITY DEFINER signatures do not appear as literal direct `.rpc()` calls in the current inline UI and must be checked for indirect/legacy callers before grant or function changes.
+
+No live SQL, grants, function definitions, policies, or data were changed. CI run 677 passed the code/tests present at its commit; the subsequent grant-draft test and latest workflow edits require a fresh CI run.
