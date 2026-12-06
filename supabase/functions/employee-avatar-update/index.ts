@@ -1,0 +1,94 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const ALLOWED_ORIGINS = new Set([
+  "https://teamhub-pro.pages.dev",
+  "https://el-lithy-group.pages.dev",
+]);
+
+function corsHeaders(req: Request) {
+  const origin = req.headers.get("Origin") ?? "";
+  const headers: Record<string, string> = {
+    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-supabase-api-version",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+  if (ALLOWED_ORIGINS.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
+  return headers;
+}
+
+Deno.serve(async (req) => {
+  const cors = corsHeaders(req);
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const respond = (data: unknown, status = 200) => new Response(JSON.stringify(data), {
+    status,
+    headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+
+  try {
+    if (req.method !== "POST") return respond({ error: "Method not allowed" }, 405);
+    const authorization = req.headers.get("Authorization") ?? "";
+    if (!authorization.startsWith("Bearer ")) {
+      return respond({ code: "AUTH_REQUIRED", error: "Sign in is required." }, 401);
+    }
+
+    const url = Deno.env.get("SUPABASE_URL");
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!url || !anonKey || !serviceKey) {
+      console.error("employee-avatar-update missing required environment variables");
+      return respond({ error: "Service configuration error." }, 500);
+    }
+
+    const authClient = createClient(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: authData, error: authError } = await authClient.auth.getUser(authorization.slice(7));
+    if (authError || !authData.user) {
+      return respond({ code: "AUTH_REQUIRED", error: "Session is invalid." }, 401);
+    }
+
+    const body = await req.json();
+    const avatarUrl = body?.avatar_url;
+    if (avatarUrl !== null && typeof avatarUrl !== "string") {
+      return respond({ error: "Invalid avatar URL." }, 400);
+    }
+    if (typeof avatarUrl === "string") {
+      if (avatarUrl.length > 2048) return respond({ error: "Avatar URL is too long." }, 400);
+      const candidate = new URL(avatarUrl);
+      const expectedOrigin = new URL(url).origin;
+      const expectedPath = `/storage/v1/object/public/company-media/profiles/${authData.user.id}/avatar.`;
+      if (candidate.protocol !== "https:" || candidate.origin !== expectedOrigin ||
+          !candidate.pathname.startsWith(expectedPath) || candidate.search || candidate.hash) {
+        return respond({ error: "Avatar must be a public company-media image owned by this account." }, 400);
+      }
+    }
+
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: profile, error: profileError } = await admin.from("profiles")
+      .select("id, active, account_status")
+      .eq("id", authData.user.id)
+      .maybeSingle();
+    if (profileError) {
+      console.error("employee-avatar-update profile lookup failed", profileError);
+      return respond({ error: "Unable to verify account status." }, 500);
+    }
+    if (!profile || profile.active !== true || profile.account_status !== "active") {
+      return respond({ code: "ACCOUNT_INACTIVE", error: "Account access is suspended." }, 403);
+    }
+
+    const { error: updateError } = await admin.from("profiles")
+      .update({ avatar_url: avatarUrl })
+      .eq("id", authData.user.id);
+    if (updateError) {
+      console.error("employee-avatar-update save failed", updateError);
+      return respond({ error: "Unable to save profile photo." }, 500);
+    }
+
+    return respond({ success: true, avatar_url: avatarUrl });
+  } catch (error) {
+    console.error("employee-avatar-update error", error);
+    return respond({ error: "Unexpected server error." }, 500);
+  }
+});
