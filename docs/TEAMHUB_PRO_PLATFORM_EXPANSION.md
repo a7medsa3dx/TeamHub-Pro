@@ -718,3 +718,8 @@ Read-only catalog checks confirm RLS is already enabled on all 58 public tables 
 ## SECURITY DEFINER RPC audit
 
 Added `docs/TEAMHUB_PRO_RPC_TENANT_CUTOVER.md` after inspecting the live function catalog and bodies. It records the 10 anon-executable SECURITY DEFINER signatures, the authenticated-only privileged RPCs, and the trigger/scheduled function paths that bypass ordinary RLS. High-risk findings include global phone-based customer merging, global sales/commission aggregation, the global colleague list, singleton-settings attendance RPCs, and global owner checks in deductions and work-policy voting. None of these live functions or grants were changed.
+
+
+## Company-scoped colleague RPC
+
+Prepared a replacement for the legacy global `list_colleagues()` RPC. The new `list_company_members(company_id)` returns only active members of a company where the caller has an active membership, with company-specific display name and job title. The legacy no-argument RPC becomes a compatibility wrapper for users with exactly one active membership and fails closed when multiple memberships exist. This is a SQL draft only and has not been applied.
