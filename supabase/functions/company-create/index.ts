@@ -100,7 +100,8 @@ Deno.serve(async (req) => {
     });
     if (membershipError) {
       console.error("company-create owner membership insert failed", membershipError);
-      await admin.from("companies").delete().eq("id", company.id);
+      const { error: companyCleanupError } = await admin.from("companies").delete().eq("id", company.id);
+      if (companyCleanupError) console.error("company-create company rollback incomplete", companyCleanupError);
       return respond({ error: "Workspace was not completed because the owner membership could not be created." }, 500);
     }
 
@@ -127,10 +128,17 @@ Deno.serve(async (req) => {
     });
     if (settingsError) {
       console.error("company-create settings insert failed", settingsError);
-      await admin.from("company_workspace_settings").delete().eq("company_id", company.id);
-      await admin.from("company_memberships").delete().eq("company_id", company.id);
+      const { error: settingsCleanupError } = await admin.from("company_workspace_settings").delete().eq("company_id", company.id);
+      const { error: membershipCleanupError } = await admin.from("company_memberships").delete().eq("company_id", company.id);
       const { error: companyCleanupError } = await admin.from("companies").delete().eq("id", company.id);
-      if (companyCleanupError) console.error("company-create settings rollback incomplete", companyCleanupError);
+      if (settingsCleanupError || membershipCleanupError || companyCleanupError) {
+        console.error("company-create settings rollback incomplete", {
+          settingsCleanupError,
+          membershipCleanupError,
+          companyCleanupError,
+          companyId: company.id,
+        });
+      }
       return respond({ error: "Workspace was not completed because its settings could not be initialized." }, 500);
     }
 
