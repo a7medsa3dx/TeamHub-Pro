@@ -32,6 +32,8 @@ jobs:
         run: node --test tests/attendance-tenant-edge.test.mjs
       - name: Verify same-company chat push routing
         run: node --test tests/tenant-chat-push-edge.test.mjs
+      - name: Verify tenant-scoped scheduled push dispatch
+        run: node --test tests/tenant-push-dispatch-edge.test.mjs
       - name: Verify tenant company-context Edge Function contract
         run: node --test tests/validate-company-context-edge.test.mjs
       - name: Test tenant domain invariants
