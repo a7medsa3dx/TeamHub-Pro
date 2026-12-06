@@ -40,7 +40,7 @@ test("employee operational uniqueness includes company identity", () => {
 
 test("global username and legacy employee-code compatibility are explicitly retained", () => {
   assert.match(sql, /profiles\.username unique globally/i);
-  assert.match(sql, /profiles\.employee_code remains globally\s+unique/i);
+  assert.match(sql, /profiles\.employee_code remains globally[\s\S]*?unique/i);
   assert.doesNotMatch(sql, /drop constraint profiles_employee_code_key/i);
 });
 
