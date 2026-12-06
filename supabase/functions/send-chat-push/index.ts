@@ -113,6 +113,11 @@ Deno.serve(async (req: Request) => {
     }
     if (!recipientId || (!isTest && recipientId === user.id)) return out({ sent: 0 });
 
+    const recipientResolution = await resolveTenantActor(admin, recipientId, actor.companyId);
+    if (!recipientResolution.ok) {
+      return out({ sent: 0, reason: "recipient_not_active_in_company" });
+    }
+
     const { data: preference } = await admin.from("employee_chat_preferences").select("push_enabled").eq("user_id", recipientId).maybeSingle();
     if (!preference?.push_enabled) return out({ sent: 0, reason: "push_disabled" });
 
