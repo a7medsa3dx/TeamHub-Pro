@@ -223,15 +223,15 @@ A byte-for-byte comparison against the live deployed source found:
 
 | Function | Deployed version | `verify_jwt` | Exact source match in this branch |
 |---|---:|---:|---|
-| `employee-attendance` | 17 | false | Yes |
-| `send-chat-push` | 3 | true | Yes |
-| `push-dispatch` | 2 | false | Yes |
+| `employee-attendance` | 17 | false | No — recovered exactly, then tenantized on branch |
+| `send-chat-push` | 3 | true | No — recovered exactly, then tenantized on branch |
+| `push-dispatch` | 2 | false | No — recovered exactly, then tenantized on branch |
 | `admin-reset-employee-password` | 4 | false | No — branch has tenant-aware membership checks |
 | `employee-account-update` | 5 | false | No — branch has trusted tenant context and stable username handling |
 | `admin-create-employee` | 4 | false | No — branch has company role checks, membership employee-code checks and stable Auth email creation |
 | `employee-login` | 8 | false | No — branch uses the stable `profiles.auth_email` mapping and global account status |
 
-The four mismatches are intentional development changes, not source-recovery failures. Do not overwrite the branch versions with the legacy deployed source, and do not deploy the branch versions until the required schema migration, membership backfill, staging Auth tests and rollback plan are approved and complete. The three recovered exact-match functions are now preserved for source traceability. The live inventory contains exactly these seven active functions; the branch also has a few not-yet-deployed tenant-aware endpoints.
+The four original mismatches are intentional development changes, not source-recovery failures. Since this comparison checkpoint, the three initially exact recovered sources have also been deliberately changed on the branch to add tenant checks. Do not overwrite the branch versions with the legacy deployed source, and do not deploy the branch versions until the required schema migration, membership backfill, staging Auth tests and rollback plan are approved and complete. The three original deployed sources were committed exactly for traceability before their tenant-aware branch implementations replaced them. The live inventory contains exactly these seven active functions; the branch also has a few not-yet-deployed tenant-aware endpoints.
 
 
 ## Tenant-aware Edge Function branch cutover (2026-12-06)
