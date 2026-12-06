@@ -103,6 +103,33 @@ test("returns invocation failures as closed errors", async () => {
   assert.equal(result.reason, "NETWORK_ERROR");
 });
 
+test("normalizes the non-2xx 409 company selection response as a valid choice state", async () => {
+  const result = await requestCompanyContext(async () => ({
+    data: {
+      code: "COMPANY_SELECTION_REQUIRED",
+      requires_company_selection: true,
+      companies: [companyA, companyB]
+    },
+    error: Object.assign(new Error("Edge Function returned a non-2xx status code"), { context: { status: 409 } })
+  }));
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "company_selection_required");
+  assert.deepEqual(result.companies.map(company => company.id), ["co-a", "co-b"]);
+});
+
+test("normalizes known authorization failures but preserves unknown transport codes", async () => {
+  const denied = await requestCompanyContext(async () => ({
+    data: { code: "COMPANY_ACCESS_DENIED" },
+    error: new Error("forbidden")
+  }));
+  assert.equal(denied.reason, "company_access_denied");
+  const network = await requestCompanyContext(async () => ({
+    data: null,
+    error: Object.assign(new Error("offline"), { code: "NETWORK_ERROR" })
+  }));
+  assert.equal(network.reason, "NETWORK_ERROR");
+});
+
 test("requires an invocation function", async () => {
   await assert.rejects(() => requestCompanyContext(null), /invoke must be a function/);
 });
