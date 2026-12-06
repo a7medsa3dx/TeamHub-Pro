@@ -232,3 +232,14 @@ A byte-for-byte comparison against the live deployed source found:
 | `employee-login` | 8 | false | No — branch uses the stable `profiles.auth_email` mapping and global account status |
 
 The four mismatches are intentional development changes, not source-recovery failures. Do not overwrite the branch versions with the legacy deployed source, and do not deploy the branch versions until the required schema migration, membership backfill, staging Auth tests and rollback plan are approved and complete. The three recovered exact-match functions are now preserved for source traceability. The live inventory contains exactly these seven active functions; the branch also has a few not-yet-deployed tenant-aware endpoints.
+
+
+## Tenant-aware Edge Function branch cutover (2026-12-06)
+
+The development branch now has tenant-aware implementations for the three recovered legacy handlers:
+
+- `employee-attendance` resolves the authenticated user's active company membership before processing. Company settings, task settings, schedules, days off, attendance reads/updates/inserts and deductions are scoped by `actor.companyId`. The legacy Friday employee-code overrides are restricted to the original `el-lithy-group` workspace so the old EMP001–EMP005 rules cannot leak into a new company.
+- `send-chat-push` derives the company from the persisted message row, verifies the sender and active membership, resolves recipients only through active memberships in that same company, and rejects globally suspended/inactive recipients. Personal push preferences and subscriptions remain keyed to the user.
+- `push-dispatch` validates the dispatch secret using a constant-time comparison for equal-length values, scopes each chat/task push to the row's company, verifies active company membership and global account status, and binds reminder claims to company + employee + task ID.
+
+Added CI tests for each of these contracts. These branch handlers depend on the additive workspace/membership and operational company_id drafts, so they are **not deployable against the current production schema yet**. The live deployed versions (attendance v17, chat push v3, dispatch v2) have not been changed. CI passing only validates source contracts and TypeScript; actual staging JWT/RLS/Storage/Realtime and business-rule integration tests are still required.
