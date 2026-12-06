@@ -5,7 +5,7 @@
 begin;
 
 -- Explicit API privileges: authenticated users may read only through the RLS policies below.
-revoke all on public.companies, public.company_memberships from public, anon;
+revoke all on public.companies, public.company_memberships from public, anon, authenticated;
 grant select on public.companies, public.company_memberships to authenticated;
 grant usage on schema private to authenticated;
 
