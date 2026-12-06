@@ -17,6 +17,11 @@ test("profile reads are self-only or delegated to active same-company owner/admi
   assert.match(sql, /private\.has_company_role\([\s\S]*array\['owner','admin'\]/i);
 });
 
+test("profile table privileges are read-only for browser roles", () => {
+  assert.match(sql, /revoke insert, update, delete on public\.profiles from public, anon, authenticated/i);
+  assert.match(sql, /grant select on public\.profiles to authenticated/i);
+});
+
 test("profile RLS draft intentionally grants no direct client write policies", () => {
   assert.doesNotMatch(sql, /create policy[\s\S]*for (insert|update|delete)/i);
   assert.match(sql, /NO client INSERT\/UPDATE\/DELETE policies/i);
