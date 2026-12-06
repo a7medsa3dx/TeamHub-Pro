@@ -52,11 +52,16 @@ Deno.serve(async (req) => {
       }, 403);
     }
 
-    // Global identity may sign in only when at least one active company
-    // membership exists. Multiple memberships remain valid and are resolved
-    // through the explicit company-selection flow after authentication.
-    const membershipResolution = await resolveTenantActor(admin, profile.id);
-    if (!membershipResolution.ok &&
+    // Enable tenant membership enforcement only after the approved additive
+    // schema migration and frontend company-selection cutover are deployed.
+    // Default-off preserves the existing single-company production login path.
+    const tenantMembershipsEnforced =
+      Deno.env.get("TENANT_COMPANY_MEMBERSHIPS_ENFORCED") === "true";
+    const membershipResolution = tenantMembershipsEnforced
+      ? await resolveTenantActor(admin, profile.id)
+      : null;
+
+    if (membershipResolution && !membershipResolution.ok &&
         membershipResolution.code !== "COMPANY_SELECTION_REQUIRED") {
       const code = membershipResolution.code;
       const message = language === "en"
@@ -74,9 +79,10 @@ Deno.serve(async (req) => {
     return respond({
       success: true,
       session: data.session,
-      requires_company_selection: !membershipResolution.ok &&
+      requires_company_selection: membershipResolution !== null &&
+        !membershipResolution.ok &&
         membershipResolution.code === "COMPANY_SELECTION_REQUIRED",
-      session_company_id: membershipResolution.ok ? membershipResolution.actor.companyId : null,
+      session_company_id: membershipResolution?.ok ? membershipResolution.actor.companyId : null,
       employee: { id: profile.id, employee_code: profile.employee_code, username: profile.username }
     });
   } catch (error) {
