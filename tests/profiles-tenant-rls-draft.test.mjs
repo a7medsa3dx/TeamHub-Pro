@@ -11,7 +11,7 @@ test("profile RLS draft removes all three known legacy global-owner policies", (
 });
 
 test("profile reads are self-only or delegated to active same-company owner/admin membership", () => {
-  assert.match(sql, /id = \\(select auth\\.uid\\(\\)\\) and account_status = 'active'/i);
+  assert.match(sql, /id = \(select auth\.uid\(\)\) and account_status = 'active'/i);
   assert.match(sql, /target_membership\.user_id = profiles\.id/i);
   assert.match(sql, /target_membership\.status = 'active'/i);
   assert.match(sql, /private\.has_company_role\([\s\S]*array\['owner','admin'\]/i);
