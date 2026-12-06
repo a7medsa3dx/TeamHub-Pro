@@ -766,3 +766,10 @@ Added `platform/rpc-tenant-policy.mjs` plus tests for same-company sales aggrega
 Source scan of the current `index.html` identified 10 statically referenced RPC names: `add_customer_to_master`, `admin_add_employee_deduction`, `approve_employee_sale_request`, `employee_sales_contribution`, `list_colleagues`, `mark_employee_deduction_notification_seen`, `notify_missing_checkout`, `set_deduction_policy_settings`, `set_employee_task_setting`, and `set_my_avatar_url`. It also identifies six Edge Function integrations. Twelve of the 22 authenticated SECURITY DEFINER signatures do not appear as literal direct `.rpc()` calls in the current inline UI and must be checked for indirect/legacy callers before grant or function changes.
 
 No live SQL, grants, function definitions, policies, or data were changed. CI run 677 passed the code/tests present at its commit; the subsequent grant-draft test and latest workflow edits require a fresh CI run.
+
+
+## Composite tenant FK integrity checkpoint
+
+The production FK graph was grouped into 32 operational parent-child links, 56 operational references to profiles, 2 operational references to Auth users, and 3 global application-type references. Added `supabase/drafts/20261206_tenant_composite_foreign_keys.sql.draft` to convert the 90 tenant-sensitive relationships into composite company-keyed FKs while retaining existing FKs. The draft fails closed if the production relationship count changes. This closes a gap that simple restrictive RLS guards cannot close when one person belongs to multiple companies: a row in company A must not reference a parent in company B.
+
+A CI test validates the draft's scope and no-destructive-change requirements. The SQL remains un-applied and requires staging validation; it has not been executed on production.
