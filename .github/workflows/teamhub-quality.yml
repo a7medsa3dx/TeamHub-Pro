@@ -70,6 +70,7 @@ jobs:
           deno check supabase/functions/admin-update-company-member/index.ts
           deno check supabase/functions/admin-reset-employee-password/index.ts
           deno check supabase/functions/employee-account-update/index.ts
+          deno check supabase/functions/employee-avatar-update/index.ts
 
   production-smoke:
     if: github.ref == 'refs/heads/main'
