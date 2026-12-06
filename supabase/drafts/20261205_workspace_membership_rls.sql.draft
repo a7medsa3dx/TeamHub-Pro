@@ -79,6 +79,12 @@ for select
 to authenticated
 using (private.has_company_role(company_id, array['owner','admin']::text[]));
 
+create policy memberships_select_company_managers
+on public.company_memberships
+for select
+to authenticated
+using (private.has_company_role(company_id, array['manager']::text[]));
+
 -- Intentionally no INSERT/UPDATE/DELETE policies:
 -- membership mutations must go through trusted Edge Functions that verify
 -- the actor's active company role, target membership, and last-owner invariant.
