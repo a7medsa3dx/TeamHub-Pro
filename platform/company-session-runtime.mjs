@@ -114,7 +114,7 @@ export function createAuthenticatedCompanySession({ supabase, onChange = () => {
       } catch (error) {
         failAuth(error);
       }
-      return this.getSnapshot();
+      return getSnapshot();
     },
 
     selectCompany(companyId) {
