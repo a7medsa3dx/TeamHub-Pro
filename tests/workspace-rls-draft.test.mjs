@@ -17,6 +17,12 @@ test("RLS helper execution is denied to PUBLIC and anon, and granted only to aut
   assert.match(sql, /grant execute on function private\.has_company_role\(uuid, text\[\]\) to authenticated/i);
 });
 
+test("workspace API grants are explicitly read-only for authenticated users", () => {
+  assert.match(sql, /revoke all on public\.companies, public\.company_memberships from public, anon/i);
+  assert.match(sql, /grant select on public\.companies, public\.company_memberships to authenticated/i);
+  assert.match(sql, /grant usage on schema private to authenticated/i);
+});
+
 test("company reads require active membership and membership mutations have no client policies", () => {
   assert.equal((sql.match(/c\.status = 'active'/gi) || []).length, 2);
   assert.match(sql, /using \(private\.has_active_company_membership\(id\)\)/i);
