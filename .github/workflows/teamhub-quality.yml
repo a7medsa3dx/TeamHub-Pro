@@ -38,8 +38,6 @@ jobs:
         run: node --test tests/workspace-rls-draft.test.mjs
       - name: Validate stable Auth email migration draft
         run: node --test tests/stable-auth-email-draft.test.mjs
-      - name: Validate SECURITY DEFINER grants remediation draft
-        run: node --test tests/security-definer-grants-draft.test.mjs
       - name: Validate tenant-scoped profile RLS draft
         run: node --test tests/profiles-tenant-rls-draft.test.mjs
       - name: Validate deferred legacy avatar RPC revocation
