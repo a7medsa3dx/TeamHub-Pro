@@ -43,6 +43,8 @@ test("employee creation is scoped to an active owner/admin membership", () => {
   assert.match(create, /\.eq\(["']company_id["'],\s*actor\.companyId\)/);
   assert.match(create, /company_id:\s*actor\.companyId/);
   assert.match(create, /user_id:\s*created\.user\.id/);
+  assert.match(create, /display_name:\s*full_name\.trim\(\)/);
+  assert.match(create, /job_title:\s*null/);
   assert.match(create, /role:\s*["']member["']/);
   assert.match(create, /status:\s*["']active["']/);
   assert.doesNotMatch(create, /body\.(role|active|account_status)/);
