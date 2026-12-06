@@ -80,6 +80,13 @@ begin
     execute format('alter table public.%I add column if not exists company_id uuid', v_table);
     execute format('update public.%I set company_id = $1 where company_id is null', v_table)
       using v_legacy_company_id;
+    -- Temporary single-workspace default preserves legacy app writes during the cutover.
+    -- Remove these defaults before enabling multiple active company memberships.
+    execute format(
+      'alter table public.%I alter column company_id set default %L::uuid',
+      v_table,
+      v_legacy_company_id
+    );
     execute format('alter table public.%I alter column company_id set not null', v_table);
 
     if not exists (
