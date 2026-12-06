@@ -27,7 +27,7 @@ using (
       and target_membership.status = 'active'
       and private.has_company_role(
         target_membership.company_id,
-        array['owner','admin']::text[]
+        array['owner','admin','manager']::text[]
       )
   )
 );
