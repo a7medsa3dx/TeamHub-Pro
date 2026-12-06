@@ -138,3 +138,12 @@ The development-branch `employee-login` now uses the stable `auth_email` field r
 The branch version of `admin-create-employee` now verifies the bearer token, resolves the actor's active company membership from database state, requires owner/admin role in that company, and creates both the global identity profile and a same-company active member record. It never accepts the role from the request body. It uses a random stable Auth email, not an email derived from employee code, and performs compensating cleanup if profile/membership insertion fails.
 
 The global employee-code unique constraint on `profiles` is still retained as a compatibility guard, so employee codes cannot yet repeat across companies. Do not claim the desired company-scoped uniqueness is fully enabled until the 60 frontend employee-code call sites are migrated and a later schema cutover removes the legacy global constraint. This endpoint is branch-only and depends on the un-applied migration drafts.
+
+
+## Profile RLS and self-service account update (2026-12-06)
+
+The branch `employee-account-update` endpoint now authorizes the caller through a bearer token verified by Supabase Auth and the trusted tenant membership resolver, then updates only `profiles.username` for `authData.user.id`. It does not accept a target profile ID or role from the request. The endpoint requires explicit company selection for multi-company users.
+
+The branch `employee-login` additionally requires global `account_status = 'active'` while retaining the legacy `active = true` gate during the transition. This is fail-closed and prevents a globally suspended account from signing in even if a membership row remains active.
+
+A review-only profile RLS draft removes the legacy global-owner SELECT/ALL policies and permits self-read plus active same-company owner/admin reads. It intentionally adds no client write policies. This draft cannot be applied until all 31 direct profile call sites and the profile/avatar editing flows are migrated to authenticated, narrowly scoped Edge Functions. No live policies or user records were changed.
