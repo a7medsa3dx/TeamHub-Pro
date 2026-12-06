@@ -52,6 +52,7 @@ test("company-keyed workspace settings preserve attendance and deduction configu
     assert.match(sql, new RegExp(field));
   }
   assert.match(sql, /left join public\.attendance_deduction_settings/i);
+  assert.match(sql, /join lateral \([\s\S]*order by created_at, id[\s\S]*limit 1/i);
   assert.match(sql, /left join public\.daily_report_deduction_settings/i);
   assert.match(sql, /alter table public\.company_workspace_settings enable row level security/i);
 });
