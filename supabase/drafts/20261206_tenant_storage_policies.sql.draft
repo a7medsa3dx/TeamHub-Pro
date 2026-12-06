@@ -138,6 +138,12 @@ with check (
       and (storage.foldername(name))[3] = 'threads'
       and (storage.foldername(name))[4] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
       and private.has_active_company_membership((storage.foldername(name))[2]::uuid)
+      and exists (
+        select 1 from public.company_memberships m
+        where m.company_id = (storage.foldername(name))[2]::uuid
+          and m.user_id = (storage.foldername(name))[4]::uuid
+          and m.status = 'active'
+      )
       and (
         (storage.foldername(name))[4] = (select auth.uid())::text
         or private.has_company_role((storage.foldername(name))[2]::uuid, array['owner','admin']::text[])
@@ -164,6 +170,12 @@ using (
       and (storage.foldername(name))[3] = 'threads'
       and (storage.foldername(name))[4] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
       and private.has_active_company_membership((storage.foldername(name))[2]::uuid)
+      and exists (
+        select 1 from public.company_memberships m
+        where m.company_id = (storage.foldername(name))[2]::uuid
+          and m.user_id = (storage.foldername(name))[4]::uuid
+          and m.status = 'active'
+      )
       and (
         (storage.foldername(name))[4] = (select auth.uid())::text
         or private.has_company_role((storage.foldername(name))[2]::uuid, array['owner','admin']::text[])
@@ -190,6 +202,12 @@ using (
       and (storage.foldername(name))[3] = 'threads'
       and (storage.foldername(name))[4] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
       and private.has_active_company_membership((storage.foldername(name))[2]::uuid)
+      and exists (
+        select 1 from public.company_memberships m
+        where m.company_id = (storage.foldername(name))[2]::uuid
+          and m.user_id = (storage.foldername(name))[4]::uuid
+          and m.status = 'active'
+      )
       and (
         (storage.foldername(name))[4] = (select auth.uid())::text
         or private.has_company_role((storage.foldername(name))[2]::uuid, array['owner','admin']::text[])
@@ -227,6 +245,12 @@ using (
   and (storage.foldername(name))[3] = 'employees'
   and (storage.foldername(name))[4] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
   and private.has_active_company_membership((storage.foldername(name))[2]::uuid)
+  and exists (
+    select 1 from public.company_memberships m
+    where m.company_id = (storage.foldername(name))[2]::uuid
+      and m.user_id = (storage.foldername(name))[4]::uuid
+      and m.status = 'active'
+  )
   and (
     (storage.foldername(name))[4] = (select auth.uid())::text
     or private.has_company_role((storage.foldername(name))[2]::uuid, array['owner','admin']::text[])
