@@ -227,3 +227,8 @@ CI validates JavaScript/domain contracts, migration-draft structure and Edge Fun
 ## Deployed Edge Function source reconciliation
 
 Before tenant cutover, the currently deployed source must be version-controlled and reviewed. The development branch now contains the exact source retrieved read-only for `employee-attendance` v17, `send-chat-push` v3 and `push-dispatch` v2. CI checks their existing Auth/secret contracts and type-checks all three. Their current deployed versions are unchanged. During staging integration, resolve each caller to a trusted active company membership and scope settings, attendance, messages, reminders, recipient selection, preferences and subscriptions to that company. Do not deploy the recovered legacy versions as a tenant-ready implementation.
+
+
+### Edge Function tenant cutover branch status
+
+The branch now includes company-scoped versions of `employee-attendance`, `send-chat-push`, and `push-dispatch`, with CI source-contract tests and Deno type checks. They resolve trusted membership, validate recipient membership/global account state, and include company_id in operational reads/writes/notification routing. The legacy Friday attendance overrides are limited to the original workspace. These versions must remain undeployed until the membership foundation and company_id backfill have been applied and validated in isolated staging; the currently deployed functions are unchanged.
