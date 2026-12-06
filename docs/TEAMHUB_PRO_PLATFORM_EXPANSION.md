@@ -682,3 +682,13 @@ A separate SQL draft defers revocation of EXECUTE on the legacy public SECURITY 
 ## Legacy account-state reconciliation checkpoint
 
 A fresh read-only production query confirmed the owner profile `ADMIN001` is active, while all five existing employee profiles (`EMP001`–`EMP005`) currently have legacy `active=false`. The workspace foundation draft maps this to global account suspension, but now preserves all five company memberships as active membership records. Global suspension and company membership status are separate: a globally suspended account remains a member record but cannot authenticate/use the platform; a company can independently suspend a membership without globally disabling the person's account in other workspaces. These five statuses require explicit business review before any staging backfill is accepted. No live data was changed.
+
+
+## Operational schema and RLS inventory expansion (2026-12-06)
+
+Added two read-only catalog-derived design documents:
+
+- `docs/TEAMHUB_PRO_TENANT_BACKFILL_FK_GRAPH.md` records the 94-FK dependency graph, direct profile ownership references, parent-child backfill rules, and the composite constraints that must survive tenantization.
+- `docs/TEAMHUB_PRO_RLS_POLICY_CUTOVER.md` records the current 192-policy inventory: 134 permissive, 58 restrictive, 124 policies referencing `is_owner()`, and 61 referencing `is_active_employee()`. It explains why simply adding permissive tenant policies would not isolate data and proposes restrictive company guards after verified company_id backfill.
+
+No operational table has been altered. The RLS plan explicitly requires a restrictive tenant guard and same-company parent/child constraints; old global owner policies cannot be left as independent permissive alternatives.
