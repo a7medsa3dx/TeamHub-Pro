@@ -138,3 +138,12 @@ A new draft at `supabase/drafts/20261206_profiles_tenant_rls.sql.draft` removes 
 The existing `employee-account-update` branch endpoint now uses the tenant resolver and self-scopes username writes to the authenticated user's profile ID. The endpoint is compatible with one active membership without an explicit company ID and requires company selection for multiple memberships. `employee-login` now also checks the global account status in addition to the legacy active flag.
 
 The RLS draft is intentionally not deployable as a complete cutover yet: the current frontend still performs direct profile reads and writes, and not all legitimate profile-edit operations have dedicated server endpoints. In particular, avatar updates and manager edits of employee profile fields must be inventoried and migrated before the draft can be applied.
+
+
+## Membership-specific employee fields and remaining profile writes
+
+The membership foundation draft now carries `display_name` and `job_title` as company-specific employment attributes, backfilled from the legacy global profile fields. New employee creation writes them to the membership, and `company-context` returns them from the selected membership. This prevents a person's job title in one workspace from becoming the global job title shown in another workspace.
+
+The owner employee-edit form's current direct profile update changes `full_name`, `job_title`, and `active`. Its intended tenant-aware replacement is `admin-update-company-member`, which updates membership `display_name`, `job_title`, and `status` only after resolving the actor and target inside the same company. The frontend edit form still needs to be switched to this endpoint and its employee lists must read the selected membership's fields before profile write policies can be tightened.
+
+Avatar writes were inventoried separately. The employee avatar UI used the public SECURITY DEFINER RPC `set_my_avatar_url(text)`; the owner avatar UI wrote `profiles.avatar_url` directly. Both now use the new self-scoped `employee-avatar-update` endpoint in the development-branch UI. Production currently grants EXECUTE on the legacy RPC to `anon` and `authenticated`; a separate revocation draft is intentionally sequenced after deployment and smoke testing of the replacement.
