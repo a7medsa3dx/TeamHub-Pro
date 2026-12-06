@@ -142,7 +142,4 @@ begin
 end
 $tenant_links$;
 
-comment on schema public is
-  'Tenant relational integrity draft: composite company_id foreign keys must be reviewed on staging before activation.';
-
 commit;
