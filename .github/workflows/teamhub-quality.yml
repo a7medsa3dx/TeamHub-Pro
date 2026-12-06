@@ -30,6 +30,8 @@ jobs:
         run: node --test tests/recovered-edge-function-contract.test.mjs
       - name: Verify company-scoped attendance Edge Function
         run: node --test tests/attendance-tenant-edge.test.mjs
+      - name: Verify same-company chat push routing
+        run: node --test tests/tenant-chat-push-edge.test.mjs
       - name: Verify tenant company-context Edge Function contract
         run: node --test tests/validate-company-context-edge.test.mjs
       - name: Test tenant domain invariants
