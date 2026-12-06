@@ -48,3 +48,11 @@ These are known cutover blockers, not production-ready behavior. The next fronte
 The tenant path expects the additive `companies`, `company_memberships`, and `company_workspace_settings` schema, plus global account status and stable Auth email mapping. It also requires backfill, per-company employee-code uniqueness, and tenant-aware RLS/foreign keys for operational tables.
 
 No database migration was applied. Any proposed live schema change must be presented with SQL, affected tables/policies/indexes, backfill and rollback plan, and wait for explicit approval.
+
+
+## Company picker presentation boundary
+
+- Added a localized company-selection view model for Arabic and English.
+- It exposes only the server-provided company ID, name, and role summary; it does not read local storage or infer access.
+- Loading, selection-required, ready, error, and unknown states are handled explicitly. Unknown states fail closed and expose no options.
+- This is a tested UI boundary, not yet wired into the legacy dashboard. The current dashboard still performs company-unscoped reads against the legacy singleton schema. Showing it after a multi-company selection would risk loading the wrong company's records. Do not enable tenant membership enforcement or route selected users into the legacy dashboard until the approved tenant schema and full data-access cutover are complete.
