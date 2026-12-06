@@ -23,6 +23,9 @@ test("membership roles and employee codes are company-scoped", () => {
   assert.match(sql, /on public\.company_memberships \(company_id, lower\(btrim\(employee_code\)\)\)/i);
   assert.match(sql, /'owner','admin','manager','member'/i);
   assert.match(sql, /'invited','active','suspended','left'/i);
+  assert.match(sql, /display_name text null/i);
+  assert.match(sql, /job_title text null/i);
+  assert.match(sql, /p\.full_name,[\s\S]*p\.job_title/i);
 });
 
 test("new tenant tables fail closed until explicit RLS policies are designed", () => {
