@@ -26,6 +26,8 @@ jobs:
         run: node tests/validate-platform-preview.mjs
       - name: Verify Edge Function authentication contracts
         run: node --test tests/validate-edge-auth-contract.test.mjs
+      - name: Verify recovered deployed Edge Function contracts
+        run: node --test tests/recovered-edge-function-contract.test.mjs
       - name: Verify tenant company-context Edge Function contract
         run: node --test tests/validate-company-context-edge.test.mjs
       - name: Test tenant domain invariants
@@ -97,6 +99,9 @@ jobs:
           deno check supabase/functions/admin-reset-employee-password/index.ts
           deno check supabase/functions/employee-account-update/index.ts
           deno check supabase/functions/employee-avatar-update/index.ts
+          deno check supabase/functions/employee-attendance/index.ts
+          deno check supabase/functions/send-chat-push/index.ts
+          deno check supabase/functions/push-dispatch/index.ts
 
   production-smoke:
     if: github.ref == 'refs/heads/main'
