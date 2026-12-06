@@ -54,7 +54,12 @@ Deno.serve(async (req) => {
     }
     if (typeof avatarUrl === "string") {
       if (avatarUrl.length > 2048) return respond({ error: "Avatar URL is too long." }, 400);
-      const candidate = new URL(avatarUrl);
+      let candidate: URL;
+      try {
+        candidate = new URL(avatarUrl);
+      } catch {
+        return respond({ error: "Invalid avatar URL." }, 400);
+      }
       const expectedOrigin = new URL(url).origin;
       const expectedPath = `/storage/v1/object/public/company-media/profiles/${authData.user.id}/avatar.`;
       if (candidate.protocol !== "https:" || candidate.origin !== expectedOrigin ||
