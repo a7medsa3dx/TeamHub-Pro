@@ -14,7 +14,7 @@ All ten anon-executable functions were inspected. The reviewed bodies contain on
 - active-account check through `is_active_employee()`;
 - owner-role check through `is_owner()`.
 
-The ten exact signatures are listed in `supabase/drafts/20261206_restrict_security_definer_anon_execution.sql.draft`. The draft revokes inherited/public and explicit anon execution, then explicitly grants authenticated execution. It does not change function bodies or the existing service_role ACL. It is not applied.
+The ten exact signatures are listed in `supabase/drafts/20261206_revoke_anon_definer_rpc.sql.draft`. The draft revokes inherited/public and explicit anon execution, then explicitly grants authenticated execution. It does not change function bodies or the existing service_role ACL. It is not applied.
 
 Important caveats:
 - `employee_owns_customer(uuid)` returns false for an anonymous caller because `auth.uid()` is null, but it should still not be exposed as an anonymous RPC.
