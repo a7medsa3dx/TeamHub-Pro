@@ -74,6 +74,8 @@ jobs:
         run: node --test tests/identity-contract.test.mjs
       - name: Test multi-company context and permission resolution
         run: node --test tests/company-context.test.mjs
+      - name: Test server-authoritative company session adapter
+        run: node --test tests/company-session.test.mjs
       - name: Test privacy-first discovery policy
         run: node --test tests/discovery-policy.test.mjs
       - name: Test connection and messaging policies
