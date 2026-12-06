@@ -662,7 +662,7 @@ This checkpoint closes the initial tenant identity/backend contract work, not th
 
 - `employee-account-update` now verifies the bearer token, resolves the caller's active global account and active company membership, and updates only that authenticated user's global username. Multi-company users must provide an explicit company selection. It no longer authorizes based on the legacy `profiles.role` / `profiles.active` pair.
 - `employee-login` now requires both the legacy active flag and the new global `account_status = 'active'`, and continues to authenticate with the stable `auth_email` mapping. This keeps legacy deactivation fail-closed while separating global account suspension from membership state.
-- Added `supabase/drafts/20261206_profiles_tenant_rls.sql.draft`: it removes the three known legacy global-owner profile policies and permits only self profile reads or profile reads by active same-company owners/admins. It intentionally creates no direct client write policies.
+- Added `supabase/drafts/20261206_profiles_tenant_rls.sql.draft`: it removes the three known legacy global-owner profile policies and permits only self profile reads or profile reads by active same-company owners/admins/managers. It intentionally creates no direct client write policies.
 - Added static tests for the profile RLS draft and the tenant-aware account-update endpoint.
 
 **Important release dependency:** the current UI still has 31 direct `profiles` call sites. The no-write profile RLS draft must not be applied until all legitimate profile edits (employee details, avatar, and other self-service fields) are routed through narrowly scoped authenticated Edge Functions or a reviewed column-level design. No live profile policies or account rows were changed.
