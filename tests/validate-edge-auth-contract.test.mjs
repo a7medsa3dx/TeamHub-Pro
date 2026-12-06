@@ -10,6 +10,8 @@ const create = read("admin-create-employee");
 const reset = read("admin-reset-employee-password");
 const update = read("employee-account-update");
 const updateMember = read("admin-update-company-member");
+const avatar = read("employee-avatar-update");
+const ui = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
 test("employee login accepts username only and verifies the Auth identity matches the profile", () => {
   assert.match(login, /\.from\(["']profiles["']\)[\s\S]*?\.select\(["'][^"']*auth_email[^"']*["']\)[\s\S]*?\.eq\(["']username["'],\s*loginName\)/);
@@ -85,6 +87,18 @@ test("employee profile edits update only a same-company membership", () => {
   assert.match(updateMember, /targetProfile\.account_status/);
   assert.doesNotMatch(updateMember, /\.from\(["']profiles["']\)\s*\.update/);
   assert.doesNotMatch(updateMember, /body\.(role|account_status)/);
+});
+
+test("avatar updates are authenticated, self-scoped and restricted to the user's company-media path", () => {
+  assert.match(avatar, /auth\.getUser\(/);
+  assert.match(avatar, /authData\.user\.id/);
+  assert.match(avatar, /company-media\/profiles\/\$\{authData\.user\.id\}\/avatar\./);
+  assert.match(avatar, /profile\.account_status !== ["']active["']/);
+  assert.match(avatar, /\.eq\(["']id["'],\s*authData\.user\.id\)/);
+  assert.doesNotMatch(avatar, /body\.(user_id|profile_id|role|account_status)/);
+  assert.match(ui, /functions\.invoke\(['"]employee-avatar-update['"]/);
+  assert.doesNotMatch(ui, /rpc\(['"]set_my_avatar_url['"]/);
+  assert.doesNotMatch(ui, /from\(['"]profiles['"]\)\s*\.update\(\{\s*avatar_url/);
 });
 
 test("Edge Functions never send the service-role secret in their response bodies", () => {
