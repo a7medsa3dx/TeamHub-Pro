@@ -723,3 +723,8 @@ Added `docs/TEAMHUB_PRO_RPC_TENANT_CUTOVER.md` after inspecting the live functio
 ## Company-scoped colleague RPC
 
 Prepared a replacement for the legacy global `list_colleagues()` RPC. The new `list_company_members(company_id)` returns only active members of a company where the caller has an active membership, with company-specific display name and job title. The legacy no-argument RPC becomes a compatibility wrapper for users with exactly one active membership and fails closed when multiple memberships exist. This is a SQL draft only and has not been applied.
+
+
+## Company-scoped sales contribution
+
+Prepared a tenant-aware replacement for `employee_sales_contribution`. The employee's sales and the company denominator are both filtered to the same selected company. The existing no-argument/date-only overloads remain compatible only for users with one active membership; multi-company users must pass the selected company. The SQL is draft-only and awaits staging validation.
