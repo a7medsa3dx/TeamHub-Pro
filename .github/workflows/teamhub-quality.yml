@@ -54,6 +54,8 @@ jobs:
         run: node --test tests/operational-tenant-rls-guards-draft.test.mjs
       - name: Validate composite tenant foreign key draft
         run: node --test tests/tenant-composite-foreign-keys-draft.test.mjs
+      - name: Validate tenant-scoped unique constraints draft
+        run: node --test tests/tenant-unique-constraints-draft.test.mjs
       - name: Test global identity and membership contracts
         run: node --test tests/identity-contract.test.mjs
       - name: Test multi-company context and permission resolution
