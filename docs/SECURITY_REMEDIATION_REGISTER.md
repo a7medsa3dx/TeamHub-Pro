@@ -164,3 +164,8 @@ Remaining frontend cutover: the owner employee-edit form still writes `profiles.
 The live function catalog contains SECURITY DEFINER RPCs that bypass ordinary RLS. Key tenantization blockers are: global phone-based customer matching in `add_customer_to_master` and `approve_employee_sale_request`; global owner checks in customer assignment, deductions, commissions, and policy voting; global company-sales denominators and employee lists; attendance RPCs that still use singleton `company_settings`; and `list_colleagues()` returning all active employees. A complete inventory and per-function cutover plan is in `docs/TEAMHUB_PRO_RPC_TENANT_CUTOVER.md`.
 
 A draft revokes PUBLIC/anon EXECUTE from all 10 anon-executable SECURITY DEFINER signatures while retaining authenticated EXECUTE. It has not been applied. Service-role Edge Functions and trigger functions remain separate tenant authorization gates. No production function body, grant, trigger, or cron job was changed.
+
+
+## Tenant workspace settings mutation endpoint (2026-12-06)
+
+The development branch now has `admin-update-company-settings`. It verifies the Auth bearer token, resolves the active company membership from database state, requires owner/admin in that company, applies a strict field allowlist and validation for timezone, coordinates, radius, work hours, logos, and deduction settings, and updates only the matching `company_workspace_settings.company_id` row. It checks the effective deduction state against existing values so toggling daily-report deductions on cannot leave a zero amount. The endpoint never writes the legacy singleton settings table and is not deployed.
