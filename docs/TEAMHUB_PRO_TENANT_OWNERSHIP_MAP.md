@@ -161,3 +161,21 @@ Before staging migration acceptance, the owner must review whether those five gl
 The 58-table production inventory classifies six tables as global or legacy singleton compatibility objects (`profiles`, `app_settings`, `application_types`, `company_settings`, `attendance_deduction_settings`, `daily_report_deduction_settings`). The remaining 52 operational tables are included in the additive `20261206_operational_company_id_backfill.sql.draft` for a company_id column, FK to `companies`, and company index. This first pass assigns existing rows to the one legacy workspace, which is correct for the current single-company production dataset. It does not yet enforce tenant access.
 
 The same draft creates `company_workspace_settings` and copies the legacy singleton settings values into a tenant-keyed record. Existing singleton settings tables are retained unchanged. Temporary company_id defaults preserve old single-company client inserts during the migration window; remove these defaults before enabling more than one active company membership. This is a compatibility bridge, not the final multi-company write model.
+
+
+## Composite tenant relationship constraints (2026-12-06)
+
+A fresh production FK catalog grouped all 94 constraints as follows:
+
+- 56 operational foreign keys reference `profiles` across 41 child tables.
+- 32 foreign keys connect one operational table to another operational table.
+- 2 additional operational foreign keys reference `auth.users` (chat reaction user and leave-setting updater).
+- 3 foreign keys reference the global `application_types` catalog and remain global.
+- The profile-to-`auth.users` identity FK is global and is not converted.
+
+The operational RLS guard draft only proves that the current actor has an active membership in the row's company. It does **not** by itself prevent a user who belongs to both A and B from inserting a row in A that references a parent row in B. Therefore, the new draft `supabase/drafts/20261206_tenant_composite_foreign_keys.sql.draft` adds 90 composite constraints:
+
+1. Operational user references become `(company_id, user_id)` foreign keys to `company_memberships(company_id, user_id)`. This covers profile and Auth-user references, including employee, creator, reviewer, sender and audience identities.
+2. Operational parent-child references become composite foreign keys with `company_id` on both child and parent sides. It creates matching unique indexes on the referenced key plus company id, including the existing composite chat-thread and employment-terms relationships.
+
+The draft is catalog-driven but fail-closed: it expects exactly 90 relationships from the current schema and raises an exception if the inventory changes. Existing FKs remain in place. It is un-applied and must be run against a staging clone first; legacy rows that contain mismatched ownership will cause validation to fail instead of silently crossing tenants.
