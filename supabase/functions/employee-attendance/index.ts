@@ -233,6 +233,15 @@ Deno.serve(async (req) => {
       return respond({ error: "هذه الخدمة متاحة للموظفين النشطين فقط" }, 403);
     }
 
+    const { data: companyIdentity, error: companyIdentityError } = await admin
+      .from("companies")
+      .select("slug")
+      .eq("id", actor.companyId)
+      .maybeSingle();
+    if (companyIdentityError || !companyIdentity) {
+      return respond({ error: "تعذر التحقق من الشركة المحددة" }, 403);
+    }
+
     const { data: profile, error: profileError } = await admin
       .from("profiles")
       .select("id, active, full_name")
@@ -362,7 +371,7 @@ Deno.serve(async (req) => {
     }
 
     // مواعيد الجمعة تتقدم على الجدول الأسبوعي المعتاد
-    const fridaySchedule = isFriday
+    const fridaySchedule = isFriday && companyIdentity.slug === "el-lithy-group"
       ? fridaySchedules[actor.employeeCode || ""]
       : null;
 
