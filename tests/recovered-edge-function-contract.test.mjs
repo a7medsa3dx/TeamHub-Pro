@@ -32,8 +32,8 @@ test("scheduled push dispatch requires its server-held dispatch secret", () => {
 test("recovered push functions are explicitly recognized as pre-tenant handlers", () => {
   assert.match(attendance, /resolveTenantActor/);
   assert.match(attendance, /\.eq\("company_id", actor\.companyId\)/);
-  assert.doesNotMatch(chatPush, /company_id/);
+  assert.match(chatPush, /resolveTenantActor/);
+  assert.match(chatPush, /\.eq\("company_id", actor\.companyId\)/);
   assert.doesNotMatch(dispatch, /company_id/);
-  assert.match(chatPush, /\.eq\("role",\s*"owner"\)/);
   assert.match(dispatch, /\.eq\("kind",\s*"task"\)/);
 });
