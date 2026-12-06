@@ -18,7 +18,7 @@ test("RLS helper execution is denied to PUBLIC and anon, and granted only to aut
 });
 
 test("workspace API grants are explicitly read-only for authenticated users", () => {
-  assert.match(sql, /revoke all on public\.companies, public\.company_memberships from public, anon/i);
+  assert.match(sql, /revoke all on public\.companies, public\.company_memberships from public, anon, authenticated/i);
   assert.match(sql, /grant select on public\.companies, public\.company_memberships to authenticated/i);
   assert.match(sql, /grant usage on schema private to authenticated/i);
 });
