@@ -1,0 +1,53 @@
+# Frontend tenant cutover inventory — 2026-12-06
+
+Read-only static scan of the current production `index.html` (the development branch has not yet modified this file).
+
+## Measured baseline
+
+| Item | Count |
+|---|---:|
+| Direct `.from(...)` chains | 270 |
+| Distinct resources passed to `.from(...)` | 53 |
+| Distinct public base tables directly used | 45 |
+| Distinct views directly used | 5 |
+| Storage buckets directly used | 3 |
+| Literal `employee_code` references | 60 |
+| Literal `company_id` references | 0 |
+| Distinct literal `.rpc(...)` names | 10 |
+| Distinct `functions.invoke(...)` names | 6 |
+
+The three storage resources are `company-media`, `employee-chat-files`, and `employee-signatures`. The five views are `campaign_summary`, `master_customer_employee_apps`, `monthly_company_sales_performance`, `monthly_employee_sales_performance`, and `owner_customer_overview`.
+
+## Highest-volume direct table chains
+
+| Resource | Calls |
+|---|---:|
+| `profiles` | 31 |
+| `employee_customers` | 16 |
+| `employee_employment_terms` | 11 |
+| `employee_note_reactions` | 10 |
+| `employee_sale_requests` | 9 |
+| `employee_smart_message_deliveries` | 8 |
+| `employee_days_off` | 8 |
+| `application_types` | 8 |
+| `ad_campaigns` | 8 |
+| `daily_reports` | 8 |
+| `master_customers` | 8 |
+| `attendance` | 7 |
+| `sales_transactions` | 7 |
+| `master_customer_apps` | 7 |
+| `customer_assignments` | 7 |
+| `employee_chat_messages` | 7 |
+
+## Cutover implications
+
+1. Add a single trusted company-context adapter before changing query call sites. Every tenant-owned table read/write must include the resolved company id; RLS and composite foreign keys remain the server-side enforcement.
+2. Move all 60 employee-code reads to `company_memberships.employee_code` and company-specific display/job fields. Keep `profiles.username` globally unique.
+3. Change upsert conflict targets for tables whose unique keys become company-scoped, including attendance, reports, task settings, employee schedules, leave settings, monthly targets and employment terms.
+4. Add `company_id` to the five views' output and update the UI to filter them. The tenant-aware view draft does this while retaining `security_invoker=true`.
+5. Pass `company_id` to company-scoped RPC/Edge Function calls. Legacy overloads may auto-resolve only when the user has exactly one active company; multiple memberships require explicit selection.
+6. Scope Storage paths and push delivery to company membership; private signatures must remain in the private bucket.
+
+## Baseline guard
+
+`tests/frontend-tenant-inventory.test.mjs` locks the measured counts. As each UI surface is migrated, update the expected inventory and remove its legacy employee-code dependency. No frontend call site has been switched yet.
