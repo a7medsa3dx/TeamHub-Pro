@@ -8,7 +8,7 @@ export const FRONTEND_RESOURCE_DOMAINS = Object.freeze({
     "profiles", "company_settings", "app_settings"
   ]),
   people_hr_attendance: Object.freeze([
-    "employee-signatures", "employee_employment_acknowledgements",
+    "employee_employment_acknowledgements",
     "employee_employment_responses", "employee_employment_terms",
     "attendance", "employee_days_off", "employee_leave_settings",
     "employee_deduction_notifications", "attendance_deduction_settings",
@@ -27,14 +27,17 @@ export const FRONTEND_RESOURCE_DOMAINS = Object.freeze({
   ]),
   communications_notifications: Object.freeze([
     "employee_smart_messages", "employee_smart_message_deliveries",
-    "manager_alerts", "employee_chat_preferences", "employee-chat-files",
+    "manager_alerts", "employee_chat_preferences",
     "employee_chat_messages", "employee_chat_reactions",
     "employee_push_subscriptions", "employee_note_audience",
     "employee_daily_notes", "employee_note_reactions", "employee_note_replies"
   ]),
   workspace_customization: Object.freeze([
     "application_types", "employee_task_settings", "custom_sections",
-    "custom_fields", "custom_records", "company-media"
+    "custom_fields", "custom_records"
+  ]),
+  storage_assets: Object.freeze([
+    "company-media", "employee-chat-files", "employee-signatures"
   ])
 });
 
