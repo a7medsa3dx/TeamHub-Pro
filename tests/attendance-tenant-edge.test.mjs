@@ -1,0 +1,43 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const source = readFileSync(new URL("../supabase/functions/employee-attendance/index.ts", import.meta.url), "utf8");
+
+test("attendance resolves a trusted active company membership before any operational query", () => {
+  assert.match(source, /resolveTenantActor\([\s\S]*?authData\.user\.id[\s\S]*?company_id/);
+  assert.match(source, /requireTenantRole\(actor, \["member"\]\)/);
+  assert.match(source, /COMPANY_SELECTION_REQUIRED/);
+  assert.match(source, /\.from\("companies"\)[\s\S]*?\.eq\("id", actor\.companyId\)/);
+});
+
+test("attendance reads company-specific settings and employee policies", () => {
+  assert.match(source, /\.from\("company_workspace_settings"\)[\s\S]*?\.eq\("company_id", actor\.companyId\)/);
+  assert.match(source, /\.from\("employee_task_settings"\)[\s\S]*?\.eq\("company_id", actor\.companyId\)/);
+  assert.match(source, /\.from\("employee_work_schedules"\)[\s\S]*?\.eq\("company_id", actor\.companyId\)/);
+  assert.match(source, /\.from\("employee_days_off"\)[\s\S]*?\.eq\("company_id", actor\.companyId\)/);
+  assert.doesNotMatch(source, /\.from\("company_settings"\)|\.from\("attendance_deduction_settings"\)/);
+});
+
+test("attendance and deductions write the resolved company id", () => {
+  const attendanceInserts = [...source.matchAll(/\.from\("attendance"\)\.insert\(\{[\s\S]*?\}\)/g)];
+  assert.equal(attendanceInserts.length, 2);
+  for (const insert of attendanceInserts) assert.match(insert[0], /company_id:\s*actor\.companyId/);
+  const deductionInsert = source.match(/\.from\("employee_deductions"\)\.insert\(\{[\s\S]*?\}\)/);
+  assert.ok(deductionInsert);
+  assert.match(deductionInsert[0], /company_id:\s*actor\.companyId/);
+});
+
+test("attendance record reads and updates are scoped to the active company", () => {
+  assert.match(source, /\.from\("attendance"\)[\s\S]*?\.eq\("company_id", actor\.companyId\)[\s\S]*?\.eq\("employee_id", profile\.id\)/);
+  const recordIdFilters = [...source.matchAll(/\.eq\("id", record\.id\)/g)];
+  assert.equal(recordIdFilters.length, 3);
+  for (const match of recordIdFilters) {
+    assert.match(source.slice(match.index, match.index + 100), /\.eq\("company_id", actor\.companyId\)/);
+  }
+});
+
+test("legacy Friday shift overrides cannot leak into other companies", () => {
+  assert.match(source, /companyIdentity\.slug === "el-lithy-group"[\s\S]*?fridaySchedules\[actor\.employeeCode/);
+  assert.doesNotMatch(source, /profile\.employee_code/);
+});
