@@ -44,6 +44,8 @@ jobs:
         run: node --test tests/revoke-legacy-avatar-rpc-draft.test.mjs
       - name: Validate anon SECURITY DEFINER RPC revocations
         run: node --test tests/revoke-anon-definer-rpc-draft.test.mjs
+      - name: Validate company-scoped colleague RPC draft
+        run: node --test tests/company-scoped-colleague-rpc-draft.test.mjs
       - name: Validate operational company ID backfill draft
         run: node --test tests/operational-company-id-backfill-draft.test.mjs
       - name: Validate operational tenant RLS guard draft
