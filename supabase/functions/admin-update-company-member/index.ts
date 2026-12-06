@@ -1,0 +1,137 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { requireTenantRole, resolveTenantActor } from "../_shared/tenant-auth.ts";
+
+const ALLOWED_ORIGINS = new Set([
+  "https://teamhub-pro.pages.dev",
+  "https://el-lithy-group.pages.dev",
+]);
+
+function corsHeaders(req: Request) {
+  const origin = req.headers.get("Origin") ?? "";
+  const headers: Record<string, string> = {
+    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-supabase-api-version",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+  if (ALLOWED_ORIGINS.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
+  return headers;
+}
+
+Deno.serve(async (req) => {
+  const cors = corsHeaders(req);
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const respond = (data: unknown, status = 200) => new Response(JSON.stringify(data), {
+    status,
+    headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+
+  try {
+    if (req.method !== "POST") return respond({ error: "Method not allowed" }, 405);
+    const authorization = req.headers.get("Authorization") ?? "";
+    if (!authorization.startsWith("Bearer ")) {
+      return respond({ code: "AUTH_REQUIRED", error: "Sign in is required." }, 401);
+    }
+
+    const url = Deno.env.get("SUPABASE_URL");
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!url || !anonKey || !serviceKey) {
+      console.error("admin-update-company-member missing required environment variables");
+      return respond({ error: "Service configuration error." }, 500);
+    }
+
+    const authClient = createClient(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: authData, error: authError } = await authClient.auth.getUser(authorization.slice(7));
+    if (authError || !authData.user) {
+      return respond({ code: "AUTH_REQUIRED", error: "Session is invalid." }, 401);
+    }
+
+    const body = await req.json();
+    const { company_id, employee_id, display_name, job_title, active } = body ?? {};
+    if (
+      (company_id !== undefined && company_id !== null &&
+        (typeof company_id !== "string" ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(company_id))) ||
+      typeof employee_id !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(employee_id) ||
+      typeof display_name !== "string" ||
+      !display_name.trim() ||
+      display_name.trim().length > 100 ||
+      (job_title !== null && job_title !== undefined &&
+        (typeof job_title !== "string" || job_title.trim().length > 100)) ||
+      typeof active !== "boolean"
+    ) {
+      return respond({ error: "Invalid employee profile details." }, 400);
+    }
+
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const resolution = await resolveTenantActor(
+      admin,
+      authData.user.id,
+      typeof company_id === "string" ? company_id : null,
+    );
+    if (!resolution.ok) {
+      const status = resolution.code === "COMPANY_SELECTION_REQUIRED" ? 409 : 403;
+      return respond({ code: resolution.code, error: "Active company membership is required." }, status);
+    }
+
+    const actor = resolution.actor;
+    if (!requireTenantRole(actor, ["owner", "admin"]) || actor.userId === employee_id) {
+      return respond({ error: "Only a company owner/admin can manage another employee." }, 403);
+    }
+
+    const { data: target, error: targetError } = await admin.from("company_memberships")
+      .select("company_id, user_id, role, status")
+      .eq("company_id", actor.companyId)
+      .eq("user_id", employee_id)
+      .maybeSingle();
+    if (targetError) {
+      console.error("admin-update-company-member target lookup failed", targetError);
+      return respond({ error: "Unable to verify employee membership." }, 500);
+    }
+    if (!target || target.role !== "member" || !["active", "suspended"].includes(target.status)) {
+      return respond({ error: "Employee is not an active or suspended member of this company." }, 404);
+    }
+
+    const { data: targetProfile, error: targetProfileError } = await admin.from("profiles")
+      .select("account_status")
+      .eq("id", employee_id)
+      .maybeSingle();
+    if (targetProfileError) {
+      console.error("admin-update-company-member account lookup failed", targetProfileError);
+      return respond({ error: "Unable to verify employee account status." }, 500);
+    }
+    if (!targetProfile) return respond({ error: "Employee account was not found." }, 404);
+    if (active && targetProfile.account_status !== "active") {
+      return respond({ code: "ACCOUNT_INACTIVE", error: "A globally suspended account cannot be activated through a company membership." }, 409);
+    }
+
+    const { data: updated, error: updateError } = await admin.from("company_memberships")
+      .update({
+        display_name: display_name.trim(),
+        job_title: typeof job_title === "string" && job_title.trim() ? job_title.trim() : null,
+        status: active ? "active" : "suspended",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("company_id", actor.companyId)
+      .eq("user_id", employee_id)
+      .in("status", ["active", "suspended"])
+      .select("user_id, company_id, display_name, job_title, status")
+      .maybeSingle();
+
+    if (updateError) {
+      console.error("admin-update-company-member save failed", updateError);
+      return respond({ error: "Unable to save employee membership details." }, 500);
+    }
+    if (!updated) return respond({ code: "MEMBERSHIP_CHANGED", error: "Employee membership changed. Reload and try again." }, 409);
+
+    return respond({ success: true, employee: updated });
+  } catch (error) {
+    console.error("admin-update-company-member error", error);
+    return respond({ error: "Unexpected server error." }, 500);
+  }
+});
