@@ -4,11 +4,10 @@
  */
 export function canReadCompanyProfile(actor, target) {
   if (!actor || !target || actor.accountStatus !== "active" ||
-      actor.membershipStatus !== "active" || target.accountStatus !== "active" ||
-      target.membershipStatus !== "active" ||
+      actor.membershipStatus !== "active" || target.membershipStatus !== "active" ||
       actor.companyId !== target.companyId) return false;
-  if (actor.userId === target.userId) return true;
-  return ["owner", "admin"].includes(actor.role);
+  if (actor.userId === target.userId) return target.accountStatus === "active";
+  return ["owner", "admin", "manager"].includes(actor.role);
 }
 
 export function canManageCompanyProfile(actor, target) {
