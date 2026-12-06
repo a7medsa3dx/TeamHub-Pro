@@ -178,3 +178,8 @@ Read-only production catalog review found 44 SECURITY DEFINER signatures, with 1
 The 22 authenticated functions are documented in `docs/SECURITY_DEFINER_RPC_REVIEW.md`. Critical tenantization points include global sales denominator in `employee_sales_contribution`, global colleague listing in `list_colleagues`, global voter selection in `start_work_policy_vote`, legacy role checks through `is_owner()`, and hard-coded platform-owner identity in `is_primary_owner()`. These require company membership context, not blanket grants or client role claims.
 
 Added pure tenant-boundary RPC specifications and tests for customer assignment, sale approval, company sales aggregation, settings, policy voting and colleague discovery. These do not prove RLS or database authorization. No production changes were made.
+
+
+## Cross-company parent/child integrity gap and remediation draft
+
+The 52-table restrictive tenant RLS draft was not sufficient on its own for users who may hold memberships in multiple companies: a user could otherwise create a company-A child row that references a company-B parent row if the database only checks the child's `company_id`. Production FK inventory found 32 operational-to-operational links, 56 operational-to-profile links and 2 operational-to-Auth-user links. The new composite-FK draft adds company identity to all 90 tenant-sensitive relationships and retains the three global application-type references. It is guarded by an expected-count assertion and is not applied.
