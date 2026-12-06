@@ -9,6 +9,7 @@ const login = read("employee-login");
 const create = read("admin-create-employee");
 const reset = read("admin-reset-employee-password");
 const update = read("employee-account-update");
+const updateMember = read("admin-update-company-member");
 
 test("employee login accepts username only and verifies the Auth identity matches the profile", () => {
   assert.match(login, /\.from\(["']profiles["']\)[\s\S]*?\.select\(["'][^"']*auth_email[^"']*["']\)[\s\S]*?\.eq\(["']username["'],\s*loginName\)/);
@@ -67,6 +68,21 @@ test("username updates are self-scoped, normalized, and handle unique-index race
   assert.match(update, /COMPANY_SELECTION_REQUIRED/);
   assert.doesNotMatch(update, /\.select\(["'][^"']*role[^"']*active/);
   assert.doesNotMatch(update, /profile\.role|profile\.active/);
+});
+
+test("employee profile edits update only a same-company membership", () => {
+  assert.match(updateMember, /auth\.getUser\(/);
+  assert.match(updateMember, /resolveTenantActor\([\s\S]*?authData\.user\.id[\s\S]*?company_id/);
+  assert.match(updateMember, /requireTenantRole\(actor, \["owner", "admin"\]\)/);
+  assert.match(updateMember, /\.eq\(["']company_id["'],\s*actor\.companyId\)/);
+  assert.match(updateMember, /\.eq\(["']user_id["'],\s*employee_id\)/);
+  assert.match(updateMember, /role !== ["']member["']/);
+  assert.match(updateMember, /display_name:\s*display_name\.trim\(\)/);
+  assert.match(updateMember, /job_title:/);
+  assert.match(updateMember, /status:\s*active \? ["']active["'] : ["']suspended["']/);
+  assert.match(updateMember, /targetProfile\.account_status/);
+  assert.doesNotMatch(updateMember, /\.from\(["']profiles["']\)\s*\.update/);
+  assert.doesNotMatch(updateMember, /body\.(role|account_status)/);
 });
 
 test("Edge Functions never send the service-role secret in their response bodies", () => {
