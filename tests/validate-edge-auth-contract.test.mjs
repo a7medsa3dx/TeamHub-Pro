@@ -12,6 +12,7 @@ const update = read("employee-account-update");
 const updateMember = read("admin-update-company-member");
 const avatar = read("employee-avatar-update");
 const updateSettings = read("admin-update-company-settings");
+const createCompany = read("company-create");
 const ui = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
 test("employee login accepts username only and verifies the Auth identity matches the profile", () => {
@@ -113,6 +114,19 @@ test("company settings updates are restricted to same-company owner/admin member
   assert.match(updateSettings, /effectiveDailyReportEnabled/);
   assert.doesNotMatch(updateSettings, /body\.(role|account_status|company_id)\s*:/);
   assert.doesNotMatch(updateSettings, /\.from\(["']company_settings["']\)/);
+});
+
+test("company creation is feature-gated and assigns owner membership server-side", () => {
+  assert.match(createCompany, /TENANT_COMPANY_CREATION_ENABLED.*!== "true"/);
+  assert.match(createCompany, /auth\.getUser\(/);
+  assert.match(createCompany, /profile\.account_status !== "active"/);
+  assert.match(createCompany, /profile\.active !== true/);
+  assert.match(createCompany, /role:\s*"owner"/);
+  assert.match(createCompany, /status:\s*"active"/);
+  assert.match(createCompany, /company_workspace_settings/);
+  assert.match(createCompany, /company_id:\s*company\.id/);
+  assert.match(createCompany, /company_memberships"\)\.delete\(\)\.eq\("company_id", company\.id\)/);
+  assert.doesNotMatch(createCompany, /body\.(role|user_id|account_status)/);
 });
 
 test("Edge Functions never send the service-role secret in their response bodies", () => {
