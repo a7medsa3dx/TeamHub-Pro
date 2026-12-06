@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { resolveTenantActor } from "../_shared/tenant-auth.ts";
 import webpush from "npm:web-push@3.6.7";
 
 const cors = () => ({
@@ -31,7 +32,42 @@ Deno.serve(async (req: Request) => {
     const messageId = String(body.message_id || "");
     if (!isTest && !/^[0-9a-f-]{36}$/i.test(messageId)) return out({ error: "Invalid message id" }, 400);
 
-    const { data: sender } = await admin.from("profiles").select("id,role,active,full_name").eq("id", user.id).maybeSingle();
+    let message: {
+      id: string;
+      company_id: string;
+      employee_id: string;
+      sender_id: string;
+      body: string | null;
+      attachment_name: string | null;
+    } | null = null;
+
+    if (!isTest) {
+      const { data, error: messageError } = await admin
+        .from("employee_chat_messages")
+        .select("id,company_id,employee_id,sender_id,body,attachment_name")
+        .eq("id", messageId)
+        .maybeSingle();
+      if (messageError || !data || data.sender_id !== user.id || !data.company_id) {
+        return out({ error: "Message not found or sender mismatch" }, 403);
+      }
+      message = data;
+    }
+
+    const requestedCompanyId = isTest
+      ? (typeof body.company_id === "string" ? body.company_id : null)
+      : message!.company_id;
+    const resolution = await resolveTenantActor(admin, user.id, requestedCompanyId);
+    if (!resolution.ok) {
+      const status = resolution.code === "COMPANY_SELECTION_REQUIRED" ? 409 : 403;
+      return out({ code: resolution.code, error: "Active company membership is required" }, status);
+    }
+    const actor = resolution.actor;
+
+    const { data: sender } = await admin
+      .from("profiles")
+      .select("id,active,full_name")
+      .eq("id", user.id)
+      .maybeSingle();
     if (!sender || !sender.active) return out({ error: "Inactive account" }, 403);
 
     let recipientId = "";
@@ -39,20 +75,41 @@ Deno.serve(async (req: Request) => {
     let preview = "";
     let tag = "";
     if (isTest) {
-      recipientId = user.id; title = "TEAMHUB"; preview = "✅ اختبار الإشعارات يعمل / Notifications work"; tag = "el-test-" + Date.now();
-    } else {
-      const { data: message, error: messageError } = await admin.from("employee_chat_messages").select("id,employee_id,sender_id,body,attachment_name").eq("id", messageId).maybeSingle();
-      if (messageError || !message || message.sender_id !== user.id) return out({ error: "Message not found or sender mismatch" }, 403);
-      if (sender.role === "owner") {
-        recipientId = message.employee_id;
-      } else {
-        if (message.employee_id !== user.id) return out({ error: "Thread mismatch" }, 403);
-        const { data: owners } = await admin.from("profiles").select("id").eq("role", "owner").eq("active", true).limit(1);
-        recipientId = owners?.[0]?.id || "";
+      recipientId = user.id;
+      title = "TEAMHUB";
+      preview = "✅ اختبار الإشعارات يعمل / Notifications work";
+      tag = "el-test-" + Date.now();
+    } else if (["owner", "admin", "manager"].includes(actor.role)) {
+      const { data: recipientMembership, error: recipientError } = await admin
+        .from("company_memberships")
+        .select("user_id,role,status")
+        .eq("company_id", actor.companyId)
+        .eq("user_id", message!.employee_id)
+        .eq("status", "active")
+        .maybeSingle();
+      if (recipientError || !recipientMembership || recipientMembership.role !== "member") {
+        return out({ error: "Recipient is not an active employee in this company" }, 403);
       }
-      title = sender.role === "owner" ? "رسالة من الإدارة" : (sender.full_name || "موظف");
-      preview = (message.body || (message.attachment_name ? "📎 " + message.attachment_name : "لديك رسالة جديدة")).slice(0, 120);
-      tag = "el-chat-" + message.id;
+      recipientId = recipientMembership.user_id;
+      title = "رسالة من الإدارة";
+      preview = (message!.body || (message!.attachment_name ? "📎 " + message!.attachment_name : "لديك رسالة جديدة")).slice(0, 120);
+      tag = "el-chat-" + message!.id;
+    } else if (actor.role === "member") {
+      if (message!.employee_id !== user.id) return out({ error: "Thread mismatch" }, 403);
+      const { data: owners, error: ownersError } = await admin
+        .from("company_memberships")
+        .select("user_id,role")
+        .eq("company_id", actor.companyId)
+        .eq("status", "active")
+        .in("role", ["owner", "admin"]);
+      if (ownersError) return out({ error: "Unable to resolve company message recipient" }, 500);
+      const recipient = (owners || []).find((item: { role: string }) => item.role === "owner") || owners?.[0];
+      recipientId = recipient?.user_id || "";
+      title = sender.full_name || "موظف";
+      preview = (message!.body || (message!.attachment_name ? "📎 " + message!.attachment_name : "لديك رسالة جديدة")).slice(0, 120);
+      tag = "el-chat-" + message!.id;
+    } else {
+      return out({ error: "Messaging is not enabled for this company role" }, 403);
     }
     if (!recipientId || (!isTest && recipientId === user.id)) return out({ sent: 0 });
 
