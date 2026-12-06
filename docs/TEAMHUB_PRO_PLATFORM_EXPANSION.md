@@ -713,3 +713,8 @@ The development-branch `company-context` endpoint now loads `company_workspace_s
 Added `supabase/drafts/20261206_operational_tenant_rls_guards.sql.draft` with a restrictive `FOR ALL` policy for each of the 52 company-owned operational tables. It checks active account + active membership + active company through the private membership helper in both `USING` and `WITH CHECK`. Because the policies are restrictive, they AND with existing employee/owner permissions rather than being ORed with them; this is specifically designed to stop legacy global `is_owner()` policies from bypassing tenant isolation.
 
 Read-only catalog checks confirm RLS is already enabled on all 58 public tables and all 192 current policies target authenticated (none target anon/public). The new guard is still draft-only. Service-role Edge Functions and SECURITY DEFINER RPCs bypass this guard and must be independently tenant-authorized before multiple company memberships are enabled.
+
+
+## SECURITY DEFINER RPC audit
+
+Added `docs/TEAMHUB_PRO_RPC_TENANT_CUTOVER.md` after inspecting the live function catalog and bodies. It records the 10 anon-executable SECURITY DEFINER signatures, the authenticated-only privileged RPCs, and the trigger/scheduled function paths that bypass ordinary RLS. High-risk findings include global phone-based customer merging, global sales/commission aggregation, the global colleague list, singleton-settings attendance RPCs, and global owner checks in deductions and work-policy voting. None of these live functions or grants were changed.
