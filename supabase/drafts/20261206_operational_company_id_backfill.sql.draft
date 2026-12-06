@@ -162,8 +162,12 @@ select
   coalesce(drds.deduction_amount, 50),
   greatest(cs.updated_at, coalesce(ads.updated_at, cs.updated_at), coalesce(drds.updated_at, cs.updated_at))
 from public.company_settings cs
-join public.companies c
-  on c.name = coalesce(nullif(btrim(cs.company_name), ''), 'Existing Workspace')
+join lateral (
+  select id from public.companies
+  where name = coalesce(nullif(btrim(cs.company_name), ''), 'Existing Workspace')
+  order by created_at, id
+  limit 1
+) c on true
 left join public.attendance_deduction_settings ads on ads.id is true
 left join public.daily_report_deduction_settings drds on drds.id is true
 where cs.id is true
