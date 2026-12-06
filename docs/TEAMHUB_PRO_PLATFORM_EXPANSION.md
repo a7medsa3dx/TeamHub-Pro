@@ -759,7 +759,7 @@ The feature branch is now 242 commits ahead of `main`, 0 behind, with 64 changed
 
 ## Privileged RPC security checkpoint (2026-12-06)
 
-A fresh read-only production catalog review found 44 `SECURITY DEFINER` function signatures: 10 currently executable by `anon` and 22 by `authenticated`. The ten anon-callable function bodies were inspected; each has an auth UID, active-account, or owner guard, but anonymous execution is unnecessary and has been isolated in a separate un-applied grant-restriction draft. The review matrix in `docs/SECURITY_DEFINER_RPC_REVIEW.md` records all 22 authenticated signatures and their company-scope conversion requirements.
+A fresh read-only production catalog review found 44 `SECURITY DEFINER` function signatures: 10 currently executable by `anon` and 22 by `authenticated`. The ten anon-callable function bodies were inspected; each has an auth UID, active-account, or owner guard, but anonymous execution is unnecessary and is covered by the existing un-applied draft `supabase/drafts/20261206_revoke_anon_definer_rpc.sql.draft`. The review matrix in `docs/SECURITY_DEFINER_RPC_REVIEW.md` records all 22 authenticated signatures and their company-scope conversion requirements.
 
 Added `platform/rpc-tenant-policy.mjs` plus tests for same-company sales aggregation, settings, customer assignment, sale approval, policy voting, and colleague directory access. These are executable authorization specifications only; trusted server/database lookups and real RLS remain required.
 
