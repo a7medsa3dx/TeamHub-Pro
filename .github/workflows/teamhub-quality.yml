@@ -44,6 +44,8 @@ jobs:
         run: node --test tests/revoke-legacy-avatar-rpc-draft.test.mjs
       - name: Validate operational company ID backfill draft
         run: node --test tests/operational-company-id-backfill-draft.test.mjs
+      - name: Validate operational tenant RLS guard draft
+        run: node --test tests/operational-tenant-rls-guards-draft.test.mjs
       - name: Test global identity and membership contracts
         run: node --test tests/identity-contract.test.mjs
       - name: Test multi-company context and permission resolution
