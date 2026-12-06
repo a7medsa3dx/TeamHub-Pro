@@ -60,7 +60,10 @@ Deno.serve(async (req) => {
     if (requestedSlug && !/^[a-z0-9][a-z0-9-]{1,62}$/.test(requestedSlug)) {
       return respond({ error: "Workspace slug must use 2–63 lowercase letters, numbers, or hyphens." }, 400);
     }
-    const slug = requestedSlug || slugify(name);
+    const baseSlug = slugify(name);
+    const slug = requestedSlug || (baseSlug === "workspace"
+      ? `workspace-${crypto.randomUUID().slice(0, 6)}`
+      : baseSlug);
 
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: profile, error: profileError } = await admin.from("profiles")
@@ -124,7 +127,10 @@ Deno.serve(async (req) => {
     });
     if (settingsError) {
       console.error("company-create settings insert failed", settingsError);
-      await admin.from("companies").delete().eq("id", company.id);
+      await admin.from("company_workspace_settings").delete().eq("company_id", company.id);
+      await admin.from("company_memberships").delete().eq("company_id", company.id);
+      const { error: companyCleanupError } = await admin.from("companies").delete().eq("id", company.id);
+      if (companyCleanupError) console.error("company-create settings rollback incomplete", companyCleanupError);
       return respond({ error: "Workspace was not completed because its settings could not be initialized." }, 500);
     }
 
