@@ -81,3 +81,8 @@ Added `supabase/drafts/20261206_revoke_anon_definer_rpc.sql.draft`. The live ACL
 ## Same-company colleague RPC replacement draft
 
 Added `supabase/drafts/20261206_company_scoped_colleague_rpc.sql.draft`. It introduces `list_company_members(company_id)`, which returns only active members of a company where the caller has an active membership, using company-specific display name/job title and excluding the owner just as the legacy colleague list did. The legacy `list_colleagues()` signature is replaced with a compatibility wrapper that works only when the caller has exactly one active company membership; multi-company users receive `COMPANY_SELECTION_REQUIRED` and must use the selected-company RPC. PUBLIC/anon EXECUTE is revoked in the draft.
+
+
+## Company-scoped sales contribution RPC draft
+
+Added `supabase/drafts/20261206_company_scoped_sales_contribution_rpc.sql.draft`. It adds an explicit `employee_sales_contribution(company_id, month_start)` RPC that requires an active member-role membership in the selected company and filters both the employee numerator and company denominator by the same `company_id`. The existing no-argument and date-only signatures become single-membership compatibility wrappers; multi-company users must call the new signature with their selected company. PUBLIC/anon execution is revoked in the draft while authenticated access remains. No live function was changed.
