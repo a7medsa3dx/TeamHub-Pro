@@ -17,23 +17,25 @@ test("attendance authenticates the bearer token against Supabase Auth", () => {
 
 test("chat push binds the sender to Auth and to the persisted message", () => {
   assert.match(chatPush, /admin\.auth\.getUser\(token\)/);
-  assert.match(chatPush, /message\.sender_id\s*!==\s*user\.id/);
-  assert.match(chatPush, /message\.employee_id\s*!==\s*user\.id/);
+  assert.match(chatPush, /data\.sender_id\s*!==\s*user\.id/);
+  assert.match(chatPush, /message!\.employee_id\s*!==\s*user\.id/);
   assert.match(chatPush, /employee_push_subscriptions/);
 });
 
 test("scheduled push dispatch requires its server-held dispatch secret", () => {
   assert.match(dispatch, /get_teamhub_dispatch_secret/);
   assert.match(dispatch, /x-dispatch-secret/);
-  assert.match(dispatch, /given\s*!==\s*secret/);
+  assert.match(dispatch, /constantTimeEqual\(given, secret\)/);
   assert.doesNotMatch(dispatch, /auth\.getUser\(/);
 });
 
-test("recovered push functions are explicitly recognized as pre-tenant handlers", () => {
+test("recovered attendance and push handlers enforce tenant boundaries", () => {
   assert.match(attendance, /resolveTenantActor/);
   assert.match(attendance, /\.eq\("company_id", actor\.companyId\)/);
   assert.match(chatPush, /resolveTenantActor/);
   assert.match(chatPush, /\.eq\("company_id", actor\.companyId\)/);
-  assert.doesNotMatch(dispatch, /company_id/);
+  assert.match(dispatch, /\.from\("company_memberships"\)/);
+  assert.match(dispatch, /\.from\("companies"\)/);
+  assert.match(dispatch, /company_id/);
   assert.match(dispatch, /\.eq\("kind",\s*"task"\)/);
 });
