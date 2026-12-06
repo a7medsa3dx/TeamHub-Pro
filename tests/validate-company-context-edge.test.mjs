@@ -14,6 +14,8 @@ test("company context loads account, memberships and company state from the data
   assert.match(source, /\.from\(["']company_memberships["']\)[\s\S]*?\.eq\(["']user_id["'],\s*authData\.user\.id\)/);
   assert.match(source, /\.from\(["']companies["']\)[\s\S]*?\.eq\(["']status["'],\s*["']active["']\)/);
   assert.match(source, /resolveTenantActor\(admin, authData\.user\.id, companyId\)/);
+  assert.match(source, /display_name:\s*membership\.display_name/);
+  assert.match(source, /job_title:\s*membership\.job_title/);
 });
 
 test("multiple memberships require explicit company selection and unauthorized IDs are denied", () => {
