@@ -157,3 +157,10 @@ A review-only profile RLS draft removes the legacy global-owner SELECT/ALL polic
 - Added `display_name` and `job_title` to the company membership foundation draft. Added `admin-update-company-member`, which updates only those company-specific fields and the target membership's active/suspended state after same-company owner/admin authorization. It does not modify global profile identity or global account status.
 
 Remaining frontend cutover: the owner employee-edit form still writes `profiles.full_name/job_title/active` directly and its list reads still use global profile fields. It must be moved to the membership endpoint and membership reads before profile write policies can be tightened. No live schema, policy, function, grant, or data change was made.
+
+
+## SECURITY DEFINER tenant bypass audit (2026-12-06)
+
+The live function catalog contains SECURITY DEFINER RPCs that bypass ordinary RLS. Key tenantization blockers are: global phone-based customer matching in `add_customer_to_master` and `approve_employee_sale_request`; global owner checks in customer assignment, deductions, commissions, and policy voting; global company-sales denominators and employee lists; attendance RPCs that still use singleton `company_settings`; and `list_colleagues()` returning all active employees. A complete inventory and per-function cutover plan is in `docs/TEAMHUB_PRO_RPC_TENANT_CUTOVER.md`.
+
+A draft revokes PUBLIC/anon EXECUTE from all 10 anon-executable SECURITY DEFINER signatures while retaining authenticated EXECUTE. It has not been applied. Service-role Edge Functions and trigger functions remain separate tenant authorization gates. No production function body, grant, trigger, or cron job was changed.
