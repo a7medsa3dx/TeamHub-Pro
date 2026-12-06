@@ -677,3 +677,8 @@ Added `admin-update-company-member` on the development branch. It authenticates 
 Added `employee-avatar-update` as a self-only endpoint. It verifies the bearer token, requires the caller's legacy active flag and global account status to be active, accepts only the caller's own avatar path under the public `company-media` bucket, and updates only that caller's `profiles.avatar_url`. The development-branch UI now routes owner and employee avatar save/reset actions through this endpoint instead of direct profile writes or the legacy `set_my_avatar_url` RPC.
 
 A separate SQL draft defers revocation of EXECUTE on the legacy public SECURITY DEFINER avatar RPC until after the new UI and Edge Function have been deployed and smoke-tested. The RPC was confirmed to have EXECUTE grants for both `anon` and `authenticated` in production; no grant has been changed.
+
+
+## Legacy account-state reconciliation checkpoint
+
+A fresh read-only production query confirmed the owner profile `ADMIN001` is active, while all five existing employee profiles (`EMP001`–`EMP005`) currently have legacy `active=false`. The workspace foundation draft maps this to global account suspension, but now preserves all five company memberships as active membership records. Global suspension and company membership status are separate: a globally suspended account remains a member record but cannot authenticate/use the platform; a company can independently suspend a membership without globally disabling the person's account in other workspaces. These five statuses require explicit business review before any staging backfill is accepted. No live data was changed.
