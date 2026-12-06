@@ -692,3 +692,12 @@ Added two read-only catalog-derived design documents:
 - `docs/TEAMHUB_PRO_RLS_POLICY_CUTOVER.md` records the current 192-policy inventory: 134 permissive, 58 restrictive, 124 policies referencing `is_owner()`, and 61 referencing `is_active_employee()`. It explains why simply adding permissive tenant policies would not isolate data and proposes restrictive company guards after verified company_id backfill.
 
 No operational table has been altered. The RLS plan explicitly requires a restrictive tenant guard and same-company parent/child constraints; old global owner policies cannot be left as independent permissive alternatives.
+
+
+## Operational tenant-column backfill draft (2026-12-06)
+
+Added `supabase/drafts/20261206_operational_company_id_backfill.sql.draft`. It is based on the full live table inventory and adds a non-null `company_id`, FK to `companies`, and company index to all 52 company-owned operational tables. The six tables excluded are the global identity/catalog or legacy singleton settings tables: `profiles`, `app_settings`, `application_types`, `company_settings`, `attendance_deduction_settings`, and `daily_report_deduction_settings`.
+
+The draft also creates `company_workspace_settings` and copies the singleton company location, timezone, working hours, attendance radius/grace/break settings, branding URLs, attendance deductions, and daily-report deduction settings into a company-keyed row. The old singleton tables remain untouched for compatibility.
+
+For the transition window only, the 52 operational tables receive a default pointing to the one legacy workspace so old single-company clients can continue inserting rows. Those defaults must be removed before multi-company memberships are enabled; new tenant-aware clients must send the resolved company context. This draft does not add tenant RLS guards. Existing global policies still apply until the restrictive tenant guard cutover is separately tested and approved.
