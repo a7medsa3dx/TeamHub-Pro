@@ -147,3 +147,13 @@ The branch `employee-account-update` endpoint now authorizes the caller through 
 The branch `employee-login` additionally requires global `account_status = 'active'` while retaining the legacy `active = true` gate during the transition. This is fail-closed and prevents a globally suspended account from signing in even if a membership row remains active.
 
 A review-only profile RLS draft removes the legacy global-owner SELECT/ALL policies and permits self-read plus active same-company owner/admin reads. It intentionally adds no client write policies. This draft cannot be applied until all 31 direct profile call sites and the profile/avatar editing flows are migrated to authenticated, narrowly scoped Edge Functions. No live policies or user records were changed.
+
+
+## Avatar and company-specific employee edits (2026-12-06)
+
+- Added a self-scoped `employee-avatar-update` Edge Function. It validates the bearer token through Auth, checks both global `account_status` and legacy `active`, restricts the URL to the caller's own `company-media/profiles/<uid>/avatar.*` path, and updates only the caller's avatar URL.
+- Updated development-branch owner and employee avatar save/reset UI to call the Edge Function rather than directly update `profiles` or call the legacy public RPC.
+- Read-only production ACL inspection confirmed `public.set_my_avatar_url(text)` is SECURITY DEFINER and EXECUTE is currently granted to `anon` and `authenticated`. A revocation SQL draft is prepared but must not be applied until the replacement UI/function is deployed and smoke-tested.
+- Added `display_name` and `job_title` to the company membership foundation draft. Added `admin-update-company-member`, which updates only those company-specific fields and the target membership's active/suspended state after same-company owner/admin authorization. It does not modify global profile identity or global account status.
+
+Remaining frontend cutover: the owner employee-edit form still writes `profiles.full_name/job_title/active` directly and its list reads still use global profile fields. It must be moved to the membership endpoint and membership reads before profile write policies can be tightened. No live schema, policy, function, grant, or data change was made.
