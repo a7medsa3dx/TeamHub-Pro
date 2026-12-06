@@ -733,3 +733,8 @@ Prepared a tenant-aware replacement for `employee_sales_contribution`. The emplo
 ## Tenant-aware company settings mutation endpoint
 
 Added `admin-update-company-settings` on the development branch. It authenticates the bearer token, resolves the active company membership from trusted database state, permits only owner/admin membership, validates a strict allowlist of workspace fields (location, radius, working hours, timezone, branding URLs, and deduction settings), checks effective daily-report deduction settings, and updates only the selected company's `company_workspace_settings` row. It does not write the legacy singleton `company_settings` table. The endpoint is not deployed and requires the settings backfill draft first.
+
+
+## Feature-gated workspace creation endpoint
+
+Added `company-create` on the development branch. It verifies the Auth bearer token and confirmed email, requires an active global account, creates the company, creates the caller's owner membership (role is never accepted from the client), and initializes company-specific settings. It performs cleanup if membership/settings creation fails. The endpoint is deliberately disabled unless the `TENANT_COMPANY_CREATION_ENABLED=true` server environment flag is set; do not enable it until the 52-table company_id backfill, restrictive tenant guards, SECURITY DEFINER RPC replacements, Storage/Realtime isolation, and frontend context switch are complete.
