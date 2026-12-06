@@ -125,3 +125,16 @@ The full catalog count is 94 foreign-key constraints across 52 child tables. 56 
 - `employee_employment_responses(terms_id, employee_id)` → `employee_employment_terms(id, employee_id)` — binds a response to the exact employee's terms.
 
 The tenant migration must retain these same-parent/same-employee guarantees and add company identity to the relevant composite keys or equivalent validated constraints. Adding `company_id` only to leaf tables would not be sufficient: parent/child customer, campaign, daily-report, sales-execution, chat, notes, employment-terms, and work-policy chains must all prove a common company boundary.
+
+
+## Profile RLS draft and remaining frontend dependency (2026-12-06)
+
+A new draft at `supabase/drafts/20261206_profiles_tenant_rls.sql.draft` removes the three known legacy profile policies and permits:
+
+- A signed-in user to read their own profile only while global `account_status = 'active'`.
+- An active owner/admin to read profiles whose active membership belongs to a company where that actor has owner/admin membership.
+- No direct client INSERT, UPDATE, or DELETE on `profiles`; profile mutations must use trusted, narrowly scoped endpoints.
+
+The existing `employee-account-update` branch endpoint now uses the tenant resolver and self-scopes username writes to the authenticated user's profile ID. The endpoint is compatible with one active membership without an explicit company ID and requires company selection for multiple memberships. `employee-login` now also checks the global account status in addition to the legacy active flag.
+
+The RLS draft is intentionally not deployable as a complete cutover yet: the current frontend still performs direct profile reads and writes, and not all legitimate profile-edit operations have dedicated server endpoints. In particular, avatar updates and manager edits of employee profile fields must be inventoried and migrated before the draft can be applied.
