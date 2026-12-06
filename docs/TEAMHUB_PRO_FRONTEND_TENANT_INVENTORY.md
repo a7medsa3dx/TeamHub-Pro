@@ -1,22 +1,25 @@
 # Frontend tenant cutover inventory — 2026-12-06
 
-Read-only static scan of the current production `index.html` (the development branch has not yet modified this file).
+Read-only static scans of both production `main` and the development branch `feat/teamhub-pro-social-expansion`. The development branch contains an earlier avatar-endpoint refactor, but it has not yet introduced company context or tenant query filters.
 
 ## Measured baseline
 
 | Item | Count |
 |---|---:|
-| Direct `.from(...)` chains | 270 |
+| Direct `.from(...)` chains — production `main` | 270 |
+| Direct `.from(...)` chains — development branch | 268 |
 | Distinct resources passed to `.from(...)` | 53 |
 | Distinct public base tables directly used | 45 |
 | Distinct views directly used | 5 |
 | Storage buckets directly used | 3 |
 | Literal `employee_code` references | 60 |
 | Literal `company_id` references | 0 |
-| Distinct literal `.rpc(...)` names | 10 |
-| Distinct `functions.invoke(...)` names | 6 |
+| Distinct literal `.rpc(...)` names — production `main` | 10 |
+| Distinct literal `.rpc(...)` names — development branch | 9 |
+| Distinct `functions.invoke(...)` names — production `main` | 6 |
+| Distinct `functions.invoke(...)` names — development branch | 7 |
 
-The three storage resources are `company-media`, `employee-chat-files`, and `employee-signatures`. The five views are `campaign_summary`, `master_customer_employee_apps`, `monthly_company_sales_performance`, `monthly_employee_sales_performance`, and `owner_customer_overview`.
+The development branch replaces the direct `set_my_avatar_url` RPC call with the `employee-avatar-update` Edge Function. This explains the RPC/Edge Function count difference; it is not yet a company-context integration. Both branches still have 60 `employee_code` references and zero `company_id` references.\n\nThe three storage resources are `company-media`, `employee-chat-files`, and `employee-signatures`. The five views are `campaign_summary`, `master_customer_employee_apps`, `monthly_company_sales_performance`, `monthly_employee_sales_performance`, and `owner_customer_overview`.
 
 ## Highest-volume direct table chains
 
@@ -50,4 +53,4 @@ The three storage resources are `company-media`, `employee-chat-files`, and `emp
 
 ## Baseline guard
 
-`tests/frontend-tenant-inventory.test.mjs` locks the measured counts. As each UI surface is migrated, update the expected inventory and remove its legacy employee-code dependency. No frontend call site has been switched yet.
+`tests/frontend-tenant-inventory.test.mjs` locks the development-branch counts. As each UI surface is migrated, update the expected inventory and remove its legacy employee-code dependency. No frontend call site has been switched yet.
