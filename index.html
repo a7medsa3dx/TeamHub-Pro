@@ -16483,9 +16483,8 @@ function stIdentity() {
       if (!cr.data || !cr.data.length) throw new Error(locale === 'en' ? 'Images uploaded, but company settings were not updated. Check the owner permission.' : 'تم رفع الصور لكن لم يتم تحديث إعدادات الشركة. تحقق من صلاحية المدير.');
     }
     if (avatar) {
-      const pr = await db.from('profiles').update({ avatar_url: avatar }).eq('id', A.profile.id).select('id');
-      if (pr.error) throw pr.error;
-      if (!pr.data || !pr.data.length) throw new Error(locale === 'en' ? 'The manager photo was uploaded, but the profile was not updated.' : 'تم رفع صورة المدير لكن لم يتم تحديث الحساب.');
+      const pr = await db.functions.invoke('employee-avatar-update', { body: { avatar_url: avatar } });
+      if (pr.error || !pr.data?.success) throw pr.error || new Error(locale === 'en' ? 'The manager photo was uploaded, but the profile was not updated.' : 'تم رفع صورة المدير لكن لم يتم تحديث الحساب.');
       if (A.profile) A.profile.avatar_url = avatar;
       // Update every visible account-photo instance immediately; do not wait for a dashboard reload.
       const avatarMarkup = '<img src="' + avatar + '" alt="صورة الحساب" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">';
@@ -16505,10 +16504,8 @@ function stIdentity() {
       .update({ manager_logo_url: null, employee_logo_url: null })
       .eq('id', true);
     if (r.error) throw r.error;
-    const p = await db.from('profiles')
-      .update({ avatar_url: null })
-      .eq('id', A.profile.id);
-    if (p.error) throw p.error;
+    const p = await db.functions.invoke('employee-avatar-update', { body: { avatar_url: null } });
+    if (p.error || !p.data?.success) throw p.error || new Error(locale === 'en' ? 'Could not restore the default profile photo.' : 'تعذر استعادة الصورة الافتراضية.');
     if (A.profile) A.profile.avatar_url = null;
     toast(words.restored, 'ok');
   });
@@ -16833,8 +16830,8 @@ Emp.renderOwnProfileControls = async function(){
   bindLanguagePicker('employeeLanguageChoice');
   const themeChoice=$('employeeThemeChoice');if(themeChoice){themeChoice.value=window.ELTheme?.getChoice()||'light';themeChoice.onchange=()=>window.ELTheme?.setChoice(themeChoice.value);}
   $('empAvatarFile').onchange=()=>{const f=$('empAvatarFile').files[0];if(!f)return;const url=URL.createObjectURL(f);$('empAvatarPreview').innerHTML='<img src="'+url+'" style="width:88px;height:88px;object-fit:cover;border-radius:20px">';};
-  $('empAvatarReset').onclick=e=>guard(e.currentTarget,async()=>{const r=await db.rpc('set_my_avatar_url',{p_avatar_url:null});if(r.error)throw r.error;A.profile.avatar_url=null;Emp.paintHero();const av=document.querySelector('.employee-avatar');if(av)av.textContent='👤';if($('empAv'))$('empAv').textContent='م';toast(label('تمت استعادة الصورة الافتراضية.','Default photo restored.'),'ok');});
-  $('empAvatarSave').onclick=e=>guard(e.currentTarget,async()=>{const f=$('empAvatarFile').files[0];if(!f)throw new Error(label('اختر صورة أولاً.','Please choose a photo first.'));if(!f.type.startsWith('image/')||f.size>4*1024*1024)throw new Error(label('اختر صورة لا تتجاوز 4 ميجابايت.','Choose an image up to 4 MB.'));const ext=(f.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';const path='profiles/'+me()+'/avatar.'+ext;const up=await db.storage.from('company-media').upload(path,f,{upsert:true,contentType:f.type});if(up.error)throw up.error;const url=db.storage.from('company-media').getPublicUrl(path).data.publicUrl;const save=await db.rpc('set_my_avatar_url',{p_avatar_url:url});if(save.error)throw save.error;A.profile.avatar_url=url;Emp.paintHero();toast(label('تم حفظ صورتك الشخصية.','Your profile photo has been saved.'),'ok');});
+  $('empAvatarReset').onclick=e=>guard(e.currentTarget,async()=>{const r=await db.functions.invoke('employee-avatar-update',{body:{avatar_url:null}});if(r.error||!r.data?.success)throw r.error||new Error(label('تعذر استعادة الصورة الافتراضية.','Could not restore the default photo.'));A.profile.avatar_url=null;Emp.paintHero();const av=document.querySelector('.employee-avatar');if(av)av.textContent='👤';if($('empAv'))$('empAv').textContent='م';toast(label('تمت استعادة الصورة الافتراضية.','Default photo restored.'),'ok');});
+  $('empAvatarSave').onclick=e=>guard(e.currentTarget,async()=>{const f=$('empAvatarFile').files[0];if(!f)throw new Error(label('اختر صورة أولاً.','Please choose a photo first.'));if(!f.type.startsWith('image/')||f.size>4*1024*1024)throw new Error(label('اختر صورة لا تتجاوز 4 ميجابايت.','Choose an image up to 4 MB.'));const ext=(f.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';const path='profiles/'+me()+'/avatar.'+ext;const up=await db.storage.from('company-media').upload(path,f,{upsert:true,contentType:f.type});if(up.error)throw up.error;const url=db.storage.from('company-media').getPublicUrl(path).data.publicUrl;const save=await db.functions.invoke('employee-avatar-update',{body:{avatar_url:url}});if(save.error||!save.data?.success)throw save.error||new Error(label('تعذر حفظ الصورة الشخصية.','Could not save the profile photo.'));A.profile.avatar_url=url;Emp.paintHero();toast(label('تم حفظ صورتك الشخصية.','Your profile photo has been saved.'),'ok');});
   const accountProfile=await db.from('profiles').select('username,employee_code').eq('id',me()).maybeSingle();
   $('empAccountUsername').value=accountProfile.data?.username||String(accountProfile.data?.employee_code||'').toLowerCase();
   $('empAccountSave').onclick=e=>guard(e.currentTarget,async()=>{
