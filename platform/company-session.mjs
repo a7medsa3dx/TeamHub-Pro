@@ -91,16 +91,33 @@ export function normalizeCompanyContextResponse(data) {
  * Calls the server endpoint and normalizes its response.
  * invoke must be the authenticated client function invocation, never a service-role client.
  */
+function normalizeFailureCode(code) {
+  if (typeof code !== "string" || !code.trim()) return "company_context_request_failed";
+  return code.trim().toLowerCase().replaceAll("_", "_");
+}
+
+/**
+ * Supabase Functions returns non-2xx responses in result.error while preserving
+ * the JSON response body in result.data. A 409 selection response is valid
+ * control flow, not a transport failure, and must be normalized before errors.
+ */
 export async function requestCompanyContext(invoke, companyId = null) {
   if (typeof invoke !== "function") throw new TypeError("invoke must be a function");
   const options = { body: companyId == null ? {} : { company_id: companyId } };
   const result = await invoke("company-context", options);
+  const data = result?.data;
+
+  if (data?.code === "COMPANY_SELECTION_REQUIRED" &&
+      data.requires_company_selection === true) {
+    return normalizeCompanyContextResponse(data);
+  }
+
   if (result?.error) {
     return freeze({
       ok: false,
-      reason: result.data?.code || result.error.code || "company_context_request_failed",
+      reason: normalizeFailureCode(data?.code || result.error.code),
       error: result.error
     });
   }
-  return normalizeCompanyContextResponse(result?.data);
+  return normalizeCompanyContextResponse(data);
 }
