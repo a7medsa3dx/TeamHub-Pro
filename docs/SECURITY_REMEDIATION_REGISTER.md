@@ -183,3 +183,10 @@ Added pure tenant-boundary RPC specifications and tests for customer assignment,
 ## Cross-company parent/child integrity gap and remediation draft
 
 The 52-table restrictive tenant RLS draft was not sufficient on its own for users who may hold memberships in multiple companies: a user could otherwise create a company-A child row that references a company-B parent row if the database only checks the child's `company_id`. Production FK inventory found 32 operational-to-operational links, 56 operational-to-profile links and 2 operational-to-Auth-user links. The new composite-FK draft adds company identity to all 90 tenant-sensitive relationships and retains the three global application-type references. It is guarded by an expected-count assertion and is not applied.
+
+
+## Reporting views and frontend tenantization
+
+All six public views were confirmed to have `security_invoker=true`, so their base-table RLS applies. However, several view definitions group or match records without `company_id` and do not expose a company filter. A development-only SQL draft updates all six views to include company identity, group sales by company, use company-scoped task settings, constrain customer identity comparisons to the same company, and revoke anonymous view access. The draft is not applied.
+
+The frontend baseline is now measured: 270 direct `.from()` chains, 45 distinct base tables, 5 views, 3 Storage buckets, 60 employee-code references, no company-id references, 10 literal RPC names and 6 Edge Function integrations. A CI test locks these counts so the UI migration can be tracked without silently missing legacy call sites.
