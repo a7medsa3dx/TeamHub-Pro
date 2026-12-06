@@ -104,7 +104,7 @@ test("session errors fail closed without retaining the previous company", async 
   const state = await controller.load();
   assert.equal(state.status, "error");
   assert.equal(state.active, null);
-  assert.equal(state.reason, "ACCOUNT_INACTIVE");
+  assert.equal(state.reason, "account_inactive");
 });
 
 test("dispose prevents late requests from publishing a new active company", async () => {
