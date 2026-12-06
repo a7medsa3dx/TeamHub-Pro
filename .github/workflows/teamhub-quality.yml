@@ -82,6 +82,8 @@ jobs:
         run: node --test tests/company-session-controller.test.mjs
       - name: Test Supabase Auth to company session runtime
         run: node --test tests/company-session-runtime.test.mjs
+      - name: Test opt-in legacy app company session bridge
+        run: node --test tests/legacy-app-company-session.test.mjs
       - name: Test privacy-first discovery policy
         run: node --test tests/discovery-policy.test.mjs
       - name: Test connection and messaging policies
