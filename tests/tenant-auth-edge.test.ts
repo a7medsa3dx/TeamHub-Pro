@@ -168,3 +168,25 @@ Deno.test("tenant actor resolution treats database lookup failures as errors, ne
   ).then(() => false, () => true);
   if (!companyFailure) throw new Error("Company lookup failure must not authorize an actor");
 });
+
+
+Deno.test("team leader is a recognized company role but receives no owner/admin privileges by implication", async () => {
+  const admin = mockAdmin({ account_status: "active" }, [
+    { user_id: "u-team", company_id: "c1", role: "team_leader", status: "active", employee_code: "TL1" },
+  ]);
+  const result = await resolveTenantActor(admin, "u-team", "c1");
+  if (!result.ok || result.actor.role !== "team_leader") {
+    throw new Error("Active team_leader membership should resolve");
+  }
+  if (!requireTenantRole(result.actor, ["team_leader"])) {
+    throw new Error("Explicit team_leader checks should pass");
+  }
+  if (requireTenantRole(result.actor, ["owner", "admin", "manager"])) {
+    throw new Error("Team leader must not inherit company-wide management privileges");
+  }
+  if (canResetCompanyMemberPassword(result.actor, {
+    company_id: "c1", role: "member", status: "active",
+  })) {
+    throw new Error("Team leader must not inherit employee password-reset privileges");
+  }
+});
