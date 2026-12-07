@@ -53,3 +53,8 @@ test("acceptance SQL is a service-role-only transactional one-time consume", () 
   assert.match(sql, /revoke all on function public\.accept_company_invitation[\s\S]*from public, anon, authenticated/);
   assert.match(sql, /grant execute on function public\.accept_company_invitation[\s\S]*to service_role/);
 });
+
+
+test("expired pending invitations are closed before a replacement is issued", () => {
+  assert.match(endpoint, /status: "expired"[\s\S]*\.eq\("company_id", actor\.companyId\)[\s\S]*\.eq\("email", email\)[\s\S]*\.eq\("status", "pending"\)[\s\S]*\.lt\("expires_at"/);
+});
