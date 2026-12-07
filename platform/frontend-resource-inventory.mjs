@@ -41,6 +41,28 @@ export const FRONTEND_RESOURCE_DOMAINS = Object.freeze({
   ])
 });
 
+
+/**
+ * Data-ownership classification for the legacy frontend cutover.
+ * This is a planning contract only: it does not add filters or grant access.
+ */
+export const FRONTEND_RESOURCE_OWNERSHIP = Object.freeze({
+  profiles: "global_identity",
+  app_settings: "platform_configuration",
+  application_types: "shared_catalog",
+  company_settings: "legacy_singleton",
+  "company-media": "tenant_storage_public",
+  "employee-chat-files": "tenant_storage_private",
+  "employee-signatures": "tenant_storage_private"
+});
+
+export function classifyFrontendResource(resource) {
+  const explicit = FRONTEND_RESOURCE_OWNERSHIP[resource];
+  if (explicit) return explicit;
+  const known = Object.values(FRONTEND_RESOURCE_DOMAINS).some(items => items.includes(resource));
+  return known ? "tenant_owned" : null;
+}
+
 export const FRONTEND_RPC_DOMAINS = Object.freeze({
   add_customer_to_master: "sales_customers_reporting",
   set_employee_task_setting: "workspace_customization",
