@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { requireTenantRole, resolveTenantActor } from "../_shared/tenant-auth.ts";
+import { isStrongPassword, requireTenantRole, resolveTenantActor } from "../_shared/tenant-auth.ts";
 
 const ALLOWED_ORIGINS = new Set([
   "https://teamhub-pro.pages.dev",
@@ -16,13 +16,6 @@ async function rollbackCreatedUser(admin: { from(table: string): any; auth: { ad
       userId,
     });
   }
-}
-
-function isStrongPassword(value: unknown): value is string {
-  return typeof value === "string" &&
-    value.length >= 8 &&
-    /[A-Z]/.test(value) &&
-    /[0-9]/.test(value);
 }
 
 function corsHeaders(req: Request) {
