@@ -201,3 +201,26 @@ export function canManageTeamMember(
   const targetTeams = new Set(targetTeamIds);
   return actorTeamIds.some((teamId) => targetTeams.has(teamId));
 }
+
+
+/**
+ * Load team assignments only from the trusted database client.
+ * Callers must pass the already-resolved company and authenticated user IDs;
+ * never substitute team IDs supplied by the browser.
+ */
+export async function resolveActiveCompanyTeamIds(
+  admin: AdminClient,
+  companyId: string,
+  userId: string,
+): Promise<string[]> {
+  if (!companyId || !userId) throw new Error("Company and user IDs are required");
+  const result = await admin.from("company_team_memberships")
+    .select("team_id")
+    .eq("company_id", companyId)
+    .eq("user_id", userId)
+    .eq("status", "active") as QueryResult<Record<string, unknown>[]>;
+  if (result.error) throw new Error("Unable to resolve active company team assignments");
+  return [...new Set((Array.isArray(result.data) ? result.data : [])
+    .map((row) => row.team_id)
+    .filter((teamId): teamId is string => typeof teamId === "string" && teamId.length > 0))];
+}
