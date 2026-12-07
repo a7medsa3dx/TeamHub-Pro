@@ -1,4 +1,6 @@
 import {
+  canManageCompanyMember,
+  canManageTeamMember,
   canResetCompanyMemberPassword,
   isSameCompanyMembership,
   requireTenantRole,
@@ -188,5 +190,58 @@ Deno.test("team leader is a recognized company role but receives no owner/admin 
     company_id: "c1", role: "member", status: "active",
   })) {
     throw new Error("Team leader must not inherit employee password-reset privileges");
+  }
+});
+
+
+Deno.test("company managers can manage only lower-privilege members in their own company", () => {
+  const base = {
+    userId: "manager-1",
+    accountStatus: "active" as const,
+    companyId: "company-1",
+    role: "manager" as const,
+    membershipStatus: "active" as const,
+    employeeCode: null,
+  };
+  const member = { user_id: "member-1", company_id: "company-1", role: "member", status: "active" };
+  if (!canManageCompanyMember(base, member)) throw new Error("Manager should manage same-company member");
+  if (canManageCompanyMember(base, { ...member, company_id: "company-2" })) {
+    throw new Error("Manager must not manage another company's member");
+  }
+  if (canManageCompanyMember(base, { ...member, role: "admin" })) {
+    throw new Error("Manager must not manage company admins");
+  }
+  if (canManageCompanyMember(base, { ...member, user_id: "manager-1" })) {
+    throw new Error("Manager must not manage their own membership");
+  }
+});
+
+Deno.test("team leaders can manage only active ordinary members sharing a trusted team", () => {
+  const leader = {
+    userId: "leader-1",
+    accountStatus: "active" as const,
+    companyId: "company-1",
+    role: "team_leader" as const,
+    membershipStatus: "active" as const,
+    employeeCode: "TL1",
+  };
+  const member = { user_id: "member-1", company_id: "company-1", role: "member", status: "active" };
+  if (!canManageTeamMember(leader, member, ["team-a"], ["team-a", "team-b"])) {
+    throw new Error("Leader should manage an active member in their team");
+  }
+  if (canManageTeamMember(leader, member, ["team-a"], ["team-b"])) {
+    throw new Error("Leader must not manage a member outside their team");
+  }
+  if (canManageTeamMember(leader, { ...member, role: "team_leader" }, ["team-a"], ["team-a"])) {
+    throw new Error("Leader must not manage another team leader");
+  }
+  if (canManageTeamMember(leader, { ...member, company_id: "company-2" }, ["team-a"], ["team-a"])) {
+    throw new Error("Leader must not manage a cross-company member");
+  }
+  if (canManageTeamMember(leader, { ...member, status: "suspended" }, ["team-a"], ["team-a"])) {
+    throw new Error("Leader must not manage suspended membership through active-team guard");
+  }
+  if (canManageTeamMember(leader, { ...member, user_id: "leader-1" }, ["team-a"], ["team-a"])) {
+    throw new Error("Leader must not manage their own membership");
   }
 });
