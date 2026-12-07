@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
   canResetCompanyMemberPassword,
+  isStrongPassword,
   requireTenantRole,
   resolveTenantActor,
 } from "../_shared/tenant-auth.ts";
@@ -60,10 +61,9 @@ Deno.serve(async (req) => {
           !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(company_id))) ||
       typeof employee_id !== "string" ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(employee_id) ||
-      typeof new_password !== "string" ||
-      new_password.length < 8
+      !isStrongPassword(new_password)
     ) {
-      return respond({ error: "تأكد من اختيار الموظف وأن كلمة المرور لا تقل عن 8 أحرف" }, 400);
+      return respond({ error: "تأكد من اختيار الموظف وأن كلمة المرور يجب أن تحتوي على 8 أحرف على الأقل وحرف كبير ورقم" }, 400);
     }
 
     const admin = createClient(url, serviceKey, {
