@@ -133,3 +133,11 @@ test("normalizes known authorization failures but preserves unknown transport co
 test("requires an invocation function", async () => {
   await assert.rejects(() => requestCompanyContext(null), /invoke must be a function/);
 });
+test("normalizes ambiguous active membership as a stable user-facing error", async () => {
+  const result = await requestCompanyContext(async () => ({
+    data: { code: "COMPANY_MEMBERSHIP_CONFLICT" },
+    error: Object.assign(new Error("conflict"), { context: { status: 409 } })
+  }));
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "company_membership_conflict");
+});
