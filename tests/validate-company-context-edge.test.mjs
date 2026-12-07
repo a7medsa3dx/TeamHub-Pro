@@ -38,3 +38,9 @@ test("company context responses do not expose service secrets and are not cachea
   assert.doesNotMatch(source, /JSON\.stringify\(\{[^}]*serviceKey/i);
   assert.doesNotMatch(source, /SUPABASE_SERVICE_ROLE_KEY[^\n]*return/);
 });
+
+test("company context rejects ambiguous duplicate active memberships for one company", () => {
+  assert.match(source, /new Set\(membershipCompanyIds\)\.size !== membershipCompanyIds\.length/);
+  assert.match(source, /COMPANY_MEMBERSHIP_CONFLICT/);
+  assert.match(source, /administrator review/);
+});
