@@ -150,3 +150,10 @@ The legacy `index.html` currently contains 29 direct `profiles` query callsites 
 The new `tests/frontend-profile-identity-cutover.test.mjs` locks the current 29-read/1-write inventory, verifies that the legacy frontend has not gained a fake `company_id` scope, and prevents the global discovery and privacy-settings endpoints from being treated as integrated until the UI is deliberately migrated. Global discovery and profile privacy remain server-backed drafts/modules, not active features in the existing app.
 
 **Cutover blocker:** do not apply the profile RLS draft or enable global discovery from the legacy frontend until all 29 profile reads have been classified as self-identity, selected-company member projection, or trusted global discovery, and the single employee-management profile update has been rewired to the existing `admin-update-company-member` Edge Function with an explicit active company context. That function already verifies the actor's owner/admin role and updates the selected company's membership projection rather than global identity fields; the legacy UI call is not wired to it yet.
+
+
+### Company directory pagination and scale correction (7 December 2026)
+
+The authenticated `company-employee-directory` endpoint previously fetched at most 500 active, consented memberships. That was an unintended fixed ceiling inconsistent with the no-employee-cap requirement. It now reads deterministic pages of 500 using `company_id`, active membership status, and explicit directory consent filters, continuing until the final short page. Any page error fails the request closed. Profile lookup remains restricted to the collected user IDs and active global accounts. No database schema or production data was changed.
+
+The new `tests/validate-company-employee-directory.test.mjs` verifies pagination, tenant scoping, consent, active identity filtering, and removal of the fixed 500-row limit.
