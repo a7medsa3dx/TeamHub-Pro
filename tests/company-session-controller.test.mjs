@@ -121,3 +121,53 @@ test("dispose prevents late requests from publishing a new active company", asyn
   assert.equal(controller.getSnapshot().active, null);
   assert.equal(changes.at(-1), "loading");
 });
+
+
+test("switching companies clears the previous active company before resolving the new one", async () => {
+  let call = 0;
+  let finishSwitch;
+  const controller = createCompanySessionController({
+    invoke: (_name, options) => {
+      call++;
+      if (call === 1) {
+        return Promise.resolve({ data: { code: "COMPANY_SELECTION_REQUIRED", requires_company_selection: true, companies }, error: null });
+      }
+      assert.deepEqual(options.body, { company_id: "co-b" });
+      return new Promise(resolve => { finishSwitch = resolve; });
+    }
+  });
+  await controller.load();
+  const pending = controller.selectCompany("co-b");
+  const duringSwitch = controller.getSnapshot();
+  assert.equal(duringSwitch.status, "loading");
+  assert.equal(duringSwitch.active, null);
+  finishSwitch({ data: { code: "COMPANY_CONTEXT_UNAVAILABLE" }, error: { message: "context unavailable" } });
+  const failed = await pending;
+  assert.equal(failed.status, "error");
+  assert.equal(failed.active, null);
+});
+
+test("latest company selection wins when an earlier selection resolves later", async () => {
+  let call = 0;
+  const pendingByCompany = new Map();
+  const controller = createCompanySessionController({
+    invoke: (_name, options) => {
+      call++;
+      if (call === 1) {
+        return Promise.resolve({ data: { code: "COMPANY_SELECTION_REQUIRED", requires_company_selection: true, companies }, error: null });
+      }
+      const companyId = options.body.company_id;
+      return new Promise(resolve => pendingByCompany.set(companyId, resolve));
+    }
+  });
+  await controller.load();
+  const selectA = controller.selectCompany("co-a");
+  const selectB = controller.selectCompany("co-b");
+  pendingByCompany.get("co-b")({ data: selected(companies[1]), error: null });
+  const resultB = await selectB;
+  pendingByCompany.get("co-a")({ data: selected(companies[0]), error: null });
+  await selectA;
+  assert.equal(resultB.active.company.id, "co-b");
+  assert.equal(controller.getSnapshot().status, "ready");
+  assert.equal(controller.getSnapshot().active.company.id, "co-b");
+});
