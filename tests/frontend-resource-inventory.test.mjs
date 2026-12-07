@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildFrontendResourceInventory } from "../platform/frontend-resource-inventory.mjs";
+import { buildFrontendResourceInventory, classifyFrontendResource } from "../platform/frontend-resource-inventory.mjs";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const inventory = buildFrontendResourceInventory(html);
@@ -28,4 +28,25 @@ test("inventory remains descriptive and never grants tenant authorization", () =
     readFileSync(new URL("../platform/frontend-resource-inventory.mjs", import.meta.url), "utf8"),
     /not an authorization layer/
   );
+});
+
+test("every discovered frontend resource has an explicit ownership class", () => {
+  for (const resource of inventory.tableResources) {
+    assert.ok(classifyFrontendResource(resource), `Missing ownership class: ${resource}`);
+  }
+});
+
+test("global identity and legacy singleton resources are not auto-classified as tenant rows", () => {
+  assert.equal(classifyFrontendResource("profiles"), "global_identity");
+  assert.equal(classifyFrontendResource("company_settings"), "legacy_singleton");
+  assert.equal(classifyFrontendResource("app_settings"), "platform_configuration");
+  assert.equal(classifyFrontendResource("application_types"), "shared_catalog");
+  assert.equal(classifyFrontendResource("attendance"), "tenant_owned");
+});
+
+test("private storage assets remain explicitly private in the ownership map", () => {
+  assert.equal(classifyFrontendResource("employee-chat-files"), "tenant_storage_private");
+  assert.equal(classifyFrontendResource("employee-signatures"), "tenant_storage_private");
+  assert.equal(classifyFrontendResource("company-media"), "tenant_storage_public");
+  assert.equal(classifyFrontendResource("not-a-real-resource"), null);
 });
