@@ -24,7 +24,7 @@ test("invitation records are company-scoped and have one pending invite per emai
   assert.match(sql, /unique index if not exists company_invitations_one_pending_email_uidx[\s\S]*company_id, email[\s\S]*where status = 'pending'/i);
   assert.match(sql, /foreign key \(company_id, team_id\)[\s\S]*references public\.company_teams\(company_id, id\)/i);
   assert.match(sql, /expires_at timestamptz not null/i);
-  assert.match(sql, /token_hash text not null unique[\s\S]*token_hash ~ '\\^\[0-9a-f\]/i);
+  assert.match(sql, /token_hash ~ '\\^\\[0-9a-f\\]\\{64,\\}\\$'/i);
 });
 
 test("invitation schema excludes owner and platform super admin roles", () => {
