@@ -42,21 +42,21 @@ function mockAdmin(
 }
 
 Deno.test("tenant actor resolution requires authenticated identity and active global account", async () => {
-  const noAuth = await resolveTenantActor(mockAdmin({ account_status: "active" }, []), null);
+  const noAuth = await resolveTenantActor(mockAdmin({ active: true, account_status: "active" }, []), null);
   if (noAuth.ok || noAuth.code !== "AUTH_REQUIRED") throw new Error("Expected AUTH_REQUIRED");
 
   const suspended = await resolveTenantActor(
-    mockAdmin({ account_status: "suspended" }, [{ user_id: "u1", company_id: "c1", role: "owner", status: "active" }]),
+    mockAdmin({ active: true, account_status: "suspended" }, [{ user_id: "u1", company_id: "c1", role: "owner", status: "active" }]),
     "u1",
   );
   if (suspended.ok || suspended.code !== "ACCOUNT_INACTIVE") throw new Error("Expected ACCOUNT_INACTIVE");
 });
 
 Deno.test("tenant actor resolution rejects no membership and requires explicit selection for multiple companies", async () => {
-  const noMembership = await resolveTenantActor(mockAdmin({ account_status: "active" }, []), "u1");
+  const noMembership = await resolveTenantActor(mockAdmin({ active: true, account_status: "active" }, []), "u1");
   if (noMembership.ok || noMembership.code !== "NO_ACTIVE_MEMBERSHIP") throw new Error("Expected NO_ACTIVE_MEMBERSHIP");
 
-  const multi = await resolveTenantActor(mockAdmin({ account_status: "active" }, [
+  const multi = await resolveTenantActor(mockAdmin({ active: true, account_status: "active" }, [
     { user_id: "u1", company_id: "c1", role: "owner", status: "active", employee_code: "A1" },
     { user_id: "u1", company_id: "c2", role: "member", status: "active", employee_code: "B1" },
   ]), "u1");
@@ -64,7 +64,7 @@ Deno.test("tenant actor resolution rejects no membership and requires explicit s
 });
 
 Deno.test("requested company must match one active membership and returns database-loaded role", async () => {
-  const admin = mockAdmin({ account_status: "active" }, [
+  const admin = mockAdmin({ active: true, account_status: "active" }, [
     { user_id: "u1", company_id: "c1", role: "owner", status: "active", employee_code: "A1" },
     { user_id: "u1", company_id: "c2", role: "member", status: "active", employee_code: "B1" },
   ]);
@@ -80,7 +80,7 @@ Deno.test("requested company must match one active membership and returns databa
 
 Deno.test("tenant actor resolution rejects suspended or archived companies", async () => {
   const result = await resolveTenantActor(
-    mockAdmin({ account_status: "active" }, [
+    mockAdmin({ active: true, account_status: "active" }, [
       { user_id: "u1", company_id: "c1", role: "owner", status: "active" },
     ], "suspended"),
     "u1",
@@ -92,7 +92,7 @@ Deno.test("tenant actor resolution rejects suspended or archived companies", asy
 });
 
 Deno.test("privileged company actions require same-company active membership and scoped role", async () => {
-  const admin = mockAdmin({ account_status: "active" }, [
+  const admin = mockAdmin({ active: true, account_status: "active" }, [
     { user_id: "u1", company_id: "c1", role: "owner", status: "active", employee_code: null },
   ]);
   const result = await resolveTenantActor(admin, "u1", "c1");
@@ -121,7 +121,7 @@ Deno.test("privileged company actions require same-company active membership and
 
 Deno.test("tenant actor resolution fails closed for malformed or unsupported membership records", async () => {
   const invalidRole = await resolveTenantActor(
-    mockAdmin({ account_status: "active" }, [
+    mockAdmin({ active: true, account_status: "active" }, [
       { user_id: "u1", company_id: "c1", role: "super_admin", status: "active" },
     ]),
     "u1",
@@ -131,7 +131,7 @@ Deno.test("tenant actor resolution fails closed for malformed or unsupported mem
   }
 
   const missingCompanyId = await resolveTenantActor(
-    mockAdmin({ account_status: "active" }, [
+    mockAdmin({ active: true, account_status: "active" }, [
       { user_id: "u1", company_id: null, role: "owner", status: "active" },
     ]),
     "u1",
@@ -141,7 +141,7 @@ Deno.test("tenant actor resolution fails closed for malformed or unsupported mem
   }
 
   const inactiveCompany = await resolveTenantActor(
-    mockAdmin({ account_status: "active" }, [
+    mockAdmin({ active: true, account_status: "active" }, [
       { user_id: "u1", company_id: "c1", role: "owner", status: "active" },
     ], "archived"),
     "u1",
@@ -159,7 +159,7 @@ Deno.test("tenant actor resolution treats database lookup failures as errors, ne
   if (!profileFailure) throw new Error("Profile lookup failure must not authorize an actor");
 
   const membershipFailure = await resolveTenantActor(
-    mockAdmin({ account_status: "active" }, [], "active", {
+    mockAdmin({ active: true, account_status: "active" }, [], "active", {
       company_memberships: "membership lookup failed",
     }),
     "u1",
@@ -167,7 +167,7 @@ Deno.test("tenant actor resolution treats database lookup failures as errors, ne
   if (!membershipFailure) throw new Error("Membership lookup failure must not authorize an actor");
 
   const companyFailure = await resolveTenantActor(
-    mockAdmin({ account_status: "active" }, [
+    mockAdmin({ active: true, account_status: "active" }, [
       { user_id: "u1", company_id: "c1", role: "owner", status: "active" },
     ], "active", { companies: "company lookup failed" }),
     "u1",
@@ -177,7 +177,7 @@ Deno.test("tenant actor resolution treats database lookup failures as errors, ne
 
 
 Deno.test("team leader is a recognized company role but receives no owner/admin privileges by implication", async () => {
-  const admin = mockAdmin({ account_status: "active" }, [
+  const admin = mockAdmin({ active: true, account_status: "active" }, [
     { user_id: "u-team", company_id: "c1", role: "team_leader", status: "active", employee_code: "TL1" },
   ]);
   const result = await resolveTenantActor(admin, "u-team", "c1");
@@ -252,7 +252,7 @@ Deno.test("team leaders can manage only active ordinary members sharing a truste
 
 
 Deno.test("team assignment resolver trusts only active rows for the selected company and user", async () => {
-  const admin = mockAdmin({ account_status: "active" }, [], "active", {}, [
+  const admin = mockAdmin({ active: true, account_status: "active" }, [], "active", {}, [
     { company_id: "c1", user_id: "u1", team_id: "team-a", status: "active" },
     { company_id: "c1", user_id: "u1", team_id: "team-a", status: "active" },
     { company_id: "c1", user_id: "u1", team_id: "team-old", status: "left" },
@@ -267,7 +267,7 @@ Deno.test("team assignment resolver trusts only active rows for the selected com
 });
 
 Deno.test("team assignment lookup errors fail closed", async () => {
-  const admin = mockAdmin({ account_status: "active" }, [], "active", {
+  const admin = mockAdmin({ active: true, account_status: "active" }, [], "active", {
     company_team_memberships: "team assignment lookup failed",
   });
   const failed = await resolveActiveCompanyTeamIds(admin, "c1", "u1")
