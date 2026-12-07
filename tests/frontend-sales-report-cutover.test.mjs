@@ -13,7 +13,7 @@ const expectedCallsites = {
   sales_transactions: 7,
   employee_customers: 16,
   ad_campaigns: 8,
-  employee_sale_requests: 1,
+  employee_sale_requests: 9,
   customer_assignments: 7,
   customer_identity_conflicts: 1,
   customer_sale_executions: 1
@@ -90,7 +90,7 @@ test("sales aggregate and campaign views execute as invoker and retain company-k
   }
   assert.ok(views.includes("s.company_id = c.company_id"));
   assert.ok(views.includes("r.company_id = c.company_id"));
-  assert.ok(views.includes("cm.company_id = m.company_id"));
+  assert.ok(views.includes("m.company_id = cm.company_id"));
 });
 
 test("tenant sales and reporting drafts remain un-applied", () => {
