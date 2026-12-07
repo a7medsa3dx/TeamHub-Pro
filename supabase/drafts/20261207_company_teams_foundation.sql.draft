@@ -13,9 +13,12 @@ create table if not exists public.company_teams (
   status text not null default 'active' check (status in ('active','archived')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint company_teams_company_id_id_key unique (company_id, id),
-  constraint company_teams_company_name_key unique (company_id, lower(btrim(name)))
+  constraint company_teams_company_id_id_key unique (company_id, id)
 );
+
+-- Expression uniqueness must be implemented as a unique index, not a table constraint.
+create unique index if not exists company_teams_company_name_uidx
+  on public.company_teams (company_id, lower(btrim(name)));
 
 create table if not exists public.company_team_memberships (
   id uuid primary key default gen_random_uuid(),
