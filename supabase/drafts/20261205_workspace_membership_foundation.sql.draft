@@ -88,7 +88,13 @@ select
   p.employee_code,
   p.full_name,
   p.job_title,
-  case when p.role = 'owner' then 'owner' else 'member' end,
+  case lower(btrim(coalesce(p.role, '')))
+    when 'owner' then 'owner'
+    when 'admin' then 'admin'
+    when 'manager' then 'manager'
+    when 'team_leader' then 'team_leader'
+    else 'member'
+  end,
   'active',
   p.created_at
 from public.profiles p
