@@ -1,0 +1,31 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const source = readFileSync(new URL("../supabase/functions/admin-update-company-member/index.ts", import.meta.url), "utf8");
+
+test("company member update authenticates and resolves the selected company from trusted membership", () => {
+  assert.match(source, /auth\.getUser\(authorization\.slice\(7\)\)/);
+  assert.match(source, /resolveTenantActor\(/);
+  assert.match(source, /requireTenantRole\(actor, \["owner", "admin"\]\)/);
+});
+
+test("company member update is scoped to a member in the actor's company", () => {
+  assert.match(source, /\.eq\("company_id", actor\.companyId\)[\s\S]*?\.eq\("user_id", employee_id\)/);
+  assert.match(source, /target\.role !== "member"/);
+  assert.match(source, /actor\.userId === employee_id/);
+});
+
+test("company membership suspension does not mutate global identity state", () => {
+  assert.match(source, /from\("profiles"\)[\s\S]*select\("account_status"\)/);
+  assert.match(source, /targetProfile\.account_status !== "active"/);
+  assert.match(source, /from\("company_memberships"\)[\s\S]*update\(\{[\s\S]*status: active \? "active" : "suspended"/);
+  assert.doesNotMatch(source, /from\("profiles"\)[\s\S]*?\.update\(/);
+});
+
+test("company member update fails closed on lookup and write errors", () => {
+  assert.match(source, /Unable to verify employee membership/);
+  assert.match(source, /Unable to verify employee account status/);
+  assert.match(source, /Unable to save employee membership details/);
+  assert.match(source, /\.eq\("company_id", actor\.companyId\)[\s\S]*?\.eq\("user_id", employee_id\)[\s\S]*?\.in\("status", \["active", "suspended"\]\)/);
+});
