@@ -58,3 +58,15 @@ test("the shared membership predicate is safe for use inside RLS policies", () =
   assert.ok(workspaceRls.includes("grant execute on function private.has_active_company_membership(uuid) to authenticated"));
   assert.ok(workspaceRls.includes("grant usage on schema private to authenticated"));
 });
+
+test("team reads are limited to company managers and members of that team", () => {
+  assert.match(sql, /create or replace function private\\.can_view_company_team\\(p_company_id uuid,\\s*p_team_id uuid\\)/i);
+  assert.match(sql, /create or replace function private\\.can_view_company_team_membership\\(p_company_id uuid,\\s*p_team_id uuid,\\s*p_target_user_id uuid\\)/i);
+  assert.match(sql, /actor_membership\\.role in \\('owner', 'admin', 'manager'\\)/i);
+  assert.match(sql, /actor_team\\.team_id = p_team_id/i);
+  assert.match(sql, /actor_team\\.user_id = \\(select auth\\.uid\\(\\)\\)/i);
+  assert.match(sql, /p_target_user_id = \\(select auth\\.uid\\(\\)\\)/i);
+  assert.match(sql, /set row_security = off/gi);
+  assert.match(sql, /grant execute on function private\\.can_view_company_team\\(uuid, uuid\\) to authenticated/i);
+  assert.match(sql, /grant execute on function private\\.can_view_company_team_membership\\(uuid, uuid, uuid\\) to authenticated/i);
+});
