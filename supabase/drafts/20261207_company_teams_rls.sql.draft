@@ -1,0 +1,41 @@
+-- DRAFT ONLY — NOT APPLIED TO ANY SUPABASE PROJECT.
+-- Phase 2b: read-only, same-company RLS for teams and team assignments.
+-- Requires 20261205_workspace_membership_foundation.sql.draft,
+-- 20261205_workspace_membership_rls.sql.draft, and 20261207_company_teams_foundation.sql.draft.
+-- All mutations remain server-only through company-team-manage (service role).
+-- Validate on an isolated staging database before any execution.
+begin;
+
+-- No anonymous or browser-side writes. Authenticated members may read only rows
+-- belonging to a company where their global account and membership are active.
+revoke all on public.company_teams, public.company_team_memberships
+  from public, anon, authenticated;
+grant select on public.company_teams, public.company_team_memberships
+  to authenticated;
+
+drop policy if exists company_teams_select_active_company_members
+  on public.company_teams;
+create policy company_teams_select_active_company_members
+  on public.company_teams
+  for select
+  to authenticated
+  using (
+    status = 'active'
+    and private.has_active_company_membership(company_id)
+  );
+
+drop policy if exists company_team_memberships_select_active_company_members
+  on public.company_team_memberships;
+create policy company_team_memberships_select_active_company_members
+  on public.company_team_memberships
+  for select
+  to authenticated
+  using (
+    status = 'active'
+    and private.has_active_company_membership(company_id)
+  );
+
+-- Deliberately no INSERT/UPDATE/DELETE policies or grants for authenticated.
+-- The Edge Function validates actor role, target account, company, and team
+-- membership, then performs writes with its server-only service-role client.
+commit;
