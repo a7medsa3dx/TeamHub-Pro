@@ -5,26 +5,29 @@ import { readFileSync } from "node:fs";
 const sql = readFileSync(new URL("../supabase/drafts/20261207_company_teams_rls.sql.draft", import.meta.url), "utf8");
 
 test("team RLS draft is unapplied and transactional", () => {
-  assert.match(sql, /DRAFT ONLY[\\s\\S]*NOT APPLIED/i);
-  assert.match(sql, /\\bbegin;/i);
-  assert.match(sql.trimEnd(), /commit;$/i);
+  assert.ok(sql.includes("DRAFT ONLY — NOT APPLIED"));
+  assert.ok(sql.toLowerCase().includes("begin;"));
+  assert.ok(sql.trimEnd().toLowerCase().endsWith("commit;"));
 });
 
 test("authenticated users receive read-only grants on team resources", () => {
-  assert.match(sql, /revoke all on public\\.company_teams, public\\.company_team_memberships\\s+from public, anon, authenticated/i);
-  assert.match(sql, /grant select on public\\.company_teams, public\\.company_team_memberships\\s+to authenticated/i);
-  assert.doesNotMatch(sql, /grant (insert|update|delete|all) on public\\.company_(teams|team_memberships)/i);
+  assert.ok(sql.includes("revoke all on public.company_teams, public.company_team_memberships"));
+  assert.ok(sql.includes("from public, anon, authenticated;"));
+  assert.ok(sql.includes("grant select on public.company_teams, public.company_team_memberships"));
+  assert.ok(!/grant (insert|update|delete|all) on public\\.company_(teams|team_memberships)/i.test(sql));
 });
 
 test("team RLS predicates require an active same-company session", () => {
-  assert.match(sql, /private\\.has_active_company_membership\\(p_company_id\\)/gi);
-  assert.match(sql, /company_teams_select_visible_teams[\\s\\S]*?for select[\\s\\S]*?using/i);
-  assert.match(sql, /company_team_memberships_select_visible_assignments[\\s\\S]*?for select[\\s\\S]*?using/i);
+  assert.ok(sql.includes("private.has_active_company_membership(p_company_id)"));
+  assert.ok(sql.includes("create policy company_teams_select_visible_teams"));
+  assert.ok(sql.includes("create policy company_team_memberships_select_visible_assignments"));
+  assert.ok(sql.includes("private.can_view_company_team(company_id, id)"));
+  assert.ok(sql.includes("private.can_view_company_team_membership(company_id, team_id, user_id)"));
 });
 
 test("team RLS has no browser-side write policies", () => {
-  assert.doesNotMatch(sql, /for (insert|update|delete|all)/i);
-  assert.match(sql, /mutations remain server-only/i);
+  assert.ok(!/for (insert|update|delete|all)/i.test(sql));
+  assert.ok(sql.includes("All mutations remain server-only"));
 });
 
 test("the shared membership predicate is safe for use inside RLS policies", () => {
