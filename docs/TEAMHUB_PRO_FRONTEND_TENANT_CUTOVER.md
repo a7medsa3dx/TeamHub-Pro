@@ -202,3 +202,13 @@ The offline RLS contract test now checks these role/team visibility boundaries a
 - Added a draft `company_invitations` table with company-scoped pending-email uniqueness, hashed-token storage, expiry, accepted/revoked/expired lifecycle states, optional same-company team assignment, and no browser grants or policies.
 - Static CI contracts cover the role matrix and invitation schema. This is not yet a functioning invitation workflow: no invite email, token verification/acceptance endpoint, or UI has been connected.
 - SQL remains DRAFT ONLY and has not been applied to Supabase. The next implementation phase must add authenticated server-side create/revoke/accept endpoints and test token replay, expiry, email ownership, account linking, and atomic membership activation in staging.
+
+## Invitation lifecycle implementation (feature-gated)
+
+- Added `company-invitations` Edge Function with create, revoke, and accept actions. It authenticates every request with Supabase Auth and resolves company actors server-side.
+- Invitation creation generates a cryptographically random 256-bit token, stores only its SHA-256 hash, and returns a one-time HTTPS invite URL to the authorized inviter for sharing. No email provider or paid service was added; automated email delivery remains a separate integration.
+- Acceptance requires a signed-in account with a confirmed email matching the invitation, and delegates token lookup, expiry/replay checks, company/account status checks, membership creation, optional team assignment, and invitation consumption to one transactional service-role RPC draft.
+- Revocation is scoped to the actor's selected company and pending invitations. Team leaders can only create/revoke member invitations for their own trusted active teams.
+- `TENANT_INVITATIONS_ENABLED` defaults to disabled. The endpoint cannot function until the invitation schema and acceptance RPC drafts are reviewed and applied to an approved staging database.
+- Static lifecycle tests and Deno type-check are wired into CI. Actual database locking, atomic rollback, and token replay behavior still require staging integration tests.
+- Both SQL drafts remain DRAFT ONLY. No live Supabase changes, Edge Function deployment, or production activation occurred.
