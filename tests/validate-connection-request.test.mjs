@@ -1,0 +1,30 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const source = readFileSync(new URL("../supabase/functions/connection-request/index.ts", import.meta.url), "utf8");
+
+test("connection endpoint authenticates the global actor and checks target account state", () => {
+  assert.match(source, /auth\.getUser\(authorization\.slice\(7\)\)/);
+  assert.match(source, /actorProfile\?\.account_status !== "active"/);
+  assert.match(source, /recipient\.account_status !== "active"/);
+});
+
+test("new requests enforce recipient policy, active same-company membership and bilateral blocks", () => {
+  assert.match(source, /canRequestConnection\(/);
+  assert.match(source, /recipientPolicy: recipient\.connection_policy/);
+  assert.match(source, /from\("company_memberships"\)[\s\S]*\.eq\("status", "active"\)/);
+  assert.match(source, /from\("user_blocks"\)[\s\S]*\.eq\("blocker_id", authData\.user\.id\)[\s\S]*\.eq\("blocked_id", recipientId\)/);
+  assert.match(source, /\.eq\("blocker_id", recipientId\)\.eq\("blocked_id", authData\.user\.id\)/);
+});
+
+test("connection transitions are delegated to the state machine and guarded against races", () => {
+  assert.match(source, /transitionConnection\(/);
+  assert.match(source, /\.eq\("status", current\.status\)/);
+  assert.match(source, /CONNECTION_CHANGED/);
+});
+
+test("connection endpoint never accepts client-supplied actor IDs", () => {
+  assert.doesNotMatch(source, /body\?\.(actor_id|requester_id|user_id)/);
+  assert.match(source, /"Cache-Control": "no-store"/);
+});
