@@ -72,6 +72,19 @@ Deno.serve(async (req) => {
     if (membershipError) throw new Error("Unable to load active company memberships");
 
     const activeMemberships = Array.isArray(memberships) ? memberships : [];
+    // A user must have one unambiguous active company role. Multiple active
+    // membership rows for the same company must not create duplicate picker
+    // entries or allow the UI to guess which role applies.
+    const membershipCompanyIds = activeMemberships
+      .map((membership) => membership.company_id)
+      .filter((id): id is string => typeof id === "string");
+    if (new Set(membershipCompanyIds).size !== membershipCompanyIds.length) {
+      return respond({
+        code: "COMPANY_MEMBERSHIP_CONFLICT",
+        error: "Your company membership needs administrator review.",
+      }, 409);
+    }
+
     const companyIds = [...new Set(activeMemberships
       .map((membership) => membership.company_id)
       .filter((id): id is string => typeof id === "string"))];
