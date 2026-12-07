@@ -27,7 +27,7 @@ declare
     'employee_note_reactions','employee_note_replies','employee_push_subscriptions',
     'employee_sale_requests','employee_smart_message_deliveries','employee_smart_messages',
     'employee_task_settings','employee_task_settings_audit','employee_work_schedules',
-    'leave_requests','leaves','manager_alerts','master_customer_apps','master_customer_employee_apps','master_customers',
+    'leave_requests','leaves','manager_alerts','master_customer_apps','master_customers',
     'monthly_company_targets','monthly_employee_targets','sales_transactions',
     'work_policy_acknowledgements','work_policy_articles','work_policy_proposals',
     'work_policy_releases','work_policy_round_members','work_policy_vote_rounds',
