@@ -86,7 +86,7 @@ Deno.serve(async (req) => {
       !/^[a-z0-9._-]{3,30}$/.test(String(rawUsername ?? "").trim().toLowerCase()) ||
       !isStrongPassword(password)
     ) {
-      return respond({ error: "تأكد من كود الموظف والاسم واسم المستخدم وكلمة المرور (8 أحرف على الأقل)" }, 400);
+      return respond({ error: "تأكد من كود الموظف والاسم واسم المستخدم وكلمة المرور (8 أحرف على الأقل، وحرف كبير ورقم)" }, 400);
     }
 
     const username = String(rawUsername).trim().toLowerCase();
