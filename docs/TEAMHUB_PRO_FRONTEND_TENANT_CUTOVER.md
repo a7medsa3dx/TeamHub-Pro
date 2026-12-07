@@ -220,3 +220,10 @@ The offline RLS contract test now checks these role/team visibility boundaries a
 - The authenticated company-context endpoint applies the same check before listing memberships, and the shared resolver repeats it before establishing the selected company actor.
 - Regression coverage verifies that `active = false` denies access even when `account_status = 'active'` and the company membership itself is still active.
 - This is a defensive compatibility check during migration; after all legacy account-status writes are migrated, the global account status should have one authoritative source.
+
+### Active company switching safety
+
+- Company selection immediately enters a loading state and clears the previously active company before the new context request is resolved.
+- A failed selection leaves no active company context; the previous company's role/settings must not remain usable.
+- Concurrent selection requests are revision-guarded: only the latest selection may publish an active company. Late responses from earlier selections are ignored.
+- These contracts are covered by `tests/company-session-controller.test.mjs`. The frontend bridge remains gated until the tenant schema, RLS and all legacy data callsites are ready for the reviewed cutover.
