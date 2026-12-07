@@ -20,6 +20,11 @@ test("teams and assignments are isolated by company composite foreign keys", () 
   assert.match(teams, /check \(company_role = team_role\)/i);
 });
 
+test("team names are case- and whitespace-insensitively unique using a valid expression index", () => {
+  assert.match(teams, /create unique index if not exists company_teams_company_name_uidx\s+on public\.company_teams \(company_id, lower\(btrim\(name\)\)\)/i);
+  assert.doesNotMatch(teams, /constraint\s+company_teams_company_name_key\s+unique\s*\([^)]*lower\s*\(/i);
+});
+
 test("team assignments prevent duplicate members and multiple active leaders per team", () => {
   assert.match(teams, /unique \(company_id, team_id, user_id\)/i);
   assert.match(teams, /where team_role = 'team_leader' and status = 'active'/i);
