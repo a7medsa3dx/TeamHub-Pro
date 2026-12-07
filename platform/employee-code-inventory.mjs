@@ -6,7 +6,7 @@ const classifyLine = line => {
   if (/username|oldUsername|currentUsername|accountProfile|empAccountUsername|elNbUsername/.test(line)) {
     return "username_compatibility";
   }
-  if (/newEmployeeCode|body:\s*\{\s*employee_code|eq\(["']employee_code|const employee_code/.test(line)) {
+  if (/newEmployeeCode|body:\s*\{\s*employee_code|eq\(["']employee_code|const employee_code|test\(employee_code\)/.test(line)) {
     return "employee_code_input_or_lookup";
   }
   if (/daily_reports|reportEscapeHtml|attendanceRows|sortStaff|STAFF_ORDER|employee_code.*report|report.*employee_code/i.test(line)) {
