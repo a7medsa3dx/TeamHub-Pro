@@ -71,3 +71,23 @@ Automated tests cover tenant scoping, missing company context, explicit global a
 - No query in `index.html` was rewritten to assume `company_id` exists.
 - No tenant bridge was activated.
 - No PR merge or production deployment was performed.
+
+## Attendance and leave cutover audit (7 December 2026)
+
+A focused static audit of `index.html` found these direct legacy callsites:
+
+| Resource | Call sites | Current state |
+|---|---:|---|
+| `attendance` | 7 | Direct reads are not filtered by `company_id` |
+| `employee_days_off` | 8 | Direct reads, inserts, and deletes are not tenant-scoped |
+| `employee_leave_settings` | 4 | Reads and upserts use employee ID only |
+| `employee_deductions` | 1 | Direct history read is not tenant-scoped |
+| `employee_work_schedules` | 1 | Direct schedule read uses employee ID only |
+| `attendance_deduction_settings` | 1 | Legacy singleton read |
+| `daily_report_deduction_settings` | 1 | Legacy singleton read |
+
+The operational migration draft already adds `company_id` and restrictive membership guards for `attendance`, `employee_days_off`, `employee_leave_settings`, `employee_deductions`, and `employee_work_schedules`. The two deduction-settings tables are deliberately not in the operational table loop: their values are copied into `company_workspace_settings` from the old singleton rows.
+
+**Cutover blocker:** the legacy frontend still reads those singleton settings directly and its attendance/leave calls have no active-company filter. Therefore, applying only the database drafts would not complete the frontend migration. The attendance Edge Function has a separate tenant-aware implementation and tests, but the remaining direct leave and settings operations must be moved to company-scoped server paths or updated only after the verified schema and session context exist.
+
+A new offline test, `tests/frontend-attendance-leave-cutover.test.mjs`, locks these callsite counts and verifies the relevant migration/RLS draft coverage. It intentionally prevents this area from being marked cutover-complete while the old frontend calls remain unscoped.
