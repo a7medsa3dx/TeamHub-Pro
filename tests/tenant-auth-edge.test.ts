@@ -5,7 +5,12 @@ import {
   resolveTenantActor,
 } from "../supabase/functions/_shared/tenant-auth.ts";
 
-function mockAdmin(profile: Record<string, unknown> | null, memberships: Record<string, unknown>[], companyStatus = "active") {
+function mockAdmin(
+  profile: Record<string, unknown> | null,
+  memberships: Record<string, unknown>[],
+  companyStatus = "active",
+  failures: Partial<Record<"profiles" | "company_memberships" | "companies", string>> = {},
+) {
   return {
     from(table: string) {
       const filters: Record<string, string> = {};
@@ -13,14 +18,16 @@ function mockAdmin(profile: Record<string, unknown> | null, memberships: Record<
         select() { return query; },
         eq(column: string, value: string) { filters[column] = value; return query; },
         maybeSingle() {
+          const error = failures[table as keyof typeof failures];
           const data = table === "profiles" ? profile : table === "companies" ? { status: companyStatus } : null;
-          return Promise.resolve({ data, error: null });
+          return Promise.resolve({ data: error ? null : data, error: error ? { message: error } : null });
         },
         then(resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) {
+          const error = failures[table as keyof typeof failures];
           const data = table === "profiles"
             ? profile
             : memberships.filter((row) => Object.entries(filters).every(([key, value]) => row[key] === value));
-          return Promise.resolve({ data, error: null }).then(resolve, reject);
+          return Promise.resolve({ data: error ? null : data, error: error ? { message: error } : null }).then(resolve, reject);
         },
       };
       return query;
@@ -103,4 +110,61 @@ Deno.test("privileged company actions require same-company active membership and
   if (canResetCompanyMemberPassword(actor, { company_id: "c1", role: "owner", status: "active" })) {
     throw new Error("Owner must not reset another owner through employee reset endpoint");
   }
+});
+
+
+Deno.test("tenant actor resolution fails closed for malformed or unsupported membership records", async () => {
+  const invalidRole = await resolveTenantActor(
+    mockAdmin({ account_status: "active" }, [
+      { user_id: "u1", company_id: "c1", role: "super_admin", status: "active" },
+    ]),
+    "u1",
+  );
+  if (invalidRole.ok || invalidRole.code !== "COMPANY_ACCESS_DENIED") {
+    throw new Error("Unsupported membership roles must be denied");
+  }
+
+  const missingCompanyId = await resolveTenantActor(
+    mockAdmin({ account_status: "active" }, [
+      { user_id: "u1", company_id: null, role: "owner", status: "active" },
+    ]),
+    "u1",
+  );
+  if (missingCompanyId.ok || missingCompanyId.code !== "COMPANY_ACCESS_DENIED") {
+    throw new Error("Memberships without a company ID must be denied");
+  }
+
+  const inactiveCompany = await resolveTenantActor(
+    mockAdmin({ account_status: "active" }, [
+      { user_id: "u1", company_id: "c1", role: "owner", status: "active" },
+    ], "archived"),
+    "u1",
+  );
+  if (inactiveCompany.ok || inactiveCompany.code !== "COMPANY_ACCESS_DENIED") {
+    throw new Error("Archived companies must be denied");
+  }
+});
+
+Deno.test("tenant actor resolution treats database lookup failures as errors, never as authorization", async () => {
+  const profileFailure = await resolveTenantActor(
+    mockAdmin(null, [], "active", { profiles: "profile lookup failed" }),
+    "u1",
+  ).then(() => false, () => true);
+  if (!profileFailure) throw new Error("Profile lookup failure must not authorize an actor");
+
+  const membershipFailure = await resolveTenantActor(
+    mockAdmin({ account_status: "active" }, [], "active", {
+      company_memberships: "membership lookup failed",
+    }),
+    "u1",
+  ).then(() => false, () => true);
+  if (!membershipFailure) throw new Error("Membership lookup failure must not authorize an actor");
+
+  const companyFailure = await resolveTenantActor(
+    mockAdmin({ account_status: "active" }, [
+      { user_id: "u1", company_id: "c1", role: "owner", status: "active" },
+    ], "active", { companies: "company lookup failed" }),
+    "u1",
+  ).then(() => false, () => true);
+  if (!companyFailure) throw new Error("Company lookup failure must not authorize an actor");
 });
