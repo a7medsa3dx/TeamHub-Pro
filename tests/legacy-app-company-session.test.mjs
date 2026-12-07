@@ -74,3 +74,12 @@ test("opt-in bridge requires the existing app Supabase client", () => {
     enabled: true
   }), /Supabase client/);
 });
+
+test("legacy production entrypoint does not activate the company bridge before tenant cutover", async () => {
+  const { readFileSync } = await import("node:fs");
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.doesNotMatch(html, /TEAMHUB_COMPANY_CONTEXT_ENABLED/);
+  assert.doesNotMatch(html, /bootLegacyCompanySession/);
+  assert.doesNotMatch(html, /TEAMHUB_COMPANY_SESSION/);
+  assert.equal((html.match(/company_id/g) || []).length, 0);
+});
