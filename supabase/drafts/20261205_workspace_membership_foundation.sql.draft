@@ -48,7 +48,8 @@ create table if not exists public.company_memberships (
   joined_at timestamptz null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint company_memberships_company_user_key unique (company_id, user_id)
+  constraint company_memberships_company_user_key unique (company_id, user_id),
+  constraint company_memberships_company_user_role_key unique (company_id, user_id, role)
 );
 
 alter table public.company_memberships
