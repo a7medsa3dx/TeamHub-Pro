@@ -49,8 +49,10 @@ test("tenant migration drafts remain explicitly un-applied", () => {
 
 test("communications and notification rows have same-company parent and membership FK coverage", () => {
   const sql = read("../supabase/drafts/20261206_tenant_composite_foreign_keys.sql.draft");
-  const block = sql.match(/v_tables text\\[\\] := array\\[([\\s\\S]*?)\\n\\s*\\];/i)?.[1];
-  assert.ok(block, "expected the explicit composite-FK table inventory");
+  const inventoryStart = sql.indexOf("v_tables text[] := array[");
+  const inventoryEnd = sql.indexOf("\n  ];", inventoryStart);
+  assert.ok(inventoryStart >= 0 && inventoryEnd > inventoryStart, "expected the explicit composite-FK table inventory");
+  const block = sql.slice(inventoryStart, inventoryEnd);
   const tables = [...block.matchAll(/'([^']+)'/g)].map((match) => match[1]);
   const communicationTables = [
     "manager_alerts",
@@ -68,7 +70,7 @@ test("communications and notification rows have same-company parent and membersh
   for (const table of communicationTables) {
     assert.ok(tables.includes(table), table + " is missing from composite tenant FK inventory");
   }
-  assert.match(sql, /foreign key \\(company_id, %I\\) references public\\.company_memberships \\(company_id, user_id\\)/);
-  assert.match(sql, /foreign key \\(company_id, %s\\) references public\\.%I \\(company_id, %s\\)/);
+  assert.ok(sql.includes("foreign key (company_id, %I) references public.company_memberships (company_id, user_id)"));
+  assert.ok(sql.includes("foreign key (company_id, %s) references public.%I (company_id, %s)"));
   assert.match(sql, /v_processed <> v_expected/);
 });
