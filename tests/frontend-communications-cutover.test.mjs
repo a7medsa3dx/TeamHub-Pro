@@ -24,7 +24,7 @@ const expected = {
 
 test("communications and notification legacy callsites remain inventoried and explicitly blocked from cutover", () => {
   for (const [resource, count] of Object.entries(expected)) {
-    const actual = [...html.matchAll(new RegExp("\\.from\\(\\s*[\"']" + resource + "[\"']\\s*\\)", "g"))].length;
+    const actual = [...html.matchAll(new RegExp("\.from\\(\s*[\"']" + resource + "[\"']\s*\\)", "g"))].length;
     assert.equal(actual, count, resource + " callsite count changed; review the cutover inventory");
     assert.match(backfill, new RegExp("'" + resource + "'"));
     assert.match(guards, new RegExp("tenant_guard_" + resource));
@@ -33,13 +33,13 @@ test("communications and notification legacy callsites remain inventoried and ex
 });
 
 test("chat push preferences and subscriptions are scoped to the persisted message company", () => {
-  assert.match(chatPush, /employee_chat_preferences[\\s\\S]*?\\.eq\\("company_id", actor\\.companyId\\)\\.eq\\("user_id", recipientId\\)/);
-  assert.match(chatPush, /employee_push_subscriptions[\\s\\S]*?\\.eq\\("company_id", actor\\.companyId\\)\\.eq\\("user_id", recipientId\\)/);
-  assert.match(chatPush, /employee_push_subscriptions[\\s\\S]*?delete\\(\\)\\.eq\\("company_id", actor\\.companyId\\)/);
+  assert.match(chatPush, /employee_chat_preferences[\s\S]*?\.eq\\("company_id", actor\.companyId\\)\.eq\\("user_id", recipientId\\)/);
+  assert.match(chatPush, /employee_push_subscriptions[\s\S]*?\.eq\\("company_id", actor\.companyId\\)\.eq\\("user_id", recipientId\\)/);
+  assert.match(chatPush, /employee_push_subscriptions[\s\S]*?delete\\(\\)\.eq\\("company_id", actor\.companyId\\)/);
 });
 
 test("scheduled push preferences, subscriptions, and stale cleanup are company-scoped", () => {
-  assert.match(dispatch, /employee_chat_preferences[\\s\\S]*?\\.eq\\("company_id", companyId\\)\\.eq\\("user_id", userId\\)/);
-  assert.match(dispatch, /employee_push_subscriptions[\\s\\S]*?\\.eq\\("company_id", companyId\\)\\.eq\\("user_id", userId\\)/);
-  assert.match(dispatch, /employee_push_subscriptions[\\s\\S]*?delete\\(\\)\\.eq\\("company_id", companyId\\)/);
+  assert.match(dispatch, /employee_chat_preferences[\s\S]*?\.eq\\("company_id", companyId\\)\.eq\\("user_id", userId\\)/);
+  assert.match(dispatch, /employee_push_subscriptions[\s\S]*?\.eq\\("company_id", companyId\\)\.eq\\("user_id", userId\\)/);
+  assert.match(dispatch, /employee_push_subscriptions[\s\S]*?delete\\(\\)\.eq\\("company_id", companyId\\)/);
 });
