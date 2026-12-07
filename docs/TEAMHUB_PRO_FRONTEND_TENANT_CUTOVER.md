@@ -157,3 +157,10 @@ The new `tests/frontend-profile-identity-cutover.test.mjs` locks the current 29-
 The authenticated `company-employee-directory` endpoint previously fetched at most 500 active, consented memberships. That was an unintended fixed ceiling inconsistent with the no-employee-cap requirement. It now reads deterministic pages of 500 using `company_id`, active membership status, and explicit directory consent filters, continuing until the final short page. Active global profile lookups are then split into batches of at most 500 IDs, avoiding a single oversized PostgREST `IN` query. Any membership or profile batch error fails the request closed. No database schema or production data was changed.
 
 The new `tests/validate-company-employee-directory.test.mjs` verifies pagination, tenant scoping, consent, active identity filtering, and removal of the fixed 500-row limit.
+
+
+### Company roles and account password policy (7 December 2026)
+
+The shared server-side tenant role contract and the additive membership-schema draft now recognize `team_leader` as a distinct membership role. Recognition is not a grant of company-wide authority: `requireTenantRole` remains explicit-allowlist only, and a team leader does not inherit owner/admin/manager privileges. Team-scoped management actions remain disabled until a trusted team assignment model and same-team authorization checks are implemented. Existing employee password creation and reset paths now call the same server-side validator requiring at least eight characters, one uppercase English letter, and one digit.
+
+The role resolver test confirms that an active team leader can resolve as that role but cannot pass owner/admin/manager authorization checks or the employee password-reset guard. The workspace migration remains a draft; no live membership constraint was altered.
