@@ -29,7 +29,7 @@ test("reminder claim updates remain bound to the selected company and employee",
 
 
 test("dispatch preferences, subscriptions, and stale cleanup are scoped to the task company", () => {
-  assert.match(source, /employee_chat_preferences[\s\S]*?\.eq\\("company_id", companyId\\)\.eq\\("user_id", userId\\)/);
-  assert.match(source, /employee_push_subscriptions[\s\S]*?\.eq\\("company_id", companyId\\)\.eq\\("user_id", userId\\)/);
-  assert.match(source, /employee_push_subscriptions[\s\S]*?delete\\(\\)\.eq\\("company_id", companyId\\)/);
+  assert.match(source, /employee_chat_preferences[\s\S]*?\.eq\("company_id", companyId\)\.eq\("user_id", userId\)/);
+  assert.match(source, /employee_push_subscriptions[\s\S]*?\.eq\("company_id", companyId\)\.eq\("user_id", userId\)/);
+  assert.match(source, /employee_push_subscriptions[\s\S]*?delete\(\)\.eq\("company_id", companyId\)/);
 });
