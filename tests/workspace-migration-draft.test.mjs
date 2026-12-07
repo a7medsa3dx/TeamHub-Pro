@@ -24,7 +24,7 @@ test("membership roles and employee codes are company-scoped", () => {
   assert.match(sql, /'owner','admin','manager','member'/i);
   assert.match(sql, /'invited','active','suspended','left'/i);
   assert.match(sql, /display_name text null/i);
-  assert.match(sql, /job_title text null/i);
+  assert.match(sql, /job_title text null/i);\n  assert.match(sql, /employee_directory_consent boolean not null default false/i);
   assert.match(sql, /p\.full_name,[\s\S]*p\.job_title/i);
   assert.match(sql, /set account_status = case when active is true then 'active' else 'suspended' end/i);
   assert.match(sql, /p\.job_title,[\s\S]*case when p\.role = 'owner' then 'owner' else 'member' end,\s*'active'/i);
