@@ -98,6 +98,8 @@ jobs:
         run: node --test tests/company-employee-projection.test.mjs
       - name: Verify legacy employee-code cutover inventory
         run: node --test tests/employee-code-inventory.test.mjs
+      - name: Verify authenticated global block management endpoint
+        run: node --test tests/validate-user-block.test.mjs
       - name: Verify global connection request endpoint
         run: node --test tests/validate-connection-request.test.mjs
       - name: Verify privacy-first global user discovery endpoint
@@ -137,6 +139,7 @@ jobs:
           deno check supabase/functions/employee-directory-consent/index.ts
           deno check supabase/functions/global-user-discovery/index.ts
           deno check supabase/functions/connection-request/index.ts
+          deno check supabase/functions/user-block/index.ts
           deno check supabase/functions/employee-login/index.ts
           deno check supabase/functions/admin-create-employee/index.ts
           deno check supabase/functions/admin-update-company-member/index.ts
