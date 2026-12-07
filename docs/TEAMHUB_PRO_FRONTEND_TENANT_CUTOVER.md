@@ -154,6 +154,6 @@ The new `tests/frontend-profile-identity-cutover.test.mjs` locks the current 29-
 
 ### Company directory pagination and scale correction (7 December 2026)
 
-The authenticated `company-employee-directory` endpoint previously fetched at most 500 active, consented memberships. That was an unintended fixed ceiling inconsistent with the no-employee-cap requirement. It now reads deterministic pages of 500 using `company_id`, active membership status, and explicit directory consent filters, continuing until the final short page. Any page error fails the request closed. Profile lookup remains restricted to the collected user IDs and active global accounts. No database schema or production data was changed.
+The authenticated `company-employee-directory` endpoint previously fetched at most 500 active, consented memberships. That was an unintended fixed ceiling inconsistent with the no-employee-cap requirement. It now reads deterministic pages of 500 using `company_id`, active membership status, and explicit directory consent filters, continuing until the final short page. Active global profile lookups are then split into batches of at most 500 IDs, avoiding a single oversized PostgREST `IN` query. Any membership or profile batch error fails the request closed. No database schema or production data was changed.
 
 The new `tests/validate-company-employee-directory.test.mjs` verifies pagination, tenant scoping, consent, active identity filtering, and removal of the fixed 500-row limit.
