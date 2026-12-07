@@ -141,3 +141,12 @@ The operational company-ID backfill draft and restrictive RLS draft cover these 
 A follow-up review confirmed that the communications resources are also present in the composite-FK draft inventory: chat messages and reactions, notes and their audience/reactions/replies, smart messages and deliveries, chat preferences, push subscriptions, and manager alerts. The migration draft derives same-company composite foreign keys from the live catalog snapshot and links employee/profile references through `company_memberships(company_id, user_id)`. This complements the restrictive membership RLS guards: a child row in one company cannot point to a parent or employee identity in another company, even when the same person has multiple memberships.
 
 The migration remains draft-only. The expanded `tenant-operational-migration-inventory` test now locks this communications table coverage and the two company-aware FK construction paths. The legacy `index.html` queries are still not tenant-scoped and remain blocked from cutover.
+
+
+## Global profile identity frontend cutover audit (7 December 2026)
+
+The legacy `index.html` currently contains 29 direct `profiles` query callsites and one direct profile update callsite. These are not safe to globally enable under the new identity model: profile rows represent global identity, while employee details and staff visibility must be derived from the selected active company membership. The existing profile RLS draft intentionally revokes direct browser-side profile writes; the remaining legacy profile update therefore needs a trusted server-side replacement before that draft can be applied.
+
+The new `tests/frontend-profile-identity-cutover.test.mjs` locks the current 29-read/1-write inventory, verifies that the legacy frontend has not gained a fake `company_id` scope, and prevents the global discovery and privacy-settings endpoints from being treated as integrated until the UI is deliberately migrated. Global discovery and profile privacy remain server-backed drafts/modules, not active features in the existing app.
+
+**Cutover blocker:** do not apply the profile RLS draft or enable global discovery from the legacy frontend until all 29 profile reads have been classified as self-identity, selected-company member projection, or trusted global discovery, and the single profile update has moved to the authenticated profile settings endpoint.
