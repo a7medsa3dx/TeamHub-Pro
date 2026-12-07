@@ -78,74 +78,28 @@ Deno.serve(async (req) => {
       return respond({ code: "ACCOUNT_INACTIVE", error: "Only active accounts can create a workspace." }, 403);
     }
 
-    const { data: company, error: companyError } = await admin.from("companies")
-      .insert({ name, slug, created_by: authData.user.id, status: "active" })
-      .select("id, name, slug, status")
-      .single();
-    if (companyError || !company) {
-      if (companyError?.code === "23505") return respond({ code: "SLUG_TAKEN", error: "This workspace address is already in use." }, 409);
-      console.error("company-create company insert failed", companyError);
-      return respond({ error: "Unable to create workspace." }, 500);
-    }
-
-    const { error: membershipError } = await admin.from("company_memberships").insert({
-      company_id: company.id,
-      user_id: authData.user.id,
-      employee_code: null,
-      display_name: profile.full_name,
-      job_title: null,
-      role: "owner",
-      status: "active",
-      joined_at: new Date().toISOString(),
+    const { data: bootstrap, error: bootstrapError } = await admin.rpc("create_company_workspace", {
+      p_user_id: authData.user.id,
+      p_name: name,
+      p_slug: slug,
+      p_display_name: profile.full_name,
     });
-    if (membershipError) {
-      console.error("company-create owner membership insert failed", membershipError);
-      const { error: companyCleanupError } = await admin.from("companies").delete().eq("id", company.id);
-      if (companyCleanupError) console.error("company-create company rollback incomplete", companyCleanupError);
-      return respond({ error: "Workspace was not completed because the owner membership could not be created." }, 500);
-    }
 
-    const { error: settingsError } = await admin.from("company_workspace_settings").insert({
-      company_id: company.id,
-      address: "Not set",
-      latitude: null,
-      longitude: null,
-      allowed_radius_m: 100,
-      grace_minutes: 15,
-      break_minutes: 60,
-      timezone: "Africa/Cairo",
-      work_start: "10:00",
-      work_end: "18:00",
-      manager_logo_url: null,
-      employee_logo_url: null,
-      late_check_in_enabled: true,
-      late_check_in_amount: 50,
-      early_check_out_enabled: true,
-      early_check_out_amount: 50,
-      daily_report_deduction_enabled: false,
-      daily_report_activation_date: null,
-      daily_report_deduction_amount: 50,
-    });
-    if (settingsError) {
-      console.error("company-create settings insert failed", settingsError);
-      const { error: settingsCleanupError } = await admin.from("company_workspace_settings").delete().eq("company_id", company.id);
-      const { error: membershipCleanupError } = await admin.from("company_memberships").delete().eq("company_id", company.id);
-      const { error: companyCleanupError } = await admin.from("companies").delete().eq("id", company.id);
-      if (settingsCleanupError || membershipCleanupError || companyCleanupError) {
-        console.error("company-create settings rollback incomplete", {
-          settingsCleanupError,
-          membershipCleanupError,
-          companyCleanupError,
-          companyId: company.id,
-        });
+    if (bootstrapError || !bootstrap?.company || !bootstrap?.membership) {
+      if (bootstrapError?.code === "23505") {
+        return respond({ code: "SLUG_TAKEN", error: "This workspace address is already in use." }, 409);
       }
-      return respond({ error: "Workspace was not completed because its settings could not be initialized." }, 500);
+      if (bootstrapError?.code === "42501") {
+        return respond({ code: "ACCOUNT_INACTIVE", error: "Only active accounts can create a workspace." }, 403);
+      }
+      console.error("company-create atomic bootstrap failed", bootstrapError);
+      return respond({ error: "Unable to complete workspace creation." }, 500);
     }
 
     return respond({
       success: true,
-      company,
-      membership: { user_id: authData.user.id, company_id: company.id, role: "owner", status: "active" },
+      company: bootstrap.company,
+      membership: bootstrap.membership,
     }, 201);
   } catch (error) {
     console.error("company-create error", error);
