@@ -227,3 +227,12 @@ The offline RLS contract test now checks these role/team visibility boundaries a
 - A failed selection leaves no active company context; the previous company's role/settings must not remain usable.
 - Concurrent selection requests are revision-guarded: only the latest selection may publish an active company. Late responses from earlier selections are ignored.
 - These contracts are covered by `tests/company-session-controller.test.mjs`. The frontend bridge remains gated until the tenant schema, RLS and all legacy data callsites are ready for the reviewed cutover.
+
+### Company-session error handling and auth startup races
+
+- The company-session controller clears the previously active company immediately when a new company context request starts. A failed or stale selection cannot leave the prior tenant active.
+- The latest company-selection request wins; late responses from earlier selections are ignored.
+- During runtime startup, an Auth state event takes precedence over a stale getSession() result. This includes sign-in/account-switch and sign-out races.
+- Ambiguous duplicate active memberships return COMPANY_MEMBERSHIP_CONFLICT and are normalized to a stable client error code. The picker provides localized Arabic/English guidance rather than guessing a role or company.
+- Suspended accounts and companies whose workspace settings are not ready receive distinct localized guidance. These are presentation states only; server authorization remains authoritative.
+- Tests cover controller switching, stale request ordering, Auth startup races, membership-conflict normalization, and localized error states. These checks do not replace live staging integration tests.
