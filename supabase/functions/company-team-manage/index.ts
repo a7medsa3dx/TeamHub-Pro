@@ -130,6 +130,19 @@ Deno.serve(async (req) => {
       return respond({ error: "An active company member is required." }, 404);
     }
 
+    // Global account suspension must override any still-active company membership.
+    const { data: targetProfile, error: targetProfileError } = await admin.from("profiles")
+      .select("account_status")
+      .eq("id", targetUserId)
+      .maybeSingle();
+    if (targetProfileError) {
+      console.error("company-team-manage target account lookup failed", targetProfileError);
+      return respond({ error: "Unable to verify member account status." }, 500);
+    }
+    if (!targetProfile || targetProfile.account_status !== "active") {
+      return respond({ code: "TARGET_ACCOUNT_INACTIVE", error: "This account is not active on TEAMHUB PRO." }, 409);
+    }
+
     const actorTeamIds = await resolveActiveCompanyTeamIds(admin, actor.companyId, actor.userId);
     const targetTeamIds = await resolveActiveCompanyTeamIds(admin, actor.companyId, targetUserId);
     const companyManagerAllowed = canManageCompanyMember(actor, target as ManagedCompanyMember);
