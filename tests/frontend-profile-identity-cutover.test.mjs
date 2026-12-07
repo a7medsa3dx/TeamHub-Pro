@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const profileRls = readFileSync(new URL("../supabase/drafts/20261206_profiles_tenant_rls.sql.draft", import.meta.url), "utf8");
+const memberUpdate = readFileSync(new URL("../supabase/functions/admin-update-company-member/index.ts", import.meta.url), "utf8");
 
 const profileCalls = [...html.matchAll(/\.from\(\s*["']profiles["']\s*\)/g)];
 const profileWrites = [...html.matchAll(/\.from\(\s*["']profiles["']\s*\)\s*\.(insert|upsert|update|delete)\b/g)];
@@ -21,4 +22,14 @@ test("global discovery and privacy controls are not enabled through direct legac
   assert.match(profileRls, /revoke insert, update, delete on public\.profiles from public, anon, authenticated/i);
   assert.match(profileRls, /No direct client writes are allowed/i);
   assert.match(profileRls, /DRAFT ONLY[\s\S]*NOT APPLIED/i);
+});
+
+
+test("legacy employee profile editing has a tenant-authorized server replacement ready for frontend wiring", () => {
+  assert.match(memberUpdate, /resolveTenantActor/);
+  assert.match(memberUpdate, /requireTenantRole\(actor, \["owner", "admin"\]\)/);
+  assert.match(memberUpdate, /\.eq\("company_id", actor\.companyId\)[\s\S]*?\.eq\("user_id", employee_id\)/);
+  assert.match(memberUpdate, /from\("company_memberships"\)[\s\S]*?\.update\(/);
+  assert.match(memberUpdate, /actor\.userId === employee_id/);
+  assert.doesNotMatch(memberUpdate, /from\("profiles"\)\s*\.update\(/);
 });
