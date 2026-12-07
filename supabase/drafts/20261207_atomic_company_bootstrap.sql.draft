@@ -3,7 +3,7 @@
 -- Requires the workspace foundation and company_workspace_settings drafts first.
 begin;
 
-create or replace function private.create_company_workspace(
+create or replace function public.create_company_workspace(
   p_user_id uuid,
   p_name text,
   p_slug text,
@@ -77,12 +77,12 @@ begin
 end;
 $function$;
 
-revoke all on function private.create_company_workspace(uuid, text, text, text)
+revoke all on function public.create_company_workspace(uuid, text, text, text)
   from public, anon, authenticated;
-grant execute on function private.create_company_workspace(uuid, text, text, text)
+grant execute on function public.create_company_workspace(uuid, text, text, text)
   to service_role;
 
-comment on function private.create_company_workspace(uuid, text, text, text) is
+comment on function public.create_company_workspace(uuid, text, text, text) is
   'Atomic workspace bootstrap. Service-role only; call only after Edge Function verifies the user with Auth. DRAFT ONLY.';
 
 commit;
