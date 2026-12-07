@@ -173,3 +173,15 @@ A new unapplied schema draft, `supabase/drafts/20261207_company_teams_foundation
 The shared server authorization module now includes `canManageCompanyMember` and `canManageTeamMember`. Owner/admin can manage lower-privilege company roles; manager can manage team leaders and members; team leaders can manage only ordinary active members sharing a team ID supplied by trusted database lookups. Self-management, cross-company targets, peer leaders, and elevated targets are denied. These are authorization contracts only: no team-management Edge Function or frontend flow is activated until team assignment reads, write endpoints, and RLS policies are implemented and tested.
 
 The draft depends on the workspace membership draft and adds a composite unique key to support its role-aware foreign key. Neither draft has been applied to Supabase.
+
+### Least-privilege team visibility correction (7 December 2026)
+
+A security review found that the initial team read policy exposed every active team and assignment to every active company member. The team RLS draft now uses security-definer, row-security-off visibility predicates with an empty search path:
+
+- Owner, admin, and manager roles can read active teams and active assignments across their own company only.
+- Team leaders and ordinary members can read a team and its active roster only when they have an active assignment to that same team.
+- A member can read their own active assignment even if they are not authorized to browse another team's roster.
+- Cross-company visibility remains blocked by the active-company membership predicate.
+- Browser-side writes remain revoked; team mutations stay behind the feature-gated server endpoint.
+
+The offline RLS contract test now checks these role/team visibility boundaries and helper grants. This remains a draft contract, not a substitute for cross-tenant integration tests on an isolated staging database. No live schema was changed.
