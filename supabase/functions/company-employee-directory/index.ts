@@ -18,6 +18,24 @@ function corsHeaders(req: Request) {
   return headers;
 }
 
+async function fetchAllCompanyDirectoryMemberships(admin: any, companyId: string) {
+  const rows: any[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await admin.from("company_memberships")
+      .select("user_id, company_id, role, status, employee_code, display_name, job_title, employee_directory_consent")
+      .eq("company_id", companyId)
+      .eq("status", "active")
+      .eq("employee_directory_consent", true)
+      .order("user_id", { ascending: true })
+      .range(offset, offset + 499);
+    if (error) return { data: null, error };
+    const page = Array.isArray(data) ? data : [];
+    rows.push(...page);
+    if (page.length < 500) break;
+  }
+  return { data: rows, error: null };
+}
+
 Deno.serve(async (req) => {
   const cors = corsHeaders(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -79,12 +97,7 @@ Deno.serve(async (req) => {
         .eq("id", resolution.actor.companyId)
         .eq("status", "active")
         .maybeSingle(),
-      admin.from("company_memberships")
-        .select("user_id, company_id, role, status, employee_code, display_name, job_title, employee_directory_consent")
-        .eq("company_id", resolution.actor.companyId)
-        .eq("status", "active")
-        .eq("employee_directory_consent", true)
-        .limit(500),
+      fetchAllCompanyDirectoryMemberships(admin, resolution.actor.companyId),
     ]);
     if (companyResult.error || membershipResult.error) {
       console.error("company-employee-directory source lookup failed");
