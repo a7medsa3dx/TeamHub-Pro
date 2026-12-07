@@ -52,6 +52,8 @@ jobs:
         run: node --test tests/workspace-migration-draft.test.mjs
       - name: Validate company teams migration draft
         run: node --test tests/company-teams-migration-draft.test.mjs
+      - name: Validate read-only company teams RLS draft
+        run: node --test tests/company-teams-rls-draft.test.mjs
       - name: Validate authenticated company team management endpoint
         run: node --test tests/validate-company-team-manage.test.mjs
       - name: Validate fail-closed workspace RLS draft
