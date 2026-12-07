@@ -185,3 +185,12 @@ A security review found that the initial team read policy exposed every active t
 - Browser-side writes remain revoked; team mutations stay behind the feature-gated server endpoint.
 
 The offline RLS contract test now checks these role/team visibility boundaries and helper grants. This remains a draft contract, not a substitute for cross-tenant integration tests on an isolated staging database. No live schema was changed.
+
+## Company creation and owner lifecycle safety
+
+- `company-create` remains feature-gated by `TENANT_COMPANY_CREATION_ENABLED`; it does not activate workspace creation until the schema and frontend cutover are approved.
+- Company creation now delegates all three writes (company row, initial active owner membership, and company workspace settings) to one transactional RPC draft, avoiding partial workspaces and best-effort cleanup.
+- The RPC is a `SECURITY DEFINER` function with an empty search path, fully qualified table references, and execute permission revoked from `PUBLIC`, `anon`, and `authenticated`; only `service_role` may call it. The Edge Function first validates the bearer token with Supabase Auth and checks the global account is active.
+- A separate trigger draft serializes owner changes on the company row and prevents deleting, suspending, demoting, or transferring the final active owner.
+- Both SQL files are DRAFT ONLY. Neither was applied to Supabase, and no Edge Function was deployed.
+- Static contract tests are included in CI. Actual transactional, trigger-concurrency, RLS, and rollback behavior still requires an approved staging database before production use.
