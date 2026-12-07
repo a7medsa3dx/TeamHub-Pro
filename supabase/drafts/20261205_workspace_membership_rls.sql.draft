@@ -86,11 +86,15 @@ for select
 to authenticated
 using (private.has_company_role(company_id, array['owner','admin']::text[]));
 
+drop policy if exists memberships_select_company_managers on public.company_memberships;
 create policy memberships_select_company_managers
 on public.company_memberships
 for select
 to authenticated
-using (private.has_company_role(company_id, array['manager']::text[]));
+using (
+  private.has_company_role(company_id, array['manager']::text[])
+  and role in ('team_leader', 'member')
+);
 
 -- Intentionally no INSERT/UPDATE/DELETE policies:
 -- membership mutations must go through trusted Edge Functions that verify
