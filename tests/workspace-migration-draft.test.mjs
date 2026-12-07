@@ -21,7 +21,7 @@ test("workspace foundation is additive and preserves legacy profile identifiers"
 test("membership roles and employee codes are company-scoped", () => {
   assert.match(sql, /unique \(company_id, user_id\)/i);
   assert.match(sql, /on public\.company_memberships \(company_id, lower\(btrim\(employee_code\)\)\)/i);
-  assert.match(sql, /'owner','admin','manager','member'/i);
+  assert.match(sql, /'owner','admin','manager','team_leader','member'/i);
   assert.match(sql, /'invited','active','suspended','left'/i);
   assert.match(sql, /display_name text null/i);
   assert.match(sql, /job_title text null/i);
