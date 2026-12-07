@@ -10,7 +10,9 @@ test("directory endpoint authenticates the bearer token with Supabase Auth", () 
 });
 
 test("directory reads only active memberships and profiles for the resolved company", () => {
-  assert.match(source, /from\("company_memberships"\)[\s\S]*\.eq\("company_id", companyId\)[\s\S]*\.eq\("status", "active"\)[\s\S]*\.eq\("employee_directory_consent", true\)/);\n  assert.match(source, /fetchAllCompanyDirectoryMemberships\(admin, resolution\.actor\.companyId\)/);\n  assert.match(source, /\.range\(offset, offset \+ 499\)/);
+  assert.match(source, /from\("company_memberships"\)[\s\S]*\.eq\("company_id", companyId\)[\s\S]*\.eq\("status", "active"\)[\s\S]*\.eq\("employee_directory_consent", true\)/);
+  assert.match(source, /fetchAllCompanyDirectoryMemberships\(admin, resolution\.actor\.companyId\)/);
+  assert.match(source, /\.range\(offset, offset \+ 499\)/);
   assert.match(source, /from\("profiles"\)[\s\S]*\.in\("id", userIds\)[\s\S]*\.eq\("account_status", "active"\)/);
   assert.match(source, /buildCompanyDirectory\(/);
 });
