@@ -48,3 +48,9 @@ test("platform configuration and shared catalogs also require exact allowlisting
   assert.doesNotThrow(() => applyFrontendResourcePolicy(fakeQuery(), "app_settings", "company-a", { globalAllowlist: ["app_settings"] }));
   assert.doesNotThrow(() => applyFrontendResourcePolicy(fakeQuery(), "application_types", "company-a", { globalAllowlist: ["application_types"] }));
 });
+
+test("tenant-aware master customer employee view is scoped by company_id", () => {
+  const query = fakeQuery();
+  assert.equal(applyFrontendResourcePolicy(query, "master_customer_employee_apps", "company-a"), query);
+  assert.deepEqual(query.calls, [["company_id", "company-a"]]);
+});
