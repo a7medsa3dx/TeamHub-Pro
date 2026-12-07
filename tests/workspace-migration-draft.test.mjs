@@ -28,7 +28,7 @@ test("membership roles and employee codes are company-scoped", () => {
   assert.match(sql, /employee_directory_consent boolean not null default false/i);
   assert.match(sql, /p\.full_name,[\s\S]*p\.job_title/i);
   assert.match(sql, /set account_status = case when active is true then 'active' else 'suspended' end/i);
-  assert.match(sql, /p\.job_title,[\s\S]*case when p\.role = 'owner' then 'owner' else 'member' end,\s*'active'/i);
+  assert.match(sql, /p\.job_title,[\s\S]*case lower\(btrim\(coalesce\(p\.role, ''\)\)\)[\s\S]*when 'owner' then 'owner'[\s\S]*when 'admin' then 'admin'[\s\S]*when 'manager' then 'manager'[\s\S]*when 'team_leader' then 'team_leader'[\s\S]*else 'member'[\s\S]*'active'/i);
 });
 
 test("new tenant tables fail closed until explicit RLS policies are designed", () => {
