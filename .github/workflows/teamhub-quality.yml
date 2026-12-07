@@ -40,6 +40,8 @@ jobs:
         run: node --test tests/tenant-core.test.mjs
       - name: Test tenant row, parent-child and storage isolation contracts
         run: node --test tests/tenant-boundary-policy.test.mjs
+      - name: Validate company workspace settings migration draft
+        run: node --test tests/company-workspace-settings-draft.test.mjs
       - name: Validate additive workspace migration draft
         run: node --test tests/workspace-migration-draft.test.mjs
       - name: Validate fail-closed workspace RLS draft
