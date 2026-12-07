@@ -16,7 +16,6 @@ as $function$
 declare
   v_invitation public.company_invitations%rowtype;
   v_company_status text;
-  v_existing_status text;
 begin
   if p_token_hash is null or p_token_hash !~ '^[0-9a-f]{64,}$'
      or p_user_id is null or p_email is null then
@@ -33,9 +32,6 @@ begin
   end if;
 
   if v_invitation.expires_at <= pg_catalog.now() then
-    update public.company_invitations
-      set status = 'expired', updated_at = pg_catalog.now()
-      where id = v_invitation.id;
     raise exception using errcode = 'P0002', message = 'Invitation has expired';
   end if;
 
@@ -61,7 +57,7 @@ begin
     raise exception using errcode = '42501', message = 'Company is not active';
   end if;
 
-  select m.status into v_existing_status
+  perform 1
   from public.company_memberships m
   where m.company_id = v_invitation.company_id
     and m.user_id = p_user_id
