@@ -1,0 +1,142 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { resolveTenantActor } from "../_shared/tenant-auth.ts";
+import { buildCompanyDirectory } from "../../../platform/company-directory.mjs";
+
+const ALLOWED_ORIGINS = new Set([
+  "https://teamhub-pro.pages.dev",
+  "https://el-lithy-group.pages.dev",
+]);
+
+function corsHeaders(req: Request) {
+  const origin = req.headers.get("Origin") ?? "";
+  const headers: Record<string, string> = {
+    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-supabase-api-version",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+  if (ALLOWED_ORIGINS.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
+  return headers;
+}
+
+Deno.serve(async (req) => {
+  const cors = corsHeaders(req);
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const respond = (data: unknown, status = 200) => new Response(JSON.stringify(data), {
+    status,
+    headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+
+  try {
+    if (req.method !== "POST") return respond({ error: "Method not allowed" }, 405);
+    const authorization = req.headers.get("Authorization") ?? "";
+    if (!authorization.startsWith("Bearer ")) {
+      return respond({ code: "AUTH_REQUIRED", error: "Sign in is required." }, 401);
+    }
+
+    let requestedCompanyId: string | null = null;
+    try {
+      const body = await req.json();
+      if (body?.company_id !== undefined && body.company_id !== null) {
+        if (typeof body.company_id !== "string" ||
+            !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.company_id)) {
+          return respond({ code: "COMPANY_ACCESS_DENIED", error: "Invalid company selection." }, 400);
+        }
+        requestedCompanyId = body.company_id;
+      }
+    } catch {
+      return respond({ error: "Invalid JSON body." }, 400);
+    }
+
+    const url = Deno.env.get("SUPABASE_URL");
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!url || !anonKey || !serviceKey) {
+      console.error("company-employee-directory missing required environment variables");
+      return respond({ error: "Service configuration error." }, 500);
+    }
+
+    const authClient = createClient(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: authData, error: authError } = await authClient.auth.getUser(authorization.slice(7));
+    if (authError || !authData.user) {
+      return respond({ code: "AUTH_REQUIRED", error: "Session is invalid." }, 401);
+    }
+
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const resolution = await resolveTenantActor(admin, authData.user.id, requestedCompanyId);
+    if (!resolution.ok) {
+      const status = resolution.code === "COMPANY_SELECTION_REQUIRED" ? 409
+        : resolution.code === "AUTH_REQUIRED" ? 401 : 403;
+      return respond({ code: resolution.code, error: "An active company membership is required." }, status);
+    }
+
+    const [companyResult, membershipResult] = await Promise.all([
+      admin.from("companies")
+        .select("id, name, status")
+        .eq("id", resolution.actor.companyId)
+        .eq("status", "active")
+        .maybeSingle(),
+      admin.from("company_memberships")
+        .select("user_id, company_id, role, status, employee_code, display_name, job_title")
+        .eq("company_id", resolution.actor.companyId)
+        .eq("status", "active")
+        .limit(500),
+    ]);
+    if (companyResult.error || membershipResult.error) {
+      console.error("company-employee-directory source lookup failed");
+      return respond({ error: "Unable to load the company directory." }, 500);
+    }
+    if (!companyResult.data) {
+      return respond({ code: "COMPANY_ACCESS_DENIED", error: "Company is not active." }, 403);
+    }
+
+    const memberships = Array.isArray(membershipResult.data) ? membershipResult.data : [];
+    const userIds = [...new Set(memberships
+      .map((membership) => membership.user_id)
+      .filter((id): id is string => typeof id === "string"))];
+
+    const profileResult = userIds.length
+      ? await admin.from("profiles")
+        .select("id, username, full_name, avatar_url, account_status")
+        .in("id", userIds)
+        .eq("account_status", "active")
+      : { data: [], error: null };
+    if (profileResult.error) {
+      console.error("company-employee-directory identity lookup failed");
+      return respond({ error: "Unable to load the company directory." }, 500);
+    }
+
+    const profilesById = Object.fromEntries(
+      (Array.isArray(profileResult.data) ? profileResult.data : [])
+        .filter((profile) => typeof profile.id === "string")
+        .map((profile) => [profile.id, profile]),
+    );
+    const directory = buildCompanyDirectory({
+      actor: {
+        userId: resolution.actor.userId,
+        accountStatus: resolution.actor.accountStatus,
+        companyId: resolution.actor.companyId,
+        membershipStatus: resolution.actor.membershipStatus,
+        role: resolution.actor.role,
+      },
+      company: companyResult.data,
+      memberships,
+      profilesById,
+    });
+    if (!directory.ok) {
+      return respond({ error: "Unable to verify the company directory context." }, 403);
+    }
+
+    return respond({
+      success: true,
+      company_id: directory.company_id,
+      employees: directory.employees,
+    });
+  } catch (error) {
+    console.error("company-employee-directory error", error);
+    return respond({ error: "Unexpected server error." }, 500);
+  }
+});
