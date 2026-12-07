@@ -41,6 +41,7 @@ create table if not exists public.company_memberships (
   employee_code text null,
   display_name text null,
   job_title text null,
+  employee_directory_consent boolean not null default false,
   role text not null check (role in ('owner','admin','manager','member')),
   status text not null default 'active'
     check (status in ('invited','active','suspended','left')),
