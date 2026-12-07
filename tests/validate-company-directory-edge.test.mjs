@@ -14,7 +14,7 @@ test("directory reads only active memberships and profiles for the resolved comp
   assert.match(source, /fetchAllCompanyDirectoryMemberships\(admin, resolution\.actor\.companyId\)/);
   assert.match(source, /\.range\(offset, offset \+ 499\)/);
   assert.match(source, /from\("profiles"\)[\s\S]*\.in\("id", userIds\)[\s\S]*\.eq\("account_status", "active"\)/);
-  assert.match(source, /buildCompanyDirectory\(/);
+  assert.match(source, /fetchActiveDirectoryProfiles\(admin, userIds\)/);\n  assert.match(source, /for \(let offset = 0; offset < userIds\.length; offset \+= 500\)/);\n  assert.match(source, /buildCompanyDirectory\(/);
 });
 
 test("directory response excludes private account and credential fields", () => {
