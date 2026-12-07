@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const source = readFileSync(new URL("../supabase/functions/global-user-discovery/index.ts", import.meta.url), "utf8");
+
+test("global discovery requires a valid Supabase Auth identity and active account", () => {
+  assert.match(source, /auth\.getUser\(authorization\.slice\(7\)\)/);
+  assert.match(source, /select\("id, account_status"\)/);
+  assert.match(source, /viewer\?\.account_status !== "active"/);
+});
+
+test("search requires normalized 3-80 character input and opts-in profiles", () => {
+  assert.match(source, /normalizeDiscoveryQuery\(rawQuery\)/);
+  assert.match(source, /\.eq\("discoverable", true\)/);
+  assert.match(source, /\.eq\("account_status", "active"\)/);
+  assert.match(source, /\.ilike\("username", pattern\)/);
+  assert.match(source, /\.ilike\("full_name", pattern\)/);
+});
+
+test("both directions of global blocks are excluded before public cards are returned", () => {
+  assert.match(source, /\.eq\("blocker_id", authData\.user\.id\)/);
+  assert.match(source, /\.eq\("blocked_id", authData\.user\.id\)/);
+  assert.match(source, /filterDiscoverableProfiles\(/);
+});
+
+test("search response exposes only the explicit public-card projection", () => {
+  assert.match(source, /filterDiscoverableProfiles\(\[\.\.\.candidates\.values\(\)\]/);
+  assert.match(source, /slice\(0, 25\)/);
+  assert.match(source, /"Cache-Control": "no-store"/);
+  assert.doesNotMatch(source, /select\([^\n]*(email|phone|employee_code|password|auth_email)/i);
+});
