@@ -78,6 +78,8 @@ jobs:
         run: node --test tests/frontend-tenant-inventory.test.mjs
       - name: Verify per-resource tenant migration domains
         run: node --test tests/frontend-resource-inventory.test.mjs
+      - name: Enforce legacy frontend tenant cutover gate
+        run: node --test tests/frontend-tenant-cutover-gate.test.mjs
       - name: Test fail-closed company query scoping helper
         run: node --test tests/company-query-scope.test.mjs
       - name: Validate tenant-aware Storage policies draft
