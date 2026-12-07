@@ -34,6 +34,7 @@ export function buildCompanyDirectory({
   for (const membership of memberships) {
     if (!membership || membership.company_id !== actor.companyId ||
         membership.status !== "active" ||
+        membership.employee_directory_consent !== true ||
         typeof membership.user_id !== "string" || !membership.user_id ||
         seen.has(membership.user_id)) continue;
     seen.add(membership.user_id);
