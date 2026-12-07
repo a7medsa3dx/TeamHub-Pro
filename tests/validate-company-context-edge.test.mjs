@@ -10,7 +10,7 @@ test("company context verifies the bearer token through Supabase Auth", () => {
 });
 
 test("company context loads account, memberships and company state from the database", () => {
-  assert.match(source, /\.from\(["']profiles["']\)[\s\S]*?\.select\(["']account_status["']\)/);
+  assert.match(source, /\.from\(["']profiles["']\)[\s\S]*?\.select\(["']active, account_status["']\)/);
   assert.match(source, /\.from\(["']company_memberships["']\)[\s\S]*?\.eq\(["']user_id["'],\s*authData\.user\.id\)/);
   assert.match(source, /\.from\(["']companies["']\)[\s\S]*?\.eq\(["']status["'],\s*["']active["']\)/);
   assert.match(source, /resolveTenantActor\(admin, authData\.user\.id, companyId\)/);
