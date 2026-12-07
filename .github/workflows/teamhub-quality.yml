@@ -3,6 +3,8 @@ name: TEAMHUB quality checks
 on:
   push:
     branches: [main, feat/global-unique-usernames, feat/teamhub-pro-social-expansion]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
