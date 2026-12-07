@@ -1,5 +1,5 @@
 -- DRAFT ONLY — NOT APPLIED TO ANY SUPABASE PROJECT.
--- Phase 2c: add company_id to all 53 legacy operational tables and copy singleton settings.
+-- Phase 2c: add company_id to all 52 legacy operational tables and copy singleton settings.
 -- Requires the workspace membership foundation draft first.
 -- This is an additive backfill only: it does NOT create tenant RLS guards.
 -- Do not execute until reviewed on an isolated staging clone.
@@ -50,7 +50,6 @@ declare
     'leaves',
     'manager_alerts',
     'master_customer_apps',
-    'master_customer_employee_apps',
     'master_customers',
     'monthly_company_targets',
     'monthly_employee_targets',
