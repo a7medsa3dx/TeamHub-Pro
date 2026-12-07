@@ -62,6 +62,14 @@ test("employee creation is scoped to an active owner/admin membership", () => {
   assert.equal((create.match(/rollbackCreatedUser\(admin, created\.user\.id\)/g) || []).length, 2);
 });
 
+test("employee creation enforces the platform password policy server-side", () => {
+  assert.match(create, /function isStrongPassword\(value: unknown\)/);
+  assert.match(create, /value\.length >= 8/);
+  assert.match(create, /\/[[]A-Z[]]\//);
+  assert.match(create, /\/[[]0-9[]]\//);
+  assert.match(create, /!isStrongPassword\(password\)/);
+});
+
 test("employee password reset is authorized by the same active company membership", () => {
   assert.match(reset, /resolveTenantActor\([\s\S]*?authData\.user\.id[\s\S]*?company_id/);
   assert.match(reset, /requireTenantRole\(actor, \["owner", "admin"\]\)/);
