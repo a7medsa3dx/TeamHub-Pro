@@ -129,8 +129,12 @@ Deno.serve(async (req) => {
 
     const actorTeamIds = await resolveActiveCompanyTeamIds(admin, actor.companyId, actor.userId);
     const targetTeamIds = await resolveActiveCompanyTeamIds(admin, actor.companyId, targetUserId);
-    const permitted = canManageTeamMember(actor, target as ManagedCompanyMember, actorTeamIds, targetTeamIds);
-    if (!permitted || (actor.role === "team_leader" && action !== "assign_member" && action !== "remove_member")) {
+    const companyManagerAllowed = canManageCompanyMember(actor, target as ManagedCompanyMember);
+    const teamLeaderAllowed = actor.role === "team_leader" &&
+      target.role === "member" &&
+      actorTeamIds.includes(teamId) &&
+      (action === "assign_member" || (action === "remove_member" && targetTeamIds.includes(teamId)));
+    if (!companyManagerAllowed && !teamLeaderAllowed) {
       return respond({ error: "You cannot manage this member outside your team permissions." }, 403);
     }
 
