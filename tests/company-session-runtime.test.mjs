@@ -118,3 +118,67 @@ test("Auth getSession errors fail closed and clear company state", async () => {
   assert.equal(state.company.active, null);
   assert.equal(mock.calls.length, 0);
 });
+
+test("auth event wins over a stale getSession result during startup", async () => {
+  let finishGetSession;
+  let authListener;
+  const calls = [];
+  const client = {
+    auth: {
+      getSession: () => new Promise(resolve => { finishGetSession = resolve; }),
+      onAuthStateChange: callback => {
+        authListener = callback;
+        return { data: { subscription: { unsubscribe() {} } } };
+      }
+    },
+    functions: {
+      invoke: async (name, options) => {
+        calls.push({ name, options });
+        return { data: response, error: null };
+      }
+    }
+  };
+  const runtime = createAuthenticatedCompanySession({ supabase: client });
+  const starting = runtime.start();
+
+  authListener("SIGNED_IN", { user: { id: "user-b" } });
+  finishGetSession({ data: { session: { user: { id: "user-a" } } }, error: null });
+
+  const state = await starting;
+  assert.equal(state.authStatus, "authenticated");
+  assert.equal(state.userId, "user-b");
+  assert.equal(state.company.active.company.id, "co-a");
+  assert.equal(calls.length, 1);
+});
+
+test("sign-out auth event cannot be overwritten by a stale getSession result", async () => {
+  let finishGetSession;
+  let authListener;
+  let contextCalls = 0;
+  const client = {
+    auth: {
+      getSession: () => new Promise(resolve => { finishGetSession = resolve; }),
+      onAuthStateChange: callback => {
+        authListener = callback;
+        return { data: { subscription: { unsubscribe() {} } } };
+      }
+    },
+    functions: {
+      invoke: async () => {
+        contextCalls++;
+        return { data: response, error: null };
+      }
+    }
+  };
+  const runtime = createAuthenticatedCompanySession({ supabase: client });
+  const starting = runtime.start();
+
+  authListener("SIGNED_OUT", null);
+  finishGetSession({ data: { session: { user: { id: "user-a" } } }, error: null });
+
+  const state = await starting;
+  assert.equal(state.authStatus, "unauthenticated");
+  assert.equal(state.userId, null);
+  assert.equal(state.company.active, null);
+  assert.equal(contextCalls, 0);
+});
