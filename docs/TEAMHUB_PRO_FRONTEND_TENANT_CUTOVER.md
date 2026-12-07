@@ -212,3 +212,11 @@ The offline RLS contract test now checks these role/team visibility boundaries a
 - `TENANT_INVITATIONS_ENABLED` defaults to disabled. The endpoint cannot function until the invitation schema and acceptance RPC drafts are reviewed and applied to an approved staging database.
 - Static lifecycle tests and Deno type-check are wired into CI. Actual database locking, atomic rollback, and token replay behavior still require staging integration tests.
 - Both SQL drafts remain DRAFT ONLY. No live Supabase changes, Edge Function deployment, or production activation occurred.
+
+## Global account suspension consistency
+
+- Tenant authorization now requires both legacy `profiles.active = true` and the platform-wide `profiles.account_status = 'active'`.
+- This prevents a stale active company membership from authorizing an account that the existing employee-management path has suspended using the legacy `active` flag.
+- The authenticated company-context endpoint applies the same check before listing memberships, and the shared resolver repeats it before establishing the selected company actor.
+- Regression coverage verifies that `active = false` denies access even when `account_status = 'active'` and the company membership itself is still active.
+- This is a defensive compatibility check during migration; after all legacy account-status writes are migrated, the global account status should have one authoritative source.
