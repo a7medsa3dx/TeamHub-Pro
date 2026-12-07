@@ -4,6 +4,7 @@ import {
   canResetCompanyMemberPassword,
   isSameCompanyMembership,
   requireTenantRole,
+  resolveActiveCompanyTeamIds,
   resolveTenantActor,
 } from "../supabase/functions/_shared/tenant-auth.ts";
 
@@ -11,7 +12,8 @@ function mockAdmin(
   profile: Record<string, unknown> | null,
   memberships: Record<string, unknown>[],
   companyStatus = "active",
-  failures: Partial<Record<"profiles" | "company_memberships" | "companies", string>> = {},
+  failures: Partial<Record<"profiles" | "company_memberships" | "companies" | "company_team_memberships", string>> = {},
+  teamAssignments: Record<string, unknown>[] = [],
 ) {
   return {
     from(table: string) {
@@ -26,9 +28,10 @@ function mockAdmin(
         },
         then(resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) {
           const error = failures[table as keyof typeof failures];
+          const rows = table === "company_team_memberships" ? teamAssignments : memberships;
           const data = table === "profiles"
             ? profile
-            : memberships.filter((row) => Object.entries(filters).every(([key, value]) => row[key] === value));
+            : rows.filter((row) => Object.entries(filters).every(([key, value]) => row[key] === value));
           return Promise.resolve({ data: error ? null : data, error: error ? { message: error } : null }).then(resolve, reject);
         },
       };
@@ -244,4 +247,29 @@ Deno.test("team leaders can manage only active ordinary members sharing a truste
   if (canManageTeamMember(leader, { ...member, user_id: "leader-1" }, ["team-a"], ["team-a"])) {
     throw new Error("Leader must not manage their own membership");
   }
+});
+
+
+Deno.test("team assignment resolver trusts only active rows for the selected company and user", async () => {
+  const admin = mockAdmin({ account_status: "active" }, [], "active", {}, [
+    { company_id: "c1", user_id: "u1", team_id: "team-a", status: "active" },
+    { company_id: "c1", user_id: "u1", team_id: "team-a", status: "active" },
+    { company_id: "c1", user_id: "u1", team_id: "team-old", status: "left" },
+    { company_id: "c2", user_id: "u1", team_id: "team-other-company", status: "active" },
+    { company_id: "c1", user_id: "u2", team_id: "team-other-user", status: "active" },
+    { company_id: "c1", user_id: "u1", team_id: null, status: "active" },
+  ]);
+  const ids = await resolveActiveCompanyTeamIds(admin, "c1", "u1");
+  if (ids.length !== 1 || ids[0] !== "team-a") {
+    throw new Error("Only unique active team IDs for the exact company and user should be returned");
+  }
+});
+
+Deno.test("team assignment lookup errors fail closed", async () => {
+  const admin = mockAdmin({ account_status: "active" }, [], "active", {
+    company_team_memberships: "team assignment lookup failed",
+  });
+  const failed = await resolveActiveCompanyTeamIds(admin, "c1", "u1")
+    .then(() => false, () => true);
+  if (!failed) throw new Error("Team assignment lookup failure must not produce an authorization result");
 });
