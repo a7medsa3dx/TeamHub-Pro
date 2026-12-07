@@ -18,6 +18,13 @@ async function rollbackCreatedUser(admin: { from(table: string): any; auth: { ad
   }
 }
 
+function isStrongPassword(value: unknown): value is string {
+  return typeof value === "string" &&
+    value.length >= 8 &&
+    /[A-Z]/.test(value) &&
+    /[0-9]/.test(value);
+}
+
 function corsHeaders(req: Request) {
   const origin = req.headers.get("Origin") ?? "";
   const headers: Record<string, string> = {
@@ -84,8 +91,7 @@ Deno.serve(async (req) => {
       !full_name.trim() ||
       full_name.trim().length > 100 ||
       !/^[a-z0-9._-]{3,30}$/.test(String(rawUsername ?? "").trim().toLowerCase()) ||
-      typeof password !== "string" ||
-      password.length < 8
+      !isStrongPassword(password)
     ) {
       return respond({ error: "تأكد من كود الموظف والاسم واسم المستخدم وكلمة المرور (8 أحرف على الأقل)" }, 400);
     }
