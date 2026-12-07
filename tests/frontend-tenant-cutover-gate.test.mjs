@@ -30,7 +30,7 @@ test("global identity and singleton configuration remain separate migration doma
 test("all current legacy frontend calls remain accounted for", () => {
   assert.equal(inventory.tableCallCount, 268);
   assert.equal(inventory.rpcCallCount, 9);
-  assert.equal(inventory.edgeCallCount, 7);
+  assert.equal(inventory.edgeCallCount, 14);
   assert.deepEqual(inventory.unmappedTables, []);
   assert.deepEqual(inventory.unmappedRpcs, []);
   assert.deepEqual(inventory.unmappedEdges, []);
