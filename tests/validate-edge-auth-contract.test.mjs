@@ -134,16 +134,21 @@ test("company settings updates are restricted to same-company owner/admin member
   assert.doesNotMatch(updateSettings, /\.from\(["']company_settings["']\)/);
 });
 
-test("company creation is feature-gated and assigns owner membership server-side", () => {
+test("company creation is feature-gated and uses atomic server-side owner bootstrap", () => {
   assert.match(createCompany, /TENANT_COMPANY_CREATION_ENABLED.*!== "true"/);
   assert.match(createCompany, /auth\.getUser\(/);
   assert.match(createCompany, /profile\.account_status !== "active"/);
   assert.match(createCompany, /profile\.active !== true/);
-  assert.match(createCompany, /role:\s*"owner"/);
-  assert.match(createCompany, /status:\s*"active"/);
-  assert.match(createCompany, /company_workspace_settings/);
-  assert.match(createCompany, /company_id:\s*company\.id/);
-  assert.match(createCompany, /company_memberships"\)\.delete\(\)\.eq\("company_id", company\.id\)/);
+  assert.match(createCompany, /admin\.rpc\("create_company_workspace"/);
+  assert.match(createCompany, /p_user_id:\s*authData\.user\.id/);
+  assert.match(createCompany, /p_name:\s*name/);
+  assert.match(createCompany, /p_slug:\s*slug/);
+  assert.match(createCompany, /p_display_name:\s*profile\.full_name/);
+  assert.match(createCompany, /bootstrap\.company/);
+  assert.match(createCompany, /bootstrap\.membership/);
+  assert.doesNotMatch(createCompany, /\.from\("companies"\)\.insert/);
+  assert.doesNotMatch(createCompany, /\.from\("company_memberships"\)\.insert/);
+  assert.doesNotMatch(createCompany, /\.from\("company_workspace_settings"\)\.insert/);
   assert.doesNotMatch(createCompany, /body\.(role|user_id|account_status)/);
 });
 
