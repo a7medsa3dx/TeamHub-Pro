@@ -1,4 +1,5 @@
 import {
+  canInviteCompanyMember,
   canManageCompanyMember,
   canManageTeamMember,
   canResetCompanyMemberPassword,
@@ -325,5 +326,54 @@ Deno.test("company team-management authorization matrix enforces strict role hie
     if (canManageCompanyMember(current, target("member", "other", "company-1", "suspended"))) {
       throw new Error(role + " must not manage a suspended membership");
     }
+  }
+});
+
+
+Deno.test("company invitation role matrix prevents privilege escalation and cross-team invitations", () => {
+  const actor = (role: "owner" | "admin" | "manager" | "team_leader") => ({
+    userId: role + "-1",
+    accountStatus: "active" as const,
+    companyId: "company-1",
+    role,
+    membershipStatus: "active" as const,
+    employeeCode: null,
+  });
+
+  const owner = actor("owner");
+  for (const role of ["admin", "manager", "team_leader", "member"]) {
+    if (!canInviteCompanyMember(owner, role)) throw new Error("Owner should be able to invite " + role);
+  }
+  if (canInviteCompanyMember(owner, "owner")) throw new Error("Owner role must never be granted by invitation");
+  if (canInviteCompanyMember(owner, "super_admin")) throw new Error("Platform super admin must never be a tenant invitation role");
+
+  const admin = actor("admin");
+  for (const role of ["manager", "team_leader", "member"]) {
+    if (!canInviteCompanyMember(admin, role)) throw new Error("Admin should be able to invite " + role);
+  }
+  for (const role of ["owner", "admin", "super_admin"]) {
+    if (canInviteCompanyMember(admin, role)) throw new Error("Admin must not invite privileged role " + role);
+  }
+
+  const manager = actor("manager");
+  for (const role of ["team_leader", "member"]) {
+    if (!canInviteCompanyMember(manager, role)) throw new Error("Manager should be able to invite " + role);
+  }
+  for (const role of ["owner", "admin", "manager", "super_admin"]) {
+    if (canInviteCompanyMember(manager, role)) throw new Error("Manager must not invite privileged role " + role);
+  }
+
+  const leader = actor("team_leader");
+  if (!canInviteCompanyMember(leader, "member", ["team-a"], "team-a")) {
+    throw new Error("Team leader should invite a member into their own active team");
+  }
+  if (canInviteCompanyMember(leader, "member", ["team-a"], "team-b")) {
+    throw new Error("Team leader must not invite into another team");
+  }
+  if (canInviteCompanyMember(leader, "member", ["team-a"], null)) {
+    throw new Error("Team leader invitation must specify a trusted team");
+  }
+  if (canInviteCompanyMember(leader, "team_leader", ["team-a"], "team-a")) {
+    throw new Error("Team leader must not invite another team leader");
   }
 });
