@@ -118,14 +118,14 @@ Deno.serve(async (req: Request) => {
       return out({ sent: 0, reason: "recipient_not_active_in_company" });
     }
 
-    const { data: preference } = await admin.from("employee_chat_preferences").select("push_enabled").eq("user_id", recipientId).maybeSingle();
+    const { data: preference } = await admin.from("employee_chat_preferences").select("push_enabled").eq("company_id", actor.companyId).eq("user_id", recipientId).maybeSingle();
     if (!preference?.push_enabled) return out({ sent: 0, reason: "push_disabled" });
 
     const { data: privateKey, error: secretError } = await admin.rpc("get_el_lithy_vapid_private_key");
     if (secretError || !privateKey) throw new Error("Push signing key is not available");
     webpush.setVapidDetails("mailto:admin@teamhub.app", VAPID_PUBLIC_KEY, privateKey);
 
-    const { data: subscriptions, error: subscriptionsError } = await admin.from("employee_push_subscriptions").select("id,endpoint,p256dh,auth_secret").eq("user_id", recipientId);
+    const { data: subscriptions, error: subscriptionsError } = await admin.from("employee_push_subscriptions").select("id,endpoint,p256dh,auth_secret").eq("company_id", actor.companyId).eq("user_id", recipientId);
     if (subscriptionsError) throw subscriptionsError;
     if (!subscriptions?.length) return out({ sent: 0, reason: "no_subscriptions" });
 
@@ -145,7 +145,7 @@ Deno.serve(async (req: Request) => {
         else console.error("Web push delivery failed", status, String(error));
       }
     }
-    if (stale.length) await admin.from("employee_push_subscriptions").delete().in("id", stale);
+    if (stale.length) await admin.from("employee_push_subscriptions").delete().eq("company_id", actor.companyId).in("id", stale);
     return out({ sent, stale: stale.length });
   } catch (error) {
     console.error("send-chat-push", error);
