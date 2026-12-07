@@ -84,6 +84,8 @@ jobs:
         run: node --test tests/frontend-communications-cutover.test.mjs
       - name: Audit global profile identity frontend cutover
         run: node --test tests/frontend-profile-identity-cutover.test.mjs
+      - name: Validate tenant-scoped company directory pagination
+        run: node --test tests/validate-company-employee-directory.test.mjs
       - name: Verify per-resource tenant migration domains
         run: node --test tests/frontend-resource-inventory.test.mjs
       - name: Enforce legacy frontend tenant cutover gate
