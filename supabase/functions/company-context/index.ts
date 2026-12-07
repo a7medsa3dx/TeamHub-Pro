@@ -56,11 +56,11 @@ Deno.serve(async (req) => {
 
     const { data: profile, error: profileError } = await admin
       .from("profiles")
-      .select("account_status")
+      .select("active, account_status")
       .eq("id", authData.user.id)
       .maybeSingle();
     if (profileError) throw new Error("Unable to verify global account status");
-    if (profile?.account_status !== "active") {
+    if (profile?.active !== true || profile?.account_status !== "active") {
       return respond({ code: "ACCOUNT_INACTIVE", error: "Account access is suspended." }, 403);
     }
 
