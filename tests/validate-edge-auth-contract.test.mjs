@@ -63,11 +63,10 @@ test("employee creation is scoped to an active owner/admin membership", () => {
 });
 
 test("employee creation enforces the platform password policy server-side", () => {
-  assert.match(create, /function isStrongPassword\(value: unknown\)/);
-  assert.match(create, /value\.length >= 8/);
-  assert.ok(create.includes("/[A-Z]/"));
-  assert.ok(create.includes("/[0-9]/"));
+  assert.match(create, /import \{ isStrongPassword, requireTenantRole, resolveTenantActor \} from "\.\.\/\_shared\/tenant-auth\.ts"/);
   assert.match(create, /!isStrongPassword\(password\)/);
+  assert.match(reset, /!isStrongPassword\(new_password\)/);
+  assert.match(reset, /isStrongPassword,/);
 });
 
 test("employee password reset is authorized by the same active company membership", () => {
