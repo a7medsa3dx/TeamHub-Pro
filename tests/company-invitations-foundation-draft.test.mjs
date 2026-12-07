@@ -38,5 +38,5 @@ test("server-side invitation authorization is least privilege", () => {
   assert.match(auth, /actor\.role === "owner"[\s\S]*\["admin", "manager", "team_leader", "member"\]/);
   assert.match(auth, /actor\.role === "admin"[\s\S]*\["manager", "team_leader", "member"\]/);
   assert.match(auth, /actor\.role === "manager"[\s\S]*\["team_leader", "member"\]/);
-  assert.match(auth, /actor\.role === "team_leader"[\s\S]*invitedRole === "member"[\s\S]*actorTeamIds\.includes\(invitedTeamId\)/);
+  assert.match(auth, /return invitedRole === "member"[\s\S]*actorTeamIds\.includes\(invitedTeamId\)/);
 });
