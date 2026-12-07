@@ -13,7 +13,10 @@ const copy = {
     loading: "جارٍ التحقق من صلاحية الشركة...",
     retry: "إعادة المحاولة",
     error: "تعذر تحميل الشركات المتاحة. حاول مرة أخرى.",
-    noCompanies: "لا توجد شركات متاحة لهذا الحساب."
+    noCompanies: "لا توجد شركات متاحة لهذا الحساب.",
+    membershipConflict: "فيه تعارض في عضويات حسابك داخل إحدى الشركات. تواصل مع مسؤول الشركة لمراجعة العضوية.",
+    accountInactive: "تم إيقاف الوصول إلى حسابك. تواصل مع مسؤول النظام.",
+    settingsNotReady: "الشركة لم تستكمل إعداد مساحة العمل بعد. تواصل مع مسؤول الشركة."
   },
   en: {
     title: "Choose a workspace",
@@ -22,7 +25,10 @@ const copy = {
     loading: "Verifying company access...",
     retry: "Try again",
     error: "Could not load your available companies. Please try again.",
-    noCompanies: "No companies are available for this account."
+    noCompanies: "No companies are available for this account.",
+    membershipConflict: "Your account has conflicting memberships. Ask a company administrator to review them.",
+    accountInactive: "Access to your account is suspended. Contact the platform administrator.",
+    settingsNotReady: "This company workspace is not fully configured yet. Contact a company administrator."
   }
 };
 
@@ -64,7 +70,14 @@ export function buildCompanySelectionViewModel(snapshot, locale = "ar") {
       visible: true,
       language,
       companies: freeze([]),
-      text: freeze({ ...text, message: text.error, action: text.retry })
+      text: freeze({
+        ...text,
+        message: company.reason === "company_membership_conflict" ? text.membershipConflict
+          : company.reason === "account_inactive" ? text.accountInactive
+          : company.reason === "company_settings_not_ready" ? text.settingsNotReady
+          : text.error,
+        action: company.reason === "account_inactive" ? null : text.retry
+      })
     });
   }
   if (status === "unauthenticated" || status === "idle" || status === "stopped") {
