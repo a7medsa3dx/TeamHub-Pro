@@ -26,6 +26,23 @@ The authoritative machine-readable map is `platform/frontend-resource-inventory.
 | Workspace customization | application types, task settings, custom sections, custom fields and custom records | Configuration and custom data must belong to the selected workspace |
 | Storage assets | `company-media`, `employee-chat-files`, `employee-signatures` | Keep private signatures private; validate company ownership and membership on object paths and signed URLs |
 
+
+## Per-resource ownership classification
+
+The frontend inventory now assigns each discovered resource an explicit ownership class in `FRONTEND_RESOURCE_OWNERSHIP` / `classifyFrontendResource()`:
+
+| Class | Resources | Cutover rule |
+|---|---|---|
+| Global identity | `profiles` | Do not attach a company filter mechanically; split global identity from membership-owned employee fields |
+| Platform configuration | `app_settings` | Keep platform-level unless a separate company override is explicitly designed |
+| Shared catalog | `application_types` | Shared reference data; it is not a source of tenant ownership |
+| Legacy singleton | `company_settings` | Compatibility-only singleton; migrate values to workspace settings before multi-company activation |
+| Tenant-owned data | Remaining operational tables and views | Require trusted active-company authorization, tenant-aware RLS, and same-company parent/child constraints |
+| Tenant public storage | `company-media` | Public reads only for deliberately public assets; writes and object paths remain company/membership validated |
+| Tenant private storage | `employee-chat-files`, `employee-signatures` | Keep private; authorize downloads against active membership and the relevant conversation or signature owner |
+
+CI verifies that every one of the 53 statically discovered resources has a class and that global identity, legacy singleton, shared catalog and private storage exceptions cannot silently fall into the generic tenant-owned class. These classifications are migration metadata only: they do not change any of the 268 frontend queries or provide authorization.
+
 ## RPC and Edge Function cutover
 
 RPC inventory is explicit in `FRONTEND_RPC_DOMAINS`; Edge Function inventory is explicit in `FRONTEND_EDGE_DOMAINS`. Each function needs a caller/role/tenant matrix and server-side authorization review. Do not mass-revoke grants or change SECURITY DEFINER behavior without individual caller and regression analysis.
