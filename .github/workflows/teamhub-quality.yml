@@ -88,6 +88,8 @@ jobs:
         run: node --test tests/company-selection-view-model.test.mjs
       - name: Test authenticated multi-company selection flow
         run: node --test tests/company-selection-runtime.test.mjs
+      - name: Test global identity and selected-company employee projection
+        run: node --test tests/company-employee-projection.test.mjs
       - name: Test opt-in legacy app company session bridge
         run: node --test tests/legacy-app-company-session.test.mjs
       - name: Test privacy-first discovery policy
