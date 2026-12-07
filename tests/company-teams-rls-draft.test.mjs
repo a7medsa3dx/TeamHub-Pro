@@ -27,3 +27,25 @@ test("team RLS has no browser-side write policies", () => {
   assert.doesNotMatch(sql, /for (insert|update|delete|all)/i);
   assert.match(sql, /mutations remain server-only/i);
 });
+
+test("the shared membership predicate is safe for use inside RLS policies", () => {
+  const workspaceRls = readFileSync(
+    new URL("../supabase/drafts/20261205_workspace_membership_rls.sql.draft", import.meta.url),
+    "utf8",
+  );
+  const helper = workspaceRls.match(
+    /create or replace function private\\.has_active_company_membership\\(p_company_id uuid\\)([\\s\\S]*?)\\$function\\$;/i,
+  )?.[1];
+  assert.ok(helper, "shared active-membership helper must exist before team RLS uses it");
+  assert.match(helper, /language sql[\\s\\S]*?stable/i);
+  assert.match(helper, /security definer/i);
+  assert.match(helper, /set search_path = ''/i);
+  assert.match(helper, /set row_security = off/i);
+  assert.match(helper, /m\\.company_id = p_company_id/i);
+  assert.match(helper, /m\\.user_id = \\(select auth\\.uid\\(\\)\\)/i);
+  assert.match(helper, /m\\.status = 'active'/i);
+  assert.match(helper, /p\\.account_status = 'active'/i);
+  assert.match(helper, /c\\.status = 'active'/i);
+  assert.match(workspaceRls, /grant execute on function private\\.has_active_company_membership\\(uuid\\) to authenticated/i);
+  assert.match(workspaceRls, /grant usage on schema private to authenticated/i);
+});
