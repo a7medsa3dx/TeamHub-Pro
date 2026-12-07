@@ -194,3 +194,11 @@ The offline RLS contract test now checks these role/team visibility boundaries a
 - A separate trigger draft serializes owner changes on the company row and prevents deleting, suspending, demoting, or transferring the final active owner.
 - Both SQL files are DRAFT ONLY. Neither was applied to Supabase, and no Edge Function was deployed.
 - Static contract tests are included in CI. Actual transactional, trigger-concurrency, RLS, and rollback behavior still requires an approved staging database before production use.
+
+## Company invitations and role assignment safety
+
+- The shared tenant authorization module now exposes `canInviteCompanyMember` with a strict role matrix: owner may invite admin/manager/team_leader/member; admin may invite manager/team_leader/member; manager may invite team_leader/member; team_leader may invite member only into a team ID loaded from trusted active assignments.
+- `owner` and platform-level `super_admin` are never valid invitation roles. The tenant actor resolver continues to reject unsupported roles, including `super_admin`.
+- Added a draft `company_invitations` table with company-scoped pending-email uniqueness, hashed-token storage, expiry, accepted/revoked/expired lifecycle states, optional same-company team assignment, and no browser grants or policies.
+- Static CI contracts cover the role matrix and invitation schema. This is not yet a functioning invitation workflow: no invite email, token verification/acceptance endpoint, or UI has been connected.
+- SQL remains DRAFT ONLY and has not been applied to Supabase. The next implementation phase must add authenticated server-side create/revoke/accept endpoints and test token replay, expiry, email ownership, account linking, and atomic membership activation in staging.
