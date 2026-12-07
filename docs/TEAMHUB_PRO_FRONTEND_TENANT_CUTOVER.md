@@ -110,3 +110,27 @@ A focused static audit records these legacy frontend callsites:
 The aggregate views `monthly_company_sales_performance`, `monthly_employee_sales_performance`, and `campaign_summary` are defined as `security_invoker = true` and preserve company-keyed joins. They are views over tenant-owned data, so their safety still depends on the underlying RLS policies and trusted helper-function authorization.
 
 **Cutover blocker:** the direct legacy frontend calls remain unscoped. The existence of company-keyed views and draft RLS does not make those browser callsites tenant-safe by itself. The new offline test `tests/frontend-sales-report-cutover.test.mjs` locks callsite counts, verifies the base-table migration/guard coverage, and checks invoker-security/company-key behavior in the view drafts.
+
+## Communications and notifications cutover audit (7 December 2026)
+
+The communications inventory now locks the current legacy frontend callsite counts:
+
+| Resource | Call sites | Migration state |
+|---|---:|---|
+| `manager_alerts` | 6 | Tenant-owned; frontend calls remain unscoped |
+| `employee_chat_preferences` | 4 | Tenant-owned; preferences must be company-specific |
+| `employee_chat_messages` | 7 | Tenant-owned; sender and recipient must be active members of the same company |
+| `employee_chat_reactions` | 4 | Tenant-owned; reaction access follows the parent message company |
+| `employee_daily_notes` | 7 | Tenant-owned; note visibility and audience remain within the company |
+| `employee_note_audience` | 2 | Tenant-owned; explicit audience must be company-scoped |
+| `employee_note_reactions` | 10 | Tenant-owned; reaction access follows the parent note company |
+| `employee_note_replies` | 3 | Tenant-owned; reply access follows the parent note company |
+| `employee_push_subscriptions` | 3 | Tenant-owned; subscriptions are separated by company and user |
+| `employee_smart_messages` | 4 | Tenant-owned; delivery and acknowledgement remain within the company |
+| `employee_smart_message_deliveries` | 8 | Tenant-owned; recipient membership is validated in the originating company |
+
+The operational company-ID backfill draft and restrictive RLS draft cover these resources. The new offline test `tests/frontend-communications-cutover.test.mjs` locks the callsite counts, verifies migration coverage, and confirms that the legacy frontend is still not marked tenant-ready.
+
+**Push isolation correction:** both `send-chat-push` and `push-dispatch` now filter notification preferences and push subscriptions by both `company_id` and `user_id`. Stale-subscription cleanup is also constrained to the same company. This prevents a person who belongs to multiple companies from having subscriptions or notification preferences from one company reused by another company's message or task.
+
+**Cutover blocker:** the current `index.html` still has no `company_id` context and its direct communications/alerts/notes queries remain legacy callsites. The Edge Function correction does not make those browser operations tenant-safe. The company-session bridge remains disabled until the frontend reads and writes are migrated with verified company context and server-side authorization.
