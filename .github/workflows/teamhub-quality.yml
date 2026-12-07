@@ -50,6 +50,8 @@ jobs:
         run: node --test tests/company-workspace-settings-draft.test.mjs
       - name: Validate additive workspace migration draft
         run: node --test tests/workspace-migration-draft.test.mjs
+      - name: Validate company teams migration draft
+        run: node --test tests/company-teams-migration-draft.test.mjs
       - name: Validate fail-closed workspace RLS draft
         run: node --test tests/workspace-rls-draft.test.mjs
       - name: Validate stable Auth email migration draft
