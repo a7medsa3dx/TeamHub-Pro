@@ -44,3 +44,21 @@ test("unknown state fails closed with no company options", () => {
   assert.deepEqual(model.companies, []);
   assert.equal(model.text.message, "لا توجد شركات متاحة لهذا الحساب.");
 });
+test("company context conflicts and suspended accounts show specific localized guidance", () => {
+  const conflict = buildCompanySelectionViewModel({
+    company: { status: "error", reason: "company_membership_conflict" }
+  }, "ar");
+  assert.match(conflict.text.message, /تعارض في عضويات حسابك/);
+  assert.equal(conflict.text.action, "إعادة المحاولة");
+
+  const suspended = buildCompanySelectionViewModel({
+    company: { status: "error", reason: "account_inactive" }
+  }, "en");
+  assert.match(suspended.text.message, /Access to your account is suspended/);
+  assert.equal(suspended.text.action, null);
+
+  const notReady = buildCompanySelectionViewModel({
+    company: { status: "error", reason: "company_settings_not_ready" }
+  }, "en");
+  assert.match(notReady.text.message, /not fully configured yet/);
+});
