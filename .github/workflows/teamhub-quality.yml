@@ -40,6 +40,8 @@ jobs:
         run: node --test tests/tenant-core.test.mjs
       - name: Test tenant row, parent-child and storage isolation contracts
         run: node --test tests/tenant-boundary-policy.test.mjs
+      - name: Validate global connections migration draft
+        run: node --test tests/global-connections-draft.test.mjs
       - name: Validate global discovery privacy migration draft
         run: node --test tests/global-discovery-privacy-draft.test.mjs
       - name: Validate company workspace settings migration draft
