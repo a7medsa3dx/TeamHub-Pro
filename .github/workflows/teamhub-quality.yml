@@ -76,6 +76,8 @@ jobs:
         run: node --test tests/tenant-aware-views-draft.test.mjs
       - name: Verify frontend tenant cutover inventory
         run: node --test tests/frontend-tenant-inventory.test.mjs
+      - name: Audit attendance and leave frontend tenant cutover
+        run: node --test tests/frontend-attendance-leave-cutover.test.mjs
       - name: Verify per-resource tenant migration domains
         run: node --test tests/frontend-resource-inventory.test.mjs
       - name: Enforce legacy frontend tenant cutover gate
