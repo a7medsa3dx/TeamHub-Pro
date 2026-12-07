@@ -57,7 +57,7 @@ The legacy `index.html` contains **60 literal `employee_code` occurrences across
 
 The new `platform/company-employee-projection.mjs` keeps global profile identity (`id`, `username`, personal name and avatar) separate from selected-company employment (`company_id`, role, employee code, display name and job title). It rejects identity/company mismatches and inconsistent membership employee codes, and it deliberately does not fall back to legacy global employee-code or job-title fields.
 
-This projection is a tested read-model contract only. The 60 legacy frontend usages have **not** been migrated yet; the legacy UI still depends on the current profile shape until the approved membership schema and server endpoints are ready.
+This projection is a tested read-model contract only. The 60 legacy frontend usages have **not** been migrated yet; the legacy UI still depends on the current profile shape until the approved membership schema and server endpoints are ready. The new `platform/company-directory.mjs` defines a privacy-limited directory read model: it includes only active memberships in the resolved company, requires an active global account, deduplicates users, sources employee code/display name/job title from the membership, and omits legacy profile employment fields. It is not an endpoint and does not authorize reads; the future server route must authenticate the bearer token, resolve the actor server-side, and constrain both membership and profile queries to that company.
 
 ## RPC and Edge Function cutover
 
