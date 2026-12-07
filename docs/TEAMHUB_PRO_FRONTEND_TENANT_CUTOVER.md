@@ -134,3 +134,10 @@ The operational company-ID backfill draft and restrictive RLS draft cover these 
 **Push isolation correction:** both `send-chat-push` and `push-dispatch` now filter notification preferences and push subscriptions by both `company_id` and `user_id`. Stale-subscription cleanup is also constrained to the same company. This prevents a person who belongs to multiple companies from having subscriptions or notification preferences from one company reused by another company's message or task.
 
 **Cutover blocker:** the current `index.html` still has no `company_id` context and its direct communications/alerts/notes queries remain legacy callsites. The Edge Function correction does not make those browser operations tenant-safe. The company-session bridge remains disabled until the frontend reads and writes are migrated with verified company context and server-side authorization.
+
+
+### Communications parent/child integrity check (7 December 2026)
+
+A follow-up review confirmed that the communications resources are also present in the composite-FK draft inventory: chat messages and reactions, notes and their audience/reactions/replies, smart messages and deliveries, chat preferences, push subscriptions, and manager alerts. The migration draft derives same-company composite foreign keys from the live catalog snapshot and links employee/profile references through `company_memberships(company_id, user_id)`. This complements the restrictive membership RLS guards: a child row in one company cannot point to a parent or employee identity in another company, even when the same person has multiple memberships.
+
+The migration remains draft-only. The expanded `tenant-operational-migration-inventory` test now locks this communications table coverage and the two company-aware FK construction paths. The legacy `index.html` queries are still not tenant-scoped and remain blocked from cutover.
