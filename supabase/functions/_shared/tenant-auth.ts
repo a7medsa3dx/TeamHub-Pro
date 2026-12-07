@@ -146,3 +146,58 @@ export function isStrongPassword(value: unknown): value is string {
     /[A-Z]/.test(value) &&
     /[0-9]/.test(value);
 }
+
+
+export type ManagedCompanyMember = {
+  user_id?: unknown;
+  company_id?: unknown;
+  role?: unknown;
+  status?: unknown;
+};
+
+/**
+ * Least-privilege company/team management contract.
+ * Owner/admin/manager can manage non-privileged members company-wide.
+ * A team leader can manage only ordinary members sharing an explicitly
+ * resolved active team assignment. Team IDs must come from trusted DB reads,
+ * never from request-body claims.
+ */
+export function canManageCompanyMember(
+  actor: TenantActor,
+  target: ManagedCompanyMember | null | undefined,
+): boolean {
+  if (
+    !target ||
+    target.user_id === actor.userId ||
+    target.company_id !== actor.companyId ||
+    target.status !== "active"
+  ) return false;
+
+  if (["owner", "admin"].includes(actor.role)) {
+    return ["manager", "team_leader", "member"].includes(String(target.role));
+  }
+  if (actor.role === "manager") {
+    return ["team_leader", "member"].includes(String(target.role));
+  }
+  return false;
+}
+
+export function canManageTeamMember(
+  actor: TenantActor,
+  target: ManagedCompanyMember | null | undefined,
+  actorTeamIds: readonly string[],
+  targetTeamIds: readonly string[],
+): boolean {
+  if (canManageCompanyMember(actor, target)) return true;
+  if (
+    actor.role !== "team_leader" ||
+    !target ||
+    target.user_id === actor.userId ||
+    target.company_id !== actor.companyId ||
+    target.status !== "active" ||
+    target.role !== "member"
+  ) return false;
+
+  const targetTeams = new Set(targetTeamIds);
+  return actorTeamIds.some((teamId) => targetTeams.has(teamId));
+}
