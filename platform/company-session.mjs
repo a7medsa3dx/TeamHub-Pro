@@ -98,7 +98,8 @@ function normalizeFailureCode(code) {
     NO_ACTIVE_MEMBERSHIP: "no_active_membership",
     COMPANY_SELECTION_REQUIRED: "company_selection_required",
     COMPANY_ACCESS_DENIED: "company_access_denied",
-    COMPANY_SETTINGS_NOT_READY: "company_settings_not_ready"
+    COMPANY_SETTINGS_NOT_READY: "company_settings_not_ready",
+    COMPANY_MEMBERSHIP_CONFLICT: "company_membership_conflict"
   };
   if (typeof code !== "string" || !code.trim()) return "company_context_request_failed";
   return known[code.trim()] || code;
