@@ -43,3 +43,8 @@ test("team writes fail closed on database errors and return no-store responses",
   assert.match(source, /Unable to verify company membership/);
   assert.match(source, /TEAM_ASSIGNMENT_CONFLICT/);
 });
+
+test("team management writes stay disabled until the tenant schema is approved", () => {
+  assert.match(source, /TENANT_TEAM_MANAGEMENT_ENABLED/);
+  assert.match(source, /TEAM_MANAGEMENT_NOT_ENABLED/);
+});
