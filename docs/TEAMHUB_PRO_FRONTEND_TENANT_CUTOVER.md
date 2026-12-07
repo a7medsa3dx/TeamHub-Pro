@@ -91,3 +91,22 @@ The operational migration draft already adds `company_id` and restrictive member
 **Cutover blocker:** the legacy frontend still reads those singleton settings directly and its attendance/leave calls have no active-company filter. Therefore, applying only the database drafts would not complete the frontend migration. The attendance Edge Function has a separate tenant-aware implementation and tests, but the remaining direct leave and settings operations must be moved to company-scoped server paths or updated only after the verified schema and session context exist.
 
 A new offline test, `tests/frontend-attendance-leave-cutover.test.mjs`, locks these callsite counts and verifies the relevant migration/RLS draft coverage. It intentionally prevents this area from being marked cutover-complete while the old frontend calls remain unscoped.
+
+## Sales, reporting, and customer cutover audit (7 December 2026)
+
+A focused static audit records these legacy frontend callsites:
+
+| Resource | Call sites | Migration state |
+|---|---:|---|
+| `daily_reports` | 8 | Tenant-owned table with draft backfill/RLS; legacy frontend still lacks company filters |
+| `sales_transactions` | 7 | Tenant-owned table with draft backfill/RLS; legacy frontend still lacks company filters |
+| `employee_customers` | 16 | Tenant-owned table with draft backfill/RLS; legacy frontend still lacks company filters |
+| `ad_campaigns` | 8 | Tenant-owned table with draft backfill/RLS; legacy frontend still lacks company filters |
+| `employee_sale_requests` | 9 | Tenant-owned table with draft backfill/RLS; all UI paths still require server-side membership checks |
+| `customer_assignments` | 7 | Tenant-owned table with draft backfill/RLS |
+| `customer_identity_conflicts` | 1 | Tenant-owned table with draft backfill/RLS |
+| `customer_sale_executions` | 1 | Tenant-owned table with draft backfill/RLS |
+
+The aggregate views `monthly_company_sales_performance`, `monthly_employee_sales_performance`, and `campaign_summary` are defined as `security_invoker = true` and preserve company-keyed joins. They are views over tenant-owned data, so their safety still depends on the underlying RLS policies and trusted helper-function authorization.
+
+**Cutover blocker:** the direct legacy frontend calls remain unscoped. The existence of company-keyed views and draft RLS does not make those browser callsites tenant-safe by itself. The new offline test `tests/frontend-sales-report-cutover.test.mjs` locks callsite counts, verifies the base-table migration/guard coverage, and checks invoker-security/company-key behavior in the view drafts.
