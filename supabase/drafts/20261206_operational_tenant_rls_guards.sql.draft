@@ -1,5 +1,5 @@
 -- DRAFT ONLY — NOT APPLIED TO ANY SUPABASE PROJECT.
--- Phase 2d: restrictive tenant guard for all 52 operational tables.
+-- Phase 2d: restrictive tenant guard for all 53 operational tables.
 -- Requires the workspace foundation, operational company_id backfill, and
 -- workspace membership RLS helper functions to be applied and verified on staging.
 -- All 58 current public base tables already have RLS enabled (read-only catalog check).
@@ -359,6 +359,15 @@ with check (private.has_active_company_membership(company_id));
 drop policy if exists tenant_guard_manager_alerts on public.manager_alerts;
 create policy tenant_guard_manager_alerts
 on public.manager_alerts
+as restrictive
+for all
+to authenticated
+using (private.has_active_company_membership(company_id))
+with check (private.has_active_company_membership(company_id));
+
+drop policy if exists tenant_guard_master_customer_employee_apps on public.master_customer_employee_apps;
+create policy tenant_guard_master_customer_employee_apps
+on public.master_customer_employee_apps
 as restrictive
 for all
 to authenticated
