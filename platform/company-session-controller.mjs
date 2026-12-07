@@ -47,7 +47,7 @@ export function createCompanySessionController({ invoke, onChange = () => {} } =
   async function resolve(companyId = null) {
     if (disposed) return snapshot(state);
     const requestRevision = ++revision;
-    setState({ status: "loading", reason: null, error: null });
+    setState({ status: "loading", active: null, reason: null, error: null });
 
     try {
       const result = await requestCompanyContext(invoke, companyId);
