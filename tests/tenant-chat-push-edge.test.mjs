@@ -28,8 +28,10 @@ test("final recipient validation rejects globally suspended or inactive company 
   assert.match(source, /recipient_not_active_in_company/);
 });
 
-test("notification preferences and subscriptions remain personal to the recipient", () => {
+test("notification preferences and subscriptions are scoped to the recipient inside the active company", () => {
   assert.match(source, /employee_chat_preferences/);
   assert.match(source, /employee_push_subscriptions/);
-  assert.match(source, /\.eq\("user_id", recipientId\)/);
+  assert.match(source, /\.eq\("company_id", actor\.companyId\)\.eq\("user_id", recipientId\)/);
+  assert.match(source, /employee_chat_preferences[\s\S]*?\.eq\("company_id", actor\.companyId\)/);
+  assert.match(source, /employee_push_subscriptions[\s\S]*?\.eq\("company_id", actor\.companyId\)/);
 });
