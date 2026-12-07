@@ -36,6 +36,20 @@ async function fetchAllCompanyDirectoryMemberships(admin: any, companyId: string
   return { data: rows, error: null };
 }
 
+async function fetchActiveDirectoryProfiles(admin: any, userIds: string[]) {
+  const profiles: any[] = [];
+  for (let offset = 0; offset < userIds.length; offset += 500) {
+    const batch = userIds.slice(offset, offset + 500);
+    const { data, error } = await admin.from("profiles")
+      .select("id, username, full_name, avatar_url, account_status")
+      .in("id", batch)
+      .eq("account_status", "active");
+    if (error) return { data: null, error };
+    profiles.push(...(Array.isArray(data) ? data : []));
+  }
+  return { data: profiles, error: null };
+}
+
 Deno.serve(async (req) => {
   const cors = corsHeaders(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -112,12 +126,7 @@ Deno.serve(async (req) => {
       .map((membership) => membership.user_id)
       .filter((id): id is string => typeof id === "string"))];
 
-    const profileResult = userIds.length
-      ? await admin.from("profiles")
-        .select("id, username, full_name, avatar_url, account_status")
-        .in("id", userIds)
-        .eq("account_status", "active")
-      : { data: [], error: null };
+    const profileResult = await fetchActiveDirectoryProfiles(admin, userIds);
     if (profileResult.error) {
       console.error("company-employee-directory identity lookup failed");
       return respond({ error: "Unable to load the company directory." }, 500);
