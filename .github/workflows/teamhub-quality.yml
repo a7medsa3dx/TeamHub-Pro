@@ -50,6 +50,8 @@ jobs:
         run: node --test tests/company-workspace-settings-draft.test.mjs
       - name: Validate atomic company and owner bootstrap draft
         run: node --test tests/atomic-company-bootstrap-draft.test.mjs
+      - name: Validate last active company owner protection draft
+        run: node --test tests/last-active-company-owner-guard-draft.test.mjs
       - name: Validate additive workspace migration draft
         run: node --test tests/workspace-migration-draft.test.mjs
       - name: Validate company teams migration draft
