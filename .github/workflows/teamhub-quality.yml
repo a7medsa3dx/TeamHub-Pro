@@ -58,6 +58,8 @@ jobs:
         run: node --test tests/validate-company-team-manage.test.mjs
       - name: Validate fail-closed workspace RLS draft
         run: node --test tests/workspace-rls-draft.test.mjs
+      - name: Validate least-privilege workspace membership RLS draft
+        run: node --test tests/workspace-membership-rls-draft.test.mjs
       - name: Validate stable Auth email migration draft
         run: node --test tests/stable-auth-email-draft.test.mjs
       - name: Validate tenant-scoped profile RLS draft
