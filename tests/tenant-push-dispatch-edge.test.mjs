@@ -26,3 +26,10 @@ test("chat and task notification queries carry company identity", () => {
 test("reminder claim updates remain bound to the selected company and employee", () => {
   assert.match(source, /\.eq\("id", task\.id\)\.eq\("company_id", task\.company_id\)\.eq\("employee_id", task\.employee_id\)/);
 });
+
+
+test("dispatch preferences, subscriptions, and stale cleanup are scoped to the task company", () => {
+  assert.match(source, /employee_chat_preferences[\\s\\S]*?\\.eq\\("company_id", companyId\\)\\.eq\\("user_id", userId\\)/);
+  assert.match(source, /employee_push_subscriptions[\\s\\S]*?\\.eq\\("company_id", companyId\\)\\.eq\\("user_id", userId\\)/);
+  assert.match(source, /employee_push_subscriptions[\\s\\S]*?delete\\(\\)\\.eq\\("company_id", companyId\\)/);
+});
