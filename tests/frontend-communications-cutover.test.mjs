@@ -24,7 +24,7 @@ const expected = {
 
 test("communications and notification legacy callsites remain inventoried and explicitly blocked from cutover", () => {
   for (const [resource, count] of Object.entries(expected)) {
-    const actual = [...html.matchAll(new RegExp("\.from\(\s*[\"']" + resource + "[\"']\s*\)", "g"))].length;
+    const actual = html.split(`.from(\"${resource}\")`).length - 1 + html.split(`.from('${resource}')`).length - 1;
     assert.equal(actual, count, resource + " callsite count changed; review the cutover inventory");
     assert.match(backfill, new RegExp("'" + resource + "'"));
     assert.match(guards, new RegExp("tenant_guard_" + resource));
