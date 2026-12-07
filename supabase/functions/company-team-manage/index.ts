@@ -1,7 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
   canManageCompanyMember,
-  canManageTeamMember,
   resolveActiveCompanyTeamIds,
   resolveTenantActor,
   type ManagedCompanyMember,
