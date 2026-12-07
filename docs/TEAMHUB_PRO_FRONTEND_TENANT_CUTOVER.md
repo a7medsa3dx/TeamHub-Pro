@@ -164,3 +164,12 @@ The new `tests/validate-company-employee-directory.test.mjs` verifies pagination
 The shared server-side tenant role contract and the additive membership-schema draft now recognize `team_leader` as a distinct membership role. Recognition is not a grant of company-wide authority: `requireTenantRole` remains explicit-allowlist only, and a team leader does not inherit owner/admin/manager privileges. Team-scoped management actions remain disabled until a trusted team assignment model and same-team authorization checks are implemented. Existing employee password creation and reset paths now call the same server-side validator requiring at least eight characters, one uppercase English letter, and one digit.
 
 The role resolver test confirms that an active team leader can resolve as that role but cannot pass owner/admin/manager authorization checks or the employee password-reset guard. The workspace migration remains a draft; no live membership constraint was altered.
+
+
+### Company teams and least-privilege team authorization (7 December 2026)
+
+A new unapplied schema draft, `supabase/drafts/20261207_company_teams_foundation.sql.draft`, defines company-owned teams and explicit team assignments. Composite foreign keys bind every team and assignment to the same company and to an existing company membership. Assignments must match the membership role (`team_leader` or `member`), each team can have at most one active team leader, and duplicate assignments are rejected. Both tables enable RLS and intentionally define no policies yet.
+
+The shared server authorization module now includes `canManageCompanyMember` and `canManageTeamMember`. Owner/admin can manage lower-privilege company roles; manager can manage team leaders and members; team leaders can manage only ordinary active members sharing a team ID supplied by trusted database lookups. Self-management, cross-company targets, peer leaders, and elevated targets are denied. These are authorization contracts only: no team-management Edge Function or frontend flow is activated until team assignment reads, write endpoints, and RLS policies are implemented and tested.
+
+The draft depends on the workspace membership draft and adds a composite unique key to support its role-aware foreign key. Neither draft has been applied to Supabase.
