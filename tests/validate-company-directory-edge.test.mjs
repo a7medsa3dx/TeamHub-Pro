@@ -1,0 +1,27 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const source = readFileSync(new URL("../supabase/functions/company-employee-directory/index.ts", import.meta.url), "utf8");
+
+test("directory endpoint authenticates the bearer token with Supabase Auth", () => {
+  assert.match(source, /auth\.getUser\(authorization\.slice\(7\)\)/);
+  assert.match(source, /resolveTenantActor\(admin, authData\.user\.id, requestedCompanyId\)/);
+});
+
+test("directory reads only active memberships and profiles for the resolved company", () => {
+  assert.match(source, /from\("company_memberships"\)[\s\S]*\.eq\("company_id", resolution\.actor\.companyId\)[\s\S]*\.eq\("status", "active"\)/);
+  assert.match(source, /from\("profiles"\)[\s\S]*\.in\("id", userIds\)[\s\S]*\.eq\("account_status", "active"\)/);
+  assert.match(source, /buildCompanyDirectory\(/);
+});
+
+test("directory response excludes private account and credential fields", () => {
+  assert.match(source, /select\("id, username, full_name, avatar_url, account_status"\)/);
+  assert.doesNotMatch(source, /select\([^\n]*(email|phone|password|auth_email)/i);
+  assert.doesNotMatch(source, /serviceKey[^\n]*respond|respond[^\n]*serviceKey/);
+});
+
+test("directory endpoint is read-only and returns no-store responses", () => {
+  assert.match(source, /"Cache-Control": "no-store"/);
+  assert.doesNotMatch(source, /\.insert\(|\.update\(|\.delete\(/);
+});
