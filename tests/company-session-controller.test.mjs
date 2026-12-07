@@ -132,15 +132,24 @@ test("switching companies clears the previous active company before resolving th
       if (call === 1) {
         return Promise.resolve({ data: { code: "COMPANY_SELECTION_REQUIRED", requires_company_selection: true, companies }, error: null });
       }
+      if (call === 2) {
+        assert.deepEqual(options.body, { company_id: "co-a" });
+        return Promise.resolve({ data: selected(companies[0]), error: null });
+      }
       assert.deepEqual(options.body, { company_id: "co-b" });
       return new Promise(resolve => { finishSwitch = resolve; });
     }
   });
   await controller.load();
+  const firstSelection = await controller.selectCompany("co-a");
+  assert.equal(firstSelection.status, "ready");
+  assert.equal(firstSelection.active.company.id, "co-a");
+
   const pending = controller.selectCompany("co-b");
   const duringSwitch = controller.getSnapshot();
   assert.equal(duringSwitch.status, "loading");
   assert.equal(duringSwitch.active, null);
+
   finishSwitch({ data: { code: "COMPANY_CONTEXT_UNAVAILABLE" }, error: { message: "context unavailable" } });
   const failed = await pending;
   assert.equal(failed.status, "error");
