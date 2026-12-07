@@ -80,9 +80,10 @@ Deno.serve(async (req) => {
         .eq("status", "active")
         .maybeSingle(),
       admin.from("company_memberships")
-        .select("user_id, company_id, role, status, employee_code, display_name, job_title")
+        .select("user_id, company_id, role, status, employee_code, display_name, job_title, employee_directory_consent")
         .eq("company_id", resolution.actor.companyId)
         .eq("status", "active")
+        .eq("employee_directory_consent", true)
         .limit(500),
     ]);
     if (companyResult.error || membershipResult.error) {
