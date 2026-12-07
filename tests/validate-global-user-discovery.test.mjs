@@ -21,7 +21,8 @@ test("search requires normalized 3-80 character input and opts-in profiles", () 
 test("both directions of global blocks are excluded before public cards are returned", () => {
   assert.match(source, /fetchAllBlockEdges\(admin, "blocker_id", authData\.user\.id\)/);
   assert.match(source, /fetchAllBlockEdges\(admin, "blocked_id", authData\.user\.id\)/);
-  assert.match(source, /\.eq\(column, userId\)/);\n  assert.match(source, /\.range\(offset, offset \+ 499\)/);
+  assert.match(source, /\.eq\(column, userId\)/);
+  assert.match(source, /\.range\(offset, offset \+ 499\)/);
   assert.match(source, /filterDiscoverableProfiles\(/);
 });
 
