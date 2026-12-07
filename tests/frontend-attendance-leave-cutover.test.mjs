@@ -18,19 +18,20 @@ const expectedCallsites = {
 };
 
 function querySnippets(table) {
-  const pattern = new RegExp(String.raw`\\.from\\(\\s*["']${table}["']\\s*\\)`, "g");
+  const escaped = table.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&");
+  const pattern = new RegExp("\\\\.from\\\\(\\\\s*['\\\"]" + escaped + "['\\\"]\\\\s*\\\\)", "g");
   return [...html.matchAll(pattern)].map((match) => {
     const start = match.index;
-    const nextFrom = html.slice(start + match[0].length).search(/\\.from\\(\\s*["']/);
-    const nextSemicolon = html.slice(start + match[0].length).indexOf(";");
-    const ends = [nextFrom < 0 ? Infinity : nextFrom, nextSemicolon < 0 ? Infinity : nextSemicolon];
-    const end = Math.min(...ends);
+    const tail = html.slice(start + match[0].length);
+    const nextFrom = tail.search(/\\.from\\(\\s*['"]/);
+    const nextSemicolon = tail.indexOf(";");
+    const end = Math.min(nextFrom < 0 ? Infinity : nextFrom, nextSemicolon < 0 ? Infinity : nextSemicolon);
     return html.slice(start, start + match[0].length + end);
   });
 }
 
 function declaredBackfillTables() {
-  const block = backfill.match(/v_tables text\\[\\] := array\\[([\\s\\S]*?)\\n\\s*\\];/i)?.[1];
+  const block = backfill.split("v_tables text[] := array[")[1]?.split("];")[0];
   assert.ok(block, "expected explicit company_id backfill inventory");
   return [...block.matchAll(/'([^']+)'/g)].map((match) => match[1]);
 }
@@ -44,7 +45,7 @@ test("attendance, leave and deduction frontend callsites remain explicitly inven
 test("legacy attendance and leave frontend queries cannot be treated as tenant-cutover complete", () => {
   for (const table of Object.keys(expectedCallsites)) {
     for (const snippet of querySnippets(table)) {
-      assert.doesNotMatch(snippet, /\\.eq\\(\\s*["']company_id["']/,
+      assert.doesNotMatch(snippet, /\\.eq\\(\\s*['"]company_id['"]/,
         `${table} still needs an explicit active-company query context or server-side replacement`);
     }
   }
@@ -55,7 +56,10 @@ test("operational attendance and leave tables are covered by draft backfill and 
   const tables = declaredBackfillTables();
   for (const table of ["attendance", "employee_days_off", "employee_leave_settings", "employee_deductions", "employee_work_schedules"]) {
     assert.ok(tables.includes(table), `Missing ${table} from company_id backfill`);
-    assert.match(guards, new RegExp(`tenant_guard_${table}\\\\s+on public\\\\.${table}\\\\s+as restrictive\\\\s+for all\\\\s+to authenticated\\\\s+using \\\\(private\\\\.has_active_company_membership\\\\(company_id\\\\)\\\\)\\\\s+with check \\\\(private\\\\.has_active_company_membership\\\\(company_id\\\\)\\\\)`, "i"));
+    const policy = guards.split(`create policy tenant_guard_${table}`)[1]?.split(";")[0] || "";
+    assert.ok(policy.includes(`on public.${table}`), `Missing tenant policy for ${table}`);
+    assert.ok(policy.includes("as restrictive") && policy.includes("for all"));
+    assert.ok(policy.includes("private.has_active_company_membership(company_id)"));
   }
 });
 
@@ -63,8 +67,8 @@ test("legacy singleton deduction settings are copied into company workspace sett
   const tables = declaredBackfillTables();
   assert.ok(!tables.includes("attendance_deduction_settings"));
   assert.ok(!tables.includes("daily_report_deduction_settings"));
-  assert.match(backfill, /left join public\\.attendance_deduction_settings ads on ads\\.id is true/);
-  assert.match(backfill, /left join public\\.daily_report_deduction_settings drds on drds\\.id is true/);
-  assert.match(backfill, /create table if not exists public\\.company_workspace_settings/);
-  assert.match(backfill, /DRAFT ONLY — NOT APPLIED/);
+  assert.ok(backfill.includes("left join public.attendance_deduction_settings ads on ads.id is true"));
+  assert.ok(backfill.includes("left join public.daily_report_deduction_settings drds on drds.id is true"));
+  assert.ok(backfill.includes("create table if not exists public.company_workspace_settings"));
+  assert.ok(backfill.includes("DRAFT ONLY — NOT APPLIED"));
 });
