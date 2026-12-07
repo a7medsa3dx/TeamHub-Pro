@@ -50,6 +50,16 @@ Deno.test("tenant actor resolution requires authenticated identity and active gl
     "u1",
   );
   if (suspended.ok || suspended.code !== "ACCOUNT_INACTIVE") throw new Error("Expected ACCOUNT_INACTIVE");
+
+  const legacySuspended = await resolveTenantActor(
+    mockAdmin({ active: false, account_status: "active" }, [
+      { user_id: "u1", company_id: "c1", role: "owner", status: "active" },
+    ]),
+    "u1",
+  );
+  if (legacySuspended.ok || legacySuspended.code !== "ACCOUNT_INACTIVE") {
+    throw new Error("Legacy inactive profile flag must override active membership");
+  }
 });
 
 Deno.test("tenant actor resolution rejects no membership and requires explicit selection for multiple companies", async () => {
