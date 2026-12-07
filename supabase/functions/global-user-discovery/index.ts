@@ -17,6 +17,21 @@ function corsHeaders(req: Request) {
   return headers;
 }
 
+async function fetchAllBlockEdges(admin: any, column: "blocker_id" | "blocked_id", userId: string) {
+  const rows: { blocker_id: string; blocked_id: string }[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await admin.from("user_blocks")
+      .select("blocker_id, blocked_id")
+      .eq(column, userId)
+      .range(offset, offset + 499);
+    if (error) return { data: null, error };
+    const page = Array.isArray(data) ? data : [];
+    rows.push(...page);
+    if (page.length < 500) break;
+  }
+  return { data: rows, error: null };
+}
+
 Deno.serve(async (req) => {
   const cors = corsHeaders(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -92,10 +107,8 @@ Deno.serve(async (req) => {
       admin.from("profiles").select(profileFields)
         .eq("account_status", "active").eq("discoverable", true)
         .neq("id", authData.user.id).ilike("full_name", pattern).limit(30),
-      admin.from("user_blocks").select("blocker_id, blocked_id")
-        .eq("blocker_id", authData.user.id).limit(500),
-      admin.from("user_blocks").select("blocker_id, blocked_id")
-        .eq("blocked_id", authData.user.id).limit(500),
+      fetchAllBlockEdges(admin, "blocker_id", authData.user.id),
+      fetchAllBlockEdges(admin, "blocked_id", authData.user.id),
     ]);
     if (usernameResult.error || nameResult.error || blockedByViewer.error || blockedViewer.error) {
       console.error("global-user-discovery search failed");
