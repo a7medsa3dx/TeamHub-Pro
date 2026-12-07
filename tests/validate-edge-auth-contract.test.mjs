@@ -12,6 +12,7 @@ const update = read("employee-account-update");
 const updateMember = read("admin-update-company-member");
 const avatar = read("employee-avatar-update");
 const updateSettings = read("admin-update-company-settings");
+const tenantAuth = readFileSync(new URL("../supabase/functions/_shared/tenant-auth.ts", import.meta.url), "utf8");
 const createCompany = read("company-create");
 const ui = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
@@ -67,6 +68,9 @@ test("employee creation enforces the platform password policy server-side", () =
   assert.match(create, /!isStrongPassword\(password\)/);
   assert.match(reset, /!isStrongPassword\(new_password\)/);
   assert.match(reset, /isStrongPassword,/);
+  assert.match(tenantAuth, /value\.length >= 8/);
+  assert.ok(tenantAuth.includes("/[A-Z]/"));
+  assert.ok(tenantAuth.includes("/[0-9]/"));
 });
 
 test("employee password reset is authorized by the same active company membership", () => {
