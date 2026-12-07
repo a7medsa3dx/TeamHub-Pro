@@ -41,12 +41,12 @@ export async function resolveTenantActor(
   if (!authenticatedUserId) return { ok: false, code: "AUTH_REQUIRED" };
 
   const profileResult = await admin.from("profiles")
-    .select("account_status")
+    .select("active, account_status")
     .eq("id", authenticatedUserId)
     .maybeSingle();
 
   if (profileResult.error) throw new Error("Unable to verify global account status");
-  if (profileResult.data?.account_status !== "active") {
+  if (profileResult.data?.active !== true || profileResult.data?.account_status !== "active") {
     return { ok: false, code: "ACCOUNT_INACTIVE" };
   }
 
