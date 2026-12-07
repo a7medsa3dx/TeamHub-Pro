@@ -70,9 +70,9 @@ test("multi-company login enters selection state and server-verifies the chosen 
   assert.deepEqual(view.companies.map(item => item.id), ["co-a", "co-b"]);
 
   const selected = await runtime.selectCompany("co-b");
-  assert.equal(selected.company.status, "ready");
-  assert.equal(selected.company.active.actor.company_id, "co-b");
-  assert.equal(selected.company.active.actor.role, "member");
+  assert.equal(selected.status, "ready");
+  assert.equal(selected.active.actor.company_id, "co-b");
+  assert.equal(selected.active.actor.role, "member");
   assert.deepEqual(mock.calls.map(call => call.options.body), [{}, { company_id: "co-b" }]);
   runtime.stop();
 });
@@ -91,10 +91,10 @@ test("company selection rejects an ID not offered by the server without invoking
   const before = mock.calls.length;
   const result = await runtime.selectCompany("co-forged");
 
-  assert.equal(result.company.status, "error");
-  assert.equal(result.company.reason, "company_not_available");
+  assert.equal(result.status, "error");
+  assert.equal(result.reason, "company_not_available");
   assert.equal(mock.calls.length, before);
-  assert.equal(result.company.active, null);
+  assert.equal(result.active, null);
   runtime.stop();
 });
 
@@ -115,8 +115,8 @@ test("server denial during company selection never establishes an active company
   await runtime.start();
   const denied = await runtime.selectCompany("co-b");
 
-  assert.equal(denied.company.status, "error");
-  assert.equal(denied.company.reason, "company_access_denied");
-  assert.equal(denied.company.active, null);
+  assert.equal(denied.status, "error");
+  assert.equal(denied.reason, "company_access_denied");
+  assert.equal(denied.active, null);
   runtime.stop();
 });
