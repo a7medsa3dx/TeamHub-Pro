@@ -224,3 +224,36 @@ export async function resolveActiveCompanyTeamIds(
     .map((row) => row.team_id)
     .filter((teamId): teamId is string => typeof teamId === "string" && teamId.length > 0))];
 }
+
+
+/**
+ * Invitation role policy. A platform-level super admin is intentionally not a
+ * tenant role and can never be assigned through a company invitation.
+ * Team leaders must nominate a target team from their trusted active team IDs.
+ */
+export function canInviteCompanyMember(
+  actor: TenantActor,
+  invitedRole: unknown,
+  actorTeamIds: readonly string[] = [],
+  invitedTeamId?: string | null,
+): boolean {
+  if (
+    actor.accountStatus !== "active" ||
+    actor.membershipStatus !== "active" ||
+    !["owner", "admin", "manager", "team_leader"].includes(actor.role)
+  ) return false;
+
+  if (actor.role === "owner") {
+    return ["admin", "manager", "team_leader", "member"].includes(String(invitedRole));
+  }
+  if (actor.role === "admin") {
+    return ["manager", "team_leader", "member"].includes(String(invitedRole));
+  }
+  if (actor.role === "manager") {
+    return ["team_leader", "member"].includes(String(invitedRole));
+  }
+  return invitedRole === "member" &&
+    typeof invitedTeamId === "string" &&
+    invitedTeamId.length > 0 &&
+    actorTeamIds.includes(invitedTeamId);
+}
