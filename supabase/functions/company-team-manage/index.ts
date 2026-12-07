@@ -33,6 +33,10 @@ Deno.serve(async (req) => {
 
   try {
     if (req.method !== "POST") return respond({ error: "Method not allowed." }, 405);
+    // Keep writes disabled until the team schema and RLS are approved and applied in staging.
+    if (Deno.env.get("TENANT_TEAM_MANAGEMENT_ENABLED") !== "true") {
+      return respond({ code: "TEAM_MANAGEMENT_NOT_ENABLED", error: "Team management is not enabled yet." }, 403);
+    }
     const authorization = req.headers.get("Authorization") ?? "";
     if (!authorization.startsWith("Bearer ")) {
       return respond({ code: "AUTH_REQUIRED", error: "Sign in is required." }, 401);
