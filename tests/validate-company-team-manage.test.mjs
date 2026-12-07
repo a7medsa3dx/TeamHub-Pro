@@ -1,0 +1,45 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const source = readFileSync(new URL("../supabase/functions/company-team-manage/index.ts", import.meta.url), "utf8");
+
+test("team management endpoint authenticates the caller and resolves company membership server-side", () => {
+  assert.match(source, /auth\.getUser\(authorization\.slice\(7\)\)/);
+  assert.match(source, /resolveTenantActor\(admin, authData\.user\.id, companyId\)/);
+  assert.match(source, /resolveActiveCompanyTeamIds\(admin, actor\.companyId, actor\.userId\)/);
+  assert.doesNotMatch(source, /body\?\.(actor_id|requester_id|role|actor_team_ids)/);
+});
+
+test("team creation is limited to company management and company-scoped", () => {
+  assert.match(source, /\["owner", "admin", "manager"\]\.includes\(actor\.role\)/);
+  assert.match(source, /insert\(\{ company_id: actor\.companyId, name, description/);
+});
+
+test("team membership writes verify active same-company team and target membership", () => {
+  assert.match(source, /\.eq\("id", teamId\)\s*\.eq\("company_id", actor\.companyId\)/);
+  assert.match(source, /\.eq\("company_id", actor\.companyId\)\s*\.eq\("user_id", targetUserId\)/);
+  assert.match(source, /target\.status !== "active"/);
+  assert.match(source, /company_id: actor\.companyId,[\s\S]*team_id: teamId,[\s\S]*user_id: targetUserId/);
+});
+
+test("team leaders may assign ordinary members only to their own active team", () => {
+  assert.match(source, /actor\.role === "team_leader"/);
+  assert.match(source, /target\.role === "member"/);
+  assert.match(source, /actorTeamIds\.includes\(teamId\)/);
+  assert.match(source, /action === "assign_member" \|\| \(action === "remove_member" && targetTeamIds\.includes\(teamId\)\)/);
+  assert.match(source, /actor\.role === "team_leader" && target\.role !== "member"/);
+});
+
+test("team leader role assignment and cross-company mutations are denied", () => {
+  assert.match(source, /allowedRole === "team_leader" && !\["owner", "admin", "manager"\]\.includes\(actor\.role\)/);
+  assert.match(source, /target\.role !== "team_leader" && target\.role !== "member"/);
+  assert.match(source, /\.eq\("company_id", actor\.companyId\)/);
+});
+
+test("team writes fail closed on database errors and return no-store responses", () => {
+  assert.match(source, /"Cache-Control": "no-store"/);
+  assert.match(source, /Unable to verify team/);
+  assert.match(source, /Unable to verify company membership/);
+  assert.match(source, /TEAM_ASSIGNMENT_CONFLICT/);
+});
