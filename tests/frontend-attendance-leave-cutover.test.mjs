@@ -18,22 +18,33 @@ const expectedCallsites = {
 };
 
 function querySnippets(table) {
-  const escaped = table.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&");
-  const pattern = new RegExp("\\\\.from\\\\(\\\\s*['\\\"]" + escaped + "['\\\"]\\\\s*\\\\)", "g");
-  return [...html.matchAll(pattern)].map((match) => {
-    const start = match.index;
-    const tail = html.slice(start + match[0].length);
-    const nextFrom = tail.search(/\\.from\\(\\s*['"]/);
+  const markers = [`.from("${table}")`, `.from('${table}')`];
+  const indexes = [];
+  for (const marker of markers) {
+    let from = 0;
+    while (true) {
+      const index = html.indexOf(marker, from);
+      if (index < 0) break;
+      indexes.push({ index, length: marker.length });
+      from = index + marker.length;
+    }
+  }
+  return indexes.sort((a, b) => a.index - b.index).map(({ index, length }) => {
+    const tail = html.slice(index + length);
+    const nextFrom = tail.indexOf(".from(");
     const nextSemicolon = tail.indexOf(";");
     const end = Math.min(nextFrom < 0 ? Infinity : nextFrom, nextSemicolon < 0 ? Infinity : nextSemicolon);
-    return html.slice(start, start + match[0].length + end);
+    return html.slice(index, index + length + end);
   });
 }
 
 function declaredBackfillTables() {
   const block = backfill.split("v_tables text[] := array[")[1]?.split("];")[0];
   assert.ok(block, "expected explicit company_id backfill inventory");
-  return [...block.matchAll(/'([^']+)'/g)].map((match) => match[1]);
+  return block.split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith("'"))
+    .map((line) => line.slice(1, line.indexOf("'", 1)));
 }
 
 test("attendance, leave and deduction frontend callsites remain explicitly inventoried before tenant cutover", () => {
@@ -45,11 +56,13 @@ test("attendance, leave and deduction frontend callsites remain explicitly inven
 test("legacy attendance and leave frontend queries cannot be treated as tenant-cutover complete", () => {
   for (const table of Object.keys(expectedCallsites)) {
     for (const snippet of querySnippets(table)) {
-      assert.doesNotMatch(snippet, /\\.eq\\(\\s*['"]company_id['"]/,
+      assert.ok(!snippet.includes('.eq("company_id"') && !snippet.includes(".eq('company_id'"),
         `${table} still needs an explicit active-company query context or server-side replacement`);
     }
   }
-  assert.doesNotMatch(html, /TEAMHUB_COMPANY_CONTEXT_ENABLED|bootLegacyCompanySession|TEAMHUB_COMPANY_SESSION/);
+  assert.ok(!html.includes("TEAMHUB_COMPANY_CONTEXT_ENABLED"));
+  assert.ok(!html.includes("bootLegacyCompanySession"));
+  assert.ok(!html.includes("TEAMHUB_COMPANY_SESSION"));
 });
 
 test("operational attendance and leave tables are covered by draft backfill and restrictive tenant guards", () => {
