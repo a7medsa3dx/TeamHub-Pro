@@ -20,7 +20,10 @@ test("company membership suspension does not mutate global identity state", () =
   assert.match(source, /from\("profiles"\)[\s\S]*select\("account_status"\)/);
   assert.match(source, /targetProfile\.account_status !== "active"/);
   assert.match(source, /from\("company_memberships"\)[\s\S]*update\(\{[\s\S]*status: active \? "active" : "suspended"/);
-  assert.doesNotMatch(source, /from\("profiles"\)[\s\S]*?\.update\(/);
+  const profileLookup = source.match(/from\("profiles"\)[\s\S]*?\.maybeSingle\(\)/)?.[0] ?? "";
+  assert.ok(profileLookup, "global profile lookup must remain read-only and explicit");
+  assert.doesNotMatch(profileLookup, /\.update\(/);
+  assert.match(source, /from\("company_memberships"\)[\s\S]*?\.update\(/);
 });
 
 test("company member update fails closed on lookup and write errors", () => {
