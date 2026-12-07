@@ -52,9 +52,9 @@ Deno.serve(async (req: Request) => {
         .maybeSingle();
       if (profileError || profile?.account_status !== "active") return -2;
 
-      const { data: pref } = await admin.from("employee_chat_preferences").select("push_enabled").eq("user_id", userId).maybeSingle();
+      const { data: pref } = await admin.from("employee_chat_preferences").select("push_enabled").eq("company_id", companyId).eq("user_id", userId).maybeSingle();
       if (!pref?.push_enabled) return -1;
-      const { data: subs } = await admin.from("employee_push_subscriptions").select("id,endpoint,p256dh,auth_secret").eq("user_id", userId);
+      const { data: subs } = await admin.from("employee_push_subscriptions").select("id,endpoint,p256dh,auth_secret").eq("company_id", companyId).eq("user_id", userId);
       let sent = 0; const stale: string[] = [];
       for (const sub of subs || []) {
         try {
@@ -65,7 +65,7 @@ Deno.serve(async (req: Request) => {
           if (st === 404 || st === 410) stale.push(sub.id); else console.error("push failed", st);
         }
       }
-      if (stale.length) await admin.from("employee_push_subscriptions").delete().in("id", stale);
+      if (stale.length) await admin.from("employee_push_subscriptions").delete().eq("company_id", companyId).in("id", stale);
       return sent;
     }
 
