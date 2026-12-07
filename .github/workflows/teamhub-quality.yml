@@ -54,6 +54,8 @@ jobs:
         run: node --test tests/last-active-company-owner-guard-draft.test.mjs
       - name: Validate company invitations foundation draft
         run: node --test tests/company-invitations-foundation-draft.test.mjs
+      - name: Validate company invitations lifecycle
+        run: node --test tests/company-invitations-lifecycle.test.mjs
       - name: Validate additive workspace migration draft
         run: node --test tests/workspace-migration-draft.test.mjs
       - name: Validate company teams migration draft
@@ -168,6 +170,7 @@ jobs:
           deno check supabase/functions/_shared/tenant-auth.ts
           deno check supabase/functions/company-context/index.ts
           deno check supabase/functions/company-team-manage/index.ts
+          deno check supabase/functions/company-invitations/index.ts
           deno check supabase/functions/company-employee-directory/index.ts
           deno check supabase/functions/employee-directory-consent/index.ts
           deno check supabase/functions/global-user-discovery/index.ts
