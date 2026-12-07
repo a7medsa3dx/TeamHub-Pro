@@ -139,6 +139,17 @@ Deno.serve(async (req) => {
         if (!team || team.status !== "active") return respond({ error: "Active team was not found in this company." }, 404);
       }
 
+      const { error: expireError } = await admin.from("company_invitations")
+        .update({ status: "expired", updated_at: new Date().toISOString() })
+        .eq("company_id", actor.companyId)
+        .eq("email", email)
+        .eq("status", "pending")
+        .lt("expires_at", new Date().toISOString());
+      if (expireError) {
+        console.error("company-invitations expired invite cleanup failed", expireError);
+        return respond({ error: "Unable to prepare invitation." }, 500);
+      }
+
       const rawTokenBytes = crypto.getRandomValues(new Uint8Array(32));
       const rawToken = hex(rawTokenBytes);
       const tokenHash = await sha256(rawToken);
