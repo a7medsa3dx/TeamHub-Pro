@@ -11,10 +11,10 @@ const actor = {
 };
 const company = { id: "company-a", status: "active" };
 const memberships = [
-  { user_id: "user-a", company_id: "company-a", status: "active", role: "owner", employee_code: "A-001", display_name: "Owner" },
-  { user_id: "user-b", company_id: "company-a", status: "active", role: "member", employee_code: "A-002", display_name: "Employee B", job_title: "Sales" },
-  { user_id: "user-c", company_id: "company-b", status: "active", role: "member", employee_code: "B-001" },
-  { user_id: "user-d", company_id: "company-a", status: "suspended", role: "member", employee_code: "A-004" },
+  { user_id: "user-a", company_id: "company-a", status: "active", employee_directory_consent: true, role: "owner", employee_code: "A-001", display_name: "Owner" },
+  { user_id: "user-b", company_id: "company-a", status: "active", employee_directory_consent: true, role: "member", employee_code: "A-002", display_name: "Employee B", job_title: "Sales" },
+  { user_id: "user-c", company_id: "company-b", status: "active", employee_directory_consent: true, role: "member", employee_code: "B-001" },
+  { user_id: "user-d", company_id: "company-a", status: "suspended", employee_directory_consent: true, role: "member", employee_code: "A-004" },
 ];
 const profilesById = {
   "user-a": { id: "user-a", account_status: "active", username: "owner", full_name: "Global Owner", avatar_url: "https://cdn.example/a.png", employee_code: "LEGACY-A" },
@@ -56,7 +56,7 @@ test("omits identities without an active global account and ignores duplicate me
     memberships: [
       ...memberships,
       memberships[1],
-      { user_id: "user-e", company_id: "company-a", status: "active", role: "member" },
+      { user_id: "user-e", company_id: "company-a", status: "active", employee_directory_consent: true, role: "member" },
     ],
     profilesById: {
       ...profilesById,
@@ -69,4 +69,13 @@ test("omits identities without an active global account and ignores duplicate me
 
 test("rejects malformed source collections", () => {
   assert.equal(buildCompanyDirectory({ actor, company, memberships: null, profilesById }).reason, "directory_source_invalid");
+});
+
+test("does not list an employee who has not consented to directory visibility", () => {
+  const result = buildCompanyDirectory({
+    actor, company,
+    memberships: [{ user_id: "user-x", company_id: "company-a", status: "active", role: "member", employee_directory_consent: false }],
+    profilesById: { "user-x": { id: "user-x", account_status: "active", username: "private" } },
+  });
+  assert.deepEqual(result.employees, []);
 });
