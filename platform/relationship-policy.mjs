@@ -18,6 +18,15 @@ function shareActiveCompany(userA, userB, memberships) {
   return a.some(m => b.has(m.companyId));
 }
 
+/**
+ * @param {{
+ *   requester: { userId: string, status: string },
+ *   recipient: { userId: string, status: string },
+ *   recipientPolicy: string,
+ *   memberships?: Array<{ userId: string, companyId: string, status: string }>,
+ *   blocks?: Array<{ blockerId: string, blockedId: string }>
+ * }} input
+ */
 export function canRequestConnection({ requester, recipient, recipientPolicy, memberships = [], blocks = [] }) {
   if (!requester?.userId || !recipient?.userId || requester.userId === recipient.userId) return false;
   if (requester.status !== "active" || recipient.status !== "active") return false;
