@@ -273,3 +273,57 @@ Deno.test("team assignment lookup errors fail closed", async () => {
     .then(() => false, () => true);
   if (!failed) throw new Error("Team assignment lookup failure must not produce an authorization result");
 });
+
+
+Deno.test("company team-management authorization matrix enforces strict role hierarchy", () => {
+  const actor = (role: "owner" | "admin" | "manager" | "team_leader") => ({
+    userId: role + "-1",
+    accountStatus: "active" as const,
+    companyId: "company-1",
+    role,
+    membershipStatus: "active" as const,
+    employeeCode: null,
+  });
+  const target = (role: string, userId = "target-1", companyId = "company-1", status = "active") => ({
+    user_id: userId, company_id: companyId, role, status,
+  });
+
+  for (const role of ["owner", "admin"] as const) {
+    const privileged = actor(role);
+    for (const targetRole of ["manager", "team_leader", "member"]) {
+      if (!canManageCompanyMember(privileged, target(targetRole))) {
+        throw new Error(role + " should manage " + targetRole + " in the same company");
+      }
+    }
+    for (const targetRole of ["owner", "admin"]) {
+      if (canManageCompanyMember(privileged, target(targetRole))) {
+        throw new Error(role + " must not manage peer or higher company roles");
+      }
+    }
+  }
+
+  const manager = actor("manager");
+  for (const targetRole of ["team_leader", "member"]) {
+    if (!canManageCompanyMember(manager, target(targetRole))) {
+      throw new Error("Manager should manage " + targetRole + " in the same company");
+    }
+  }
+  for (const targetRole of ["owner", "admin", "manager"]) {
+    if (canManageCompanyMember(manager, target(targetRole))) {
+      throw new Error("Manager must not manage " + targetRole);
+    }
+  }
+
+  for (const role of ["owner", "admin", "manager", "team_leader"] as const) {
+    const current = actor(role);
+    if (canManageCompanyMember(current, target("member", current.userId))) {
+      throw new Error(role + " must not manage their own membership");
+    }
+    if (canManageCompanyMember(current, target("member", "other", "company-2"))) {
+      throw new Error(role + " must not manage another company's member");
+    }
+    if (canManageCompanyMember(current, target("member", "other", "company-1", "suspended"))) {
+      throw new Error(role + " must not manage a suspended membership");
+    }
+  }
+});
