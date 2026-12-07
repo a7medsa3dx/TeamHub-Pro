@@ -61,6 +61,20 @@ set row_security = off
 as $function$
   select
     private.has_active_company_membership(p_company_id)
+    and exists (
+      select 1
+      from public.company_teams target_team
+      join public.company_memberships target_membership
+        on target_membership.company_id = target_team.company_id
+       and target_membership.user_id = p_target_user_id
+       and target_membership.status = 'active'
+      join public.profiles target_profile
+        on target_profile.id = target_membership.user_id
+       and target_profile.account_status = 'active'
+      where target_team.id = p_team_id
+        and target_team.company_id = p_company_id
+        and target_team.status = 'active'
+    )
     and (
       p_target_user_id = (select auth.uid())
       or exists (
