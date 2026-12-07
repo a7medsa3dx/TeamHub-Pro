@@ -9,7 +9,7 @@ const summary = summarizeEmployeeCodeUsage(usages);
 
 test("employee_code migration inventory matches the measured legacy source", () => {
   assert.equal(summary.occurrences, 60);
-  assert.equal(summary.sourceLines, 49);
+  assert.equal(summary.sourceLines, 53);
   assert.deepEqual(summary.unclassified, []);
 });
 
