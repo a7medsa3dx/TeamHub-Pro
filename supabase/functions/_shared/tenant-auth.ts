@@ -5,7 +5,7 @@
  * from auth.getUser(bearerToken). Never pass client-supplied role/status values.
  * It intentionally fails closed until the additive membership migration exists.
  */
-export type TenantRole = "owner" | "admin" | "manager" | "member";
+export type TenantRole = "owner" | "admin" | "manager" | "team_leader" | "member";
 
 export type TenantActor = {
   userId: string;
@@ -75,7 +75,7 @@ export async function resolveTenantActor(
   const role = membership.role;
   if (
     typeof membership.company_id !== "string" ||
-    !["owner", "admin", "manager", "member"].includes(String(role)) ||
+    !["owner", "admin", "manager", "team_leader", "member"].includes(String(role)) ||
     membership.status !== "active"
   ) {
     return { ok: false, code: "COMPANY_ACCESS_DENIED" };
@@ -134,4 +134,15 @@ export function canResetCompanyMemberPassword(
   return requireTenantRole(actor, ["owner", "admin"]) &&
     isSameCompanyMembership(actor, target) &&
     target?.role === "member";
+}
+
+/**
+ * Shared password policy for every account creation and reset path.
+ * Keep validation server-side; client-side checks are only UX.
+ */
+export function isStrongPassword(value: unknown): value is string {
+  return typeof value === "string" &&
+    value.length >= 8 &&
+    /[A-Z]/.test(value) &&
+    /[0-9]/.test(value);
 }
