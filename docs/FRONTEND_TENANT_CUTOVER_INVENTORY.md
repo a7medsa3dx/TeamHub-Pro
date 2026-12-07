@@ -43,6 +43,22 @@ The frontend inventory now assigns each discovered resource an explicit ownershi
 
 CI verifies that every one of the 53 statically discovered resources has a class and that global identity, legacy singleton, shared catalog and private storage exceptions cannot silently fall into the generic tenant-owned class. These classifications are migration metadata only: they do not change any of the 268 frontend queries or provide authorization.
 
+
+## Employee-code frontend cutover inventory
+
+The legacy `index.html` contains **60 literal `employee_code` occurrences across 53 source lines**. CI now scans and classifies all occurrences, failing if a new usage appears without a migration category.
+
+| Category | Occurrences | Migration treatment |
+|---|---:|---|
+| Employee directory and display | 41 | Replace profile-level employee-code reads/sorts with the selected membership projection; preserve per-company employee codes |
+| Username compatibility | 11 | Remove legacy employee-code fallbacks only after stable global Auth identity is established for every account |
+| Input and lookup | 3 | Keep employee-code input and lookup company-scoped; validate uniqueness within the selected company |
+| Attendance and reporting | 5 | Resolve employee code through the same-company membership while retaining existing attendance/report semantics |
+
+The new `platform/company-employee-projection.mjs` keeps global profile identity (`id`, `username`, personal name and avatar) separate from selected-company employment (`company_id`, role, employee code, display name and job title). It rejects identity/company mismatches and inconsistent membership employee codes, and it deliberately does not fall back to legacy global employee-code or job-title fields.
+
+This projection is a tested read-model contract only. The 60 legacy frontend usages have **not** been migrated yet; the legacy UI still depends on the current profile shape until the approved membership schema and server endpoints are ready.
+
 ## RPC and Edge Function cutover
 
 RPC inventory is explicit in `FRONTEND_RPC_DOMAINS`; Edge Function inventory is explicit in `FRONTEND_EDGE_DOMAINS`. Each function needs a caller/role/tenant matrix and server-side authorization review. Do not mass-revoke grants or change SECURITY DEFINER behavior without individual caller and regression analysis.
