@@ -48,3 +48,10 @@ test("team management writes stay disabled until the tenant schema is approved",
   assert.match(source, /TENANT_TEAM_MANAGEMENT_ENABLED/);
   assert.match(source, /TEAM_MANAGEMENT_NOT_ENABLED/);
 });
+
+test("team membership mutations reject globally inactive target accounts", () => {
+  assert.match(source, /from\("profiles"\)[\s\S]*select\("account_status"\)[\s\S]*eq\("id", targetUserId\)/);
+  assert.match(source, /targetProfile\.account_status !== "active"/);
+  assert.match(source, /TARGET_ACCOUNT_INACTIVE/);
+  assert.match(source, /Unable to verify member account status/);
+});
