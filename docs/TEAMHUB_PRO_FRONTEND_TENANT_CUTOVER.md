@@ -348,3 +348,10 @@ The offline RLS contract test now checks these role/team visibility boundaries a
 - Invalid/incomplete company summaries are never treated as an authorization source. The server-side company-context endpoint remains authoritative for every selection.
 - Regression tests cover Arabic/English role labels, duplicate IDs, unknown roles, and ensuring extra server fields are not exposed in the picker projection.
 - This remains presentation-only preparation; the legacy frontend is not wired to the picker, and no Supabase schema, live data, flags, or deployments were changed.
+
+
+### Server-response role allowlist
+
+- The client normalization boundary now accepts only the supported company roles: owner, admin, manager, team_leader, and member.
+- A platform-level super_admin role or any unknown role cannot be normalized as a company membership, including in active-company responses and multi-company selection lists.
+- Regression tests cover both selected-company and active-context payloads. Server-side authorization remains authoritative; this client check is an additional fail-closed consistency guard.
