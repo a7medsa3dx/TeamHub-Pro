@@ -313,3 +313,10 @@ The offline RLS contract test now checks these role/team visibility boundaries a
 - Global discovery now applies both `active=true` and `account_status=active` to both username and full-name candidate queries. This closes a gap where full-name matching did not filter the legacy active flag; it also removes a duplicated active filter from username matching.
 - Existing endpoint tests now cover these gates and the active-status requirement on both search paths. The quality workflow already runs the affected endpoint validation tests and Deno type checks.
 - No production flags were enabled, no live Supabase schema/data was modified, and no Edge Function was deployed.
+
+
+### Company settings permission consistency
+
+- The pure company-context permission policy now allows both `owner` and `admin` to manage company workspace settings, matching the authenticated `admin-update-company-settings` Edge Function role check.
+- Managers and members remain denied. A regression test covers owner/admin/manager/member outcomes.
+- This aligns the client-side policy contract with the server authorization contract; the server remains the actual security boundary.
