@@ -5,7 +5,7 @@
  * index.html; callers may open tenant data only after a server-resolved
  * authenticated company snapshot passes every identity consistency check.
  */
-export function resolveCompanyDashboardGate(snapshot) {
+const COMPANY_ROLES = new Set(["owner", "admin", "manager", "team_leader", "member"]);\n\nexport function resolveCompanyDashboardGate(snapshot) {
   const authStatus = snapshot?.authStatus;
   if (authStatus === "unauthenticated" || authStatus === "idle" || authStatus === "stopped") {
     return Object.freeze({ decision: "login", allowed: false, companyId: null, role: null });
@@ -36,7 +36,7 @@ export function resolveCompanyDashboardGate(snapshot) {
       actor?.user_id !== snapshot.userId ||
       typeof actor?.company_id !== "string" || !actor.company_id ||
       actor.company_id !== company?.id ||
-      typeof actor?.role !== "string" || !actor.role) {
+      typeof actor?.role !== "string" || !COMPANY_ROLES.has(actor.role)) {
     return Object.freeze({ decision: "blocked", allowed: false, reason: "company_context_identity_mismatch", companyId: null, role: null });
   }
 
