@@ -34,3 +34,11 @@ test("search response exposes only the explicit public-card projection", () => {
   assert.match(source, /"Cache-Control": "no-store"/);
   assert.doesNotMatch(source, /select\([^\n]*(email|phone|employee_code|password|auth_email)/i);
 });
+
+test("endpoint remains disabled until tenant cutover is explicitly enabled", () => {
+  assert.match(source, /Deno\.env\.get\("TENANT_GLOBAL_DISCOVERY_ENABLED"\) !== "true"/);
+  assert.match(source, /code: "GLOBAL_DISCOVERY_NOT_ENABLED"/);
+  assert.ok(source.indexOf("TENANT_GLOBAL_DISCOVERY_ENABLED") < source.indexOf("createClient("));
+  assert.equal((source.match(/\.eq\("active", true\)/g) ?? []).length, 3);
+  assert.match(source, /\.ilike\("full_name", pattern\)[\s\S]*?\.eq\("active", true\)/);
+});
