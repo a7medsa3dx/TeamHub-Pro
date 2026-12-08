@@ -66,6 +66,8 @@ jobs:
         run: node --test tests/validate-company-team-manage.test.mjs
       - name: Validate tenant-scoped company member update endpoint
         run: node --test tests/validate-admin-update-company-member.test.mjs
+      - name: Validate tenant-gated company settings update endpoint
+        run: node --test tests/validate-admin-update-company-settings.test.mjs
       - name: Validate fail-closed workspace RLS draft
         run: node --test tests/workspace-rls-draft.test.mjs
       - name: Validate least-privilege workspace membership RLS draft
