@@ -75,44 +75,51 @@ Deno.serve(async (req) => {
       return respond({ code: "PLATFORM_ACCESS_DENIED", error: "Platform administrator access is required." }, 403);
     }
 
-    // Page through the registry instead of imposing an application-level company cap.
-    const registry: Record<string, unknown>[] = [];
+    // Page through the registry with a stable order and no company-count cap.
+    // Aggregate requests run in small batches to avoid an unbounded request burst.
+    const oversight: Record<string, unknown>[] = [];
     for (let offset = 0; ; offset += 500) {
       const { data: companies, error: companiesError } = await admin.from("companies")
         .select("id, name, slug, status, created_at")
         .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
         .range(offset, offset + 499);
       if (companiesError) throw new Error("Unable to load platform company registry");
       const page = Array.isArray(companies) ? companies : [];
-      registry.push(...page);
+
+      for (let start = 0; start < page.length; start += 20) {
+        const batch = page.slice(start, start + 20);
+        const batchResults = await Promise.all(batch.map(async (company) => {
+          const [members, teams] = await Promise.all([
+            admin.from("company_memberships")
+              .select("id", { count: "exact", head: true })
+              .eq("company_id", company.id)
+              .eq("status", "active"),
+            admin.from("company_teams")
+              .select("id", { count: "exact", head: true })
+              .eq("company_id", company.id)
+              .eq("status", "active"),
+          ]);
+          if (members.error || teams.error) throw new Error("Unable to calculate platform aggregates");
+          return {
+            company: {
+              id: company.id,
+              name: company.name,
+              slug: company.slug,
+              status: company.status,
+              created_at: company.created_at,
+            },
+            aggregates: {
+              active_member_count: members.count ?? 0,
+              active_team_count: teams.count ?? 0,
+            },
+          };
+        }));
+        oversight.push(...batchResults);
+      }
+
       if (page.length < 500) break;
     }
-    const oversight = await Promise.all(registry.map(async (company) => {
-      const [members, teams] = await Promise.all([
-        admin.from("company_memberships")
-          .select("id", { count: "exact", head: true })
-          .eq("company_id", company.id)
-          .eq("status", "active"),
-        admin.from("company_teams")
-          .select("id", { count: "exact", head: true })
-          .eq("company_id", company.id)
-          .eq("status", "active"),
-      ]);
-      if (members.error || teams.error) throw new Error("Unable to calculate platform aggregates");
-      return {
-        company: {
-          id: company.id,
-          name: company.name,
-          slug: company.slug,
-          status: company.status,
-          created_at: company.created_at,
-        },
-        aggregates: {
-          active_member_count: members.count ?? 0,
-          active_team_count: teams.count ?? 0,
-        },
-      };
-    }));
 
     return respond({ success: true, companies: oversight });
   } catch (error) {
