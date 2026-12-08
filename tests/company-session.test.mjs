@@ -159,5 +159,5 @@ test("rejects unsupported company roles including platform super-admin as a tena
     company: { ...companyA, role: "super_admin" },
     available_companies: [{ ...companyA, role: "super_admin" }, companyB]
   });
-  assert.equal(active.reason, "invalid_response");
+  assert.equal(active.reason, "company_context_mismatch");
 });
