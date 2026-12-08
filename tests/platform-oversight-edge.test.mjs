@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { readLimitedRequestBody } from "../platform/read-limited-request-body.mjs";
 import {
-  getPlatformOversightNextOffset,
-  parsePlatformOversightOffset,
+  getPlatformOversightNextCursor,
+  parsePlatformOversightCursor,
   PLATFORM_OVERSIGHT_PAGE_SIZE,
 } from "../platform/platform-oversight-pagination.mjs";
 
@@ -41,27 +41,28 @@ test("oversight endpoint verifies the authenticated identity against the protect
   assert.doesNotMatch(endpoint, /body\??\.platform_role|body\??\.role/);
 });
 
-test("platform oversight pagination parser accepts only safe nonnegative offsets", () => {
-  assert.deepEqual(parsePlatformOversightOffset({}), { ok: true, offset: 0 });
-  assert.deepEqual(parsePlatformOversightOffset({ offset: 0 }), { ok: true, offset: 0 });
-  assert.deepEqual(parsePlatformOversightOffset({ offset: 200 }), { ok: true, offset: 200 });
-  const maxSafePageStart = Number.MAX_SAFE_INTEGER - PLATFORM_OVERSIGHT_PAGE_SIZE;
-  assert.deepEqual(parsePlatformOversightOffset({ offset: maxSafePageStart }), {
-    ok: true,
-    offset: maxSafePageStart,
-  });
-  assert.equal(getPlatformOversightNextOffset(maxSafePageStart, PLATFORM_OVERSIGHT_PAGE_SIZE), Number.MAX_SAFE_INTEGER);
-  for (const body of [null, [], "2", 2, { offset: -1 }, { offset: 1.5 }, { offset: "10" }, { offset: Number.NaN }, { offset: Infinity }, { offset: Number.MAX_SAFE_INTEGER }]) {
-    assert.equal(parsePlatformOversightOffset(body).ok, false, JSON.stringify(body));
+test("platform oversight cursor parser validates stable keyset boundaries", () => {
+  assert.deepEqual(parsePlatformOversightCursor({}), { ok: true, cursor: null });
+  assert.deepEqual(parsePlatformOversightCursor({ cursor: null }), { ok: true, cursor: null });
+  const cursor = { created_at: "2026-12-08T12:30:45.123Z", id: "123e4567-e89b-12d3-a456-426614174000" };
+  assert.deepEqual(parsePlatformOversightCursor({ cursor }), { ok: true, cursor });
+  assert.deepEqual(parsePlatformOversightCursor({ cursor: { ...cursor, id: cursor.id.toUpperCase() } }), { ok: true, cursor });
+  for (const body of [null, [], "cursor", 2, { offset: 0 }, { cursor: [] },
+    { cursor: { created_at: cursor.created_at } },
+    { cursor: { created_at: cursor.created_at, id: "not-a-uuid" } },
+    { cursor: { created_at: "not-a-date", id: cursor.id } },
+    { cursor: { created_at: "2026-12-08T12:30:45Z", id: cursor.id, extra: true } }]) {
+    assert.equal(parsePlatformOversightCursor(body).ok, false);
   }
   assert.equal(PLATFORM_OVERSIGHT_PAGE_SIZE, 100);
 });
 
-test("platform oversight next-page cursor is emitted only for a full page", () => {
-  assert.equal(getPlatformOversightNextOffset(0, 100), 100);
-  assert.equal(getPlatformOversightNextOffset(100, 100), 200);
-  assert.equal(getPlatformOversightNextOffset(200, 99), null);
-  assert.equal(getPlatformOversightNextOffset(200, 0), null);
+test("platform oversight next cursor is emitted only for a full page", () => {
+  const lastCompany = { created_at: "2026-12-08T12:30:45.123Z", id: "123e4567-e89b-12d3-a456-426614174000" };
+  assert.deepEqual(getPlatformOversightNextCursor(lastCompany, 100), lastCompany);
+  assert.equal(getPlatformOversightNextCursor(lastCompany, 99), null);
+  assert.equal(getPlatformOversightNextCursor(null, 100), null);
+  assert.equal(getPlatformOversightNextCursor(lastCompany, 0), null);
 });
 
 test("oversight feature gate runs before request body parsing", () => {
@@ -112,12 +113,13 @@ test("oversight response is limited to company metadata and coarse aggregates", 
   assert.match(endpoint, /from\("companies"\)[\s\S]*select\("id, name, slug, status, created_at"\)/);
   assert.match(endpoint, /active_member_count/);
   assert.match(endpoint, /active_team_count/);
-  assert.match(endpoint, /\.range\(requestedOffset, requestedOffset \+ pageSize - 1\)/);
-  assert.match(endpoint, /\.order\("id", \{ ascending: true \}\)/);
+  assert.match(endpoint, /\.range\(0, pageSize - 1\)/);
+  assert.match(endpoint, /companiesQuery\.or\([\s\S]*created_at\.lt\./);
+  assert.match(endpoint, /created_at\.eq\.[\s\S]*id\.gt\./);
   assert.match(endpoint, /const pageSize = PAGE_SIZE/);
   assert.match(endpoint, /page\.slice\(start, start \+ 20\)/);
-  assert.match(endpoint, /next_offset: getPlatformOversightNextOffset\(requestedOffset, page\.length\)/);
-  assert.match(endpoint, /parsePlatformOversightOffset\(body\)/);
+  assert.match(endpoint, /next_cursor: getPlatformOversightNextCursor\(page\.at\(-1\), page\.length\)/);
+  assert.match(endpoint, /parsePlatformOversightCursor\(body\)/);
   assert.match(endpoint, /const PAGE_SIZE = PLATFORM_OVERSIGHT_PAGE_SIZE/);
   assert.match(endpoint, /PLATFORM_OVERSIGHT_PAGE_SIZE/);
   assert.doesNotMatch(endpoint, /Promise\.all\(registry\.map/);
