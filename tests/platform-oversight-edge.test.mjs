@@ -82,6 +82,25 @@ test("oversight endpoint rejects oversized request bodies before JSON parsing", 
   assert.ok(endpoint.indexOf("REQUEST_TOO_LARGE") < endpoint.indexOf("JSON.parse(bodyText)"));
 });
 
+test("limited request reader stops consuming as soon as the byte limit is exceeded", async () => {
+  const exact = new Request("https://example.test", { method: "POST", body: "1234" });
+  assert.equal(await readLimitedRequestBody(exact, 4), "1234");
+
+  let cancelled = false;
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode("1234"));
+      controller.enqueue(new TextEncoder().encode("5"));
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+  const oversized = new Request("https://example.test", { method: "POST", body: stream, duplex: "half" });
+  assert.equal(await readLimitedRequestBody(oversized, 4), null);
+  assert.equal(cancelled, true);
+});
+
 test("oversight response is limited to company metadata and coarse aggregates", () => {
   assert.match(endpoint, /from\("companies"\)[\s\S]*select\("id, name, slug, status, created_at"\)/);
   assert.match(endpoint, /active_member_count/);
