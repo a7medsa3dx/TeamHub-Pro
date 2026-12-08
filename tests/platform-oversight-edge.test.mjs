@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import {
+  getPlatformOversightNextOffset,
+  parsePlatformOversightOffset,
+  PLATFORM_OVERSIGHT_PAGE_SIZE,
+} from "../platform/platform-oversight-pagination.mjs";
 
 const migration = readFileSync(
   new URL("../supabase/drafts/20261208_platform_admins.sql.draft", import.meta.url),
@@ -33,6 +38,23 @@ test("oversight endpoint verifies the authenticated identity against the protect
   assert.match(endpoint, /\.eq\("status", "active"\)/);
   assert.doesNotMatch(endpoint, /authData\.user\.(app_metadata|user_metadata)/);
   assert.doesNotMatch(endpoint, /body\??\.platform_role|body\??\.role/);
+});
+
+test("platform oversight pagination parser accepts only safe nonnegative offsets", () => {
+  assert.deepEqual(parsePlatformOversightOffset({}), { ok: true, offset: 0 });
+  assert.deepEqual(parsePlatformOversightOffset({ offset: 0 }), { ok: true, offset: 0 });
+  assert.deepEqual(parsePlatformOversightOffset({ offset: 200 }), { ok: true, offset: 200 });
+  for (const body of [null, [], "2", 2, { offset: -1 }, { offset: 1.5 }, { offset: "10" }, { offset: Number.NaN }, { offset: Infinity }, { offset: Number.MAX_SAFE_INTEGER }]) {
+    assert.equal(parsePlatformOversightOffset(body).ok, false, JSON.stringify(body));
+  }
+  assert.equal(PLATFORM_OVERSIGHT_PAGE_SIZE, 100);
+});
+
+test("platform oversight next-page cursor is emitted only for a full page", () => {
+  assert.equal(getPlatformOversightNextOffset(0, 100), 100);
+  assert.equal(getPlatformOversightNextOffset(100, 100), 200);
+  assert.equal(getPlatformOversightNextOffset(200, 99), null);
+  assert.equal(getPlatformOversightNextOffset(200, 0), null);
 });
 
 test("oversight feature gate runs before request body parsing", () => {
