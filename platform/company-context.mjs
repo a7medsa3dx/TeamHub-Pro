@@ -50,7 +50,7 @@ export function canPerformCompanyAction(context, action) {
     "company.read": ["owner", "admin", "manager", "member"],
     "members.read": ["owner", "admin", "manager"],
     "members.manage": ["owner", "admin"],
-    "company.settings.manage": ["owner"],
+    "company.settings.manage": ["owner", "admin"],
     "billing.manage": ["owner"],
     "content.create": ["owner", "admin", "manager", "member"]
   };
