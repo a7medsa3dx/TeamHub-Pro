@@ -44,7 +44,7 @@ with check (
   bucket_id = 'company-media'
   and (
     (
-      name ~* ('^profiles/' || (select auth.uid())::text || '/avatar\\.[a-z0-9]{1,10}$')
+      name ~* ('^profiles/' || (select auth.uid())::text || '/avatar\.[a-z0-9]{1,10}$')
     )
     or
     (
@@ -64,7 +64,7 @@ using (
   bucket_id = 'company-media'
   and (
     (
-      name ~* ('^profiles/' || (select auth.uid())::text || '/avatar\\.[a-z0-9]{1,10}$')
+      name ~* ('^profiles/' || (select auth.uid())::text || '/avatar\.[a-z0-9]{1,10}$')
     )
     or
     (
@@ -79,7 +79,7 @@ with check (
   bucket_id = 'company-media'
   and (
     (
-      name ~* ('^profiles/' || (select auth.uid())::text || '/avatar\\.[a-z0-9]{1,10}$')
+      name ~* ('^profiles/' || (select auth.uid())::text || '/avatar\.[a-z0-9]{1,10}$')
     )
     or
     (
@@ -99,7 +99,7 @@ using (
   bucket_id = 'company-media'
   and (
     (
-      name ~* ('^profiles/' || (select auth.uid())::text || '/avatar\\.[a-z0-9]{1,10}$')
+      name ~* ('^profiles/' || (select auth.uid())::text || '/avatar\.[a-z0-9]{1,10}$')
     )
     or
     (
