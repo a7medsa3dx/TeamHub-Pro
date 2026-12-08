@@ -130,7 +130,11 @@ Deno.serve(async (req) => {
       oversight.push(...batchResults);
     }
 
-    return respond({\n      success: true,\n      companies: oversight,\n      next_offset: page.length === pageSize ? requestedOffset + pageSize : null,\n    });
+    return respond({
+      success: true,
+      companies: oversight,
+      next_offset: page.length === pageSize ? requestedOffset + pageSize : null,
+    });
   } catch (error) {
     console.error("platform-oversight error", error);
     return respond({ error: "Unexpected server error." }, 500);
