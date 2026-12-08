@@ -7,7 +7,7 @@ const source = readFileSync(new URL("../supabase/functions/connection-request/in
 test("connection endpoint authenticates the global actor and checks target account state", () => {
   assert.match(source, /auth\.getUser\(authorization\.slice\(7\)\)/);
   assert.match(source, /actorProfile\?\.active !== true \|\| actorProfile\?\.account_status !== "active"/);
-  assert.match(source, /recipient\.active !== true[\\s\\S]*?recipient\.account_status !== "active"/);
+  assert.match(source, /recipient\.active !== true[\s\S]*?recipient\.account_status !== "active"/);
 });
 
 test("new requests enforce recipient policy, active same-company membership and bilateral blocks", () => {
