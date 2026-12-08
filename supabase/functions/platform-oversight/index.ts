@@ -1,5 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+const PAGE_SIZE = 100;
+
 const ALLOWED_ORIGINS = new Set([
   "https://teamhub-pro.pages.dev",
   "https://el-lithy-group.pages.dev",
@@ -30,8 +32,12 @@ Deno.serve(async (req) => {
     try {
       const body = await req.json();
       if (body?.offset !== undefined) {
-        if (!Number.isSafeInteger(body.offset) || body.offset < 0) {
-          return respond({ code: "INVALID_PAGE", error: "Page offset must be a non-negative safe integer." }, 400);
+        if (
+          !Number.isSafeInteger(body.offset) ||
+          body.offset < 0 ||
+          body.offset > Number.MAX_SAFE_INTEGER - PAGE_SIZE
+        ) {
+          return respond({ code: "INVALID_PAGE", error: "Page offset is outside the supported range." }, 400);
         }
         requestedOffset = body.offset;
       }
@@ -89,7 +95,7 @@ Deno.serve(async (req) => {
 
     // Return a bounded page so large platforms do not exceed Edge Function time or memory.
     // The caller requests subsequent pages using next_offset; there is no total company cap.
-    const pageSize = 100;
+    const pageSize = PAGE_SIZE;
     const { data: companies, error: companiesError } = await admin.from("companies")
       .select("id, name, slug, status, created_at")
       .order("created_at", { ascending: false })
