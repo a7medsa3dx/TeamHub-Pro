@@ -13,7 +13,7 @@ test("directory reads only active memberships and profiles for the resolved comp
   assert.match(source, /from\("company_memberships"\)[\s\S]*\.eq\("company_id", companyId\)[\s\S]*\.eq\("status", "active"\)[\s\S]*\.eq\("employee_directory_consent", true\)/);
   assert.match(source, /fetchAllCompanyDirectoryMemberships\(admin, resolution\.actor\.companyId\)/);
   assert.match(source, /\.range\(offset, offset \+ 499\)/);
-  assert.match(source, /from\("profiles"\)[\s\S]*\.in\("id", batch\)[\s\S]*\.eq\("account_status", "active"\)/);
+  assert.match(source, /from\("profiles"\)[\s\S]*\.in\("id", batch\)[\s\S]*\.eq\("active", true\)[\s\S]*?\.eq\("account_status", "active"\)/);
   assert.match(source, /fetchActiveDirectoryProfiles\(admin, userIds\)/);
   assert.match(source, /for \(let offset = 0; offset < userIds\.length; offset \+= 500\)/);
   assert.match(source, /buildCompanyDirectory\(/);
