@@ -66,7 +66,9 @@ Deno.serve(async (req) => {
       const expectedOrigin = new URL(url).origin;
       const expectedPath = `/storage/v1/object/public/company-media/profiles/${authData.user.id}/avatar.`;
       if (candidate.protocol !== "https:" || candidate.origin !== expectedOrigin ||
-          !candidate.pathname.startsWith(expectedPath) || candidate.search || candidate.hash) {
+          !candidate.pathname.startsWith(expectedPath) ||
+          !/^[a-z0-9]{1,10}$/.test(candidate.pathname.slice(expectedPath.length)) ||
+          candidate.search || candidate.hash) {
         return respond({ error: "Avatar must be a public company-media image owned by this account." }, 400);
       }
     }
