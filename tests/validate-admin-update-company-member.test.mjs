@@ -30,7 +30,7 @@ test("company member update fails closed on lookup and write errors", () => {
   assert.match(source, /Unable to verify employee membership/);
   assert.match(source, /Unable to verify employee account status/);
   assert.match(source, /Unable to save employee membership details/);
-  assert.match(source, /\.eq\("company_id", actor\.companyId\)[\s\S]*?\.eq\("user_id", employee_id\)[\s\S]*?\.in\("status", \["active", "suspended"\]\)/);
+  assert.match(source, /\.eq\("company_id", actor\.companyId\)[\s\S]*?\.eq\("user_id", employee_id\)[\s\S]*?\.eq\("status", target\.status\)/);
 });
 test("company member writes remain disabled until the tenant migration is explicitly enabled", () => {
   assert.match(source, /TENANT_MEMBER_MANAGEMENT_ENABLED/);
