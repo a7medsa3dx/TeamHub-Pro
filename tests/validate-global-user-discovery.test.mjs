@@ -6,13 +6,14 @@ const source = readFileSync(new URL("../supabase/functions/global-user-discovery
 
 test("global discovery requires a valid Supabase Auth identity and active account", () => {
   assert.match(source, /auth\.getUser\(authorization\.slice\(7\)\)/);
-  assert.match(source, /select\("id, account_status"\)/);
-  assert.match(source, /viewer\?\.account_status !== "active"/);
+  assert.match(source, /select\("id, active, account_status"\)/);
+  assert.match(source, /viewer\?\.active !== true \|\| viewer\?\.account_status !== "active"/);
 });
 
 test("search requires normalized 3-80 character input and opts-in profiles", () => {
   assert.match(source, /normalizeDiscoveryQuery\(rawQuery\)/);
   assert.match(source, /\.eq\("discoverable", true\)/);
+  assert.match(source, /\.eq\("active", true\)/);
   assert.match(source, /\.eq\("account_status", "active"\)/);
   assert.match(source, /\.ilike\("username", pattern\)/);
   assert.match(source, /\.ilike\("full_name", pattern\)/);
