@@ -26,6 +26,18 @@ Deno.serve(async (req) => {
 
   try {
     if (req.method !== "POST") return respond({ error: "Method not allowed." }, 405);
+    let requestedOffset = 0;
+    try {
+      const body = await req.json();
+      if (body?.offset !== undefined) {
+        if (!Number.isSafeInteger(body.offset) || body.offset < 0) {
+          return respond({ code: "INVALID_PAGE", error: "Page offset must be a non-negative safe integer." }, 400);
+        }
+        requestedOffset = body.offset;
+      }
+    } catch {
+      return respond({ code: "INVALID_BODY", error: "A valid JSON request body is required." }, 400);
+    }
     if (Deno.env.get("PLATFORM_OVERSIGHT_ENABLED") !== "true") {
       return respond({ code: "PLATFORM_OVERSIGHT_NOT_ENABLED", error: "Platform oversight is not enabled." }, 403);
     }
@@ -75,53 +87,50 @@ Deno.serve(async (req) => {
       return respond({ code: "PLATFORM_ACCESS_DENIED", error: "Platform administrator access is required." }, 403);
     }
 
-    // Page through the registry with a stable order and no company-count cap.
-    // Aggregate requests run in small batches to avoid an unbounded request burst.
+    // Return a bounded page so large platforms do not exceed Edge Function time or memory.
+    // The caller requests subsequent pages using next_offset; there is no total company cap.
+    const pageSize = 100;
+    const { data: companies, error: companiesError } = await admin.from("companies")
+      .select("id, name, slug, status, created_at")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(requestedOffset, requestedOffset + pageSize - 1);
+    if (companiesError) throw new Error("Unable to load platform company registry");
+    const page = Array.isArray(companies) ? companies : [];
     const oversight: Record<string, unknown>[] = [];
-    for (let offset = 0; ; offset += 500) {
-      const { data: companies, error: companiesError } = await admin.from("companies")
-        .select("id, name, slug, status, created_at")
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: true })
-        .range(offset, offset + 499);
-      if (companiesError) throw new Error("Unable to load platform company registry");
-      const page = Array.isArray(companies) ? companies : [];
 
-      for (let start = 0; start < page.length; start += 20) {
-        const batch = page.slice(start, start + 20);
-        const batchResults = await Promise.all(batch.map(async (company) => {
-          const [members, teams] = await Promise.all([
-            admin.from("company_memberships")
-              .select("id", { count: "exact", head: true })
-              .eq("company_id", company.id)
-              .eq("status", "active"),
-            admin.from("company_teams")
-              .select("id", { count: "exact", head: true })
-              .eq("company_id", company.id)
-              .eq("status", "active"),
-          ]);
-          if (members.error || teams.error) throw new Error("Unable to calculate platform aggregates");
-          return {
-            company: {
-              id: company.id,
-              name: company.name,
-              slug: company.slug,
-              status: company.status,
-              created_at: company.created_at,
-            },
-            aggregates: {
-              active_member_count: members.count ?? 0,
-              active_team_count: teams.count ?? 0,
-            },
-          };
-        }));
-        oversight.push(...batchResults);
-      }
-
-      if (page.length < 500) break;
+    for (let start = 0; start < page.length; start += 20) {
+      const batch = page.slice(start, start + 20);
+      const batchResults = await Promise.all(batch.map(async (company) => {
+        const [members, teams] = await Promise.all([
+          admin.from("company_memberships")
+            .select("id", { count: "exact", head: true })
+            .eq("company_id", company.id)
+            .eq("status", "active"),
+          admin.from("company_teams")
+            .select("id", { count: "exact", head: true })
+            .eq("company_id", company.id)
+            .eq("status", "active"),
+        ]);
+        if (members.error || teams.error) throw new Error("Unable to calculate platform aggregates");
+        return {
+          company: {
+            id: company.id,
+            name: company.name,
+            slug: company.slug,
+            status: company.status,
+            created_at: company.created_at,
+          },
+          aggregates: {
+            active_member_count: members.count ?? 0,
+            active_team_count: teams.count ?? 0,
+          },
+        };
+      }));
+      oversight.push(...batchResults);
     }
 
-    return respond({ success: true, companies: oversight });
+    return respond({\n      success: true,\n      companies: oversight,\n      next_offset: page.length === pageSize ? requestedOffset + pageSize : null,\n    });
   } catch (error) {
     console.error("platform-oversight error", error);
     return respond({ error: "Unexpected server error." }, 500);
