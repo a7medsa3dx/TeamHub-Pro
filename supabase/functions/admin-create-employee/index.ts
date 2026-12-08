@@ -40,6 +40,9 @@ Deno.serve(async (req) => {
 
   try {
     if (req.method !== "POST") return respond({ error: "طريقة الطلب غير مسموحة" }, 405);
+    if (Deno.env.get("TENANT_MEMBER_ADMIN_ENABLED") !== "true") {
+      return respond({ code: "MEMBER_ADMINISTRATION_NOT_ENABLED", error: "Company member administration is not enabled yet." }, 403);
+    }
     const authorization = req.headers.get("Authorization") ?? "";
     if (!authorization.startsWith("Bearer ")) {
       return respond({ code: "AUTH_REQUIRED", error: "يجب تسجيل دخول المدير أولاً" }, 401);
