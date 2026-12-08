@@ -16447,7 +16447,7 @@ function stIdentity() {
 
   $('saveBrandAssets').onclick = e => guard(e.currentTarget, async () => {
     const uploaded = [];
-    const up = async (id, path) => {
+    const up = async (id, path, options = {}) => {
       const f = $(id).files[0];
       if (!f) return null;
       const allowed = ['image/jpeg','image/png','image/webp','image/gif'];
@@ -16456,9 +16456,9 @@ function stIdentity() {
       const extByType = {'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'};
       // Use a fresh object key for each upload. This avoids Storage upsert/UPDATE
       // permission edge cases and stale CDN caches when replacing an existing image.
-      const key = path + '-' + Date.now() + '-' + Math.random().toString(36).slice(2,8) + '.' + extByType[f.type];
+      const key = options.exactExtension === true ? path + '.' + extByType[f.type] : path + '-' + Date.now() + '-' + Math.random().toString(36).slice(2,8) + '.' + extByType[f.type];
       const r = await db.storage.from('company-media').upload(key, f, {
-        upsert: false,
+        upsert: options.exactExtension === true,
         contentType: f.type,
         cacheControl: '3600'
       });
@@ -16469,7 +16469,7 @@ function stIdentity() {
 
     const mgr = await up('mgrLogoFile', 'brand/manager-logo');
     const emp = await up('empLogoFile', 'brand/employee-logo');
-    const avatar = await up('ownerAvatarFile', 'profiles/' + A.profile.id + '/avatar');
+    const avatar = await up('ownerAvatarFile', 'profiles/' + A.profile.id + '/avatar', { exactExtension: true });
     if (!mgr && !emp && !avatar) {
       toast(locale === 'en' ? 'Choose at least one image first.' : 'اختر صورة واحدة على الأقل أولاً.', 'err');
       return;
