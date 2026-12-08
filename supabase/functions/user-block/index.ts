@@ -69,18 +69,18 @@ Deno.serve(async (req) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const [actorResult, targetResult] = await Promise.all([
-      admin.from("profiles").select("id, account_status")
+      admin.from("profiles").select("id, active, account_status")
         .eq("id", authData.user.id).maybeSingle(),
-      admin.from("profiles").select("id")
+      admin.from("profiles").select("id, active, account_status")
         .eq("id", targetId).maybeSingle(),
     ]);
     if (actorResult.error || targetResult.error) {
       return respond({ error: "Unable to verify account details." }, 500);
     }
-    if (actorResult.data?.account_status !== "active") {
+    if (actorResult.data?.active !== true || actorResult.data?.account_status !== "active") {
       return respond({ code: "ACCOUNT_INACTIVE", error: "Account access is suspended." }, 403);
     }
-    if (!targetResult.data) return respond({ code: "TARGET_NOT_FOUND", error: "Account was not found." }, 404);
+    if (!targetResult.data || targetResult.data.active !== true || targetResult.data.account_status !== "active") return respond({ code: "TARGET_NOT_FOUND", error: "Account was not found." }, 404);
 
     if (action === "block") {
       const { error: insertError } = await admin.from("user_blocks")
