@@ -96,3 +96,21 @@ test("missing role is not accepted as a valid company authorization context", ()
   };
   assert.equal(resolveCompanyDashboardGate(snapshot).allowed, false);
 });
+
+\ntest("unknown or privileged-looking role strings cannot open the company dashboard", () => {
+  for (const role of ["super_admin", "platform_admin", "root", "", "OWNER"]) {
+    const snapshot = {
+      ...ready,
+      company: {
+        ...ready.company,
+        active: {
+          ...ready.company.active,
+          actor: { ...ready.company.active.actor, role }
+        }
+      }
+    };
+    const result = resolveCompanyDashboardGate(snapshot);
+    assert.equal(result.allowed, false, `role ${role} must be rejected`);
+    assert.equal(result.reason, "company_context_identity_mismatch");
+  }
+});
