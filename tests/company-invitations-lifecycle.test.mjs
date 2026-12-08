@@ -61,5 +61,5 @@ test("expired pending invitations are closed before a replacement is issued", ()
 
 test("invitation acceptance revalidates the team is still active and same-company", () => {
   assert.match(sql, /if v_invitation\.team_id is not null then[\s\S]*from public\.company_teams t[\s\S]*t\.company_id = v_invitation\.company_id[\s\S]*t\.status = 'active'[\s\S]*for update[\s\S]*if not found then[\s\S]*Invitation team is no longer active/);
-  assert.match(sql, /p_token_hash !~ '\^\[0-9a-f\]\{64\}\$'/);
+  assert.ok(sql.includes("p_token_hash !~ '^[0-9a-f]{64}$'"));
 });
