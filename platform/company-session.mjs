@@ -5,12 +5,13 @@
  */
 
 const freeze = value => Object.freeze(value);
+const COMPANY_ROLES = new Set(["owner", "admin", "manager", "team_leader", "member"]);
 
 function normalizeCompanySummary(company) {
   if (!company || typeof company !== "object" ||
       typeof company.id !== "string" || !company.id.trim() ||
       typeof company.name !== "string" || !company.name.trim() ||
-      typeof company.role !== "string" || !company.role.trim()) {
+      typeof company.role !== "string" || !COMPANY_ROLES.has(company.role)) {
     return null;
   }
   return freeze({
