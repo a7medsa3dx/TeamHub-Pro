@@ -15,8 +15,11 @@ export function resolveCompanyDashboardGate(snapshot) {
   }
 
   const companyState = snapshot?.company;
-  if (!companyState || companyState.status === "loading" || companyState.status === "idle") {
+  if (companyState?.status === "loading" || companyState?.status === "idle") {
     return Object.freeze({ decision: "wait", allowed: false, reason: "company_context_loading", companyId: null, role: null });
+  }
+  if (!companyState) {
+    return Object.freeze({ decision: "blocked", allowed: false, reason: "company_context_unavailable", companyId: null, role: null });
   }
   if (companyState.status === "selection_required") {
     return Object.freeze({ decision: "select_company", allowed: false, reason: "company_selection_required", companyId: null, role: null });
