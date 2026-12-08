@@ -63,6 +63,7 @@ test("team reads are limited to company managers and members of that team", () =
     "actor_team.user_id = (select auth.uid())",
     "actor_membership.role = 'team_leader'",
     "actor_membership.user_id = actor_team.user_id",
+  assert.ok(rosterPredicate.includes("and actor_membership.role = 'team_leader'"), "team assignment alone must not grant roster visibility");
     "p_target_user_id = (select auth.uid())",
     "target_membership.status = 'active'",
     "target_profile.account_status = 'active'",
@@ -80,5 +81,4 @@ test("ordinary members see only their own assignment while team leaders see thei
   assert.ok(rosterPredicate.includes("p_target_user_id = (select auth.uid())"), "members must retain access to their own assignment");
   assert.ok(rosterPredicate.includes("actor_membership.role = 'team_leader'"), "roster access must require a team-leader membership");
   assert.ok(rosterPredicate.includes("actor_membership.user_id = actor_team.user_id"), "leader role must belong to the assigned actor");
-  assert.ok(!rosterPredicate.includes("actor_team.user_id = (select auth.uid())\\n          and actor_team.status = 'active'\\n      )"), "a generic team assignment must not grant full roster visibility");
 });
