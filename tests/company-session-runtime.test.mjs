@@ -222,3 +222,41 @@ test("late company-context response cannot restore tenant data after stop", asyn
   assert.deepEqual(stopped.company.companies, []);
   assert.equal(stopped.company.status, "idle");
 });
+
+
+test("late response from previous account cannot overwrite the newly signed-in account", async () => {
+  const pending = [];
+  const mock = mockSupabase({
+    session: { user: { id: "user-a" } },
+    invoke: () => new Promise(resolve => pending.push(resolve))
+  });
+  const runtime = createAuthenticatedCompanySession({ supabase: mock.client });
+  const starting = runtime.start();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(pending.length, 1);
+
+  mock.emit("SIGNED_IN", { user: { id: "user-b" } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(runtime.getSnapshot().userId, "user-b");
+  assert.equal(pending.length, 2);
+  assert.equal(runtime.getSnapshot().company.active, null);
+
+  pending[0]({ data: response, error: null });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(runtime.getSnapshot().userId, "user-b");
+  assert.equal(runtime.getSnapshot().company.active, null);
+
+  pending[1]({
+    data: {
+      ...response,
+      actor: { ...response.actor, user_id: "user-b" }
+    },
+    error: null
+  });
+  await starting;
+  await new Promise(resolve => setImmediate(resolve));
+  const state = runtime.getSnapshot();
+  assert.equal(state.userId, "user-b");
+  assert.equal(state.company.status, "ready");
+  assert.equal(state.company.active.actor.user_id, "user-b");
+});
