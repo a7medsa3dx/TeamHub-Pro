@@ -81,7 +81,6 @@ test("oversight endpoint rejects oversized request bodies before JSON parsing", 
   assert.match(endpoint, /}, 413\)/);
   assert.ok(endpoint.indexOf("REQUEST_TOO_LARGE") < endpoint.indexOf("JSON.parse(bodyText)"));
 });
-});
 
 test("oversight response is limited to company metadata and coarse aggregates", () => {
   assert.match(endpoint, /from\("companies"\)[\s\S]*select\("id, name, slug, status, created_at"\)/);
