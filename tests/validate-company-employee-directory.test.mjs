@@ -26,3 +26,9 @@ test("directory profile projection is limited to active identities belonging to 
   assert.match(source, /buildCompanyDirectory\(/);
   assert.match(source, /if \(companyResult\.error \|\| membershipResult\.error\)/);
 });
+
+test("endpoint remains disabled until tenant cutover is explicitly enabled", () => {
+  assert.match(source, /Deno\.env\.get\("TENANT_COMPANY_DIRECTORY_ENABLED"\) !== "true"/);
+  assert.match(source, /code: "COMPANY_DIRECTORY_NOT_ENABLED"/);
+  assert.ok(source.indexOf("TENANT_COMPANY_DIRECTORY_ENABLED") < source.indexOf("createClient("));
+});
