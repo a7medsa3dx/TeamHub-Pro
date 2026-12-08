@@ -7,12 +7,14 @@ const source = readFileSync(new URL("../supabase/functions/user-block/index.ts",
 test("block endpoint authenticates the actor and rejects self-blocking", () => {
   assert.match(source, /auth\.getUser\(authorization\.slice\(7\)\)/);
   assert.match(source, /canBlock\(authData\.user\.id, targetId\)/);
-  assert.match(source, /actorResult\.data\?\.account_status !== "active"/);
+  assert.match(source, /actorResult\.data\?\.active !== true[\\s\\S]*?actorResult\.data\?\.account_status !== "active"/);
 });
 
 test("block and unblock are restricted to the authenticated actor's directed block row", () => {
   assert.match(source, /blocker_id: authData\.user\.id/);
   assert.match(source, /blocked_id: targetId/);
+  assert.match(source, /select\("id, active, account_status"\)[\\s\\S]*?\.eq\("id", targetId\)/);
+  assert.match(source, /targetResult\.data\.active !== true/);
   assert.match(source, /\.delete\(\)[\s\S]*\.eq\("blocker_id", authData\.user\.id\)[\s\S]*\.eq\("blocked_id", targetId\)/);
 });
 
