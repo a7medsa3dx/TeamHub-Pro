@@ -28,3 +28,9 @@ test("block endpoint does not expose private account fields", () => {
   assert.match(source, /"Cache-Control": "no-store"/);
   assert.doesNotMatch(source, /select\([^\n]*(email|phone|password|auth_email)/i);
 });
+
+test("social mutation endpoint is disabled by default until tenant cutover is approved", () => {
+  assert.match(source, /Deno\\.env\\.get\\("TENANT_USER_BLOCKS_ENABLED"\\) !== "true"/);
+  assert.match(source, /code: "USER_BLOCKS_NOT_ENABLED"/);
+  assert.ok(source.indexOf("TENANT_USER_BLOCKS_ENABLED") < source.indexOf("createClient("));
+});
