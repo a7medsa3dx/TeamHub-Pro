@@ -6,6 +6,7 @@ import {
 } from "../../../platform/platform-oversight-pagination.mjs";
 
 const PAGE_SIZE = PLATFORM_OVERSIGHT_PAGE_SIZE;
+const MAX_REQUEST_BODY_BYTES = 4_096;
 
 const ALLOWED_ORIGINS = new Set([
   "https://teamhub-pro.pages.dev",
@@ -60,7 +61,11 @@ Deno.serve(async (req) => {
 
     let requestedOffset = 0;
     try {
-      const body = await req.json();
+      const bodyText = await req.text();
+      if (new TextEncoder().encode(bodyText).byteLength > MAX_REQUEST_BODY_BYTES) {
+        return respond({ code: "REQUEST_TOO_LARGE", error: "Request body exceeds the supported size." }, 413);
+      }
+      const body = JSON.parse(bodyText);
       const parsedOffset = parsePlatformOversightOffset(body);
       if (!parsedOffset.ok) {
         return parsedOffset.code === "INVALID_PAGE"
