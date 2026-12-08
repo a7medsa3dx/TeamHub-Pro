@@ -84,7 +84,7 @@ Deno.serve(async (req) => {
       return respond({ code: "PLATFORM_ACCESS_DENIED", error: "Platform administrator access is required." }, 403);
     }
 
-    let requestedCursor = null;
+    let requestedCursor: { created_at: string; id: string } | null = null;
     try {
       const bodyText = await readLimitedRequestBody(req, MAX_REQUEST_BODY_BYTES);
       if (bodyText === null) {
@@ -93,8 +93,8 @@ Deno.serve(async (req) => {
       const body = JSON.parse(bodyText);
       const parsedCursor = parsePlatformOversightCursor(body);
       if (!parsedCursor.ok) {
-        return parsedOffset.code === "INVALID_PAGE"
-          ? respond({ code: "INVALID_PAGE", error: "Page offset is outside the supported range." }, 400)
+        return parsedCursor.code === "INVALID_PAGE"
+          ? respond({ code: "INVALID_PAGE", error: "Page cursor is invalid." }, 400)
           : respond({ code: "INVALID_BODY", error: "A JSON object request body is required." }, 400);
       }
       requestedCursor = parsedCursor.cursor;
