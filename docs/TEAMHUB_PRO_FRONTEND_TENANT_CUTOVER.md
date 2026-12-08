@@ -242,3 +242,10 @@ The offline RLS contract test now checks these role/team visibility boundaries a
 - The company member update Edge Function now returns 403 with MEMBER_MANAGEMENT_NOT_ENABLED unless TENANT_MEMBER_MANAGEMENT_ENABLED is explicitly set to true.
 - This prevents accidental activation of service-role membership writes before the company membership schema, RLS, frontend context, and staging checks are approved.
 - The static contract test verifies the gate. It does not enable the function or change any live environment setting.
+
+### Global profile privacy write guard
+
+- The profile privacy endpoint now requires both `profiles.active = true` and `profiles.account_status = 'active'` for self-service privacy updates.
+- This aligns privacy writes with the global account suspension contract used by company-context and avatar updates. A disabled account cannot continue changing discovery or connection visibility preferences through the service-role endpoint.
+- The endpoint remains a global-identity operation; it does not accept or write a company ID. Tenant-specific permissions remain enforced by company-scoped endpoints.
+- The contract test asserts both active-state predicates. No live database or deployed function was changed.
