@@ -288,3 +288,11 @@ The offline RLS contract test now checks these role/team visibility boundaries a
 - The pure company-directory projection independently requires both `profiles.active = true` and `profiles.account_status = 'active'`; it does not rely solely on the Edge Function query filters.
 - Regression coverage includes a stale-active `account_status` paired with `active = false`, which must never appear in the directory.
 - This is a code/test-only guard. It does not modify live Supabase data or enable the directory endpoint in the legacy frontend.
+
+
+### Employee directory consent write gate
+
+- The `employee-directory-consent` Edge Function now returns `DIRECTORY_CONSENT_NOT_ENABLED` unless `TENANT_DIRECTORY_CONSENT_ENABLED=true`.
+- The gate executes before Supabase clients are created, so the endpoint cannot perform membership writes before the tenant schema/RLS and staging cutover are approved.
+- Static regression coverage is included in `tests/validate-employee-directory-consent.test.mjs` and the quality workflow.
+- This is code-only; no live database setting or migration was changed.
