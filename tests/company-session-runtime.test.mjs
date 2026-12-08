@@ -182,3 +182,20 @@ test("sign-out auth event cannot be overwritten by a stale getSession result", a
   assert.equal(state.company.active, null);
   assert.equal(contextCalls, 0);
 });
+
+
+test("stop clears the previously active company and offered company list", async () => {
+  const mock = mockSupabase({ session: { user: { id: "user-a" } } });
+  const runtime = createAuthenticatedCompanySession({ supabase: mock.client });
+  await runtime.start();
+  assert.equal(runtime.getSnapshot().company.active.company.id, "co-a");
+
+  runtime.stop();
+  const stopped = runtime.getSnapshot();
+  assert.equal(stopped.authStatus, "stopped");
+  assert.equal(stopped.userId, null);
+  assert.equal(stopped.company.status, "idle");
+  assert.equal(stopped.company.active, null);
+  assert.deepEqual(stopped.company.companies, []);
+  assert.equal(mock.unsubscribeCount(), 1);
+});
