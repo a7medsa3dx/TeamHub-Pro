@@ -1,9 +1,9 @@
 /**
  * Localized, presentation-only model for the company picker.
  *
- * The company list and active role are always supplied by the authenticated
- * company-context response. This module never reads browser storage and never
- * treats a selected company ID as authorization.
+ * Company summaries and roles must come from the authenticated company-context
+ * response. This module never reads browser storage and never treats a selected
+ * company ID as authorization.
  */
 const copy = {
   ar: {
@@ -14,6 +14,8 @@ const copy = {
     retry: "إعادة المحاولة",
     error: "تعذر تحميل الشركات المتاحة. حاول مرة أخرى.",
     noCompanies: "لا توجد شركات متاحة لهذا الحساب.",
+    invalidList: "تعذر التحقق من قائمة الشركات. سجّل الدخول مرة أخرى أو تواصل مع الدعم.",
+    roles: { owner: "مالك الشركة", admin: "مسؤول الشركة", manager: "مدير", team_leader: "قائد فريق", member: "عضو" },
     membershipConflict: "فيه تعارض في عضويات حسابك داخل إحدى الشركات. تواصل مع مسؤول الشركة لمراجعة العضوية.",
     accountInactive: "تم إيقاف الوصول إلى حسابك. تواصل مع مسؤول النظام.",
     settingsNotReady: "الشركة لم تستكمل إعداد مساحة العمل بعد. تواصل مع مسؤول الشركة."
@@ -26,6 +28,8 @@ const copy = {
     retry: "Try again",
     error: "Could not load your available companies. Please try again.",
     noCompanies: "No companies are available for this account.",
+    invalidList: "The company list could not be verified. Sign in again or contact support.",
+    roles: { owner: "Company owner", admin: "Company administrator", manager: "Manager", team_leader: "Team leader", member: "Member" },
     membershipConflict: "Your account has conflicting memberships. Ask a company administrator to review them.",
     accountInactive: "Access to your account is suspended. Contact the platform administrator.",
     settingsNotReady: "This company workspace is not fully configured yet. Contact a company administrator."
@@ -33,6 +37,17 @@ const copy = {
 };
 
 const freeze = value => Object.freeze(value);
+const allowedRoles = new Set(["owner", "admin", "manager", "team_leader", "member"]);
+
+function unavailable(language, text) {
+  return freeze({
+    status: "unavailable",
+    visible: true,
+    language,
+    companies: freeze([]),
+    text: freeze({ ...text, message: text.invalidList, action: null })
+  });
+}
 
 export function buildCompanySelectionViewModel(snapshot, locale = "ar") {
   const language = locale === "en" ? "en" : "ar";
@@ -49,6 +64,11 @@ export function buildCompanySelectionViewModel(snapshot, locale = "ar") {
     return freeze({ status, visible: false, language, companies: freeze([]), text });
   }
   if (status === "selection_required") {
+    if (validCompanies.length < 2 ||
+        validCompanies.some(item => !allowedRoles.has(item.role)) ||
+        new Set(validCompanies.map(item => item.id)).size !== validCompanies.length) {
+      return unavailable(language, text);
+    }
     return freeze({
       status,
       visible: true,
@@ -56,7 +76,8 @@ export function buildCompanySelectionViewModel(snapshot, locale = "ar") {
       companies: freeze(validCompanies.map(item => freeze({
         id: item.id,
         name: item.name,
-        role: typeof item.role === "string" ? item.role : ""
+        role: item.role,
+        roleLabel: text.roles[item.role]
       }))),
       text
     });
