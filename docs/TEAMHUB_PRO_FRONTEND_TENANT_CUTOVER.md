@@ -363,3 +363,12 @@ The offline RLS contract test now checks these role/team visibility boundaries a
 - The reset invalidates pending company-context responses, preventing a late response from restoring a previous tenant snapshot after the runtime has stopped.
 - A regression test verifies that stop leaves the runtime in the stopped auth state with no active company and an empty company list.
 - This is a client-side lifecycle hardening change only; it does not activate the legacy frontend bridge, modify live Supabase schema/data, enable feature flags, or deploy Edge Functions.
+
+
+### Authenticated identity binding for company-context responses
+
+- The browser runtime captures the authenticated user ID at the start of each company-context request.
+- A successful response is rejected unless its server-resolved actor user ID matches that captured identity.
+- This complements controller revision invalidation during account switches: stale responses cannot publish, and a mismatched successful response cannot establish a session for another identity.
+- Regression coverage verifies that a mismatched actor response leaves the company session blocked with no active tenant.
+- This remains an isolated runtime contract; the legacy index.html is not wired to the bridge and no live database or deployment changes were made.
