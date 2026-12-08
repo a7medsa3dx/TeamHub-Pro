@@ -23,3 +23,11 @@ test("consent endpoint changes no global identity or unrelated employment fields
   assert.doesNotMatch(source, /\.update\(\{[^}]*\b(role|employee_code|account_status|username)\s*:/s);
   assert.match(source, /"Cache-Control": "no-store"/);
 });
+
+
+test("directory consent writes remain disabled until the tenant cutover is explicitly enabled", () => {
+  assert.match(source, /TENANT_DIRECTORY_CONSENT_ENABLED/);
+  assert.match(source, /TENANT_DIRECTORY_CONSENT_ENABLED"\) !== "true"/);
+  assert.match(source, /DIRECTORY_CONSENT_NOT_ENABLED/);
+  assert.ok(source.indexOf("TENANT_DIRECTORY_CONSENT_ENABLED") < source.indexOf("createClient("));
+});
