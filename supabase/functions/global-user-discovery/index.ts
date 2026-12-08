@@ -85,14 +85,14 @@ Deno.serve(async (req) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const { data: viewer, error: viewerError } = await admin.from("profiles")
-      .select("id, account_status")
+      .select("id, active, account_status")
       .eq("id", authData.user.id)
       .maybeSingle();
     if (viewerError) {
       console.error("global-user-discovery viewer lookup failed");
       return respond({ error: "Unable to verify account status." }, 500);
     }
-    if (viewer?.account_status !== "active") {
+    if (viewer?.active !== true || viewer?.account_status !== "active") {
       return respond({ code: "ACCOUNT_INACTIVE", error: "Account access is suspended." }, 403);
     }
 
@@ -102,7 +102,7 @@ Deno.serve(async (req) => {
     const profileFields = "id, username, full_name, avatar_url, headline, account_status, discoverable";
     const [usernameResult, nameResult, blockedByViewer, blockedViewer] = await Promise.all([
       admin.from("profiles").select(profileFields)
-        .eq("account_status", "active").eq("discoverable", true)
+        .eq("active", true).eq("account_status", "active").eq("discoverable", true)
         .neq("id", authData.user.id).ilike("username", pattern).limit(30),
       admin.from("profiles").select(profileFields)
         .eq("account_status", "active").eq("discoverable", true)
