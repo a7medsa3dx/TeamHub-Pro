@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { readLimitedRequestBody } from "../../../platform/read-limited-request-body.mjs";
 import {
   getPlatformOversightNextOffset,
   parsePlatformOversightOffset,
@@ -61,8 +62,8 @@ Deno.serve(async (req) => {
 
     let requestedOffset = 0;
     try {
-      const bodyText = await req.text();
-      if (new TextEncoder().encode(bodyText).byteLength > MAX_REQUEST_BODY_BYTES) {
+      const bodyText = await readLimitedRequestBody(req, MAX_REQUEST_BODY_BYTES);
+      if (bodyText === null) {
         return respond({ code: "REQUEST_TOO_LARGE", error: "Request body exceeds the supported size." }, 413);
       }
       const body = JSON.parse(bodyText);
