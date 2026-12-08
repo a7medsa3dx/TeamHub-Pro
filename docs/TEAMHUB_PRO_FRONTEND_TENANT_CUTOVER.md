@@ -320,3 +320,11 @@ The offline RLS contract test now checks these role/team visibility boundaries a
 - The pure company-context permission policy now allows both `owner` and `admin` to manage company workspace settings, matching the authenticated `admin-update-company-settings` Edge Function role check.
 - Managers and members remain denied. A regression test covers owner/admin/manager/member outcomes.
 - This aligns the client-side policy contract with the server authorization contract; the server remains the actual security boundary.
+
+
+### Global username update cutover gate
+
+- The updated `employee-account-update` endpoint now requires `TENANT_USERNAME_UPDATE_ENABLED=true` before parsing input or creating Supabase clients. It remains disabled by default until global identity uniqueness and tenant membership cutover are ready.
+- Username collision lookup remains global against `profiles.username`, not company-scoped, preserving the platform-wide username uniqueness requirement.
+- A dedicated static test covers the default-off gate, its ordering, and the global collision lookup. The quality workflow runs that test and type-checks the endpoint.
+- This intentionally prevents the tenant-aware replacement from being deployed as an active write path before the approved identity/schema cutover. No production flag or live data/schema was changed.
