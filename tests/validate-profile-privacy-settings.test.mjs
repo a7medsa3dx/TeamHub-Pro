@@ -8,6 +8,7 @@ test("privacy settings endpoint authenticates and updates only the current ident
   assert.match(source, /auth\.getUser\(authorization\.slice\(7\)\)/);
   assert.match(source, /\.eq\("id", authData\.user\.id\)/);
   assert.match(source, /\.eq\("account_status", "active"\)/);
+  assert.match(source, /\.eq\("active", true\)/);
 });
 
 test("privacy fields are allowlisted and enum values are validated", () => {
