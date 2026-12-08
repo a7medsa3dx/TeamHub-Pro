@@ -63,7 +63,6 @@ test("team reads are limited to company managers and members of that team", () =
     "actor_team.user_id = (select auth.uid())",
     "actor_membership.role = 'team_leader'",
     "actor_membership.user_id = actor_team.user_id",
-  assert.ok(rosterPredicate.includes("and actor_membership.role = 'team_leader'"), "team assignment alone must not grant roster visibility");
     "p_target_user_id = (select auth.uid())",
     "target_membership.status = 'active'",
     "target_profile.account_status = 'active'",
