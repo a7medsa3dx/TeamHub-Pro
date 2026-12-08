@@ -35,6 +35,14 @@ test("oversight endpoint verifies the authenticated identity against the protect
   assert.doesNotMatch(endpoint, /body\??\.platform_role|body\??\.role/);
 });
 
+test("oversight feature gate runs before request body parsing", () => {
+  const gateIndex = endpoint.indexOf('if (Deno.env.get("PLATFORM_OVERSIGHT_ENABLED") !== "true")');
+  const bodyIndex = endpoint.indexOf("await req.json()");
+  assert.notEqual(gateIndex, -1);
+  assert.notEqual(bodyIndex, -1);
+  assert.ok(gateIndex < bodyIndex, "disabled endpoint should reject before parsing caller input");
+});
+
 test("oversight response is limited to company metadata and coarse aggregates", () => {
   assert.match(endpoint, /from\("companies"\)[\s\S]*select\("id, name, slug, status, created_at"\)/);
   assert.match(endpoint, /active_member_count/);
