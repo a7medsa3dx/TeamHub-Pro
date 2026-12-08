@@ -162,6 +162,8 @@ jobs:
         run: node --test tests/achievement-policy.test.mjs
       - name: Test profile visibility and directory consent
         run: node --test tests/profile-visibility.test.mjs
+      - name: Validate tenant username update cutover gate
+        run: node --test tests/validate-employee-account-update.test.mjs
       - name: Test tenant-scoped operational profile access
         run: node --test tests/profile-access-policy.test.mjs
       - name: Test tenant-safe privileged RPC boundaries
@@ -178,6 +180,7 @@ jobs:
           deno check supabase/functions/company-team-manage/index.ts
           deno check supabase/functions/company-invitations/index.ts
           deno check supabase/functions/company-employee-directory/index.ts
+          deno check supabase/functions/employee-account-update/index.ts
           deno check supabase/functions/employee-directory-consent/index.ts
           deno check supabase/functions/global-user-discovery/index.ts
           deno check supabase/functions/connection-request/index.ts
