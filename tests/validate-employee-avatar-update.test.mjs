@@ -1,0 +1,31 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const source = readFileSync(new URL("../supabase/functions/employee-avatar-update/index.ts", import.meta.url), "utf8");
+
+test("avatar updates authenticate the user and only mutate their own global profile", () => {
+  assert.match(source, /auth\.getUser\(authorization\.slice\(7\)\)/);
+  assert.match(source, /\.eq\("id", authData\.user\.id\)/);
+  assert.match(source, /\.update\(\{ avatar_url: avatarUrl \}\)/);
+});
+
+test("avatar updates require an active global account", () => {
+  assert.match(source, /profile\.active !== true/);
+  assert.match(source, /profile\.account_status !== "active"/);
+  assert.match(source, /ACCOUNT_INACTIVE/);
+});
+
+test("avatar URLs must belong to the authenticated user's company-media profile path", () => {
+  assert.match(source, /company-media\/profiles\//);
+  assert.match(source, /authData\.user\.id/);
+  assert.match(source, /candidate\.protocol !== "https:"/);
+  assert.match(source, /candidate\.origin !== expectedOrigin/);
+  assert.match(source, /candidate\.search \|\| candidate\.hash/);
+});
+
+test("avatar writes use no-store responses and fail closed on profile lookup errors", () => {
+  assert.match(source, /"Cache-Control": "no-store"/);
+  assert.match(source, /Unable to verify account status/);
+  assert.match(source, /if \(!profile \|\| profile\.active !== true/);
+});
