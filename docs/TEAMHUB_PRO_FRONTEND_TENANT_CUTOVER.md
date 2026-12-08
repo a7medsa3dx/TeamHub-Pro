@@ -269,3 +269,9 @@ The offline RLS contract test now checks these role/team visibility boundaries a
 - Connection requests validate both flags for the requester and recipient. Accepting a pending connection rechecks both parties so an account suspended after the request cannot complete the transition.
 - Blocking/unblocking requires an active actor; inactive or suspended targets are treated as unavailable.
 - Static endpoint tests cover these checks. These remain global identity/relationship operations and do not grant access to company-owned operational records.
+
+### Employee creation and password-reset activation gate
+
+- Both employee creation and company-scoped employee password reset now require TENANT_MEMBER_ADMIN_ENABLED to be explicitly true.
+- The gate executes before request parsing, Auth client creation, or service-role client creation. It keeps privileged member lifecycle operations disabled until tenant schema, RLS, and frontend cutover are ready together.
+- A shared static test checks both endpoints and runs in the quality workflow. No production environment flag was changed.
