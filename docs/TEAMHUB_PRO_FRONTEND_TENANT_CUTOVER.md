@@ -262,3 +262,10 @@ The offline RLS contract test now checks these role/team visibility boundaries a
 - Avatar changes remain a global self-profile operation and are restricted to the authenticated user's own profile row.
 - The endpoint requires both global account flags to be active and validates that the HTTPS image URL belongs to the current Supabase project's public company-media path for that same user.
 - A dedicated static contract test is included in the quality workflow. This does not alter Storage policies or enable a new live write path.
+
+### Global social actions honor both account suspension flags
+
+- Global user discovery now requires the viewer and every returned candidate to have both `active = true` and `account_status = 'active'`, for username and display-name searches alike.
+- Connection requests validate both flags for the requester and recipient. Accepting a pending connection rechecks both parties so an account suspended after the request cannot complete the transition.
+- Blocking/unblocking requires an active actor; inactive or suspended targets are treated as unavailable.
+- Static endpoint tests cover these checks. These remain global identity/relationship operations and do not grant access to company-owned operational records.
