@@ -88,6 +88,7 @@ Deno.serve(async (req) => {
         ...("connection_policy" in body ? { connection_policy: body.connection_policy } : {}),
       })
       .eq("id", authData.user.id)
+      .eq("active", true)
       .eq("account_status", "active")
       .select("discoverable, headline, profile_visibility, connection_policy")
       .maybeSingle();
