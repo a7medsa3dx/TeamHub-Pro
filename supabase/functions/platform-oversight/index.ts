@@ -75,13 +75,18 @@ Deno.serve(async (req) => {
       return respond({ code: "PLATFORM_ACCESS_DENIED", error: "Platform administrator access is required." }, 403);
     }
 
-    const { data: companies, error: companiesError } = await admin.from("companies")
-      .select("id, name, slug, status, created_at")
-      .order("created_at", { ascending: false })
-      .limit(500);
-    if (companiesError) throw new Error("Unable to load platform company registry");
-
-    const registry = Array.isArray(companies) ? companies : [];
+    // Page through the registry instead of imposing an application-level company cap.
+    const registry: Record<string, unknown>[] = [];
+    for (let offset = 0; ; offset += 500) {
+      const { data: companies, error: companiesError } = await admin.from("companies")
+        .select("id, name, slug, status, created_at")
+        .order("created_at", { ascending: false })
+        .range(offset, offset + 499);
+      if (companiesError) throw new Error("Unable to load platform company registry");
+      const page = Array.isArray(companies) ? companies : [];
+      registry.push(...page);
+      if (page.length < 500) break;
+    }
     const oversight = await Promise.all(registry.map(async (company) => {
       const [members, teams] = await Promise.all([
         admin.from("company_memberships")
