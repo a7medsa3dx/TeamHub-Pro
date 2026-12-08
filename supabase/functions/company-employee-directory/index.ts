@@ -41,8 +41,9 @@ async function fetchActiveDirectoryProfiles(admin: any, userIds: string[]) {
   for (let offset = 0; offset < userIds.length; offset += 500) {
     const batch = userIds.slice(offset, offset + 500);
     const { data, error } = await admin.from("profiles")
-      .select("id, username, full_name, avatar_url, account_status")
+      .select("id, username, full_name, avatar_url, active, account_status")
       .in("id", batch)
+      .eq("active", true)
       .eq("account_status", "active");
     if (error) return { data: null, error };
     profiles.push(...(Array.isArray(data) ? data : []));
