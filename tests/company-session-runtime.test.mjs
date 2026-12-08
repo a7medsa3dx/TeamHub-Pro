@@ -199,3 +199,26 @@ test("stop clears the previously active company and offered company list", async
   assert.deepEqual(stopped.company.companies, []);
   assert.equal(mock.unsubscribeCount(), 1);
 });
+
+
+test("late company-context response cannot restore tenant data after stop", async () => {
+  let finishContext;
+  const mock = mockSupabase({
+    session: { user: { id: "user-a" } },
+    invoke: () => new Promise(resolve => { finishContext = resolve; })
+  });
+  const runtime = createAuthenticatedCompanySession({ supabase: mock.client });
+  const starting = runtime.start();
+  await new Promise(resolve => setImmediate(resolve));
+
+  assert.equal(runtime.getSnapshot().company.status, "loading");
+  runtime.stop();
+  finishContext({ data: response, error: null });
+  await starting;
+
+  const stopped = runtime.getSnapshot();
+  assert.equal(stopped.authStatus, "stopped");
+  assert.equal(stopped.company.active, null);
+  assert.deepEqual(stopped.company.companies, []);
+  assert.equal(stopped.company.status, "idle");
+});
