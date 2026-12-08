@@ -22,3 +22,9 @@ test("privacy settings endpoint cannot change identity, role, account state or c
   assert.doesNotMatch(source, /ALLOWED_FIELDS[^\n]*(username|role|account_status|employee_code|company_id)/);
   assert.match(source, /"Cache-Control": "no-store"/);
 });
+
+test("social mutation endpoint is disabled by default until tenant cutover is approved", () => {
+  assert.match(source, /Deno\\.env\\.get\\("TENANT_PROFILE_PRIVACY_ENABLED"\\) !== "true"/);
+  assert.match(source, /code: "PROFILE_PRIVACY_NOT_ENABLED"/);
+  assert.ok(source.indexOf("TENANT_PROFILE_PRIVACY_ENABLED") < source.indexOf("createClient("));
+});
