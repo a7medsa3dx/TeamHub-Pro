@@ -28,6 +28,10 @@ Deno.serve(async (req) => {
 
   try {
     if (req.method !== "POST") return respond({ error: "Method not allowed." }, 405);
+    if (Deno.env.get("PLATFORM_OVERSIGHT_ENABLED") !== "true") {
+      return respond({ code: "PLATFORM_OVERSIGHT_NOT_ENABLED", error: "Platform oversight is not enabled." }, 403);
+    }
+
     let requestedOffset = 0;
     try {
       const body = await req.json();
@@ -43,9 +47,6 @@ Deno.serve(async (req) => {
       }
     } catch {
       return respond({ code: "INVALID_BODY", error: "A valid JSON request body is required." }, 400);
-    }
-    if (Deno.env.get("PLATFORM_OVERSIGHT_ENABLED") !== "true") {
-      return respond({ code: "PLATFORM_OVERSIGHT_NOT_ENABLED", error: "Platform oversight is not enabled." }, 403);
     }
 
     const authorization = req.headers.get("Authorization") ?? "";
