@@ -27,6 +27,9 @@ Deno.serve(async (req) => {
 
   try {
     if (req.method !== "POST") return respond({ error: "طريقة الطلب غير مسموحة" }, 405);
+    if (Deno.env.get("TENANT_USERNAME_UPDATE_ENABLED") !== "true") {
+      return respond({ code: "USERNAME_UPDATE_NOT_ENABLED", error: "Username updates are not enabled until the tenant identity cutover is complete." }, 403);
+    }
     const authorization = req.headers.get("Authorization") ?? "";
     if (!authorization.startsWith("Bearer ")) return respond({ code: "AUTH_REQUIRED", error: "سجّل الدخول أولاً" }, 401);
 
