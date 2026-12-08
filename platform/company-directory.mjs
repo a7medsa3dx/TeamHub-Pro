@@ -41,7 +41,7 @@ export function buildCompanyDirectory({
 
     const profile = profilesById[membership.user_id];
     if (!profile || profile.id !== membership.user_id ||
-        profile.account_status !== "active") continue;
+        profile.active !== true || profile.account_status !== "active") continue;
 
     employees.push(freeze({
       user_id: membership.user_id,
