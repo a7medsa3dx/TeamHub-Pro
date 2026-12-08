@@ -29,3 +29,9 @@ test("avatar writes use no-store responses and fail closed on profile lookup err
   assert.match(source, /Unable to verify account status/);
   assert.match(source, /if \(!profile \|\| profile\.active !== true/);
 });
+
+test("endpoint remains disabled until tenant cutover is explicitly enabled", () => {
+  assert.match(source, /Deno\.env\.get\("TENANT_PROFILE_AVATAR_ENABLED"\) !== "true"/);
+  assert.match(source, /code: "PROFILE_AVATAR_NOT_ENABLED"/);
+  assert.ok(source.indexOf("TENANT_PROFILE_AVATAR_ENABLED") < source.indexOf("createClient("));
+});
