@@ -1,8 +1,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { readLimitedRequestBody } from "../../../platform/read-limited-request-body.mjs";
 import {
-  getPlatformOversightNextOffset,
-  parsePlatformOversightOffset,
+  getPlatformOversightNextCursor,
+  parsePlatformOversightCursor,
   PLATFORM_OVERSIGHT_PAGE_SIZE,
 } from "../../../platform/platform-oversight-pagination.mjs";
 
@@ -84,31 +84,37 @@ Deno.serve(async (req) => {
       return respond({ code: "PLATFORM_ACCESS_DENIED", error: "Platform administrator access is required." }, 403);
     }
 
-    let requestedOffset = 0;
+    let requestedCursor = null;
     try {
       const bodyText = await readLimitedRequestBody(req, MAX_REQUEST_BODY_BYTES);
       if (bodyText === null) {
         return respond({ code: "REQUEST_TOO_LARGE", error: "Request body exceeds the supported size." }, 413);
       }
       const body = JSON.parse(bodyText);
-      const parsedOffset = parsePlatformOversightOffset(body);
-      if (!parsedOffset.ok) {
+      const parsedCursor = parsePlatformOversightCursor(body);
+      if (!parsedCursor.ok) {
         return parsedOffset.code === "INVALID_PAGE"
           ? respond({ code: "INVALID_PAGE", error: "Page offset is outside the supported range." }, 400)
           : respond({ code: "INVALID_BODY", error: "A JSON object request body is required." }, 400);
       }
-      requestedOffset = parsedOffset.offset;
+      requestedCursor = parsedCursor.cursor;
     } catch {
       return respond({ code: "INVALID_BODY", error: "A valid JSON request body is required." }, 400);
     }
-    // Return a bounded page so large platforms do not exceed Edge Function time or memory.
-    // The caller requests subsequent pages using next_offset; there is no total company cap.
+    // Keyset pagination keeps page boundaries stable when companies are added between requests.
+    // created_at sorts descending; id is the deterministic ascending tie-breaker.
     const pageSize = PAGE_SIZE;
-    const { data: companies, error: companiesError } = await admin.from("companies")
+    let companiesQuery = admin.from("companies")
       .select("id, name, slug, status, created_at")
       .order("created_at", { ascending: false })
-      .order("id", { ascending: true })
-      .range(requestedOffset, requestedOffset + pageSize - 1);
+      .order("id", { ascending: true });
+    if (requestedCursor) {
+      companiesQuery = companiesQuery.or(
+        `created_at.lt.${requestedCursor.created_at},and(created_at.eq.${requestedCursor.created_at},id.gt.${requestedCursor.id})`,
+      );
+    }
+    const { data: companies, error: companiesError } = await companiesQuery
+      .range(0, pageSize - 1);
     if (companiesError) throw new Error("Unable to load platform company registry");
     const page = Array.isArray(companies) ? companies : [];
     const oversight: Record<string, unknown>[] = [];
@@ -147,7 +153,7 @@ Deno.serve(async (req) => {
     return respond({
       success: true,
       companies: oversight,
-      next_offset: getPlatformOversightNextOffset(requestedOffset, page.length),
+      next_cursor: getPlatformOversightNextCursor(page.at(-1), page.length),
     });
   } catch (error) {
     console.error("platform-oversight error", error);
