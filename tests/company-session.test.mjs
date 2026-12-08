@@ -141,3 +141,23 @@ test("normalizes ambiguous active membership as a stable user-facing error", asy
   assert.equal(result.ok, false);
   assert.equal(result.reason, "company_membership_conflict");
 });
+
+test("rejects unsupported company roles including platform super-admin as a tenant membership", () => {
+  const selection = normalizeCompanyContextResponse({
+    code: "COMPANY_SELECTION_REQUIRED",
+    requires_company_selection: true,
+    companies: [
+      { ...companyA, role: "super_admin" },
+      companyB
+    ]
+  });
+  assert.equal(selection.reason, "invalid_company_list");
+
+  const active = normalizeCompanyContextResponse({
+    ...success,
+    actor: { ...success.actor, role: "super_admin" },
+    company: { ...companyA, role: "super_admin" },
+    available_companies: [{ ...companyA, role: "super_admin" }, companyB]
+  });
+  assert.equal(active.reason, "invalid_response");
+});
