@@ -296,3 +296,11 @@ The offline RLS contract test now checks these role/team visibility boundaries a
 - The gate executes before Supabase clients are created, so the endpoint cannot perform membership writes before the tenant schema/RLS and staging cutover are approved.
 - Static regression coverage is included in `tests/validate-employee-directory-consent.test.mjs` and the quality workflow.
 - This is code-only; no live database setting or migration was changed.
+
+
+### Global social mutation default-off gates
+
+- The `connection-request`, `user-block`, and `profile-privacy-settings` Edge Functions now require `TENANT_CONNECTION_REQUESTS_ENABLED`, `TENANT_USER_BLOCKS_ENABLED`, and `TENANT_PROFILE_PRIVACY_ENABLED` respectively to be explicitly set to `true`.
+- Each gate runs immediately after the POST-method check and before parsing the request or creating Supabase Auth/service-role clients. All three operations therefore remain dormant by default until the tenant schema, privacy/RLS rules, and frontend cutover have been approved together.
+- Existing static endpoint tests now assert the default-off gate, stable error code, and gate ordering; those tests were already part of the quality workflow. Deno type-check coverage for all three endpoints is also present.
+- No production environment flags were enabled, no live Supabase schema or data was changed, and no Edge Function was deployed.
