@@ -336,3 +336,6 @@ The offline RLS contract test now checks these role/team visibility boundaries a
 - The dashboard can be opened only when the server-resolved active context is ready and its actor user ID matches the authenticated session user ID, its company ID matches the returned company, and a role is present. Loading, multi-company selection, suspended/error states, unknown states, and identity/company mismatches all deny dashboard access.
 - Added regression tests for login, loading, selection, error, unknown, mismatched user/company, and missing role states; GitHub quality workflow runs them.
 - This is deliberately not wired into `index.html` yet. The legacy frontend cutover gate remains in place until the operational company_id/RLS migrations are approved and verified in staging. No live database changes or deployments were made.
+
+
+- Follow-up regression fix: a missing/null company context is now classified as unavailable and blocked immediately, rather than being mistaken for a loading state. Only explicit `idle` or `loading` states return `wait`. A dedicated test covers the null-context case.
