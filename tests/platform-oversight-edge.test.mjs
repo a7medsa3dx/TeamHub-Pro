@@ -73,10 +73,10 @@ test("oversight response is limited to company metadata and coarse aggregates", 
   assert.match(endpoint, /\.order\("id", \{ ascending: true \}\)/);
   assert.match(endpoint, /const pageSize = PAGE_SIZE/);
   assert.match(endpoint, /page\.slice\(start, start \+ 20\)/);
-  assert.match(endpoint, /next_offset: page\.length === pageSize \? requestedOffset \+ pageSize : null/);
-  assert.match(endpoint, /Number\.isSafeInteger\(body\.offset\)/);
-  assert.match(endpoint, /body\.offset > Number\.MAX_SAFE_INTEGER - PAGE_SIZE/);
-  assert.match(endpoint, /const PAGE_SIZE = 100/);
+  assert.match(endpoint, /next_offset: getPlatformOversightNextOffset\(requestedOffset, page\.length\)/);
+  assert.match(endpoint, /parsePlatformOversightOffset\(body\)/);
+  assert.match(endpoint, /const PAGE_SIZE = PLATFORM_OVERSIGHT_PAGE_SIZE/);
+  assert.match(endpoint, /PLATFORM_OVERSIGHT_PAGE_SIZE/);
   assert.doesNotMatch(endpoint, /Promise\.all\(registry\.map/);
   assert.doesNotMatch(endpoint, /\.limit\(500\)/);
   assert.doesNotMatch(endpoint, /select\("\*"/);
