@@ -37,3 +37,11 @@ test("endpoint remains disabled until tenant cutover is explicitly enabled", () 
   assert.match(source, /code: "PROFILE_AVATAR_NOT_ENABLED"/);
   assert.ok(source.indexOf("TENANT_PROFILE_AVATAR_ENABLED") < source.indexOf("createClient("));
 });
+
+const appSource = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+
+test("manager avatar upload uses the exact profile avatar path accepted by the endpoint", () => {
+  assert.match(appSource, /options\.exactExtension === true \? path \+ '\.' \+ extByType\[f\.type\]/);
+  assert.match(appSource, /upsert: options\.exactExtension === true/);
+  assert.match(appSource, /up\('ownerAvatarFile', 'profiles\\/' \+ A\.profile\.id \+ '\/avatar', \{ exactExtension: true \}\)/);
+});
