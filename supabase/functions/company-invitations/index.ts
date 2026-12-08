@@ -202,16 +202,23 @@ Deno.serve(async (req) => {
           (invitation.invited_role !== "member" || !actorTeamIds.includes(invitation.team_id)))) {
         return respond({ code: "INVITATION_REVOKE_FORBIDDEN", error: "You cannot revoke this invitation." }, 403);
       }
-      const { error: revokeError } = await admin.from("company_invitations")
+      const { data: revokedInvitation, error: revokeError } = await admin.from("company_invitations")
         .update({ status: "revoked", updated_at: new Date().toISOString() })
         .eq("company_id", actor.companyId)
         .eq("id", invitationId)
-        .eq("status", "pending");
+        .eq("status", "pending")
+        .select("id, status")
+        .maybeSingle();
       if (revokeError) {
         console.error("company-invitations revoke failed", revokeError);
         return respond({ error: "Unable to revoke invitation." }, 500);
       }
-      return respond({ success: true, invitation_id: invitationId });
+      // A concurrent accept/revoke may win after the earlier lookup. Report
+      // success only when this conditional state transition changed the row.
+      if (!revokedInvitation || revokedInvitation.status !== "revoked") {
+        return respond({ code: "INVITATION_STATE_CHANGED", error: "The invitation is no longer pending." }, 409);
+      }
+      return respond({ success: true, invitation_id: revokedInvitation.id });
     }
 
     return respond({ error: "Unsupported invitation action." }, 400);
