@@ -27,6 +27,9 @@ Deno.serve(async (req) => {
 
   try {
     if (req.method !== "POST") return respond({ error: "Method not allowed" }, 405);
+    if (Deno.env.get("TENANT_CONNECTION_REQUESTS_ENABLED") !== "true") {
+      return respond({ code: "CONNECTION_REQUESTS_NOT_ENABLED", error: "Connection requests are not enabled yet." }, 403);
+    }
     const authorization = req.headers.get("Authorization") ?? "";
     if (!authorization.startsWith("Bearer ")) {
       return respond({ code: "AUTH_REQUIRED", error: "Sign in is required." }, 401);
