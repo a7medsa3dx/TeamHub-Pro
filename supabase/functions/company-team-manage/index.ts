@@ -185,16 +185,22 @@ Deno.serve(async (req) => {
         status: "active",
         joined_at: new Date().toISOString(),
       };
+      // Reactivation is conditional on the exact state read above. If a
+      // concurrent request changes the assignment first, do not overwrite it.
       const query = existing
-        ? admin.from("company_team_memberships").update(payload).eq("id", existing.id)
+        ? admin.from("company_team_memberships").update(payload)
+            .eq("id", existing.id).eq("status", existing.status)
         : admin.from("company_team_memberships").insert(payload);
       const { data: assignment, error: saveError } = await query
         .select("id, company_id, team_id, user_id, company_role, team_role, status")
-        .single();
-      if (saveError || !assignment) {
-        if (saveError?.code === "23505") return respond({ code: "TEAM_ASSIGNMENT_CONFLICT", error: "The assignment conflicts with an existing team role or leader." }, 409);
+        .maybeSingle();
+      if (saveError) {
+        if (saveError.code === "23505") return respond({ code: "TEAM_ASSIGNMENT_CONFLICT", error: "The assignment conflicts with an existing team role or leader." }, 409);
         console.error("company-team-manage assignment save failed", saveError);
         return respond({ error: "Unable to save team assignment." }, 500);
+      }
+      if (!assignment) {
+        return respond({ code: "ASSIGNMENT_CHANGED", error: "The team assignment changed. Reload and try again." }, 409);
       }
       return respond({ success: true, assignment }, 201);
     }
