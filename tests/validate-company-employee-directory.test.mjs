@@ -19,7 +19,7 @@ test("every directory page is constrained to the authenticated selected company 
 });
 
 test("directory profile projection is limited to active identities belonging to the selected memberships", () => {
-  assert.match(source, /\.in\("id", batch\)[\s\S]*?\.eq\("account_status", "active"\)/);
+  assert.match(source, /\.in\("id", batch\)[\s\S]*?\.eq\("active", true\)[\s\S]*?\.eq\("account_status", "active"\)/);
   assert.match(source, /fetchActiveDirectoryProfiles\(admin, userIds\)/);
   assert.match(source, /fetchActiveDirectoryProfiles\(admin, userIds\)/);
   assert.match(source, /for \(let offset = 0; offset < userIds\.length; offset \+= 500\)/);
