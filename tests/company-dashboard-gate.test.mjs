@@ -97,7 +97,8 @@ test("missing role is not accepted as a valid company authorization context", ()
   assert.equal(resolveCompanyDashboardGate(snapshot).allowed, false);
 });
 
-\ntest("unknown or privileged-looking role strings cannot open the company dashboard", () => {
+
+test("unknown or privileged-looking role strings cannot open the company dashboard", () => {
   for (const role of ["super_admin", "platform_admin", "root", "", "OWNER"]) {
     const snapshot = {
       ...ready,
