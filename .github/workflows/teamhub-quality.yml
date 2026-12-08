@@ -134,6 +134,8 @@ jobs:
         run: node --test tests/employee-code-inventory.test.mjs
       - name: Verify self-service global profile privacy settings
         run: node --test tests/validate-profile-privacy-settings.test.mjs
+      - name: Verify authenticated global profile avatar updates
+        run: node --test tests/validate-employee-avatar-update.test.mjs
       - name: Verify authenticated global block management endpoint
         run: node --test tests/validate-user-block.test.mjs
       - name: Verify global connection request endpoint
