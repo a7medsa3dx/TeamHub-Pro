@@ -3,7 +3,7 @@
  * Pure validation helpers for the platform layer; NOT an authorization boundary.
  * Every permission must be re-checked by PostgreSQL RLS / trusted Edge Functions.
  */
-export const COMPANY_ROLES = Object.freeze(["owner", "admin", "manager", "member"]);
+export const COMPANY_ROLES = Object.freeze(["owner", "admin", "manager", "team_leader", "member"]);
 export const MEMBERSHIP_STATES = Object.freeze(["invited", "active", "suspended", "left"]);
 
 export function normalizeGlobalUsername(value) {
