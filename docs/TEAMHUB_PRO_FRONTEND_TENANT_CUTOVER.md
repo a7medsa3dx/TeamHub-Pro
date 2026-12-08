@@ -249,3 +249,10 @@ The offline RLS contract test now checks these role/team visibility boundaries a
 - This aligns privacy writes with the global account suspension contract used by company-context and avatar updates. A disabled account cannot continue changing discovery or connection visibility preferences through the service-role endpoint.
 - The endpoint remains a global-identity operation; it does not accept or write a company ID. Tenant-specific permissions remain enforced by company-scoped endpoints.
 - The contract test asserts both active-state predicates. No live database or deployed function was changed.
+
+### Company workspace settings write gate
+
+- The owner/admin settings Edge Function now rejects writes unless TENANT_COMPANY_SETTINGS_ENABLED is explicitly true.
+- The gate runs before request parsing and before creating Auth or service-role clients. This keeps the new company_workspace_settings write path dormant until the approved tenant schema and frontend cutover are ready.
+- A static test checks the gate order, owner/admin role restriction, and company_id scoping; CI runs this test.
+- The feature flag is not enabled in any live environment by this change.
