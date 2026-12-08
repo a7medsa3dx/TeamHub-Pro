@@ -122,7 +122,7 @@ Deno.serve(async (req) => {
       })
       .eq("company_id", actor.companyId)
       .eq("user_id", employee_id)
-      .in("status", ["active", "suspended"])
+      .eq("status", target.status)
       .select("user_id, company_id, display_name, job_title, status")
       .maybeSingle();
 
