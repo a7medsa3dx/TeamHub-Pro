@@ -131,6 +131,9 @@ export function createAuthenticatedCompanySession({ supabase, onChange = () => {
       try { subscription?.unsubscribe?.(); } catch (_) {}
       subscription = null;
       userId = null;
+      // Clear the in-memory tenant snapshot before disposing the controller.
+      // This also invalidates any in-flight company-context response.
+      companyController.reset();
       companyController.dispose();
       state = { authStatus: "stopped", userId: null, company: null };
     }
