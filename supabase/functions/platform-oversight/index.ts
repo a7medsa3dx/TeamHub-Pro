@@ -1,6 +1,11 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import {
+  getPlatformOversightNextOffset,
+  parsePlatformOversightOffset,
+  PLATFORM_OVERSIGHT_PAGE_SIZE,
+} from "../../../platform/platform-oversight-pagination.mjs";
 
-const PAGE_SIZE = 100;
+const PAGE_SIZE = PLATFORM_OVERSIGHT_PAGE_SIZE;
 
 const ALLOWED_ORIGINS = new Set([
   "https://teamhub-pro.pages.dev",
@@ -35,16 +40,13 @@ Deno.serve(async (req) => {
     let requestedOffset = 0;
     try {
       const body = await req.json();
-      if (body?.offset !== undefined) {
-        if (
-          !Number.isSafeInteger(body.offset) ||
-          body.offset < 0 ||
-          body.offset > Number.MAX_SAFE_INTEGER - PAGE_SIZE
-        ) {
-          return respond({ code: "INVALID_PAGE", error: "Page offset is outside the supported range." }, 400);
-        }
-        requestedOffset = body.offset;
+      const parsedOffset = parsePlatformOversightOffset(body);
+      if (!parsedOffset.ok) {
+        return parsedOffset.code === "INVALID_PAGE"
+          ? respond({ code: "INVALID_PAGE", error: "Page offset is outside the supported range." }, 400)
+          : respond({ code: "INVALID_BODY", error: "A JSON object request body is required." }, 400);
       }
+      requestedOffset = parsedOffset.offset;
     } catch {
       return respond({ code: "INVALID_BODY", error: "A valid JSON request body is required." }, 400);
     }
@@ -140,7 +142,7 @@ Deno.serve(async (req) => {
     return respond({
       success: true,
       companies: oversight,
-      next_offset: page.length === pageSize ? requestedOffset + pageSize : null,
+      next_offset: getPlatformOversightNextOffset(requestedOffset, page.length),
     });
   } catch (error) {
     console.error("platform-oversight error", error);
