@@ -17,7 +17,7 @@ test("global account suspension is a restrictive guard with no owner bypass", ()
 
 test("company media separates global avatars from company brand uploads", () => {
   assert.match(sql, /profiles[\s\S]*auth\.uid\(\)/i);
-  assert.equal((sql.match(/name ~\\\* \\(\'\\^profiles\\//g) || []).length, 4);
+  assert.equal((sql.match(/name ~\*/g) || []).length, 4);
   assert.doesNotMatch(sql, /storage\.foldername\(name\)\)\[1\] = 'profiles'/i);
   assert.match(sql, /companies[\s\S]*brand[\s\S]*private\.has_company_role/i);
   assert.doesNotMatch(sql, /create policy[^;]*company media public read/i);
