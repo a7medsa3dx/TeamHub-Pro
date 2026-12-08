@@ -48,3 +48,11 @@ test("member-management feature gate executes before parsing input or creating p
   assert.ok(serviceClient > gate, "service-role client must not be created before the gate");
   assert.ok(authClient > gate, "Auth client must not be created before the gate");
 });
+
+
+test("employee profile update does not accept or mutate company role fields", () => {
+  assert.match(source, /const \{ company_id, employee_id, display_name, job_title, active \} = body/);
+  assert.doesNotMatch(source, /\brole\s*:/);
+  assert.doesNotMatch(source, /\.update\(\{[^}]*\brole\s*:/);
+  assert.match(source, /target\.role !== "member"/);
+});
