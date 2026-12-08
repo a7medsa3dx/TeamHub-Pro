@@ -37,20 +37,6 @@ Deno.serve(async (req) => {
       return respond({ code: "PLATFORM_OVERSIGHT_NOT_ENABLED", error: "Platform oversight is not enabled." }, 403);
     }
 
-    let requestedOffset = 0;
-    try {
-      const body = await req.json();
-      const parsedOffset = parsePlatformOversightOffset(body);
-      if (!parsedOffset.ok) {
-        return parsedOffset.code === "INVALID_PAGE"
-          ? respond({ code: "INVALID_PAGE", error: "Page offset is outside the supported range." }, 400)
-          : respond({ code: "INVALID_BODY", error: "A JSON object request body is required." }, 400);
-      }
-      requestedOffset = parsedOffset.offset;
-    } catch {
-      return respond({ code: "INVALID_BODY", error: "A valid JSON request body is required." }, 400);
-    }
-
     const authorization = req.headers.get("Authorization") ?? "";
     if (!authorization.startsWith("Bearer ")) {
       return respond({ code: "AUTH_REQUIRED", error: "Sign in is required." }, 401);
@@ -70,6 +56,20 @@ Deno.serve(async (req) => {
     const { data: authData, error: authError } = await authClient.auth.getUser(authorization.slice(7));
     if (authError || !authData.user) {
       return respond({ code: "AUTH_REQUIRED", error: "Session is invalid." }, 401);
+    }
+
+    let requestedOffset = 0;
+    try {
+      const body = await req.json();
+      const parsedOffset = parsePlatformOversightOffset(body);
+      if (!parsedOffset.ok) {
+        return parsedOffset.code === "INVALID_PAGE"
+          ? respond({ code: "INVALID_PAGE", error: "Page offset is outside the supported range." }, 400)
+          : respond({ code: "INVALID_BODY", error: "A JSON object request body is required." }, 400);
+      }
+      requestedOffset = parsedOffset.offset;
+    } catch {
+      return respond({ code: "INVALID_BODY", error: "A valid JSON request body is required." }, 400);
     }
 
     const admin = createClient(url, serviceKey, {
