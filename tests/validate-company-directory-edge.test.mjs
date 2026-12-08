@@ -20,7 +20,7 @@ test("directory reads only active memberships and profiles for the resolved comp
 });
 
 test("directory response excludes private account and credential fields", () => {
-  assert.match(source, /select\("id, username, full_name, avatar_url, account_status"\)/);
+  assert.match(source, /select\("id, username, full_name, avatar_url, active, account_status"\)/);
   assert.doesNotMatch(source, /select\([^\n]*(email|phone|password|auth_email)/i);
   assert.doesNotMatch(source, /serviceKey[^\n]*respond|respond[^\n]*serviceKey/);
 });
