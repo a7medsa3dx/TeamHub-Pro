@@ -44,6 +44,17 @@ test("loading and company selection block dashboard access", () => {
   assert.equal(selection.allowed, false);
 });
 
+test("missing company context is blocked instead of waiting forever", () => {
+  const result = resolveCompanyDashboardGate({ ...ready, company: null });
+  assert.deepEqual(result, {
+    decision: "blocked",
+    allowed: false,
+    reason: "company_context_unavailable",
+    companyId: null,
+    role: null
+  });
+});
+
 test("errors and unknown states fail closed", () => {
   for (const company of [
     { status: "error", reason: "account_inactive", active: null },
