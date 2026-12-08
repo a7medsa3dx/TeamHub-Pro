@@ -1,6 +1,7 @@
 export const PLATFORM_OVERSIGHT_PAGE_SIZE = 100;
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nconst TIMESTAMP_PATTERN = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?(?:Z|[+-]\\d{2}:\\d{2})$/;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/;
 
 export function parsePlatformOversightCursor(body) {
   if (body === null || typeof body !== "object" || Array.isArray(body)) {
@@ -22,16 +23,13 @@ export function parsePlatformOversightCursor(body) {
     Object.keys(cursor).length !== 2 ||
     typeof cursor.created_at !== "string" ||
     typeof cursor.id !== "string" ||
-    !UUID_PATTERN.test(cursor.id)
+    !UUID_PATTERN.test(cursor.id) ||
+    !TIMESTAMP_PATTERN.test(cursor.created_at)
   ) {
     return { ok: false, code: "INVALID_PAGE" };
   }
 
-  const timestamp = new Date(cursor.created_at);
-  if (
-    !Number.isFinite(timestamp.getTime()) ||
-    timestamp.toISOString() !== cursor.created_at
-  ) {
+  if (!Number.isFinite(new Date(cursor.created_at).getTime())) {
     return { ok: false, code: "INVALID_PAGE" };
   }
 
