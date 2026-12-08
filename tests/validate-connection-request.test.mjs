@@ -6,19 +6,22 @@ const source = readFileSync(new URL("../supabase/functions/connection-request/in
 
 test("connection endpoint authenticates the global actor and checks target account state", () => {
   assert.match(source, /auth\.getUser\(authorization\.slice\(7\)\)/);
-  assert.match(source, /actorProfile\?\.account_status !== "active"/);
-  assert.match(source, /recipient\.account_status !== "active"/);
+  assert.match(source, /actorProfile\?\.active !== true \|\| actorProfile\?\.account_status !== "active"/);
+  assert.match(source, /recipient\.active !== true[\\s\\S]*?recipient\.account_status !== "active"/);
 });
 
 test("new requests enforce recipient policy, active same-company membership and bilateral blocks", () => {
   assert.match(source, /canRequestConnection\(/);
   assert.match(source, /recipientPolicy: recipient\.connection_policy/);
+  assert.match(source, /select\("id, active, account_status, connection_policy"\)/);
   assert.match(source, /from\("company_memberships"\)[\s\S]*\.eq\("status", "active"\)/);
   assert.match(source, /from\("user_blocks"\)[\s\S]*\.eq\("blocker_id", authData\.user\.id\)[\s\S]*\.eq\("blocked_id", recipientId\)/);
   assert.match(source, /\.eq\("blocker_id", recipientId\)\.eq\("blocked_id", authData\.user\.id\)/);
 });
 
 test("connection transitions are delegated to the state machine and guarded against races", () => {
+  assert.match(source, /requesterProfile\.data\?\.active !== true/);
+  assert.match(source, /recipientProfile\.data\?\.active !== true/);
   assert.match(source, /transitionConnection\(/);
   assert.match(source, /\.eq\("status", current\.status\)/);
   assert.match(source, /CONNECTION_CHANGED/);
