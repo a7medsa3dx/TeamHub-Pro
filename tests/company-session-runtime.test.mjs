@@ -260,3 +260,15 @@ test("late response from previous account cannot overwrite the newly signed-in a
   assert.equal(state.company.status, "ready");
   assert.equal(state.company.active.actor.user_id, "user-b");
 });
+
+
+test("rejects a successful company context carrying another user's actor identity", async () => {
+  const mock = mockSupabase({ session: { user: { id: "user-b" } } });
+  const runtime = createAuthenticatedCompanySession({ supabase: mock.client });
+  const state = await runtime.start();
+  assert.equal(state.authStatus, "authenticated");
+  assert.equal(state.userId, "user-b");
+  assert.equal(state.company.status, "error");
+  assert.equal(state.company.reason, "AUTH_CONTEXT_MISMATCH");
+  assert.equal(state.company.active, null);
+});
