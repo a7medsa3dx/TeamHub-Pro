@@ -1,0 +1,117 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const ALLOWED_ORIGINS = new Set([
+  "https://teamhub-pro.pages.dev",
+  "https://el-lithy-group.pages.dev",
+]);
+
+function corsHeaders(req: Request) {
+  const origin = req.headers.get("Origin") ?? "";
+  const headers: Record<string, string> = {
+    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-supabase-api-version",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+  if (ALLOWED_ORIGINS.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
+  return headers;
+}
+
+Deno.serve(async (req) => {
+  const cors = corsHeaders(req);
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const respond = (data: unknown, status = 200) => new Response(JSON.stringify(data), {
+    status,
+    headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+
+  try {
+    if (req.method !== "POST") return respond({ error: "Method not allowed." }, 405);
+    if (Deno.env.get("PLATFORM_OVERSIGHT_ENABLED") !== "true") {
+      return respond({ code: "PLATFORM_OVERSIGHT_NOT_ENABLED", error: "Platform oversight is not enabled." }, 403);
+    }
+
+    const authorization = req.headers.get("Authorization") ?? "";
+    if (!authorization.startsWith("Bearer ")) {
+      return respond({ code: "AUTH_REQUIRED", error: "Sign in is required." }, 401);
+    }
+
+    const url = Deno.env.get("SUPABASE_URL");
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!url || !anonKey || !serviceKey) {
+      console.error("platform-oversight missing required environment variables");
+      return respond({ error: "Service configuration error." }, 500);
+    }
+
+    const authClient = createClient(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: authData, error: authError } = await authClient.auth.getUser(authorization.slice(7));
+    if (authError || !authData.user) {
+      return respond({ code: "AUTH_REQUIRED", error: "Session is invalid." }, 401);
+    }
+
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: profile, error: profileError } = await admin.from("profiles")
+      .select("active, account_status")
+      .eq("id", authData.user.id)
+      .maybeSingle();
+    if (profileError) throw new Error("Unable to verify global account status");
+    if (profile?.active !== true || profile?.account_status !== "active") {
+      return respond({ code: "ACCOUNT_INACTIVE", error: "Account access is suspended." }, 403);
+    }
+
+    // Platform identity is read only from the protected server-side registry.
+    // JWT user metadata, app_metadata, and browser-supplied roles are ignored.
+    const { data: platformAdmin, error: platformAdminError } = await admin.from("platform_admins")
+      .select("user_id, status")
+      .eq("user_id", authData.user.id)
+      .eq("status", "active")
+      .maybeSingle();
+    if (platformAdminError) throw new Error("Unable to verify platform administrator identity");
+    if (!platformAdmin || platformAdmin.user_id !== authData.user.id) {
+      return respond({ code: "PLATFORM_ACCESS_DENIED", error: "Platform administrator access is required." }, 403);
+    }
+
+    const { data: companies, error: companiesError } = await admin.from("companies")
+      .select("id, name, slug, status, created_at")
+      .order("created_at", { ascending: false })
+      .limit(500);
+    if (companiesError) throw new Error("Unable to load platform company registry");
+
+    const registry = Array.isArray(companies) ? companies : [];
+    const oversight = await Promise.all(registry.map(async (company) => {
+      const [members, teams] = await Promise.all([
+        admin.from("company_memberships")
+          .select("id", { count: "exact", head: true })
+          .eq("company_id", company.id)
+          .eq("status", "active"),
+        admin.from("company_teams")
+          .select("id", { count: "exact", head: true })
+          .eq("company_id", company.id)
+          .eq("status", "active"),
+      ]);
+      if (members.error || teams.error) throw new Error("Unable to calculate platform aggregates");
+      return {
+        company: {
+          id: company.id,
+          name: company.name,
+          slug: company.slug,
+          status: company.status,
+          created_at: company.created_at,
+        },
+        aggregates: {
+          active_member_count: members.count ?? 0,
+          active_team_count: teams.count ?? 0,
+        },
+      };
+    }));
+
+    return respond({ success: true, companies: oversight });
+  } catch (error) {
+    console.error("platform-oversight error", error);
+    return respond({ error: "Unexpected server error." }, 500);
+  }
+});
