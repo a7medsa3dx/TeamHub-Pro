@@ -42,7 +42,19 @@ export function createAuthenticatedCompanySession({ supabase, onChange = () => {
   });
 
   const companyController = createCompanySessionController({
-    invoke: (name, options) => supabase.functions.invoke(name, options),
+    invoke: async (name, options) => {
+      // Bind each response to the identity that initiated the request. The
+      // controller revision protects account switches; this check also rejects
+      // a malformed server response carrying another user's actor context.
+      const expectedUserId = userId;
+      const result = await supabase.functions.invoke(name, options);
+      const actorUserId = result?.data?.actor?.user_id;
+      if (result?.data?.success === true &&
+          (typeof expectedUserId !== "string" || actorUserId !== expectedUserId)) {
+        return { data: { code: "AUTH_CONTEXT_MISMATCH" }, error: null };
+      }
+      return result;
+    },
     onChange: () => {
       if (!stopped && state.authStatus === "authenticated") publish();
     }
