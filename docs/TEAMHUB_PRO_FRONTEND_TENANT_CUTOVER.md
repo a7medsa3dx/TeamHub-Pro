@@ -355,3 +355,11 @@ The offline RLS contract test now checks these role/team visibility boundaries a
 - The client normalization boundary now accepts only the supported company roles: owner, admin, manager, team_leader, and member.
 - A platform-level super_admin role or any unknown role cannot be normalized as a company membership, including in active-company responses and multi-company selection lists.
 - Regression tests cover both selected-company and active-context payloads. Server-side authorization remains authoritative; this client check is an additional fail-closed consistency guard.
+
+
+### Auth runtime stop and tenant snapshot cleanup
+
+- Stopping the authenticated company-session runtime now clears the in-memory company context and available-company list before disposing the controller.
+- The reset invalidates pending company-context responses, preventing a late response from restoring a previous tenant snapshot after the runtime has stopped.
+- A regression test verifies that stop leaves the runtime in the stopped auth state with no active company and an empty company list.
+- This is a client-side lifecycle hardening change only; it does not activate the legacy frontend bridge, modify live Supabase schema/data, enable feature flags, or deploy Edge Functions.
