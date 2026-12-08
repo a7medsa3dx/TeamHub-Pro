@@ -33,7 +33,7 @@ test("connection endpoint never accepts client-supplied actor IDs", () => {
 });
 
 test("social mutation endpoint is disabled by default until tenant cutover is approved", () => {
-  assert.match(source, /Deno\\.env\\.get\\("TENANT_CONNECTION_REQUESTS_ENABLED"\\) !== "true"/);
+  assert.match(source, /Deno\.env\.get\("TENANT_CONNECTION_REQUESTS_ENABLED"\) !== "true"/);
   assert.match(source, /code: "CONNECTION_REQUESTS_NOT_ENABLED"/);
   assert.ok(source.indexOf("TENANT_CONNECTION_REQUESTS_ENABLED") < source.indexOf("createClient("));
 });
