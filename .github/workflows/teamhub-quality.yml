@@ -126,6 +126,8 @@ jobs:
         run: node --test tests/company-session-controller.test.mjs
       - name: Test Supabase Auth to company session runtime
         run: node --test tests/company-session-runtime.test.mjs
+      - name: Test fail-closed company dashboard entry gate
+        run: node --test tests/company-dashboard-gate.test.mjs
       - name: Test localized company selection view model
         run: node --test tests/company-selection-view-model.test.mjs
       - name: Test authenticated multi-company selection flow
