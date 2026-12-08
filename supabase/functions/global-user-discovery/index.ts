@@ -102,7 +102,7 @@ Deno.serve(async (req) => {
     const profileFields = "id, username, full_name, avatar_url, headline, account_status, discoverable";
     const [usernameResult, nameResult, blockedByViewer, blockedViewer] = await Promise.all([
       admin.from("profiles").select(profileFields)
-        .eq("active", true).eq("account_status", "active").eq("discoverable", true)
+        .eq("active", true).eq("active", true).eq("account_status", "active").eq("discoverable", true)
         .neq("id", authData.user.id).ilike("username", pattern).limit(30),
       admin.from("profiles").select(profileFields)
         .eq("account_status", "active").eq("discoverable", true)
