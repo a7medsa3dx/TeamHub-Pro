@@ -39,6 +39,6 @@ test("endpoint remains disabled until tenant cutover is explicitly enabled", () 
   assert.match(source, /Deno\.env\.get\("TENANT_GLOBAL_DISCOVERY_ENABLED"\) !== "true"/);
   assert.match(source, /code: "GLOBAL_DISCOVERY_NOT_ENABLED"/);
   assert.ok(source.indexOf("TENANT_GLOBAL_DISCOVERY_ENABLED") < source.indexOf("createClient("));
-  assert.equal((source.match(/\.eq\("active", true\)/g) ?? []).length, 3);
-  assert.match(source, /\.ilike\("full_name", pattern\)[\s\S]*?\.eq\("active", true\)/);
+  assert.equal((source.match(/\.eq\("active", true\)/g) ?? []).length, 2);
+  assert.match(source, /\.eq\("active", true\)[\s\S]*?\.ilike\("full_name", pattern\)/);
 });
