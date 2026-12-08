@@ -339,3 +339,12 @@ The offline RLS contract test now checks these role/team visibility boundaries a
 
 
 - Follow-up regression fix: a missing/null company context is now classified as unavailable and blocked immediately, rather than being mistaken for a loading state. Only explicit `idle` or `loading` states return `wait`. A dedicated test covers the null-context case.
+
+
+### Company picker presentation hardening
+
+- The company picker view model now displays localized role labels for owner, admin, manager, team leader, and member while preserving the original server role value separately.
+- Duplicate company IDs and unsupported membership roles fail closed: no company choices are rendered from an ambiguous or unknown authorization summary.
+- Invalid/incomplete company summaries are never treated as an authorization source. The server-side company-context endpoint remains authoritative for every selection.
+- Regression tests cover Arabic/English role labels, duplicate IDs, unknown roles, and ensuring extra server fields are not exposed in the picker projection.
+- This remains presentation-only preparation; the legacy frontend is not wired to the picker, and no Supabase schema, live data, flags, or deployments were changed.
