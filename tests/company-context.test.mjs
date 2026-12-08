@@ -50,3 +50,14 @@ test("company action permissions follow the membership role, not global identity
   assert.equal(canPerformCompanyAction(member, "billing.manage"), false);
   assert.equal(canPerformCompanyAction(member, "unknown.action"), false);
 });
+
+test("company settings management is limited to owner and admin roles", () => {
+  const owner = resolveCompanyContext(identity, [a]);
+  const admin = resolveCompanyContext(identity, [{ ...a, role: "admin" }]);
+  const manager = resolveCompanyContext(identity, [{ ...a, role: "manager" }]);
+  const member = resolveCompanyContext(identity, [{ ...a, role: "member" }]);
+  assert.equal(canPerformCompanyAction(owner, "company.settings.manage"), true);
+  assert.equal(canPerformCompanyAction(admin, "company.settings.manage"), true);
+  assert.equal(canPerformCompanyAction(manager, "company.settings.manage"), false);
+  assert.equal(canPerformCompanyAction(member, "company.settings.manage"), false);
+});
