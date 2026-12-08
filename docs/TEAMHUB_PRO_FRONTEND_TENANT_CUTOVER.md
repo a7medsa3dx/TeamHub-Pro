@@ -304,3 +304,12 @@ The offline RLS contract test now checks these role/team visibility boundaries a
 - Each gate runs immediately after the POST-method check and before parsing the request or creating Supabase Auth/service-role clients. All three operations therefore remain dormant by default until the tenant schema, privacy/RLS rules, and frontend cutover have been approved together.
 - Existing static endpoint tests now assert the default-off gate, stable error code, and gate ordering; those tests were already part of the quality workflow. Deno type-check coverage for all three endpoints is also present.
 - No production environment flags were enabled, no live Supabase schema or data was changed, and no Edge Function was deployed.
+
+
+### Global discovery, company directory, and avatar cutover gates
+
+- `global-user-discovery` requires `TENANT_GLOBAL_DISCOVERY_ENABLED=true`; `company-employee-directory` requires `TENANT_COMPANY_DIRECTORY_ENABLED=true`; and `employee-avatar-update` requires `TENANT_PROFILE_AVATAR_ENABLED=true`. All remain disabled by default until their supporting tenant/privacy schema and frontend integration are approved.
+- The gates run immediately after the POST method check and before Supabase clients are created.
+- Global discovery now applies both `active=true` and `account_status=active` to both username and full-name candidate queries. This closes a gap where full-name matching did not filter the legacy active flag; it also removes a duplicated active filter from username matching.
+- Existing endpoint tests now cover these gates and the active-status requirement on both search paths. The quality workflow already runs the affected endpoint validation tests and Deno type checks.
+- No production flags were enabled, no live Supabase schema/data was modified, and no Edge Function was deployed.
