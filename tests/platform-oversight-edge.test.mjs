@@ -59,10 +59,13 @@ test("platform oversight next-page cursor is emitted only for a full page", () =
 
 test("oversight feature gate runs before request body parsing", () => {
   const gateIndex = endpoint.indexOf('if (Deno.env.get("PLATFORM_OVERSIGHT_ENABLED") !== "true")');
+  const authIndex = endpoint.indexOf("auth.getUser");
   const bodyIndex = endpoint.indexOf("await req.json()");
   assert.notEqual(gateIndex, -1);
+  assert.notEqual(authIndex, -1);
   assert.notEqual(bodyIndex, -1);
-  assert.ok(gateIndex < bodyIndex, "disabled endpoint should reject before parsing caller input");
+  assert.ok(gateIndex < authIndex, "disabled endpoint should reject before authentication work");
+  assert.ok(authIndex < bodyIndex, "unauthenticated callers should be rejected before parsing input");
 });
 
 test("oversight response is limited to company metadata and coarse aggregates", () => {
