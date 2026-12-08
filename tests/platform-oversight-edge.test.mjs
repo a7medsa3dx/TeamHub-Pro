@@ -67,12 +67,18 @@ test("platform oversight next-page cursor is emitted only for a full page", () =
 test("oversight feature gate runs before request body parsing", () => {
   const gateIndex = endpoint.indexOf('if (Deno.env.get("PLATFORM_OVERSIGHT_ENABLED") !== "true")');
   const authIndex = endpoint.indexOf("auth.getUser");
+  const profileIndex = endpoint.indexOf('.from("profiles")');
+  const platformAdminIndex = endpoint.indexOf('.from("platform_admins")');
   const bodyIndex = endpoint.indexOf("readLimitedRequestBody(req, MAX_REQUEST_BODY_BYTES)");
   assert.notEqual(gateIndex, -1);
   assert.notEqual(authIndex, -1);
+  assert.notEqual(profileIndex, -1);
+  assert.notEqual(platformAdminIndex, -1);
   assert.notEqual(bodyIndex, -1);
   assert.ok(gateIndex < authIndex, "disabled endpoint should reject before authentication work");
-  assert.ok(authIndex < bodyIndex, "unauthenticated callers should be rejected before reading input");
+  assert.ok(authIndex < profileIndex, "identity must be authenticated before profile lookup");
+  assert.ok(profileIndex < platformAdminIndex, "global account status must be checked before platform role");
+  assert.ok(platformAdminIndex < bodyIndex, "non-admin users must be rejected before reading input");
 });
 
 test("oversight endpoint rejects oversized request bodies before JSON parsing", () => {
