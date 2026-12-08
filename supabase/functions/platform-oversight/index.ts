@@ -60,24 +60,6 @@ Deno.serve(async (req) => {
       return respond({ code: "AUTH_REQUIRED", error: "Session is invalid." }, 401);
     }
 
-    let requestedOffset = 0;
-    try {
-      const bodyText = await readLimitedRequestBody(req, MAX_REQUEST_BODY_BYTES);
-      if (bodyText === null) {
-        return respond({ code: "REQUEST_TOO_LARGE", error: "Request body exceeds the supported size." }, 413);
-      }
-      const body = JSON.parse(bodyText);
-      const parsedOffset = parsePlatformOversightOffset(body);
-      if (!parsedOffset.ok) {
-        return parsedOffset.code === "INVALID_PAGE"
-          ? respond({ code: "INVALID_PAGE", error: "Page offset is outside the supported range." }, 400)
-          : respond({ code: "INVALID_BODY", error: "A JSON object request body is required." }, 400);
-      }
-      requestedOffset = parsedOffset.offset;
-    } catch {
-      return respond({ code: "INVALID_BODY", error: "A valid JSON request body is required." }, 400);
-    }
-
     const admin = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
@@ -102,6 +84,23 @@ Deno.serve(async (req) => {
       return respond({ code: "PLATFORM_ACCESS_DENIED", error: "Platform administrator access is required." }, 403);
     }
 
+    let requestedOffset = 0;
+    try {
+      const bodyText = await readLimitedRequestBody(req, MAX_REQUEST_BODY_BYTES);
+      if (bodyText === null) {
+        return respond({ code: "REQUEST_TOO_LARGE", error: "Request body exceeds the supported size." }, 413);
+      }
+      const body = JSON.parse(bodyText);
+      const parsedOffset = parsePlatformOversightOffset(body);
+      if (!parsedOffset.ok) {
+        return parsedOffset.code === "INVALID_PAGE"
+          ? respond({ code: "INVALID_PAGE", error: "Page offset is outside the supported range." }, 400)
+          : respond({ code: "INVALID_BODY", error: "A JSON object request body is required." }, 400);
+      }
+      requestedOffset = parsedOffset.offset;
+    } catch {
+      return respond({ code: "INVALID_BODY", error: "A valid JSON request body is required." }, 400);
+    }
     // Return a bounded page so large platforms do not exceed Edge Function time or memory.
     // The caller requests subsequent pages using next_offset; there is no total company cap.
     const pageSize = PAGE_SIZE;
