@@ -42,6 +42,9 @@ Deno.serve(async (req) => {
 
   try {
     if (req.method !== "POST") return respond({ error: "Method not allowed" }, 405);
+    if (Deno.env.get("TENANT_GLOBAL_DISCOVERY_ENABLED") !== "true") {
+      return respond({ code: "GLOBAL_DISCOVERY_NOT_ENABLED", error: "Global user discovery is not enabled yet." }, 403);
+    }
     const authorization = req.headers.get("Authorization") ?? "";
     if (!authorization.startsWith("Bearer ")) {
       return respond({ code: "AUTH_REQUIRED", error: "Sign in is required." }, 401);
@@ -102,10 +105,10 @@ Deno.serve(async (req) => {
     const profileFields = "id, username, full_name, avatar_url, headline, account_status, discoverable";
     const [usernameResult, nameResult, blockedByViewer, blockedViewer] = await Promise.all([
       admin.from("profiles").select(profileFields)
-        .eq("active", true).eq("active", true).eq("account_status", "active").eq("discoverable", true)
+        .eq("active", true).eq("account_status", "active").eq("discoverable", true)
         .neq("id", authData.user.id).ilike("username", pattern).limit(30),
       admin.from("profiles").select(profileFields)
-        .eq("account_status", "active").eq("discoverable", true)
+        .eq("active", true).eq("account_status", "active").eq("discoverable", true)
         .neq("id", authData.user.id).ilike("full_name", pattern).limit(30),
       fetchAllBlockEdges(admin, "blocker_id", authData.user.id),
       fetchAllBlockEdges(admin, "blocked_id", authData.user.id),
