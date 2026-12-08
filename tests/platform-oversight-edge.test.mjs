@@ -66,12 +66,21 @@ test("platform oversight next-page cursor is emitted only for a full page", () =
 test("oversight feature gate runs before request body parsing", () => {
   const gateIndex = endpoint.indexOf('if (Deno.env.get("PLATFORM_OVERSIGHT_ENABLED") !== "true")');
   const authIndex = endpoint.indexOf("auth.getUser");
-  const bodyIndex = endpoint.indexOf("await req.json()");
+  const bodyIndex = endpoint.indexOf("await req.text()");
   assert.notEqual(gateIndex, -1);
   assert.notEqual(authIndex, -1);
   assert.notEqual(bodyIndex, -1);
   assert.ok(gateIndex < authIndex, "disabled endpoint should reject before authentication work");
-  assert.ok(authIndex < bodyIndex, "unauthenticated callers should be rejected before parsing input");
+  assert.ok(authIndex < bodyIndex, "unauthenticated callers should be rejected before reading input");
+});
+
+test("oversight endpoint rejects oversized request bodies before JSON parsing", () => {
+  assert.match(endpoint, /MAX_REQUEST_BODY_BYTES = 4_096/);
+  assert.match(endpoint, /new TextEncoder\(\)\.encode\(bodyText\)\.byteLength > MAX_REQUEST_BODY_BYTES/);
+  assert.match(endpoint, /REQUEST_TOO_LARGE/);
+  assert.match(endpoint, /}, 413\)/);
+  assert.ok(endpoint.indexOf("REQUEST_TOO_LARGE") < endpoint.indexOf("JSON.parse(bodyText)"));
+});
 });
 
 test("oversight response is limited to company metadata and coarse aggregates", () => {
