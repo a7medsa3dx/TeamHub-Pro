@@ -46,6 +46,8 @@ test("platform oversight cursor parser validates stable keyset boundaries", () =
   assert.deepEqual(parsePlatformOversightCursor({ cursor: null }), { ok: true, cursor: null });
   const cursor = { created_at: "2026-12-08T12:30:45.123Z", id: "123e4567-e89b-12d3-a456-426614174000" };
   assert.deepEqual(parsePlatformOversightCursor({ cursor }), { ok: true, cursor });
+  const postgresCursor = { created_at: "2026-12-08T12:30:45.123+00:00", id: cursor.id };
+  assert.deepEqual(parsePlatformOversightCursor({ cursor: postgresCursor }), { ok: true, cursor: postgresCursor });
   assert.deepEqual(parsePlatformOversightCursor({ cursor: { ...cursor, id: cursor.id.toUpperCase() } }), { ok: true, cursor });
   for (const body of [null, [], "cursor", 2, { offset: 0 }, { cursor: [] },
     { cursor: { created_at: cursor.created_at } },
