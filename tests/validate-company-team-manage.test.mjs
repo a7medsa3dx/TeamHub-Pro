@@ -61,3 +61,12 @@ test("assignment reactivation uses a compare-and-set status guard and reports co
   assert.match(source, /\.maybeSingle\(\)/);
   assert.match(source, /if \(!assignment\)[\s\S]*ASSIGNMENT_CHANGED[\s\S]*409/);
 });
+
+
+test("team assignment cannot elevate or rewrite the company membership role", () => {
+  assert.match(source, /const allowedRole = requestedRole === "team_leader" \? "team_leader" : requestedRole === "member" \? "member" : null/);
+  assert.match(source, /allowedRole === "team_leader" && !\["owner", "admin", "manager"\]\.includes\(actor\.role\)/);
+  assert.match(source, /\(target\.role === "team_leader"\) !== \(allowedRole === "team_leader"\)/);
+  assert.match(source, /company_role: target\.role/);
+  assert.doesNotMatch(source, /from\("company_memberships"\)[\s\S]*?\.update\(\{[^}]*role:/);
+});
