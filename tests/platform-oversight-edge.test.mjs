@@ -44,6 +44,12 @@ test("platform oversight pagination parser accepts only safe nonnegative offsets
   assert.deepEqual(parsePlatformOversightOffset({}), { ok: true, offset: 0 });
   assert.deepEqual(parsePlatformOversightOffset({ offset: 0 }), { ok: true, offset: 0 });
   assert.deepEqual(parsePlatformOversightOffset({ offset: 200 }), { ok: true, offset: 200 });
+  const maxSafePageStart = Number.MAX_SAFE_INTEGER - PLATFORM_OVERSIGHT_PAGE_SIZE;
+  assert.deepEqual(parsePlatformOversightOffset({ offset: maxSafePageStart }), {
+    ok: true,
+    offset: maxSafePageStart,
+  });
+  assert.equal(getPlatformOversightNextOffset(maxSafePageStart, PLATFORM_OVERSIGHT_PAGE_SIZE), Number.MAX_SAFE_INTEGER);
   for (const body of [null, [], "2", 2, { offset: -1 }, { offset: 1.5 }, { offset: "10" }, { offset: Number.NaN }, { offset: Infinity }, { offset: Number.MAX_SAFE_INTEGER }]) {
     assert.equal(parsePlatformOversightOffset(body).ok, false, JSON.stringify(body));
   }
