@@ -40,6 +40,9 @@ test("oversight response is limited to company metadata and coarse aggregates", 
   assert.match(endpoint, /active_member_count/);
   assert.match(endpoint, /active_team_count/);
   assert.match(endpoint, /\.range\(offset, offset \+ 499\)/);
+  assert.match(endpoint, /\.order\("id", \{ ascending: true \}\)/);
+  assert.match(endpoint, /page\.slice\(start, start \+ 20\)/);
+  assert.doesNotMatch(endpoint, /Promise\.all\(registry\.map/);
   assert.doesNotMatch(endpoint, /\.limit\(500\)/);
   assert.doesNotMatch(endpoint, /select\("\*"/);
   assert.doesNotMatch(endpoint, /full_name|employee_code|sales_total|attendance|messages|storage\.from/);
