@@ -43,5 +43,5 @@ const appSource = readFileSync(new URL("../index.html", import.meta.url), "utf8"
 test("manager avatar upload uses the exact profile avatar path accepted by the endpoint", () => {
   assert.match(appSource, /options\.exactExtension === true \? path \+ '\.' \+ extByType\[f\.type\]/);
   assert.match(appSource, /upsert: options\.exactExtension === true/);
-  assert.match(appSource, /up\('ownerAvatarFile', 'profiles\\/' \+ A\.profile\.id \+ '\/avatar', \{ exactExtension: true \}\)/);
+  assert.ok(appSource.includes("up('ownerAvatarFile', 'profiles/' + A.profile.id + '/avatar', { exactExtension: true })"));
 });
