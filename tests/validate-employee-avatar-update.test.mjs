@@ -22,6 +22,8 @@ test("avatar URLs must belong to the authenticated user's company-media profile 
   assert.match(source, /candidate\.protocol !== "https:"/);
   assert.match(source, /candidate\.origin !== expectedOrigin/);
   assert.match(source, /candidate\.search \|\| candidate\.hash/);
+  assert.match(source, /\[a-z0-9\]\{1,10\}/);
+  assert.match(source, /candidate\.pathname\.slice\(expectedPath\.length\)/);
 });
 
 test("avatar writes use no-store responses and fail closed on profile lookup errors", () => {
