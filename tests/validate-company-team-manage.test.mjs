@@ -55,3 +55,9 @@ test("team membership mutations reject globally inactive target accounts", () =>
   assert.match(source, /TARGET_ACCOUNT_INACTIVE/);
   assert.match(source, /Unable to verify member account status/);
 });
+
+test("assignment reactivation uses a compare-and-set status guard and reports concurrent changes", () => {
+  assert.match(source, /update\(payload\)[\s\S]*\.eq\("id", existing\.id\)\.eq\("status", existing\.status\)/);
+  assert.match(source, /\.maybeSingle\(\)/);
+  assert.match(source, /if \(!assignment\)[\s\S]*ASSIGNMENT_CHANGED[\s\S]*409/);
+});
