@@ -281,3 +281,10 @@ The offline RLS contract test now checks these role/team visibility boundaries a
 - Company directory profile pages now require both `profiles.active = true` and `profiles.account_status = 'active'`, in addition to the selected company's active membership and explicit directory consent.
 - Disabled global identities are excluded even if a stale active membership or consent row remains.
 - Both directory contract tests assert the dual account-state filter and safe profile projection. This is code-only and does not change live data.
+
+
+### Directory projection defense-in-depth
+
+- The pure company-directory projection independently requires both `profiles.active = true` and `profiles.account_status = 'active'`; it does not rely solely on the Edge Function query filters.
+- Regression coverage includes a stale-active `account_status` paired with `active = false`, which must never appear in the directory.
+- This is a code/test-only guard. It does not modify live Supabase data or enable the directory endpoint in the legacy frontend.
