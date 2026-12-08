@@ -328,3 +328,11 @@ The offline RLS contract test now checks these role/team visibility boundaries a
 - Username collision lookup remains global against `profiles.username`, not company-scoped, preserving the platform-wide username uniqueness requirement.
 - A dedicated static test covers the default-off gate, its ordering, and the global collision lookup. The quality workflow runs that test and type-checks the endpoint.
 - This intentionally prevents the tenant-aware replacement from being deployed as an active write path before the approved identity/schema cutover. No production flag or live data/schema was changed.
+
+
+### Fail-closed dashboard entry contract
+
+- Added `platform/company-dashboard-gate.mjs` as a pure adapter between the authenticated company-session snapshot and the legacy dashboard entry decision.
+- The dashboard can be opened only when the server-resolved active context is ready and its actor user ID matches the authenticated session user ID, its company ID matches the returned company, and a role is present. Loading, multi-company selection, suspended/error states, unknown states, and identity/company mismatches all deny dashboard access.
+- Added regression tests for login, loading, selection, error, unknown, mismatched user/company, and missing role states; GitHub quality workflow runs them.
+- This is deliberately not wired into `index.html` yet. The legacy frontend cutover gate remains in place until the operational company_id/RLS migrations are approved and verified in staging. No live database changes or deployments were made.
