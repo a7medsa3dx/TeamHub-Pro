@@ -16,6 +16,12 @@ test("global username normalization is canonical and strict", () => {
   assert.throws(() => normalizeGlobalUsername("two words"));
 });
 
+test("team leader is a supported company membership role", () => {
+  const leader = { userId: "u-leader", companyId: "co-a", role: "team_leader", status: "active" };
+  assert.equal(validateMembership(leader).role, "team_leader");
+  assert.equal(canManageMembers(leader, member), false);
+});
+
 test("membership requires stable user/company, role and state", () => {
   assert.equal(validateMembership(member).companyId, "co-a");
   assert.throws(() => validateMembership({ ...member, role:"superadmin" }));
