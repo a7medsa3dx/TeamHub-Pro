@@ -68,7 +68,10 @@ test("does not call company context for an unauthenticated visitor", async () =>
 });
 
 test("sign-out clears active company and a later sign-in resolves a fresh context", async () => {
-  const mock = mockSupabase({ session: { user: { id: "user-a" } } });
+  const mock = mockSupabase({
+    session: { user: { id: "user-a" } },
+    invoke: async () => ({ data: { ...response, actor: { ...response.actor, user_id: "user-b" } }, error: null })
+  });
   const runtime = createAuthenticatedCompanySession({ supabase: mock.client });
   await runtime.start();
   mock.emit("SIGNED_OUT", null);
@@ -134,7 +137,7 @@ test("auth event wins over a stale getSession result during startup", async () =
     functions: {
       invoke: async (name, options) => {
         calls.push({ name, options });
-        return { data: response, error: null };
+        return { data: { ...response, actor: { ...response.actor, user_id: "user-b" } }, error: null };
       }
     }
   };
