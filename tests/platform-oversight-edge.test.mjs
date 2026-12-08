@@ -53,6 +53,10 @@ test("platform oversight cursor parser validates stable keyset boundaries", () =
     { cursor: { created_at: cursor.created_at } },
     { cursor: { created_at: cursor.created_at, id: "not-a-uuid" } },
     { cursor: { created_at: "not-a-date", id: cursor.id } },
+    { cursor: { created_at: "2026-02-31T12:30:45Z", id: cursor.id } },
+    { cursor: { created_at: "2026-13-08T12:30:45Z", id: cursor.id } },
+    { cursor: { created_at: "2026-12-08T25:30:45Z", id: cursor.id } },
+    { cursor: { created_at: "2026-12-08T12:30:45+99:00", id: cursor.id } },
     { cursor: { created_at: "2026-12-08T12:30:45Z", id: cursor.id, extra: true } }]) {
     assert.equal(parsePlatformOversightCursor(body).ok, false);
   }
