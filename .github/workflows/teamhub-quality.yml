@@ -158,6 +158,8 @@ jobs:
         run: node --test tests/discovery-policy.test.mjs
       - name: Test connection and messaging policies
         run: node --test tests/relationship-policy.test.mjs
+      - name: Validate platform oversight authorization endpoint
+        run: node --test tests/platform-oversight-edge.test.mjs
       - name: Test platform safety policies
         run: node --test tests/safety-policy.test.mjs
       - name: Test private-first achievement publication
@@ -179,6 +181,7 @@ jobs:
         run: |
           deno check supabase/functions/_shared/tenant-auth.ts
           deno check supabase/functions/company-context/index.ts
+          deno check supabase/functions/platform-oversight/index.ts
           deno check supabase/functions/company-team-manage/index.ts
           deno check supabase/functions/company-invitations/index.ts
           deno check supabase/functions/company-employee-directory/index.ts
