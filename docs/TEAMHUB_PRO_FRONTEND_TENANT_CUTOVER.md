@@ -275,3 +275,9 @@ The offline RLS contract test now checks these role/team visibility boundaries a
 - Both employee creation and company-scoped employee password reset now require TENANT_MEMBER_ADMIN_ENABLED to be explicitly true.
 - The gate executes before request parsing, Auth client creation, or service-role client creation. It keeps privileged member lifecycle operations disabled until tenant schema, RLS, and frontend cutover are ready together.
 - A shared static test checks both endpoints and runs in the quality workflow. No production environment flag was changed.
+
+### Company directory global suspension filter
+
+- Company directory profile pages now require both `profiles.active = true` and `profiles.account_status = 'active'`, in addition to the selected company's active membership and explicit directory consent.
+- Disabled global identities are excluded even if a stale active membership or consent row remains.
+- Both directory contract tests assert the dual account-state filter and safe profile projection. This is code-only and does not change live data.
