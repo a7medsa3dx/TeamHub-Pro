@@ -17,10 +17,10 @@ const memberships = [
   { user_id: "user-d", company_id: "company-a", status: "suspended", employee_directory_consent: true, role: "member", employee_code: "A-004" },
 ];
 const profilesById = {
-  "user-a": { id: "user-a", account_status: "active", username: "owner", full_name: "Global Owner", avatar_url: "https://cdn.example/a.png", employee_code: "LEGACY-A" },
-  "user-b": { id: "user-b", account_status: "active", username: "employee", full_name: "Global B", employee_code: "LEGACY-B" },
-  "user-c": { id: "user-c", account_status: "active", username: "other-company" },
-  "user-d": { id: "user-d", account_status: "active", username: "suspended-member" },
+  "user-a": { id: "user-a", active: true, account_status: "active", username: "owner", full_name: "Global Owner", avatar_url: "https://cdn.example/a.png", employee_code: "LEGACY-A" },
+  "user-b": { id: "user-b", active: true, account_status: "active", username: "employee", full_name: "Global B", employee_code: "LEGACY-B" },
+  "user-c": { id: "user-c", active: true, account_status: "active", username: "other-company" },
+  "user-d": { id: "user-d", active: true, account_status: "active", username: "suspended-member" },
 };
 
 test("returns only active members of the actor's selected company", () => {
@@ -60,11 +60,20 @@ test("omits identities without an active global account and ignores duplicate me
     ],
     profilesById: {
       ...profilesById,
-      "user-e": { id: "user-e", account_status: "suspended", username: "inactive" },
+      "user-e": { id: "user-e", active: true, account_status: "suspended", username: "inactive" },
     },
   });
   assert.equal(result.employees.filter(row => row.user_id === "user-b").length, 1);
   assert.equal(result.employees.some(row => row.user_id === "user-e"), false);
+});
+
+test("omits globally disabled profiles even if account_status is stale-active", () => {
+  const result = buildCompanyDirectory({
+    actor, company,
+    memberships: [{ user_id: "user-z", company_id: "company-a", status: "active", employee_directory_consent: true, role: "member" }],
+    profilesById: { "user-z": { id: "user-z", active: false, account_status: "active", username: "disabled" } },
+  });
+  assert.deepEqual(result.employees, []);
 });
 
 test("rejects malformed source collections", () => {
@@ -75,7 +84,7 @@ test("does not list an employee who has not consented to directory visibility", 
   const result = buildCompanyDirectory({
     actor, company,
     memberships: [{ user_id: "user-x", company_id: "company-a", status: "active", role: "member", employee_directory_consent: false }],
-    profilesById: { "user-x": { id: "user-x", account_status: "active", username: "private" } },
+    profilesById: { "user-x": { id: "user-x", active: true, account_status: "active", username: "private" } },
   });
   assert.deepEqual(result.employees, []);
 });
