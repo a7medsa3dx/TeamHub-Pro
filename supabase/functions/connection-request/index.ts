@@ -73,11 +73,11 @@ Deno.serve(async (req) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const { data: actorProfile, error: actorError } = await admin.from("profiles")
-      .select("id, account_status")
+      .select("id, active, account_status")
       .eq("id", authData.user.id)
       .maybeSingle();
     if (actorError) return respond({ error: "Unable to verify account status." }, 500);
-    if (actorProfile?.account_status !== "active") {
+    if (actorProfile?.active !== true || actorProfile?.account_status !== "active") {
       return respond({ code: "ACCOUNT_INACTIVE", error: "Account access is suspended." }, 403);
     }
 
@@ -87,7 +87,7 @@ Deno.serve(async (req) => {
         return respond({ error: "You cannot connect to your own account." }, 400);
       }
       const [recipientResult, actorMemberships, recipientMemberships, blockForward, blockReverse, existingForward, existingReverse] = await Promise.all([
-        admin.from("profiles").select("id, account_status, connection_policy")
+        admin.from("profiles").select("id, active, account_status, connection_policy")
           .eq("id", recipientId).maybeSingle(),
         admin.from("company_memberships").select("user_id, company_id, status")
           .eq("user_id", authData.user.id).eq("status", "active"),
@@ -108,7 +108,7 @@ Deno.serve(async (req) => {
         return respond({ error: "Unable to verify connection eligibility." }, 500);
       }
       const recipient = recipientResult.data;
-      if (!recipient || recipient.account_status !== "active") {
+      if (!recipient || recipient.active !== true || recipient.account_status !== "active") {
         return respond({ code: "RECIPIENT_UNAVAILABLE", error: "This account is unavailable." }, 404);
       }
       if (blockForward.data || blockReverse.data) {
@@ -177,15 +177,17 @@ Deno.serve(async (req) => {
 
     if (nextStatus === "accepted") {
       const [requesterProfile, recipientProfile, blockForward, blockReverse] = await Promise.all([
-        admin.from("profiles").select("id, account_status").eq("id", current.requester_id).maybeSingle(),
-        admin.from("profiles").select("id, account_status").eq("id", current.recipient_id).maybeSingle(),
+        admin.from("profiles").select("id, active, account_status").eq("id", current.requester_id).maybeSingle(),
+        admin.from("profiles").select("id, active, account_status").eq("id", current.recipient_id).maybeSingle(),
         admin.from("user_blocks").select("id").eq("blocker_id", current.requester_id).eq("blocked_id", current.recipient_id).maybeSingle(),
         admin.from("user_blocks").select("id").eq("blocker_id", current.recipient_id).eq("blocked_id", current.requester_id).maybeSingle(),
       ]);
       if (requesterProfile.error || recipientProfile.error || blockForward.error || blockReverse.error) {
         return respond({ error: "Unable to verify connection safety." }, 500);
       }
-      if (requesterProfile.data?.account_status !== "active" ||
+      if (requesterProfile.data?.active !== true ||
+          requesterProfile.data?.account_status !== "active" ||
+          recipientProfile.data?.active !== true ||
           recipientProfile.data?.account_status !== "active" ||
           blockForward.data || blockReverse.data) {
         return respond({ code: "CONNECTION_UNAVAILABLE", error: "This connection can no longer be accepted." }, 409);
