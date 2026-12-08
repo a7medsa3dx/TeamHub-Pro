@@ -256,3 +256,9 @@ The offline RLS contract test now checks these role/team visibility boundaries a
 - The gate runs before request parsing and before creating Auth or service-role clients. This keeps the new company_workspace_settings write path dormant until the approved tenant schema and frontend cutover are ready.
 - A static test checks the gate order, owner/admin role restriction, and company_id scoping; CI runs this test.
 - The feature flag is not enabled in any live environment by this change.
+
+### Global avatar write contract
+
+- Avatar changes remain a global self-profile operation and are restricted to the authenticated user's own profile row.
+- The endpoint requires both global account flags to be active and validates that the HTTPS image URL belongs to the current Supabase project's public company-media path for that same user.
+- A dedicated static contract test is included in the quality workflow. This does not alter Storage policies or enable a new live write path.
