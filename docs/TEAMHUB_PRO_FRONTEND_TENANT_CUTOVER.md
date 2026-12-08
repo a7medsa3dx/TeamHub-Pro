@@ -236,3 +236,9 @@ The offline RLS contract test now checks these role/team visibility boundaries a
 - Ambiguous duplicate active memberships return COMPANY_MEMBERSHIP_CONFLICT and are normalized to a stable client error code. The picker provides localized Arabic/English guidance rather than guessing a role or company.
 - Suspended accounts and companies whose workspace settings are not ready receive distinct localized guidance. These are presentation states only; server authorization remains authoritative.
 - Tests cover controller switching, stale request ordering, Auth startup races, membership-conflict normalization, and localized error states. These checks do not replace live staging integration tests.
+
+### Company member administration feature gate
+
+- The company member update Edge Function now returns 403 with MEMBER_MANAGEMENT_NOT_ENABLED unless TENANT_MEMBER_MANAGEMENT_ENABLED is explicitly set to true.
+- This prevents accidental activation of service-role membership writes before the company membership schema, RLS, frontend context, and staging checks are approved.
+- The static contract test verifies the gate. It does not enable the function or change any live environment setting.
