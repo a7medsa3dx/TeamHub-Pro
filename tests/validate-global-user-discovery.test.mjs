@@ -14,6 +14,7 @@ test("search requires normalized 3-80 character input and opts-in profiles", () 
   assert.match(source, /normalizeDiscoveryQuery\(rawQuery\)/);
   assert.match(source, /\.eq\("discoverable", true\)/);
   assert.match(source, /\.eq\("active", true\)/);
+  assert.equal((source.match(/\.eq\("active", true\)/g) ?? []).length, 2);
   assert.match(source, /\.eq\("account_status", "active"\)/);
   assert.match(source, /\.ilike\("username", pattern\)/);
   assert.match(source, /\.ilike\("full_name", pattern\)/);
