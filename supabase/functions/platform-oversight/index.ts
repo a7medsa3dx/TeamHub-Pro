@@ -97,7 +97,7 @@ Deno.serve(async (req) => {
           ? respond({ code: "INVALID_PAGE", error: "Page cursor is invalid." }, 400)
           : respond({ code: "INVALID_BODY", error: "A JSON object request body is required." }, 400);
       }
-      requestedCursor = parsedCursor.cursor;
+      requestedCursor = parsedCursor.cursor ?? null;
     } catch {
       return respond({ code: "INVALID_BODY", error: "A valid JSON request body is required." }, 400);
     }
