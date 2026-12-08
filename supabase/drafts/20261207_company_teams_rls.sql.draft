@@ -93,6 +93,11 @@ as $function$
       or exists (
         select 1
         from public.company_team_memberships actor_team
+        join public.company_memberships actor_membership
+          on actor_membership.company_id = actor_team.company_id
+         and actor_membership.user_id = actor_team.user_id
+         and actor_membership.status = 'active'
+         and actor_membership.role = 'team_leader'
         where actor_team.company_id = p_company_id
           and actor_team.team_id = p_team_id
           and actor_team.user_id = (select auth.uid())
