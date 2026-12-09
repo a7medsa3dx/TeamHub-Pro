@@ -39,7 +39,7 @@ test("social mutation endpoint is disabled by default until tenant cutover is ap
 });
 
 test("acceptance revalidates the recipient privacy policy and active company membership", () => {
-  assert.match(source, /recipientMemberships = await Promise\.all\(\[/);
+  assert.match(source, /requesterMemberships, recipientMemberships, blockForward/);
   assert.match(source, /requesterMemberships\.error \|\| recipientMemberships\.error/);
   assert.match(source, /recipientPolicy: recipientProfile\.data\.connection_policy/);
   assert.match(source, /code: "CONNECTION_POLICY_CHANGED"/);
