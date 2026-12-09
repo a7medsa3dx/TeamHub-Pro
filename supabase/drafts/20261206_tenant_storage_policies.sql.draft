@@ -51,7 +51,6 @@ with check (
       (storage.foldername(name))[1] = 'companies'
       and (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
       and (storage.foldername(name))[3] = 'brand'
-      and cardinality(storage.foldername(name)) = 3
       and private.has_company_role((storage.foldername(name))[2]::uuid, array['owner','admin']::text[])
     )
   )
@@ -72,7 +71,6 @@ using (
       (storage.foldername(name))[1] = 'companies'
       and (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
       and (storage.foldername(name))[3] = 'brand'
-      and cardinality(storage.foldername(name)) = 3
       and private.has_company_role((storage.foldername(name))[2]::uuid, array['owner','admin']::text[])
     )
   )
@@ -108,7 +106,6 @@ using (
       (storage.foldername(name))[1] = 'companies'
       and (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
       and (storage.foldername(name))[3] = 'brand'
-      and cardinality(storage.foldername(name)) = 3
       and private.has_company_role((storage.foldername(name))[2]::uuid, array['owner','admin']::text[])
     )
   )
@@ -131,7 +128,6 @@ with check (
     (
       (storage.foldername(name))[1] = (select auth.uid())::text
       and (storage.foldername(name))[2] = 'wallpapers'
-      and cardinality(storage.foldername(name)) = 2
     )
     or
     (
@@ -139,36 +135,6 @@ with check (
       and (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
       and (storage.foldername(name))[3] = 'threads'
       and (storage.foldername(name))[4] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-      and private.has_active_company_membership((storage.foldername(name))[2]::uuid)
-      and exists (
-        select 1 from public.company_memberships m
-        where m.company_id = (storage.foldername(name))[2]::uuid
-          and m.user_id = (storage.foldername(name))[4]::uuid
-          and m.status = 'active'
-      )
-      and (
-        (storage.foldername(name))[4] = (select auth.uid())::text
-        or private.has_company_role((storage.foldername(name))[2]::uuid, array['owner','admin']::text[])
-      )
-    )
-  )
-);
-      and (storage.foldername(name))[5] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-      and private.has_active_company_membership((storage.foldername(name))[2]::uuid)
-      and exists (
-        select 1 from public.company_memberships m
-        where m.company_id = (storage.foldername(name))[2]::uuid
-          and m.user_id = (storage.foldername(name))[4]::uuid
-          and m.status = 'active'
-      )
-      and (
-        (storage.foldername(name))[4] = (select auth.uid())::text
-        or private.has_company_role((storage.foldername(name))[2]::uuid, array['owner','admin']::text[])
-      )
-    )
-  )
-);
-      and cardinality(storage.foldername(name)) = 5
       and private.has_active_company_membership((storage.foldername(name))[2]::uuid)
       and exists (
         select 1 from public.company_memberships m
@@ -194,44 +160,13 @@ using (
     (
       (storage.foldername(name))[1] = (select auth.uid())::text
       and (storage.foldername(name))[2] = 'wallpapers'
-      and cardinality(storage.foldername(name)) = 2
     )
     or
     (
       (storage.foldername(name))[1] = 'companies'
       and (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
       and (storage.foldername(name))[3] = 'threads'
-      and (storage.foldername(name))[4] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-      and private.has_active_company_membership((storage.foldername(name))[2]::uuid)
-      and exists (
-        select 1 from public.company_memberships m
-        where m.company_id = (storage.foldername(name))[2]::uuid
-          and m.user_id = (storage.foldername(name))[4]::uuid
-          and m.status = 'active'
-      )
-      and (
-        (storage.foldername(name))[4] = (select auth.uid())::text
-        or private.has_company_role((storage.foldername(name))[2]::uuid, array['owner','admin']::text[])
-      )
-    )
-  )
-);
-      and (storage.foldername(name))[5] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-      and private.has_active_company_membership((storage.foldername(name))[2]::uuid)
-      and exists (
-        select 1 from public.company_memberships m
-        where m.company_id = (storage.foldername(name))[2]::uuid
-          and m.user_id = (storage.foldername(name))[4]::uuid
-          and m.status = 'active'
-      )
-      and (
-        (storage.foldername(name))[4] = (select auth.uid())::text
-        or private.has_company_role((storage.foldername(name))[2]::uuid, array['owner','admin']::text[])
-      )
-    )
-  )
-);
-      and cardinality(storage.foldername(name)) = 5
+      and (storage.foldername(name))[4] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
       and private.has_active_company_membership((storage.foldername(name))[2]::uuid)
       and exists (
         select 1 from public.company_memberships m
@@ -257,7 +192,135 @@ using (
     (
       (storage.foldername(name))[1] = (select auth.uid())::text
       and (storage.foldername(name))[2] = 'wallpapers'
-      and cardinality(storage.foldername(name)) = 2
+    )
+    or
+    (
+      (storage.foldername(name))[1] = 'companies'
+      and (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      and (storage.foldername(name))[3] = 'threads'
+      and (storage.foldername(name))[4] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      and private.has_active_company_membership((storage.foldername(name))[2]::uuid)
+      and exists (
+        select 1 from public.company_memberships m
+        where m.company_id = (storage.foldername(name))[2]::uuid
+          and m.user_id = (storage.foldername(name))[4]::uuid
+          and m.status = 'active'
+      )
+      and (
+        (storage.foldername(name))[4] = (select auth.uid())::text
+        or private.has_company_role((storage.foldername(name))[2]::uuid, array['owner','admin']::text[])
+      )
+    )
+  )
+);
+
+
+      and (storage.foldername(name))[5] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+      and private.has_active_company_membership((storage.foldername(name))[2]::uuid)
+      and exists (
+        select 1 from public.company_memberships m
+        where m.company_id = (storage.foldername(name))[2]::uuid
+          and m.user_id = (storage.foldername(name))[4]::uuid
+          and m.status = 'active'
+      )
+      and (
+        (storage.foldername(name))[4] = (select auth.uid())::text
+        or private.has_company_role((storage.foldername(name))[2]::uuid, array['owner','admin']::text[])
+      )
+    )
+  )
+);
+
+create policy employee_chat_files_company_read
+on storage.objects
+for select
+to authenticated
+using (
+  bucket_id = 'employee-chat-files'
+  and (
+    (
+      (storage.foldername(name))[1] = (select auth.uid())::text
+      and (storage.foldername(name))[2] = 'wallpapers'
+    )
+    or
+    (
+      (storage.foldername(name))[1] = 'companies'
+      and (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      and (storage.foldername(name))[3] = 'threads'
+      and (storage.foldername(name))[4] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      and private.has_active_company_membership((storage.foldername(name))[2]::uuid)
+      and exists (
+        select 1 from public.company_memberships m
+        where m.company_id = (storage.foldername(name))[2]::uuid
+          and m.user_id = (storage.foldername(name))[4]::uuid
+          and m.status = 'active'
+      )
+      and (
+        (storage.foldername(name))[4] = (select auth.uid())::text
+        or private.has_company_role((storage.foldername(name))[2]::uuid, array['owner','admin']::text[])
+      )
+    )
+  )
+);
+
+create policy employee_chat_files_company_delete
+on storage.objects
+for delete
+to authenticated
+using (
+  bucket_id = 'employee-chat-files'
+  and (
+    (
+      (storage.foldername(name))[1] = (select auth.uid())::text
+      and (storage.foldername(name))[2] = 'wallpapers'
+    )
+    or
+    (
+      (storage.foldername(name))[1] = 'companies'
+      and (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      and (storage.foldername(name))[3] = 'threads'
+      and (storage.foldername(name))[4] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      and private.has_active_company_membership((storage.foldername(name))[2]::uuid)
+      and exists (
+        select 1 from public.company_memberships m
+        where m.company_id = (storage.foldername(name))[2]::uuid
+          and m.user_id = (storage.foldername(name))[4]::uuid
+          and m.status = 'active'
+      )
+      and (
+        (storage.foldername(name))[4] = (select auth.uid())::text
+        or private.has_company_role((storage.foldername(name))[2]::uuid, array['owner','admin']::text[])
+      )
+    )
+  )
+);
+
+
+      and private.has_active_company_membership((storage.foldername(name))[2]::uuid)
+      and exists (
+        select 1 from public.company_memberships m
+        where m.company_id = (storage.foldername(name))[2]::uuid
+          and m.user_id = (storage.foldername(name))[4]::uuid
+          and m.status = 'active'
+      )
+      and (
+        (storage.foldername(name))[4] = (select auth.uid())::text
+        or private.has_company_role((storage.foldername(name))[2]::uuid, array['owner','admin']::text[])
+      )
+    )
+  )
+);
+
+create policy employee_chat_files_company_read
+on storage.objects
+for select
+to authenticated
+using (
+  bucket_id = 'employee-chat-files'
+  and (
+    (
+      (storage.foldername(name))[1] = (select auth.uid())::text
+      and (storage.foldername(name))[2] = 'wallpapers'
     )
     or
     (
@@ -279,6 +342,40 @@ using (
     )
   )
 );
+
+create policy employee_chat_files_company_delete
+on storage.objects
+for delete
+to authenticated
+using (
+  bucket_id = 'employee-chat-files'
+  and (
+    (
+      (storage.foldername(name))[1] = (select auth.uid())::text
+      and (storage.foldername(name))[2] = 'wallpapers'
+    )
+    or
+    (
+      (storage.foldername(name))[1] = 'companies'
+      and (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      and (storage.foldername(name))[3] = 'threads'
+      and (storage.foldername(name))[4] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      and private.has_active_company_membership((storage.foldername(name))[2]::uuid)
+      and exists (
+        select 1 from public.company_memberships m
+        where m.company_id = (storage.foldername(name))[2]::uuid
+          and m.user_id = (storage.foldername(name))[4]::uuid
+          and m.status = 'active'
+      )
+      and (
+        (storage.foldername(name))[4] = (select auth.uid())::text
+        or private.has_company_role((storage.foldername(name))[2]::uuid, array['owner','admin']::text[])
+      )
+    )
+  )
+);
+
+
       and (storage.foldername(name))[5] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
       and private.has_active_company_membership((storage.foldername(name))[2]::uuid)
       and exists (
@@ -294,7 +391,105 @@ using (
     )
   )
 );
-      and cardinality(storage.foldername(name)) = 5
+
+create policy employee_chat_files_company_delete
+on storage.objects
+for delete
+to authenticated
+using (
+  bucket_id = 'employee-chat-files'
+  and (
+    (
+      (storage.foldername(name))[1] = (select auth.uid())::text
+      and (storage.foldername(name))[2] = 'wallpapers'
+    )
+    or
+    (
+      (storage.foldername(name))[1] = 'companies'
+      and (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      and (storage.foldername(name))[3] = 'threads'
+      and (storage.foldername(name))[4] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      and private.has_active_company_membership((storage.foldername(name))[2]::uuid)
+      and exists (
+        select 1 from public.company_memberships m
+        where m.company_id = (storage.foldername(name))[2]::uuid
+          and m.user_id = (storage.foldername(name))[4]::uuid
+          and m.status = 'active'
+      )
+      and (
+        (storage.foldername(name))[4] = (select auth.uid())::text
+        or private.has_company_role((storage.foldername(name))[2]::uuid, array['owner','admin']::text[])
+      )
+    )
+  )
+);
+
+
+      and private.has_active_company_membership((storage.foldername(name))[2]::uuid)
+      and exists (
+        select 1 from public.company_memberships m
+        where m.company_id = (storage.foldername(name))[2]::uuid
+          and m.user_id = (storage.foldername(name))[4]::uuid
+          and m.status = 'active'
+      )
+      and (
+        (storage.foldername(name))[4] = (select auth.uid())::text
+        or private.has_company_role((storage.foldername(name))[2]::uuid, array['owner','admin']::text[])
+      )
+    )
+  )
+);
+
+create policy employee_chat_files_company_delete
+on storage.objects
+for delete
+to authenticated
+using (
+  bucket_id = 'employee-chat-files'
+  and (
+    (
+      (storage.foldername(name))[1] = (select auth.uid())::text
+      and (storage.foldername(name))[2] = 'wallpapers'
+    )
+    or
+    (
+      (storage.foldername(name))[1] = 'companies'
+      and (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      and (storage.foldername(name))[3] = 'threads'
+      and (storage.foldername(name))[4] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+      and private.has_active_company_membership((storage.foldername(name))[2]::uuid)
+      and exists (
+        select 1 from public.company_memberships m
+        where m.company_id = (storage.foldername(name))[2]::uuid
+          and m.user_id = (storage.foldername(name))[4]::uuid
+          and m.status = 'active'
+      )
+      and (
+        (storage.foldername(name))[4] = (select auth.uid())::text
+        or private.has_company_role((storage.foldername(name))[2]::uuid, array['owner','admin']::text[])
+      )
+    )
+  )
+);
+
+
+      and (storage.foldername(name))[5] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+      and private.has_active_company_membership((storage.foldername(name))[2]::uuid)
+      and exists (
+        select 1 from public.company_memberships m
+        where m.company_id = (storage.foldername(name))[2]::uuid
+          and m.user_id = (storage.foldername(name))[4]::uuid
+          and m.status = 'active'
+      )
+      and (
+        (storage.foldername(name))[4] = (select auth.uid())::text
+        or private.has_company_role((storage.foldername(name))[2]::uuid, array['owner','admin']::text[])
+      )
+    )
+  )
+);
+
+
       and private.has_active_company_membership((storage.foldername(name))[2]::uuid)
       and exists (
         select 1 from public.company_memberships m
@@ -325,7 +520,6 @@ with check (
   and (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
   and (storage.foldername(name))[3] = 'employees'
   and (storage.foldername(name))[4] = (select auth.uid())::text
-  and cardinality(storage.foldername(name)) = 4
   and private.has_active_company_membership((storage.foldername(name))[2]::uuid)
 );
 
@@ -338,20 +532,7 @@ using (
   and (storage.foldername(name))[1] = 'companies'
   and (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
   and (storage.foldername(name))[3] = 'employees'
-  and (storage.foldername(name))[4] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-  and private.has_active_company_membership((storage.foldername(name))[2]::uuid)
-  and exists (
-    select 1 from public.company_memberships m
-    where m.company_id = (storage.foldername(name))[2]::uuid
-      and m.user_id = (storage.foldername(name))[4]::uuid
-      and m.status = 'active'
-  )
-  and (
-    (storage.foldername(name))[4] = (select auth.uid())::text
-    or private.has_company_role((storage.foldername(name))[2]::uuid, array['owner','admin']::text[])
-  )
-);
-  and cardinality(storage.foldername(name)) = 4
+  and (storage.foldername(name))[4] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
   and private.has_active_company_membership((storage.foldername(name))[2]::uuid)
   and exists (
     select 1 from public.company_memberships m
