@@ -179,13 +179,19 @@ Deno.serve(async (req) => {
     }
 
     if (nextStatus === "accepted") {
-      const [requesterProfile, recipientProfile, blockForward, blockReverse] = await Promise.all([
+      const [requesterProfile, recipientProfile, requesterMemberships, recipientMemberships, blockForward, blockReverse] = await Promise.all([
         admin.from("profiles").select("id, active, account_status").eq("id", current.requester_id).maybeSingle(),
-        admin.from("profiles").select("id, active, account_status").eq("id", current.recipient_id).maybeSingle(),
+        admin.from("profiles").select("id, active, account_status, connection_policy").eq("id", current.recipient_id).maybeSingle(),
+        admin.from("company_memberships").select("user_id, company_id, status")
+          .eq("user_id", current.requester_id).eq("status", "active"),
+        admin.from("company_memberships").select("user_id, company_id, status")
+          .eq("user_id", current.recipient_id).eq("status", "active"),
         admin.from("user_blocks").select("id").eq("blocker_id", current.requester_id).eq("blocked_id", current.recipient_id).maybeSingle(),
         admin.from("user_blocks").select("id").eq("blocker_id", current.recipient_id).eq("blocked_id", current.requester_id).maybeSingle(),
       ]);
-      if (requesterProfile.error || recipientProfile.error || blockForward.error || blockReverse.error) {
+      if (requesterProfile.error || recipientProfile.error ||
+          requesterMemberships.error || recipientMemberships.error ||
+          blockForward.error || blockReverse.error) {
         return respond({ error: "Unable to verify connection safety." }, 500);
       }
       if (requesterProfile.data?.active !== true ||
@@ -194,6 +200,20 @@ Deno.serve(async (req) => {
           recipientProfile.data?.account_status !== "active" ||
           blockForward.data || blockReverse.data) {
         return respond({ code: "CONNECTION_UNAVAILABLE", error: "This connection can no longer be accepted." }, 409);
+      }
+      const currentMemberships = [
+        ...(Array.isArray(requesterMemberships.data) ? requesterMemberships.data : []),
+        ...(Array.isArray(recipientMemberships.data) ? recipientMemberships.data : []),
+      ].map(row => ({ userId: row.user_id, companyId: row.company_id, status: row.status }));
+      const stillAllowed = canRequestConnection({
+        requester: { userId: current.requester_id, status: requesterProfile.data.account_status },
+        recipient: { userId: current.recipient_id, status: recipientProfile.data.account_status },
+        recipientPolicy: recipientProfile.data.connection_policy,
+        memberships: currentMemberships,
+        blocks: [],
+      });
+      if (!stillAllowed) {
+        return respond({ code: "CONNECTION_POLICY_CHANGED", error: "The recipient's connection settings no longer allow this request." }, 409);
       }
     }
 
