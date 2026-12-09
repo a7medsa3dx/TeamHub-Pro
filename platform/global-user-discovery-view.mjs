@@ -51,7 +51,7 @@ export function mountGlobalUserDiscoveryView({
       if (user.headline) item.append(node(documentRef, "p", user.headline));
       const open = node(documentRef, "button", t.profile);
       open.type = "button";
-      open.addEventListener("click", () => onProfileOpen(user.userId));
+      open.addEventListener("click", () => onProfileOpen(user.userId, user));
       item.append(open);
       if (connectionClient) {
         const connect = node(documentRef, "button", t.request);
