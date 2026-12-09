@@ -1,6 +1,6 @@
 import { createConnectionMessagingClient } from "./connection-messaging-client.mjs";
 import { createConnectionConversationController } from "./connection-conversation-controller.mjs";
-import { mountConnectionConversationView } from "./connection-conversation-view.mjs";
+import { mountConnectionConversationView } from "./connection-conversation-dom-view.mjs";
 
 /**
  * Composes the browser client, conversation controller and DOM view.
