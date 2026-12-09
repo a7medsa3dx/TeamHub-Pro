@@ -196,6 +196,8 @@ jobs:
         run: node --test tests/global-connection-inbox-view.test.mjs
       - name: Test opt-in global social runtime composition
         run: node --test tests/global-social-runtime.test.mjs
+      - name: Test opt-in legacy app social bridge integration
+        run: node --test tests/legacy-global-social-bridge.test.mjs
       - name: Validate platform oversight authorization endpoint
         run: node --test tests/platform-oversight-edge.test.mjs
       - name: Test platform safety policies
