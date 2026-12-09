@@ -19,3 +19,13 @@ test("legacy shell loads the bridge without enabling global social features by d
   assert.doesNotMatch(html, /TEAMHUB_GLOBAL_SOCIAL_ENABLED\s*=\s*true/);
   assert.doesNotMatch(html, /TEAMHUB_CONNECTION_MESSAGING_ENABLED\s*=\s*true/);
 });
+
+
+test("legacy social bridge renders discoverable public profile fields locally", () => {
+  assert.match(bridge, /teamhub-global-profile-preview/);
+  assert.match(bridge, /profile\.displayName/);
+  assert.match(bridge, /profile\.username/);
+  assert.match(bridge, /profile\.headline/);
+  assert.match(bridge, /profileRoot\.replaceChildren\(\)/);
+  assert.doesNotMatch(bridge, /teamhub:open-global-profile/);
+});
