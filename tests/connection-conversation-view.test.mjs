@@ -92,8 +92,8 @@ test("keeps an accessible error message visible after a failed send", async () =
   form.submit();
   await Promise.resolve();
   await Promise.resolve();
-  assert.equal(section.children[3].textContent, "Could not load conversation");
+  assert.equal(section.children[3].textContent, "Could not send message");
   view.render();
-  assert.equal(section.children[3].textContent, "Could not load conversation");
+  assert.equal(section.children[3].textContent, "Could not send message");
   view.destroy();
 });
