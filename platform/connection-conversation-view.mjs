@@ -65,6 +65,7 @@ export function mountConnectionConversationView({
 
   let destroyed = false;
   let busy = false;
+  let errorMessage = "";
 
   function render() {
     if (destroyed) return;
@@ -84,16 +85,22 @@ export function mountConnectionConversationView({
     older.disabled = state.loading || busy;
     send.disabled = state.sending || busy;
     input.disabled = state.sending || busy;
-    status.textContent = state.loading ? labels.loading : state.sending ? labels.sending : "";
+    status.textContent = state.loading ? labels.loading : state.sending ? labels.sending : errorMessage;
   }
 
   async function loadOlder() {
     if (busy || destroyed) return;
     busy = true;
     render();
-    try { await controller.loadOlder(); }
-    catch (_) { status.textContent = labels.failed; }
-    finally { busy = false; render(); }
+    try {
+      await controller.loadOlder();
+      errorMessage = "";
+    } catch (_) {
+      errorMessage = labels.failed;
+    } finally {
+      busy = false;
+      render();
+    }
   }
 
   async function submit(event) {
@@ -105,8 +112,9 @@ export function mountConnectionConversationView({
     try {
       await controller.sendMessage(body);
       input.value = "";
+      errorMessage = "";
     } catch (_) {
-      status.textContent = labels.failed;
+      errorMessage = labels.failed;
     } finally {
       busy = false;
       render();
@@ -116,8 +124,14 @@ export function mountConnectionConversationView({
   older.addEventListener("click", loadOlder);
   form.addEventListener("submit", submit);
   render();
-  controller.loadInitial().then(render).catch(() => {
-    if (!destroyed) status.textContent = labels.failed;
+  controller.loadInitial().then(() => {
+    errorMessage = "";
+    render();
+  }).catch(() => {
+    if (!destroyed) {
+      errorMessage = labels.failed;
+      render();
+    }
   });
 
   return Object.freeze({
