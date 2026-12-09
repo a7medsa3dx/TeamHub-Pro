@@ -31,7 +31,44 @@ export function createGlobalConnectionClient({ supabase } = {}) {
     });
   }
 
+  async function list(view, limit = 30) {
+    if (!["incoming", "accepted"].includes(view)) throw new TypeError("A supported connection view is required");
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new TypeError("Connection list limit must be between 1 and 50");
+    const { data, error } = await supabase.functions.invoke("connection-inbox", {
+      body: { view, limit },
+    });
+    if (error) throw new Error(typeof error.message === "string" ? error.message : "Connection inbox failed");
+    if (!data || data.success !== true || data.view !== view || !Array.isArray(data.items)) {
+      throw new Error(data?.error || "Connection inbox returned an invalid response");
+    }
+    const items = data.items.map((item) => {
+      const person = item?.person;
+      const expectedStatus = view === "incoming" ? "pending" : "accepted";
+      if (!item || typeof item.id !== "string" || !UUID_RE.test(item.id) ||
+          item.status !== expectedStatus || !person ||
+          typeof person.id !== "string" || !UUID_RE.test(person.id) ||
+          typeof person.username !== "string" || typeof person.full_name !== "string") {
+        throw new Error("Connection inbox returned an invalid item");
+      }
+      return Object.freeze({
+        id: item.id,
+        status: item.status,
+        createdAt: item.created_at,
+        updatedAt: item.updated_at,
+        person: Object.freeze({
+          id: person.id,
+          username: person.username,
+          fullName: person.full_name,
+          headline: typeof person.headline === "string" ? person.headline : null,
+        }),
+      });
+    });
+    return Object.freeze(items);
+  }
+
   return Object.freeze({
+    listIncoming(limit) { return list("incoming", limit); },
+    listAccepted(limit) { return list("accepted", limit); },
     async request(recipientId) {
       return mutate("request", { recipient_id: requireUuid(recipientId, "recipient ID") });
     },
