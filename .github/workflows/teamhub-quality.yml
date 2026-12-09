@@ -152,6 +152,8 @@ jobs:
         run: node --test tests/validate-connection-request.test.mjs
       - name: Verify privacy-filtered connection inbox endpoint
         run: node --test tests/validate-connection-inbox.test.mjs
+      - name: Test bounded request body reader
+        run: node --test tests/read-limited-request-body.test.mjs
       - name: Verify privacy-first global user discovery endpoint
         run: node --test tests/validate-global-user-discovery.test.mjs
       - name: Verify employee-owned company directory consent endpoint
