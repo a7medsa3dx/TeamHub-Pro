@@ -1,4 +1,4 @@
-  assert.match(source, /typeof limit !== "number" \\|\\| !Number\\.isInteger\\(limit\\) \\|\\| limit < 1 \\|\\| limit > 50/);
+  assert.ok(source.includes('if (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > 50)'));
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
