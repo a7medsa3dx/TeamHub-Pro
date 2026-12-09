@@ -52,6 +52,25 @@ export function mountGlobalUserDiscoveryView({
       open.type = "button";
       open.addEventListener("click", () => onProfileOpen(user.userId));
       item.append(open);
+      if (connectionClient) {
+        const connect = node(documentRef, "button", t.request);
+        connect.type = "button";
+        connect.addEventListener("click", async () => {
+          connect.disabled = true;
+          connect.textContent = t.requesting;
+          try {
+            const connection = await connectionClient.request(user.userId);
+            if (destroyed) return;
+            connect.textContent = t.requested;
+            onConnectionChange(user.userId, connection);
+          } catch {
+            if (destroyed) return;
+            connect.disabled = false;
+            connect.textContent = t.requestFailed;
+          }
+        });
+        item.append(connect);
+      }
       results.append(item);
     }
   };
