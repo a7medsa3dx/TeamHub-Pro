@@ -195,7 +195,7 @@ begin
   delete from public.user_blocks where blocker_id = p_actor_id and blocked_id = p_target_id;
   return jsonb_build_object('success', true, 'blocked', false);
 end;
-$;
+$$;
 
 revoke all on function public.mutate_user_block(uuid,uuid,text) from public, anon, authenticated;
 grant execute on function public.mutate_user_block(uuid,uuid,text) to service_role;
