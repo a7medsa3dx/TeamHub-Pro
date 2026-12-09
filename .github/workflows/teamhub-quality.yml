@@ -178,6 +178,8 @@ jobs:
         run: node --test tests/connection-messaging-client.test.mjs
       - name: Test connection conversation controller
         run: node --test tests/connection-conversation-controller.test.mjs
+      - name: Test connection conversation DOM view
+        run: node --test tests/connection-conversation-view.test.mjs
       - name: Validate platform oversight authorization endpoint
         run: node --test tests/platform-oversight-edge.test.mjs
       - name: Test platform safety policies
