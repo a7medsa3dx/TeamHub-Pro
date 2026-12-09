@@ -37,6 +37,6 @@ test("conversation endpoint remains disabled until migration approval and applic
 test("conversation responses are non-cacheable and validate the RPC result", () => {
   assert.ok(source.includes('"Cache-Control": "no-store"'));
   assert.ok(source.includes("Array.isArray(data.messages)"));
-  assert.ok(source.includes('typeof data.has_more === "boolean"'));
+  assert.ok(source.includes('typeof data.has_more !== "boolean"'));
   assert.ok(source.includes('data.next_cursor === null || typeof data.next_cursor === "object"'));
 });
