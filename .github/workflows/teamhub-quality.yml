@@ -172,6 +172,8 @@ jobs:
         run: node --test tests/connection-messaging-draft.test.mjs
       - name: Validate accepted-connection message endpoint
         run: node --test tests/validate-connection-message.test.mjs
+      - name: Validate accepted-connection conversation read endpoint
+        run: node --test tests/validate-connection-conversation.test.mjs
       - name: Validate platform oversight authorization endpoint
         run: node --test tests/platform-oversight-edge.test.mjs
       - name: Test platform safety policies
@@ -205,6 +207,7 @@ jobs:
           deno check supabase/functions/connection-request/index.ts
           deno check supabase/functions/user-block/index.ts
           deno check supabase/functions/connection-message/index.ts
+          deno check supabase/functions/connection-conversation/index.ts
           deno check supabase/functions/profile-privacy-settings/index.ts
           deno check supabase/functions/employee-login/index.ts
           deno check supabase/functions/admin-create-employee/index.ts
