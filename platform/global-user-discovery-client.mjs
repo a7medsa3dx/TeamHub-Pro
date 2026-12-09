@@ -4,7 +4,7 @@ const MAX_RESULTS = 25;
 
 function normalizeQuery(value) {
   if (typeof value !== "string") throw new TypeError("Search query must be text");
-  const query = value.trim().replace(/\\s+/g, " ");
+  const query = value.trim().replace(/\s+/g, " ");
   if (query.length < MIN_QUERY_LENGTH || query.length > MAX_QUERY_LENGTH) {
     throw new RangeError("Search query must contain 3-80 characters");
   }
