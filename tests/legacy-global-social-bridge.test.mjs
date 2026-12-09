@@ -1,0 +1,20 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const bridge = readFileSync(new URL("../platform/legacy-global-social-bridge.mjs", import.meta.url), "utf8");
+const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+
+test("legacy social bridge is opt-in and requires an authenticated Supabase session", () => {
+  assert.match(bridge, /TEAMHUB_GLOBAL_SOCIAL_ENABLED === true/);
+  assert.match(bridge, /db\.auth\.getSession/);
+  assert.match(bridge, /db\.auth\.onAuthStateChange/);
+  assert.match(bridge, /if \(session\?\.user\?\.id\) mount\(\);\s*else unmount\(\)/);
+  assert.match(bridge, /TEAMHUB_CONNECTION_MESSAGING_ENABLED === true/);
+});
+
+test("legacy shell loads the bridge without enabling global social features by default", () => {
+  assert.match(html, /legacy-global-social-bridge\.mjs/);
+  assert.doesNotMatch(html, /TEAMHUB_GLOBAL_SOCIAL_ENABLED\s*=\s*true/);
+  assert.doesNotMatch(html, /TEAMHUB_CONNECTION_MESSAGING_ENABLED\s*=\s*true/);
+});
