@@ -50,3 +50,12 @@ test("chat attachment policies validate the attachment UUID segment", () => {
   assert.equal((chatSection.match(/\[5\] ~\*/g) || []).length, 3);
   assert.equal((chatSection.match(/create policy employee_chat_files_company_(?:insert|read|delete)/g) || []).length, 3);
 });
+
+test("company brand update checks the exact destination path depth", () => {
+  const start = sql.indexOf("create policy company_media_company_admin_update");
+  const check = sql.indexOf("with check (", start);
+  const end = sql.indexOf("create policy company_media_company_admin_delete", check);
+  assert.ok(start >= 0 && check > start && end > check);
+  const destination = sql.slice(check, end);
+  assert.match(destination, /cardinality\(storage\.foldername\(name\)\) = 3/);
+});
