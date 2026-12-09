@@ -27,16 +27,29 @@ begin
     raise exception 'INVALID_ARGUMENT';
   end if;
 
+  -- Serialize every connection mutation with block/unblock for this unordered user pair.
+  if p_action = 'request' then
+    if p_recipient_id is null or p_recipient_id = p_actor_id then
+      raise exception 'INVALID_RECIPIENT';
+    end if;
+    perform pg_advisory_xact_lock(hashtextextended(
+      least(p_actor_id::text, p_recipient_id::text) || ':' || greatest(p_actor_id::text, p_recipient_id::text), 0));
+  else
+    if p_connection_id is null then raise exception 'INVALID_CONNECTION'; end if;
+    select * into v_connection from public.user_connections where id = p_connection_id;
+    if not found then raise exception 'CONNECTION_NOT_FOUND'; end if;
+    perform pg_advisory_xact_lock(hashtextextended(
+      least(v_connection.requester_id::text, v_connection.recipient_id::text) || ':' || greatest(v_connection.requester_id::text, v_connection.recipient_id::text), 0));
+    select * into v_connection from public.user_connections where id = p_connection_id for update;
+    if not found then raise exception 'CONNECTION_NOT_FOUND'; end if;
+  end if;
+
   select * into v_actor from public.profiles
    where id = p_actor_id and active is true and account_status = 'active'
    for share;
   if not found then raise exception 'ACTOR_INACTIVE'; end if;
 
   if p_action = 'request' then
-    if p_recipient_id is null or p_recipient_id = p_actor_id then
-      raise exception 'INVALID_RECIPIENT';
-    end if;
-
     select * into v_recipient from public.profiles
      where id = p_recipient_id and active is true and account_status = 'active'
      for share;
@@ -68,11 +81,6 @@ begin
       'status', v_connection.status, 'requester_id', v_connection.requester_id,
       'recipient_id', v_connection.recipient_id);
   end if;
-
-  if p_connection_id is null then raise exception 'INVALID_CONNECTION'; end if;
-  select * into v_connection from public.user_connections
-   where id = p_connection_id for update;
-  if not found then raise exception 'CONNECTION_NOT_FOUND'; end if;
 
   if p_action = 'accept' or p_action = 'decline' then
     if v_connection.recipient_id <> p_actor_id or v_connection.status <> 'pending' then
@@ -137,5 +145,59 @@ $$;
 
 revoke all on function public.mutate_user_connection(uuid,text,uuid,uuid) from public, anon, authenticated;
 grant execute on function public.mutate_user_connection(uuid,text,uuid,uuid) to service_role;
+
+
+-- Block/unblock uses the same pair-scoped advisory lock as connection mutations.
+-- This prevents a concurrent request/accept from passing a stale block check.
+create or replace function public.mutate_user_block(
+  p_actor_id uuid,
+  p_target_id uuid,
+  p_action text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $
+declare
+  v_actor public.profiles%rowtype;
+  v_target public.profiles%rowtype;
+begin
+  if p_actor_id is null or p_target_id is null
+    or p_actor_id = p_target_id or p_action not in ('block','unblock') then
+    raise exception 'INVALID_ARGUMENT';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(
+    least(p_actor_id::text, p_target_id::text) || ':' || greatest(p_actor_id::text, p_target_id::text), 0));
+
+  select * into v_actor from public.profiles
+   where id = p_actor_id and active is true and account_status = 'active' for share;
+  if not found then raise exception 'ACTOR_INACTIVE'; end if;
+
+  select * into v_target from public.profiles
+   where id = p_target_id and active is true and account_status = 'active' for share;
+  if not found then raise exception 'TARGET_UNAVAILABLE'; end if;
+
+  if p_action = 'block' then
+    insert into public.user_blocks(blocker_id, blocked_id)
+    values (p_actor_id, p_target_id)
+    on conflict (blocker_id, blocked_id) do nothing;
+
+    update public.user_connections
+       set status = 'cancelled', updated_at = now(), responded_at = now()
+     where ((requester_id = p_actor_id and recipient_id = p_target_id)
+         or (requester_id = p_target_id and recipient_id = p_actor_id))
+       and status in ('pending','accepted');
+    return jsonb_build_object('success', true, 'blocked', true);
+  end if;
+
+  delete from public.user_blocks where blocker_id = p_actor_id and blocked_id = p_target_id;
+  return jsonb_build_object('success', true, 'blocked', false);
+end;
+$;
+
+revoke all on function public.mutate_user_block(uuid,uuid,text) from public, anon, authenticated;
+grant execute on function public.mutate_user_block(uuid,uuid,text) to service_role;
 
 commit;
