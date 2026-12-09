@@ -267,7 +267,7 @@ begin
     end
   );
 end;
-$;
+$$;
 
 revoke all on function public.read_connection_messages(uuid,uuid,timestamptz,uuid,integer)
   from public, anon, authenticated;
