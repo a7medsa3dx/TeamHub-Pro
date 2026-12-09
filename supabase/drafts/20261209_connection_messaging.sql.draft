@@ -130,6 +130,150 @@ revoke all on function public.send_connection_message(uuid,uuid,text)
 grant execute on function public.send_connection_message(uuid,uuid,text)
   to service_role;
 
+
+-- Read is mediated by the same trusted Edge Function boundary as message sends.
+-- Cursor pagination uses the stable (created_at, id) tuple to avoid page drift.
+create or replace function public.read_connection_messages(
+  p_actor_id uuid,
+  p_connection_id uuid,
+  p_before_created_at timestamptz default null,
+  p_before_message_id uuid default null,
+  p_limit integer default 30
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $
+declare
+  v_connection public.user_connections%rowtype;
+  v_actor public.profiles%rowtype;
+  v_other public.profiles%rowtype;
+  v_other_id uuid;
+  v_conversation_id uuid;
+  v_messages jsonb := '[]'::jsonb;
+  v_count integer := 0;
+  v_has_more boolean := false;
+  v_next_created_at timestamptz := null;
+  v_next_message_id uuid := null;
+  v_blocked boolean := false;
+begin
+  if p_actor_id is null or p_connection_id is null
+    or p_limit is null or p_limit < 1 or p_limit > 50
+    or ((p_before_created_at is null) <> (p_before_message_id is null)) then
+    raise exception 'INVALID_READ_ARGUMENT';
+  end if;
+
+  select * into v_connection
+    from public.user_connections
+   where id = p_connection_id;
+  if not found then raise exception 'CONNECTION_NOT_FOUND'; end if;
+
+  -- Serialize authorization against concurrent block and relationship changes.
+  perform pg_advisory_xact_lock(hashtextextended(
+    least(v_connection.requester_id::text, v_connection.recipient_id::text) || ':' ||
+    greatest(v_connection.requester_id::text, v_connection.recipient_id::text), 0));
+
+  select * into v_connection
+    from public.user_connections
+   where id = p_connection_id
+   for update;
+  if not found or v_connection.status <> 'accepted' then
+    raise exception 'CONNECTION_NOT_ACCEPTED';
+  end if;
+
+  if p_actor_id = v_connection.requester_id then
+    v_other_id := v_connection.recipient_id;
+  elsif p_actor_id = v_connection.recipient_id then
+    v_other_id := v_connection.requester_id;
+  else
+    raise exception 'NOT_CONNECTION_PARTICIPANT';
+  end if;
+
+  select * into v_actor from public.profiles
+   where id = p_actor_id and active is true and account_status = 'active'
+   for share;
+  if not found then raise exception 'ACTOR_INACTIVE'; end if;
+
+  select * into v_other from public.profiles
+   where id = v_other_id and active is true and account_status = 'active'
+   for share;
+  if not found then raise exception 'PARTICIPANT_INACTIVE'; end if;
+
+  select exists (
+    select 1 from public.user_blocks
+     where (blocker_id = p_actor_id and blocked_id = v_other_id)
+        or (blocker_id = v_other_id and blocked_id = p_actor_id)
+  ) into v_blocked;
+  if v_blocked then raise exception 'CONNECTION_BLOCKED'; end if;
+
+  select id into v_conversation_id
+    from public.connection_conversations
+   where connection_id = p_connection_id;
+  if not found then
+    return jsonb_build_object(
+      'success', true,
+      'conversation_id', null,
+      'messages', '[]'::jsonb,
+      'has_more', false,
+      'next_cursor', null
+    );
+  end if;
+
+  with page as materialized (
+    select m.id, m.sender_id, m.body, m.created_at
+      from public.connection_messages m
+     where m.conversation_id = v_conversation_id
+       and (
+         p_before_created_at is null
+         or (m.created_at, m.id) < (p_before_created_at, p_before_message_id)
+       )
+     order by m.created_at desc, m.id desc
+     limit p_limit + 1
+  ),
+  trimmed as (
+    select * from page
+     order by created_at desc, id desc
+     limit p_limit
+  )
+  select
+    (select count(*)::integer from page),
+    coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', t.id,
+        'sender_id', t.sender_id,
+        'body', t.body,
+        'created_at', t.created_at
+      ) order by t.created_at desc, t.id desc)
+      from trimmed t
+    ), '[]'::jsonb),
+    (select t.created_at from trimmed t order by t.created_at asc, t.id asc limit 1),
+    (select t.id from trimmed t order by t.created_at asc, t.id asc limit 1)
+  into v_count, v_messages, v_next_created_at, v_next_message_id;
+
+  v_has_more := v_count > p_limit;
+  return jsonb_build_object(
+    'success', true,
+    'conversation_id', v_conversation_id,
+    'messages', v_messages,
+    'has_more', v_has_more,
+    'next_cursor', case
+      when v_has_more and v_next_created_at is not null then
+        jsonb_build_object(
+          'before_created_at', v_next_created_at,
+          'before_message_id', v_next_message_id
+        )
+      else null
+    end
+  );
+end;
+$;
+
+revoke all on function public.read_connection_messages(uuid,uuid,timestamptz,uuid,integer)
+  from public, anon, authenticated;
+grant execute on function public.read_connection_messages(uuid,uuid,timestamptz,uuid,integer)
+  to service_role;
+
 comment on table public.connection_conversations is
   'One direct conversation per accepted global user connection; direct client access is closed.';
 comment on table public.connection_messages is
