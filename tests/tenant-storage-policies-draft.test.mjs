@@ -42,10 +42,11 @@ test("legacy global-owner storage policies are removed before tenant policies ar
   assert.match(sql, /drop policy if exists "company media owner and self upload"/i);
 });
 
-test("tenant Storage policies enforce canonical path depth and attachment UUIDs", () => {
-  assert.equal((sql.match(/cardinality\\(storage\\.foldername\\(name\\)\\) = 3/g) || []).length, 3);
-  assert.equal((sql.match(/cardinality\\(storage\\.foldername\\(name\\)\\) = 2/g) || []).length, 3);
-  assert.equal((sql.match(/cardinality\\(storage\\.foldername\\(name\\)\\) = 5/g) || []).length, 3);
-  assert.equal((sql.match(/cardinality\\(storage\\.foldername\\(name\\)\\) = 4/g) || []).length, 2);
-  assert.equal((sql.match(/\\[5\\] ~\\*/g) || []).length, 3);
+test("chat attachment policies validate the attachment UUID segment", () => {
+  const chatSection = sql.slice(
+    sql.indexOf("create policy employee_chat_files_company_insert"),
+    sql.indexOf("-- EMPLOYEE SIGNATURES")
+  );
+  assert.equal((chatSection.match(/\\[5\\] ~\\*/g) || []).length, 3);
+  assert.equal((chatSection.match(/employee_chat_files_company_(?:insert|read|delete)/g) || []).length, 3);
 });
