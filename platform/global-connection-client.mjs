@@ -32,16 +32,16 @@ export function createGlobalConnectionClient({ supabase } = {}) {
   }
 
   return Object.freeze({
-    request(recipientId) {
+    async request(recipientId) {
       return mutate("request", { recipient_id: requireUuid(recipientId, "recipient ID") });
     },
-    accept(connectionId) {
+    async accept(connectionId) {
       return mutate("accept", { connection_id: requireUuid(connectionId, "connection ID") });
     },
-    decline(connectionId) {
+    async decline(connectionId) {
       return mutate("decline", { connection_id: requireUuid(connectionId, "connection ID") });
     },
-    cancel(connectionId) {
+    async cancel(connectionId) {
       return mutate("cancel", { connection_id: requireUuid(connectionId, "connection ID") });
     },
   });
