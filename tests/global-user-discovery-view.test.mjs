@@ -85,3 +85,32 @@ test("destroy clears the view and prevents late updates",async()=>{
 test("rejects incomplete mount dependencies",()=>{
   assert.throws(()=>mountGlobalUserDiscoveryView({}),/root, discovery client/);
 });
+
+test("sends a connection request from a discovered profile and reports success",async()=>{
+  let requested="";
+  let changed=null;
+  const h=setup(
+    {async search(){return [{userId:"123e4567-e89b-12d3-a456-426614174000",username:"ahmed",displayName:"Ahmed"}];}},
+    {connectionClient:{async request(id){requested=id;return {id:"connection-1",status:"pending"};}},onConnectionChange:(id,value)=>{changed={id,value};}}
+  );
+  h.input.value="ahm";
+  await h.input.fire("input");
+  const connect=h.results.children[0].children[3];
+  await connect.fire("click");
+  assert.equal(requested,"123e4567-e89b-12d3-a456-426614174000");
+  assert.match(connect.textContent,/تم إرسال الطلب/);
+  assert.deepEqual(changed,{id:requested,value:{id:"connection-1",status:"pending"}});
+});
+
+test("restores the connect action after a failed request",async()=>{
+  const h=setup(
+    {async search(){return [{userId:"123e4567-e89b-12d3-a456-426614174000",username:"ahmed",displayName:"Ahmed"}];}},
+    {connectionClient:{async request(){throw new Error("not enabled");}}}
+  );
+  h.input.value="ahm";
+  await h.input.fire("input");
+  const connect=h.results.children[0].children[3];
+  await connect.fire("click");
+  assert.equal(connect.disabled,false);
+  assert.match(connect.textContent,/تعذر إرسال/);
+});
