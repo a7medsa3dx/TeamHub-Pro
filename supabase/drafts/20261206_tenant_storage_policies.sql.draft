@@ -118,6 +118,9 @@ using (
 -- EMPLOYEE CHAT FILES (private):
 -- Personal wallpaper: <user_id>/wallpapers/<file> (global user preference).
 -- Chat attachment: companies/<company_id>/threads/<employee_user_id>/<attachment_uuid>/<file>.
+-- Access intentionally mirrors the current employee_id one-to-one chat: the target employee
+-- and company owner/admin only. Do not grant manager/team-leader access until messages
+-- have an explicit conversation-participant model and matching RLS checks.
 drop policy if exists employee_chat_files_insert on storage.objects;
 drop policy if exists employee_chat_files_read on storage.objects;
 drop policy if exists employee_chat_files_delete on storage.objects;
