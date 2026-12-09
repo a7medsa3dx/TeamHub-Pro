@@ -48,5 +48,5 @@ test("chat attachment policies validate the attachment UUID segment", () => {
     sql.indexOf("-- EMPLOYEE SIGNATURES")
   );
   assert.equal((chatSection.match(/\[5\] ~\*/g) || []).length, 3);
-  assert.equal((chatSection.match(/employee_chat_files_company_(?:insert|read|delete)/g) || []).length, 3);
+  assert.equal((chatSection.match(/create policy employee_chat_files_company_(?:insert|read|delete)/g) || []).length, 3);
 });
