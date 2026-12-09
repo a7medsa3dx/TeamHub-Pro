@@ -55,6 +55,7 @@ export function createConnectionConversationController({
   let sending = false;
   let destroyed = false;
   let generation = 0;
+  const subscribers = new Set();
 
   const snapshot = () => Object.freeze({
     messages: messages.slice(),
@@ -63,7 +64,10 @@ export function createConnectionConversationController({
     sending,
   });
   const publish = () => {
-    if (!destroyed) onChange(snapshot());
+    if (destroyed) return;
+    const state = snapshot();
+    onChange(state);
+    for (const subscriber of subscribers) subscriber(state);
   };
 
   async function loadInitial() {
@@ -137,12 +141,20 @@ export function createConnectionConversationController({
 
   return Object.freeze({
     snapshot,
+    subscribe(listener) {
+      if (typeof listener !== "function") throw new TypeError("A listener is required");
+      if (destroyed) return () => {};
+      subscribers.add(listener);
+      listener(snapshot());
+      return () => subscribers.delete(listener);
+    },
     loadInitial,
     loadOlder,
     sendMessage,
     destroy() {
       destroyed = true;
       generation++;
+      subscribers.clear();
     },
   });
 }
