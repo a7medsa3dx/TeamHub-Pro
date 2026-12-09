@@ -21118,10 +21118,12 @@ button:disabled{opacity:.56;cursor:not-allowed;}
  .mt-tbl td.mt-actions::before{content:none!important}
 }
 </style>
-  <script type="module">
-    import { installLegacyGlobalSocialBridge } from "./platform/legacy-global-social-bridge.mjs";
-    try { window.teamHubGlobalSocialBridge = installLegacyGlobalSocialBridge(); }
-    catch (error) { console.error("TEAMHUB social bridge could not initialize", error); }
+  <script>
+    import("./platform/legacy-global-social-bridge.mjs")
+      .then(({ installLegacyGlobalSocialBridge }) => {
+        window.teamHubGlobalSocialBridge = installLegacyGlobalSocialBridge();
+      })
+      .catch(error => console.error("TEAMHUB social bridge could not initialize", error));
   </script>
 </body>
 </html>
