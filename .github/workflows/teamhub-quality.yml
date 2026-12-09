@@ -150,6 +150,8 @@ jobs:
         run: node --test tests/validate-user-block.test.mjs
       - name: Verify global connection request endpoint
         run: node --test tests/validate-connection-request.test.mjs
+      - name: Verify privacy-filtered connection inbox endpoint
+        run: node --test tests/validate-connection-inbox.test.mjs
       - name: Verify privacy-first global user discovery endpoint
         run: node --test tests/validate-global-user-discovery.test.mjs
       - name: Verify employee-owned company directory consent endpoint
@@ -221,6 +223,7 @@ jobs:
           deno check supabase/functions/employee-directory-consent/index.ts
           deno check supabase/functions/global-user-discovery/index.ts
           deno check supabase/functions/connection-request/index.ts
+          deno check supabase/functions/connection-inbox/index.ts
           deno check supabase/functions/user-block/index.ts
           deno check supabase/functions/connection-message/index.ts
           deno check supabase/functions/connection-conversation/index.ts
