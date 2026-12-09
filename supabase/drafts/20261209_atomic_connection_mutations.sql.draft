@@ -23,7 +23,7 @@ declare
   v_shared_company boolean := false;
   v_blocked boolean := false;
 begin
-  if p_actor_id is null or p_action not in ('request','accept','decline','cancel') then
+  if p_actor_id is null or p_action is null or p_action not in ('request','accept','decline','cancel') then
     raise exception 'INVALID_ARGUMENT';
   end if;
 
@@ -164,7 +164,7 @@ declare
   v_target public.profiles%rowtype;
 begin
   if p_actor_id is null or p_target_id is null
-    or p_actor_id = p_target_id or p_action not in ('block','unblock') then
+    or p_actor_id = p_target_id or p_action is null or p_action not in ('block','unblock') then
     raise exception 'INVALID_ARGUMENT';
   end if;
 
