@@ -144,7 +144,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = pg_catalog, public
-as $
+as $$
 declare
   v_connection public.user_connections%rowtype;
   v_actor public.profiles%rowtype;
