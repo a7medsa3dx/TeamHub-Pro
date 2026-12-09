@@ -44,7 +44,7 @@ with check (
   bucket_id = 'company-media'
   and (
     (
-      name ~* ('^profiles/' || (select auth.uid())::text || '/avatar\.[a-z0-9]{1,10}$')
+      name ~* ('^profiles/' || (select auth.uid())::text || '/avatar\.(png|jpe?g|webp|gif)$')
     )
     or
     (
@@ -65,7 +65,7 @@ using (
   bucket_id = 'company-media'
   and (
     (
-      name ~* ('^profiles/' || (select auth.uid())::text || '/avatar\.[a-z0-9]{1,10}$')
+      name ~* ('^profiles/' || (select auth.uid())::text || '/avatar\.(png|jpe?g|webp|gif)$')
     )
     or
     (
@@ -81,7 +81,7 @@ with check (
   bucket_id = 'company-media'
   and (
     (
-      name ~* ('^profiles/' || (select auth.uid())::text || '/avatar\.[a-z0-9]{1,10}$')
+      name ~* ('^profiles/' || (select auth.uid())::text || '/avatar\.(png|jpe?g|webp|gif)$')
     )
     or
     (
@@ -102,7 +102,7 @@ using (
   bucket_id = 'company-media'
   and (
     (
-      name ~* ('^profiles/' || (select auth.uid())::text || '/avatar\.[a-z0-9]{1,10}$')
+      name ~* ('^profiles/' || (select auth.uid())::text || '/avatar\.(png|jpe?g|webp|gif)$')
     )
     or
     (
