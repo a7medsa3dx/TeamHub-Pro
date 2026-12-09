@@ -61,6 +61,6 @@ test("company brand update checks the exact destination path depth", () => {
 });
 
 test("profile avatar Storage paths allow image extensions only", () => {
-  assert.equal((sql.match(/name ~\\* \\(\\'\\^profiles\\//g) || []).length, 4);
-  assert.equal((sql.match(/png\\|jpe\\?g\\|webp\\|gif/g) || []).length, 4);
+  assert.equal(sql.split("name ~* ('^profiles/").length - 1, 4);
+  assert.equal(sql.split("png|jpe?g|webp|gif").length - 1, 4);
 });
