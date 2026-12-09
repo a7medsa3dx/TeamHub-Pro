@@ -21,6 +21,25 @@ test("only a server-resolved matching active company opens the dashboard", () =>
   });
 });
 
+test("all supported company roles receive only their own resolved company context", () => {
+  for (const role of ["owner", "admin", "manager", "team_leader", "member"]) {
+    const snapshot = {
+      ...ready,
+      company: {
+        ...ready.company,
+        active: {
+          ...ready.company.active,
+          actor: { ...ready.company.active.actor, role }
+        }
+      }
+    };
+    const result = resolveCompanyDashboardGate(snapshot);
+    assert.equal(result.allowed, true, role);
+    assert.equal(result.companyId, "co-a");
+    assert.equal(result.role, role);
+  }
+});
+
 test("unauthenticated states route to login and never open company data", () => {
   for (const authStatus of ["idle", "unauthenticated", "stopped"]) {
     const result = resolveCompanyDashboardGate({ ...ready, authStatus });
