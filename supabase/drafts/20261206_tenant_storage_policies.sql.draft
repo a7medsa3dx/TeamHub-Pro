@@ -88,6 +88,7 @@ with check (
       (storage.foldername(name))[1] = 'companies'
       and (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
       and (storage.foldername(name))[3] = 'brand'
+      and cardinality(storage.foldername(name)) = 3
       and private.has_company_role((storage.foldername(name))[2]::uuid, array['owner','admin']::text[])
     )
   )
