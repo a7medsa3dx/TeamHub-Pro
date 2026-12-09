@@ -82,3 +82,17 @@ test("destroy prevents late responses from changing the snapshot callback", asyn
   assert.equal(controller.snapshot().messages.length, 0);
   assert.equal(changes, 1);
 });
+
+test("subscribers receive state changes and can unsubscribe", async () => {
+  const h = harness([{ messages: [message("m1",1)], has_more: false }]);
+  const controller = createConnectionConversationController({ client:h.client, connectionId });
+  const states = [];
+  const unsubscribe = controller.subscribe(state => states.push(state));
+  await controller.loadInitial();
+  assert.equal(states.length >= 3, true);
+  assert.deepEqual(states.at(-1).messages.map(x => x.id), ["m1"]);
+  unsubscribe();
+  const count = states.length;
+  await controller.sendMessage("hello");
+  assert.equal(states.length, count);
+});
