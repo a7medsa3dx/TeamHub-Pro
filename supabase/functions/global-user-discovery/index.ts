@@ -140,7 +140,7 @@ Deno.serve(async (req) => {
 
     const users = filterDiscoverableProfiles([...candidates.values()], {
       userId: authData.user.id,
-      status: "active",
+      accountStatus: viewer.account_status,
     }, blockedPairs).slice(0, 25);
 
     return respond({ success: true, users });
