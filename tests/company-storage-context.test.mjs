@@ -49,6 +49,18 @@ test("non-admin members cannot construct company brand upload paths", () => {
     `companies/${companyId}/employees/${user}/terms.png`);
 });
 
+test("manager and team leader roles can build scoped personal paths but not company branding", () => {
+  for (const role of ["manager", "team_leader"]) {
+    const paths = createCompanyStoragePaths(snapshot(role), user);
+    assert.equal(paths.role, role);
+    assert.equal(paths.chatAttachment(user, attachment, "file.pdf"),
+      `companies/${companyId}/threads/${user}/${attachment}/file.pdf`);
+    assert.equal(paths.ownSignature("terms.png"),
+      `companies/${companyId}/employees/${user}/terms.png`);
+    assert.throws(() => paths.brandAsset("logo.png"), /owner or admin/);
+  }
+});
+
 test("invalid company or path segments remain rejected by canonical builders", () => {
   const paths = createCompanyStoragePaths(snapshot(), user);
   assert.throws(() => paths.brandAsset("../logo.png"), /safe single path segment/);
