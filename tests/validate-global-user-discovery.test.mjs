@@ -47,3 +47,12 @@ test("endpoint remains disabled until tenant cutover is explicitly enabled", () 
   assert.equal((source.match(/\.eq\("active", true\)/g) ?? []).length, 2);
   assert.match(source, /\.eq\("active", true\)[\s\S]*?\.ilike\("full_name", pattern\)/);
 });
+
+test("rejects oversized request bodies before parsing JSON", () => {
+  assert.match(source, /readLimitedRequestBody\(req, MAX_REQUEST_BODY_BYTES\)/);
+  assert.match(source, /MAX_REQUEST_BODY_BYTES = 4096/);
+  assert.match(source, /rawBody === null/);
+  assert.match(source, /REQUEST_BODY_TOO_LARGE/);
+  assert.match(source, /return respond\(\{ code: "REQUEST_BODY_TOO_LARGE"[\s\S]*?\}, 413\)/);
+  assert.doesNotMatch(source, /await req\.json\(\)/);
+});
