@@ -45,3 +45,25 @@ test("rejects malformed responses and propagates function errors",async()=>{
 test("requires an authenticated Supabase functions client",()=>{
   assert.throws(()=>createGlobalConnectionClient({supabase:{}}),/authenticated Supabase/);
 });
+
+test("lists incoming and accepted connections through the authenticated inbox endpoint",async()=>{
+  const calls=[];
+  const person={id:recipient,username:"member01",full_name:"Team Member",headline:"Sales"};
+  const supabase={functions:{async invoke(name,options){calls.push({name,options});return {data:{success:true,view:options.body.view,items:[{id:connection,status:options.body.view==="incoming"?"pending":"accepted",person}]},error:null};}}};
+  const client=createGlobalConnectionClient({supabase});
+  const incoming=await client.listIncoming();
+  const accepted=await client.listAccepted(10);
+  assert.deepEqual(calls.map(c=>c.name),["connection-inbox","connection-inbox"]);
+  assert.deepEqual(calls.map(c=>c.options.body),[{view:"incoming",limit:30},{view:"accepted",limit:10}]);
+  assert.equal(incoming[0].person.fullName,"Team Member");
+  assert.equal(accepted[0].status,"accepted");
+});
+
+test("rejects invalid inbox filters, limits and malformed items",async()=>{
+  const h=setup();
+  await assert.rejects(h.client.listIncoming(0),/limit/);
+  await assert.rejects(h.client.listAccepted(51),/limit/);
+  const supabase={functions:{async invoke(_name,options){return {data:{success:true,view:options.body.view,items:[{id:"bad",status:"pending",person:{}}]},error:null};}}};
+  const client=createGlobalConnectionClient({supabase});
+  await assert.rejects(client.listIncoming(),/invalid item/);
+});
