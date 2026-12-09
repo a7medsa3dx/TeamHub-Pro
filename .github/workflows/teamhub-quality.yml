@@ -168,6 +168,8 @@ jobs:
         run: node --test tests/connection-chat-policy.test.mjs
       - name: Validate atomic connection and block mutation SQL draft
         run: node --test tests/atomic-connection-mutations-draft.test.mjs
+      - name: Validate accepted-connection messaging SQL draft
+        run: node --test tests/connection-messaging-draft.test.mjs
       - name: Validate platform oversight authorization endpoint
         run: node --test tests/platform-oversight-edge.test.mjs
       - name: Test platform safety policies
