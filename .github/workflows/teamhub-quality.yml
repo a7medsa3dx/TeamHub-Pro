@@ -118,6 +118,8 @@ jobs:
         run: node --test tests/tenant-storage-policies-draft.test.mjs
       - name: Test canonical tenant Storage object paths
         run: node --test tests/storage-object-paths.test.mjs
+      - name: Test server-authoritative company storage path context
+        run: node --test tests/company-storage-context.test.mjs
       - name: Enforce legacy Storage upload cutover gate
         run: node --test tests/frontend-storage-cutover-gate.test.mjs
       - name: Test global identity and membership contracts
