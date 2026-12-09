@@ -17,7 +17,7 @@ test("conversation reads use the trusted RPC without direct table access", () =>
   assert.ok(source.includes("p_before_created_at: beforeCreatedAt"));
   assert.ok(source.includes("p_before_message_id: beforeMessageId"));
   assert.ok(source.includes("p_limit: limit"));
-  assert.ok(!/\\.from\\("(connection_messages|connection_conversations|user_connections|user_blocks)"\\)/.test(source));
+  for (const table of ["connection_messages", "connection_conversations", "user_connections", "user_blocks"]) assert.ok(!source.includes(`.from("${table}")`));
 });
 
 test("conversation endpoint validates connection ID, paired cursor and bounded page size", () => {
