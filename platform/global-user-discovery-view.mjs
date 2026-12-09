@@ -6,18 +6,18 @@ function node(documentRef, tag, value) {
 
 function labels(locale) {
   return locale === "en"
-    ? { title:"Find people", hint:"Search by name or username (3 characters minimum)", placeholder:"Name or username…", searching:"Searching…", short:"Type at least 3 characters.", empty:"No discoverable profiles found.", error:"Search failed. Try again.", profile:"Open profile" }
-    : { title:"البحث عن الأشخاص", hint:"ابحث بالاسم أو اسم المستخدم (3 أحرف على الأقل)", placeholder:"الاسم أو اسم المستخدم…", searching:"جارٍ البحث…", short:"اكتب 3 أحرف على الأقل.", empty:"لم يتم العثور على ملفات شخصية متاحة للبحث.", error:"تعذر البحث. حاول مرة أخرى.", profile:"فتح الملف الشخصي" };
+    ? { title:"Find people", hint:"Search by name or username (3 characters minimum)", placeholder:"Name or username…", searching:"Searching…", short:"Type at least 3 characters.", empty:"No discoverable profiles found.", error:"Search failed. Try again.", profile:"Open profile", request:"Connect", requesting:"Sending request…", requested:"Request sent", requestFailed:"Could not send request" }
+    : { title:"البحث عن الأشخاص", hint:"ابحث بالاسم أو اسم المستخدم (3 أحرف على الأقل)", placeholder:"الاسم أو اسم المستخدم…", searching:"جارٍ البحث…", short:"اكتب 3 أحرف على الأقل.", empty:"لم يتم العثور على ملفات شخصية متاحة للبحث.", error:"تعذر البحث. حاول مرة أخرى.", profile:"فتح الملف الشخصي", request:"إرسال طلب تواصل", requesting:"جارٍ إرسال الطلب…", requested:"تم إرسال الطلب", requestFailed:"تعذر إرسال طلب التواصل" };
 }
 
 /** Mounts an instant, privacy-filtered people search view. */
 export function mountGlobalUserDiscoveryView({
-  root, client, onProfileOpen = () => {}, documentRef = globalThis.document, locale = "ar",
+  root, client, connectionClient = null, onProfileOpen = () => {}, onConnectionChange = () => {}, documentRef = globalThis.document, locale = "ar",
 } = {}) {
   if (!root || typeof root.replaceChildren !== "function" ||
       !client || typeof client.search !== "function" ||
       !documentRef || typeof documentRef.createElement !== "function" ||
-      typeof onProfileOpen !== "function") {
+      typeof onProfileOpen !== "function" || typeof onConnectionChange !== "function" ||\n      (connectionClient !== null && typeof connectionClient.request !== "function")) {
     throw new TypeError("A root, discovery client and document are required");
   }
 
