@@ -51,6 +51,25 @@ test("chat attachment policies validate the attachment UUID segment", () => {
   assert.equal((chatSection.match(/create policy employee_chat_files_company_(?:insert|read|delete)/g) || []).length, 3);
 });
 
+test("chat attachment read and write access follows the legacy employee-owner thread model", () => {
+  const policies = [
+    "employee_chat_files_company_insert",
+    "employee_chat_files_company_read",
+    "employee_chat_files_company_delete",
+  ];
+  for (const name of policies) {
+    const start = sql.indexOf("create policy " + name);
+    assert.ok(start >= 0, name + " exists");
+    const next = sql.indexOf("create policy ", start + 14);
+    const block = sql.slice(start, next < 0 ? sql.indexOf("-- EMPLOYEE SIGNATURES") : next);
+    assert.match(block, /private\.has_active_company_membership\(/);
+    assert.match(block, /m\.company_id = \(storage\.foldername\(name\)\)\[2\]::uuid/);
+    assert.match(block, /m\.user_id = \(storage\.foldername\(name\)\)\[4\]::uuid/);
+    assert.match(block, /\[4\] = \(select auth\.uid\(\)\)::text/);
+    assert.match(block, /array\['owner','admin'\]/);
+  }
+});
+
 test("company brand update checks the exact destination path depth", () => {
   const start = sql.indexOf("create policy company_media_company_admin_update");
   const check = sql.indexOf("with check (", start);
