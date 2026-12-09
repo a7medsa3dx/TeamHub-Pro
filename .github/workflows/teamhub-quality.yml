@@ -186,6 +186,8 @@ jobs:
         run: node --test tests/accepted-connection-conversation.test.mjs
       - name: Test global user discovery browser client
         run: node --test tests/global-user-discovery-client.test.mjs
+      - name: Test global user discovery browser view
+        run: node --test tests/global-user-discovery-view.test.mjs
       - name: Validate platform oversight authorization endpoint
         run: node --test tests/platform-oversight-edge.test.mjs
       - name: Test platform safety policies
