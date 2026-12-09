@@ -28,7 +28,9 @@ export function installLegacyGlobalSocialBridge({
 
   const locale = () => {
     try {
-      const value = windowRef?.localStorage?.getItem("el_lithy_locale_last") ||
+      // Reuse the legacy app's account-aware locale resolver when available.
+      const value = windowRef?.getAppLocale?.() ||
+        windowRef?.localStorage?.getItem("el_lithy_locale_last") ||
         windowRef?.localStorage?.getItem("el_lithy_locale_guest") || "ar";
       return value === "en" ? "en" : "ar";
     } catch { return "ar"; }
