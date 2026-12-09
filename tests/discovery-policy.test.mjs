@@ -5,7 +5,7 @@ import {
   filterDiscoverableProfiles
 } from "../platform/discovery-policy.mjs";
 
-const viewer = { userId: "viewer-1" };
+const viewer = { userId: "viewer-1", accountStatus: "active" };
 const visible = {
   userId: "person-2", username: "person.two", displayName: "Person Two",
   avatarUrl: "https://example.invalid/avatar.png", headline: "Sales",
@@ -25,6 +25,12 @@ test("only active discoverable profiles other than the viewer are discoverable",
   assert.equal(canDiscoverProfile({ ...visible, discoverable: false }, viewer), false);
   assert.equal(canDiscoverProfile({ ...visible, accountStatus: "suspended" }, viewer), false);
   assert.equal(canDiscoverProfile(visible, { userId: visible.userId }), false);
+});
+
+test("inactive or unidentified viewers cannot discover any profiles", () => {
+  assert.equal(canDiscoverProfile(visible, null), false);
+  assert.equal(canDiscoverProfile(visible, { userId: "viewer-1" }), false);
+  assert.equal(canDiscoverProfile(visible, { ...viewer, accountStatus: "suspended" }), false);
 });
 
 test("a block in either direction hides the profile from search", () => {
