@@ -1,18 +1,23 @@
+const ELEMENTS = Object.freeze({
+  section: "section",
+  heading: "h2",
+  list: "ol",
+  item: "li",
+  form: "form",
+  textarea: "textarea",
+  button: "button",
+  status: "p",
+});
+
 function element(documentRef, tag, text) {
   const node = documentRef.createElement(tag);
   if (text !== undefined) node.textContent = text;
   return node;
 }
 
-function labels(locale) {
-  return locale === "en"
-    ? { title: "Conversation", older: "Load older messages", placeholder: "Write a message…", send: "Send", loading: "Loading…", empty: "No messages yet.", failed: "Unable to complete this action." }
-    : { title: "المحادثة", older: "تحميل رسائل أقدم", placeholder: "اكتب رسالة…", send: "إرسال", loading: "جارٍ التحميل…", empty: "لا توجد رسائل بعد.", failed: "تعذر تنفيذ العملية." };
-}
-
 /**
- * Mounts a small accessible view for an already-authorized accepted connection.
- * Authorization remains server-side; message bodies are always rendered as text.
+ * Minimal accessible DOM view for a connection conversation.
+ * Uses textContent exclusively for untrusted message bodies.
  */
 export function mountConnectionConversationView({
   root,
@@ -20,92 +25,108 @@ export function mountConnectionConversationView({
   documentRef = globalThis.document,
   locale = "ar",
 } = {}) {
-  if (!root || typeof root.replaceChildren !== "function" ||
-      !controller || typeof controller.snapshot !== "function" ||
+  if (!root || typeof root.replaceChildren !== "function") {
+    throw new TypeError("A conversation root element is required");
+  }
+  if (!controller || typeof controller.snapshot !== "function" ||
       typeof controller.loadInitial !== "function" ||
       typeof controller.loadOlder !== "function" ||
       typeof controller.sendMessage !== "function") {
-    throw new TypeError("A root element and conversation controller are required");
+    throw new TypeError("A conversation controller is required");
   }
   if (!documentRef || typeof documentRef.createElement !== "function") {
-    throw new TypeError("A document implementation is required");
+    throw new TypeError("A DOM document is required");
   }
 
-  const t = labels(locale);
-  const section = element(documentRef, "section");
-  section.setAttribute("aria-label", t.title);
-  const heading = element(documentRef, "h2", t.title);
-  const older = element(documentRef, "button", t.older);
+  const english = locale === "en";
+  const labels = english
+    ? { title:"Conversation", older:"Load older messages", placeholder:"Write a message…", send:"Send", loading:"Loading…", sending:"Sending…", empty:"No messages yet", failed:"Could not load conversation" }
+    : { title:"المحادثة", older:"تحميل رسائل أقدم", placeholder:"اكتب رسالة…", send:"إرسال", loading:"جاري التحميل…", sending:"جاري الإرسال…", empty:"لا توجد رسائل بعد", failed:"تعذر تحميل المحادثة" };
+
+  const section = element(documentRef, ELEMENTS.section);
+  section.setAttribute("aria-label", labels.title);
+  const heading = element(documentRef, ELEMENTS.heading, labels.title);
+  const older = element(documentRef, ELEMENTS.button, labels.older);
   older.type = "button";
-  const list = element(documentRef, "ol");
-  list.setAttribute("aria-live", "polite");
-  const status = element(documentRef, "p");
+  const list = element(documentRef, ELEMENTS.list);
+  const status = element(documentRef, ELEMENTS.status);
   status.setAttribute("role", "status");
-  const input = element(documentRef, "textarea");
-  input.placeholder = t.placeholder;
+  const form = element(documentRef, ELEMENTS.form);
+  const input = element(documentRef, ELEMENTS.textarea);
   input.maxLength = 5000;
-  input.setAttribute("aria-label", t.placeholder);
-  const send = element(documentRef, "button", t.send);
-  send.type = "button";
-  section.append(heading, older, list, status, input, send);
+  input.required = true;
+  input.setAttribute("aria-label", labels.placeholder);
+  input.placeholder = labels.placeholder;
+  const send = element(documentRef, ELEMENTS.button, labels.send);
+  send.type = "submit";
+  form.append(input, send);
+  section.append(heading, older, list, status, form);
   root.replaceChildren(section);
 
   let destroyed = false;
-  let actionError = "";
-  let latestState = controller.snapshot();
-  const render = state => {
-    latestState = state;
+  let busy = false;
+
+  function render() {
     if (destroyed) return;
+    const state = controller.snapshot();
     list.replaceChildren();
     for (const message of state.messages) {
-      const item = element(documentRef, "li");
+      const item = element(documentRef, ELEMENTS.item);
+      item.dataset.messageId = message.id;
       const body = element(documentRef, "p", message.body);
-      const time = element(documentRef, "time", message.created_at);
+      const time = element(documentRef, "time", new Date(message.created_at).toLocaleString(english ? "en-US" : "ar-EG"));
       time.dateTime = message.created_at;
       item.append(body, time);
       list.append(item);
     }
-    if (state.loading || state.sending) status.textContent = t.loading;
-    else if (actionError) status.textContent = actionError;
-    else if (!state.messages.length) status.textContent = t.empty;
-    else status.textContent = "";
-    older.disabled = state.loading || !state.hasMore || state.messages.length === 0;
-    send.disabled = state.loading || state.sending || !input.value.trim();
-  };
-  const onInput = () => { send.disabled = latestState.loading || latestState.sending || !input.value.trim(); };
-  const onOlder = async () => {
-    try { actionError = ""; await controller.loadOlder(); }
-    catch { if (!destroyed) { actionError = t.failed; render(controller.snapshot()); } }
-  };
-  const onSend = async () => {
-    const message = input.value;
-    if (!message.trim() || send.disabled) return;
+    if (!state.messages.length) list.append(element(documentRef, ELEMENTS.item, labels.empty));
+    older.hidden = !state.hasMore;
+    older.disabled = state.loading || busy;
+    send.disabled = state.sending || busy;
+    input.disabled = state.sending || busy;
+    status.textContent = state.loading ? labels.loading : state.sending ? labels.sending : "";
+  }
+
+  async function loadOlder() {
+    if (busy || destroyed) return;
+    busy = true;
+    render();
+    try { await controller.loadOlder(); }
+    catch (_) { status.textContent = labels.failed; }
+    finally { busy = false; render(); }
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    const body = input.value;
+    if (!body.trim() || busy || destroyed) return;
+    busy = true;
+    render();
     try {
-      actionError = "";
-      await controller.sendMessage(message);
-      if (!destroyed) input.value = "";
-    } catch {
-      if (!destroyed) actionError = t.failed;
+      await controller.sendMessage(body);
+      input.value = "";
+    } catch (_) {
+      status.textContent = labels.failed;
+    } finally {
+      busy = false;
+      render();
     }
-    if (!destroyed) render(controller.snapshot());
-  };
-  older.addEventListener("click", onOlder);
-  input.addEventListener("input", onInput);
-  send.addEventListener("click", onSend);
-  const unsubscribe = controller.subscribe?.(render);
-  render(controller.snapshot());
-  Promise.resolve(controller.loadInitial()).catch(() => {
-    if (!destroyed) { actionError = t.failed; render(controller.snapshot()); }
+  }
+
+  older.addEventListener("click", loadOlder);
+  form.addEventListener("submit", submit);
+  render();
+  controller.loadInitial().then(render).catch(() => {
+    if (!destroyed) status.textContent = labels.failed;
   });
 
   return Object.freeze({
+    render,
     destroy() {
       if (destroyed) return;
       destroyed = true;
-      older.removeEventListener("click", onOlder);
-      input.removeEventListener("input", onInput);
-      send.removeEventListener("click", onSend);
-      if (typeof unsubscribe === "function") unsubscribe();
+      older.removeEventListener("click", loadOlder);
+      form.removeEventListener("submit", submit);
       root.replaceChildren();
     },
   });
