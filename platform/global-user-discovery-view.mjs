@@ -17,7 +17,8 @@ export function mountGlobalUserDiscoveryView({
   if (!root || typeof root.replaceChildren !== "function" ||
       !client || typeof client.search !== "function" ||
       !documentRef || typeof documentRef.createElement !== "function" ||
-      typeof onProfileOpen !== "function" || typeof onConnectionChange !== "function" ||\n      (connectionClient !== null && typeof connectionClient.request !== "function")) {
+      typeof onProfileOpen !== "function" || typeof onConnectionChange !== "function" ||
+      (connectionClient !== null && typeof connectionClient.request !== "function")) {
     throw new TypeError("A root, discovery client and document are required");
   }
 
