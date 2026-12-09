@@ -21,7 +21,7 @@ test("endpoint validates connection UUID and bounded non-empty message text", ()
   assert.match(source, /const UUID_RE =/);
   assert.match(source, /!UUID_RE\.test\(body\.connection_id\)/);
   assert.match(source, /message\.length < 1 \|\| message\.length > 5000/);
-  assert.match(source, /typeof body\\.message !== "string"/);
+  assert.match(source, /typeof body\.message !== "string"/);
 });
 
 test("endpoint fails closed until the messaging SQL draft is approved and applied", () => {
