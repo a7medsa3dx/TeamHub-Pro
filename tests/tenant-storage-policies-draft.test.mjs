@@ -41,3 +41,11 @@ test("legacy global-owner storage policies are removed before tenant policies ar
   assert.match(sql, /drop policy if exists "read employee signatures"/i);
   assert.match(sql, /drop policy if exists "company media owner and self upload"/i);
 });
+
+test("tenant Storage policies enforce canonical path depth and attachment UUIDs", () => {
+  assert.equal((sql.match(/cardinality\\(storage\\.foldername\\(name\\)\\) = 3/g) || []).length, 3);
+  assert.equal((sql.match(/cardinality\\(storage\\.foldername\\(name\\)\\) = 2/g) || []).length, 3);
+  assert.equal((sql.match(/cardinality\\(storage\\.foldername\\(name\\)\\) = 5/g) || []).length, 3);
+  assert.equal((sql.match(/cardinality\\(storage\\.foldername\\(name\\)\\) = 4/g) || []).length, 2);
+  assert.equal((sql.match(/\\[5\\] ~\\*/g) || []).length, 3);
+});
