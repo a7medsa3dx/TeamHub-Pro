@@ -180,6 +180,8 @@ jobs:
         run: node --test tests/connection-conversation-controller.test.mjs
       - name: Test connection conversation DOM view
         run: node --test tests/connection-conversation-view.test.mjs
+      - name: Test enhanced connection conversation DOM view
+        run: node --test tests/connection-conversation-dom-view.test.mjs
       - name: Test accepted connection conversation runtime
         run: node --test tests/accepted-connection-conversation.test.mjs
       - name: Validate platform oversight authorization endpoint
