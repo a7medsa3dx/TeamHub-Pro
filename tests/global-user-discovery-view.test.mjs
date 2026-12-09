@@ -31,15 +31,16 @@ test("shows the localized search view and waits for three characters",async()=>{
 
 test("searches instantly and renders only safe profile text",async()=>{
   const h=setup({async search(){return [{userId:"u1",username:"<img>",displayName:"<script>alert(1)</script>",headline:"Sales"}];}});
-  let opened="";
-  const h2=setup({async search(){return [{userId:"u1",username:"<img>",displayName:"<script>alert(1)</script>",headline:"Sales"}];}},{onProfileOpen:id=>{opened=id;}});
+  let opened=null;
+  const h2=setup({async search(){return [{userId:"u1",username:"<img>",displayName:"<script>alert(1)</script>",headline:"Sales"}];}},{onProfileOpen:(id,profile)=>{opened={id,profile};}});
   h2.input.value="ahm";
   await h2.input.fire("input");
   assert.equal(h2.results.children.length,1);
   assert.equal(h2.results.children[0].children[0].textContent,"<script>alert(1)</script>");
   assert.equal(h2.results.children[0].children[1].textContent,"@<img>");
   await h2.results.children[0].children[3].fire("click");
-  assert.equal(opened,"u1");
+  assert.equal(opened.id,"u1");
+  assert.equal(opened.profile.displayName,"<script>alert(1)</script>");
   assert.equal(h.results.children.length,0);
 });
 
