@@ -59,3 +59,7 @@ test("company brand update checks the exact destination path depth", () => {
   const destination = sql.slice(check, end);
   assert.match(destination, /cardinality\(storage\.foldername\(name\)\) = 3/);
 });
+
+test("profile avatar Storage paths allow image extensions only", () => {
+  assert.equal((sql.match(/avatar\\\\\.\\(png\\|jpe?g\\|webp\\|gif\\)/g) || []).length, 4);
+});
