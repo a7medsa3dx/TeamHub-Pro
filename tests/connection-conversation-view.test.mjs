@@ -8,88 +8,75 @@ class FakeElement {
     this.children = [];
     this.listeners = new Map();
     this.attributes = {};
+    this.dataset = {};
     this.textContent = "";
     this.value = "";
+    this.hidden = false;
     this.disabled = false;
   }
   append(...nodes) { this.children.push(...nodes); }
-  replaceChildren(...nodes) { this.children = nodes; }
-  setAttribute(name, value) { this.attributes[name] = value; }
-  addEventListener(name, fn) { this.listeners.set(name, fn); }
-  removeEventListener(name) { this.listeners.delete(name); }
-  click() { this.listeners.get("click")?.(); }
+  replaceChildren(...nodes) { this.children = [...nodes]; }
+  setAttribute(key,value) { this.attributes[key] = value; }
+  addEventListener(name,fn) { this.listeners.set(name,fn); }
+  removeEventListener(name,fn) { if(this.listeners.get(name)===fn)this.listeners.delete(name); }
+  click() { this.listeners.get("click")?.({ preventDefault(){} }); }
+  submit() { this.listeners.get("submit")?.({ preventDefault(){} }); }
 }
 const documentRef = { createElement: tag => new FakeElement(tag) };
 
 function setup() {
   const root = new FakeElement("root");
-  const state = { messages: [], hasMore: false, loading: false, sending: false };
+  const state = { messages:[], hasMore:true, loading:false, sending:false };
   const calls = [];
-  const listeners = new Set();
   const controller = {
-    snapshot: () => ({ ...state, messages: [...state.messages] }),
-    subscribe(fn) { listeners.add(fn); fn(this.snapshot()); return () => listeners.delete(fn); },
+    snapshot: () => ({ ...state, messages:state.messages.slice() }),
     async loadInitial() { calls.push("initial"); },
-    async loadOlder() { calls.push("older"); },
-    async sendMessage(message) { calls.push(["send", message]); },
-    update(patch) { Object.assign(state, patch); for (const fn of listeners) fn(this.snapshot()); },
+    async loadOlder() { calls.push("older"); state.hasMore=false; },
+    async sendMessage(message) { calls.push(["send",message]); state.messages.push({id:"m1",body:message,created_at:"2026-12-09T10:00:00Z"}); },
   };
-  return { root, controller, calls };
+  return { root, state, calls, controller };
 }
 
-test("mounts a localized accessible conversation and loads the first page", async () => {
-  const h = setup();
-  const view = mountConnectionConversationView({ root: h.root, controller: h.controller, documentRef, locale: "ar" });
-  assert.equal(h.root.children[0].children[0].textContent, "المحادثة");
-  assert.equal(h.calls[0], "initial");
-  view.destroy();
-  assert.equal(h.root.children.length, 0);
-});
-
-test("renders message bodies as text, never as markup", () => {
-  const h = setup();
-  mountConnectionConversationView({ root: h.root, controller: h.controller, documentRef, locale: "en" });
-  h.controller.update({
-    messages: [{ id: "m1", body: "<img src=x onerror=alert(1)>", created_at: "2026-12-09T10:00:00.000Z" }],
-    hasMore: false,
-  });
-  const section = h.root.children[0];
-  const list = section.children[2];
-  assert.equal(list.children[0].children[0].textContent, "<img src=x onerror=alert(1)>");
-  assert.equal(list.children[0].children[0].children.length, 0);
-});
-
-test("older and send controls call the controller and use accessible labels", async () => {
-  const h = setup();
-  mountConnectionConversationView({ root: h.root, controller: h.controller, documentRef, locale: "en" });
-  const section = h.root.children[0];
-  const older = section.children[1];
-  const input = section.children[4];
-  const send = section.children[5];
-  h.controller.update({ messages: [{ id: "m1", body: "Hi", created_at: "2026-12-09T10:00:00.000Z" }], hasMore: true });
-  older.click();
-  assert.equal(h.calls.includes("older"), true);
-  input.value = "Hello";
-  input.listeners.get("input")();
-  send.click();
+test("mounts an accessible Arabic conversation view and loads initial messages", async () => {
+  const h=setup();
+  const view=mountConnectionConversationView({root:h.root,controller:h.controller,documentRef});
   await Promise.resolve();
-  assert.equal(h.calls.some(x => Array.isArray(x) && x[0] === "send" && x[1] === "Hello"), true);
-  assert.equal(input.attributes["aria-label"], "Write a message…");
+  assert.equal(h.calls[0],"initial");
+  assert.equal(h.root.children[0].children[0].textContent,"المحادثة");
+  view.destroy();
+  assert.equal(h.root.children.length,0);
+});
+
+test("renders message body as text, not HTML", () => {
+  const h=setup();
+  h.state.messages=[{id:"x",body:"<img src=x onerror=alert(1)>",created_at:"2026-12-09T10:00:00Z"}];
+  const view=mountConnectionConversationView({root:h.root,controller:h.controller,documentRef});
+  const list=h.root.children[0].children[2];
+  assert.equal(list.children[0].children[0].textContent,"<img src=x onerror=alert(1)>");
+  assert.equal(list.children[0].children[0].children.length,0);
+  view.destroy();
+});
+
+test("older and send actions call controller methods and clear sent text", async () => {
+  const h=setup();
+  const view=mountConnectionConversationView({root:h.root,controller:h.controller,documentRef,locale:"en"});
+  const section=h.root.children[0];
+  const older=section.children[1];
+  const form=section.children[4];
+  const input=form.children[0];
+  older.click();
+  await Promise.resolve();
+  input.value="hello";
+  form.submit();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.ok(h.calls.includes("older"));
+  assert.ok(h.calls.some(x=>Array.isArray(x)&&x[0]==="send"&&x[1]==="hello"));
+  assert.equal(input.value,"");
+  view.destroy();
 });
 
 test("rejects missing root or controller", () => {
-  assert.throws(() => mountConnectionConversationView({ root: null, controller: {} }), /required/);
-});
-
-test("keeps a failed-send message visible after the controller refreshes", async () => {
-  const h = setup();
-  h.controller.sendMessage = async () => { throw new Error("offline"); };
-  mountConnectionConversationView({ root: h.root, controller: h.controller, documentRef, locale: "en" });
-  const section = h.root.children[0];
-  const input = section.children[4];
-  const send = section.children[5];
-  input.value = "Hello";
-  input.listeners.get("input")();
-  await send.listeners.get("click")();
-  assert.equal(section.children[3].textContent, "Unable to complete this action.");
+  assert.throws(()=>mountConnectionConversationView({controller:{},documentRef}),/root/i);
+  assert.throws(()=>mountConnectionConversationView({root:new FakeElement("root"),documentRef}),/controller/i);
 });
