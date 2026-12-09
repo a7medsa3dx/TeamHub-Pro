@@ -10,7 +10,7 @@ test("connection messaging schema is draft-only, additive and transactional", ()
   assert.match(sql, /create table if not exists public\.connection_messages/i);
   assert.match(sql, /\bbegin;/i);
   assert.match(sql.trimEnd(), /commit;$/i);
-  assert.equal((sql.match(/\$\$/g) || []).length, 2);
+  assert.equal((sql.match(/\$\$/g) || []).length, 4);
 });
 
 test("messages are constrained to a connection and bounded non-empty text", () => {
