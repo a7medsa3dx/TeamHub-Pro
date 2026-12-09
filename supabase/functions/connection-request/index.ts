@@ -1,10 +1,10 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { canRequestConnection, transitionConnection } from "../../../platform/relationship-policy.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://teamhub-pro.pages.dev",
   "https://el-lithy-group.pages.dev",
 ]);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function corsHeaders(req: Request) {
   const origin = req.headers.get("Origin") ?? "";
@@ -17,6 +17,20 @@ function corsHeaders(req: Request) {
   return headers;
 }
 
+const RPC_ERRORS: Record<string, { status: number; code: string; error: string }> = {
+  INVALID_ARGUMENT: { status: 400, code: "INVALID_ARGUMENT", error: "Invalid connection action." },
+  INVALID_RECIPIENT: { status: 400, code: "INVALID_RECIPIENT", error: "A valid recipient is required." },
+  INVALID_CONNECTION: { status: 400, code: "INVALID_CONNECTION", error: "A valid connection is required." },
+  ACTOR_INACTIVE: { status: 403, code: "ACCOUNT_INACTIVE", error: "Account access is suspended." },
+  RECIPIENT_UNAVAILABLE: { status: 404, code: "RECIPIENT_UNAVAILABLE", error: "This account is unavailable." },
+  BLOCKED: { status: 403, code: "BLOCKED", error: "Connection is unavailable." },
+  CONNECTION_NOT_ALLOWED: { status: 403, code: "CONNECTION_NOT_ALLOWED", error: "This person is not accepting connection requests from you." },
+  CONNECTION_ACTION_DENIED: { status: 403, code: "CONNECTION_ACTION_DENIED", error: "You cannot perform this connection action." },
+  CONNECTION_NOT_FOUND: { status: 404, code: "CONNECTION_NOT_FOUND", error: "Connection was not found." },
+  CONNECTION_UNAVAILABLE: { status: 409, code: "CONNECTION_UNAVAILABLE", error: "This connection can no longer be accepted." },
+  CONNECTION_POLICY_CHANGED: { status: 409, code: "CONNECTION_POLICY_CHANGED", error: "The recipient's connection settings no longer allow this request." },
+};
+
 Deno.serve(async (req) => {
   const cors = corsHeaders(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -27,9 +41,11 @@ Deno.serve(async (req) => {
 
   try {
     if (req.method !== "POST") return respond({ error: "Method not allowed" }, 405);
+    // Keep disabled until the atomic SQL draft is reviewed, approved and applied.
     if (Deno.env.get("TENANT_CONNECTION_REQUESTS_ENABLED") !== "true") {
       return respond({ code: "CONNECTION_REQUESTS_NOT_ENABLED", error: "Connection requests are not enabled yet." }, 403);
     }
+
     const authorization = req.headers.get("Authorization") ?? "";
     if (!authorization.startsWith("Bearer ")) {
       return respond({ code: "AUTH_REQUIRED", error: "Sign in is required." }, 401);
@@ -37,23 +53,25 @@ Deno.serve(async (req) => {
 
     let body: Record<string, unknown>;
     try {
-      body = await req.json();
+      const parsed = await req.json();
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return respond({ error: "Invalid JSON body." }, 400);
+      }
+      body = parsed as Record<string, unknown>;
     } catch {
       return respond({ error: "Invalid JSON body." }, 400);
     }
-    const action = body?.action;
-    if (!["request", "accept", "decline", "cancel"].includes(String(action))) {
-      return respond({ error: "Unsupported connection action." }, 400);
+
+    const action = body.action;
+    if (typeof action !== "string" || !["request", "accept", "decline", "cancel"].includes(action)) {
+      return respond({ code: "INVALID_ARGUMENT", error: "Unsupported connection action." }, 400);
     }
-    if (action === "request" &&
-        (typeof body.recipient_id !== "string" ||
-          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.recipient_id))) {
-      return respond({ error: "A valid recipient is required." }, 400);
-    }
-    if (action !== "request" &&
-        (typeof body.connection_id !== "string" ||
-          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.connection_id))) {
-      return respond({ error: "A valid connection is required." }, 400);
+    if (action === "request") {
+      if (typeof body.recipient_id !== "string" || !UUID_RE.test(body.recipient_id)) {
+        return respond({ code: "INVALID_RECIPIENT", error: "A valid recipient is required." }, 400);
+      }
+    } else if (typeof body.connection_id !== "string" || !UUID_RE.test(body.connection_id)) {
+      return respond({ code: "INVALID_CONNECTION", error: "A valid connection is required." }, 400);
     }
 
     const url = Deno.env.get("SUPABASE_URL");
@@ -75,165 +93,41 @@ Deno.serve(async (req) => {
     const admin = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { data: actorProfile, error: actorError } = await admin.from("profiles")
-      .select("id, active, account_status")
-      .eq("id", authData.user.id)
-      .maybeSingle();
-    if (actorError) return respond({ error: "Unable to verify account status." }, 500);
-    if (actorProfile?.active !== true || actorProfile?.account_status !== "active") {
-      return respond({ code: "ACCOUNT_INACTIVE", error: "Account access is suspended." }, 403);
-    }
+    // The actor ID is sourced exclusively from the verified access token.
+    const { data, error } = await admin.rpc("mutate_user_connection", {
+      p_actor_id: authData.user.id,
+      p_action: action,
+      p_recipient_id: action === "request" ? body.recipient_id : null,
+      p_connection_id: action === "request" ? null : body.connection_id,
+    });
 
-    if (action === "request") {
-      const recipientId = body.recipient_id as string;
-      if (recipientId === authData.user.id) {
-        return respond({ error: "You cannot connect to your own account." }, 400);
-      }
-      const [recipientResult, actorMemberships, recipientMemberships, blockForward, blockReverse, existingForward, existingReverse] = await Promise.all([
-        admin.from("profiles").select("id, active, account_status, connection_policy")
-          .eq("id", recipientId).maybeSingle(),
-        admin.from("company_memberships").select("user_id, company_id, status")
-          .eq("user_id", authData.user.id).eq("status", "active"),
-        admin.from("company_memberships").select("user_id, company_id, status")
-          .eq("user_id", recipientId).eq("status", "active"),
-        admin.from("user_blocks").select("id")
-          .eq("blocker_id", authData.user.id).eq("blocked_id", recipientId).maybeSingle(),
-        admin.from("user_blocks").select("id")
-          .eq("blocker_id", recipientId).eq("blocked_id", authData.user.id).maybeSingle(),
-        admin.from("user_connections").select("id, status")
-          .eq("requester_id", authData.user.id).eq("recipient_id", recipientId).maybeSingle(),
-        admin.from("user_connections").select("id, status")
-          .eq("requester_id", recipientId).eq("recipient_id", authData.user.id).maybeSingle(),
-      ]);
-      if ([recipientResult, actorMemberships, recipientMemberships, blockForward, blockReverse, existingForward, existingReverse]
-        .some(result => result.error)) {
-        console.error("connection-request eligibility lookup failed");
-        return respond({ error: "Unable to verify connection eligibility." }, 500);
-      }
-      const recipient = recipientResult.data;
-      if (!recipient || recipient.active !== true || recipient.account_status !== "active") {
-        return respond({ code: "RECIPIENT_UNAVAILABLE", error: "This account is unavailable." }, 404);
-      }
-      if (blockForward.data || blockReverse.data) {
-        return respond({ code: "BLOCKED", error: "Connection is unavailable." }, 403);
-      }
-      if (existingForward.data || existingReverse.data) {
+    if (error) {
+      const message = typeof error.message === "string" ? error.message : "";
+      const knownCode = Object.keys(RPC_ERRORS).find(code => message.includes(code));
+      if (error.code === "23505") {
         return respond({ code: "CONNECTION_EXISTS", error: "A connection record already exists." }, 409);
       }
-
-      const memberships = [
-        ...(Array.isArray(actorMemberships.data) ? actorMemberships.data : []),
-        ...(Array.isArray(recipientMemberships.data) ? recipientMemberships.data : []),
-      ].map(row => ({
-        userId: row.user_id,
-        companyId: row.company_id,
-        status: row.status,
-      }));
-      const allowed = canRequestConnection({
-        requester: { userId: authData.user.id, status: "active" },
-        recipient: { userId: recipient.id, status: recipient.account_status },
-        recipientPolicy: recipient.connection_policy,
-        memberships,
-        blocks: [],
-      });
-      if (!allowed) {
-        return respond({ code: "CONNECTION_NOT_ALLOWED", error: "This person is not accepting connection requests from you." }, 403);
+      if (knownCode) {
+        const mapped = RPC_ERRORS[knownCode];
+        return respond({ code: mapped.code, error: mapped.error }, mapped.status);
       }
-
-      const { data: created, error: createError } = await admin.from("user_connections")
-        .insert({
-          requester_id: authData.user.id,
-          recipient_id: recipientId,
-          status: "pending",
-        })
-        .select("id, requester_id, recipient_id, status, created_at")
-        .maybeSingle();
-      if (createError) {
-        if (createError.code === "23505") {
-          return respond({ code: "CONNECTION_EXISTS", error: "A connection record already exists." }, 409);
-        }
-        console.error("connection-request create failed");
-        return respond({ error: "Unable to create connection request." }, 500);
-      }
-      return respond({ success: true, connection: created }, 201);
-    }
-
-    const { data: current, error: currentError } = await admin.from("user_connections")
-      .select("id, requester_id, recipient_id, status")
-      .eq("id", body.connection_id as string)
-      .maybeSingle();
-    if (currentError) return respond({ error: "Unable to load connection." }, 500);
-    if (!current) return respond({ code: "CONNECTION_NOT_FOUND", error: "Connection was not found." }, 404);
-
-    const nextStatus = action === "accept" ? "accepted"
-      : action === "decline" ? "declined" : "cancelled";
-    let transitioned;
-    try {
-      transitioned = transitionConnection({
-        requesterId: current.requester_id,
-        recipientId: current.recipient_id,
-        status: current.status,
-      }, nextStatus, authData.user.id);
-    } catch {
-      return respond({ code: "CONNECTION_ACTION_DENIED", error: "You cannot perform this connection action." }, 403);
-    }
-
-    if (nextStatus === "accepted") {
-      const [requesterProfile, recipientProfile, requesterMemberships, recipientMemberships, blockForward, blockReverse] = await Promise.all([
-        admin.from("profiles").select("id, active, account_status").eq("id", current.requester_id).maybeSingle(),
-        admin.from("profiles").select("id, active, account_status, connection_policy").eq("id", current.recipient_id).maybeSingle(),
-        admin.from("company_memberships").select("user_id, company_id, status")
-          .eq("user_id", current.requester_id).eq("status", "active"),
-        admin.from("company_memberships").select("user_id, company_id, status")
-          .eq("user_id", current.recipient_id).eq("status", "active"),
-        admin.from("user_blocks").select("id").eq("blocker_id", current.requester_id).eq("blocked_id", current.recipient_id).maybeSingle(),
-        admin.from("user_blocks").select("id").eq("blocker_id", current.recipient_id).eq("blocked_id", current.requester_id).maybeSingle(),
-      ]);
-      if (requesterProfile.error || recipientProfile.error ||
-          requesterMemberships.error || recipientMemberships.error ||
-          blockForward.error || blockReverse.error) {
-        return respond({ error: "Unable to verify connection safety." }, 500);
-      }
-      if (requesterProfile.data?.active !== true ||
-          requesterProfile.data?.account_status !== "active" ||
-          recipientProfile.data?.active !== true ||
-          recipientProfile.data?.account_status !== "active" ||
-          blockForward.data || blockReverse.data) {
-        return respond({ code: "CONNECTION_UNAVAILABLE", error: "This connection can no longer be accepted." }, 409);
-      }
-      const currentMemberships = [
-        ...(Array.isArray(requesterMemberships.data) ? requesterMemberships.data : []),
-        ...(Array.isArray(recipientMemberships.data) ? recipientMemberships.data : []),
-      ].map(row => ({ userId: row.user_id, companyId: row.company_id, status: row.status }));
-      const stillAllowed = canRequestConnection({
-        requester: { userId: current.requester_id, status: requesterProfile.data.account_status },
-        recipient: { userId: current.recipient_id, status: recipientProfile.data.account_status },
-        recipientPolicy: recipientProfile.data.connection_policy,
-        memberships: currentMemberships,
-        blocks: [],
-      });
-      if (!stillAllowed) {
-        return respond({ code: "CONNECTION_POLICY_CHANGED", error: "The recipient's connection settings no longer allow this request." }, 409);
-      }
-    }
-
-    const { data: updated, error: updateError } = await admin.from("user_connections")
-      .update({
-        status: transitioned.status,
-        updated_at: new Date().toISOString(),
-        responded_at: nextStatus === "cancelled" ? null : new Date().toISOString(),
-      })
-      .eq("id", current.id)
-      .eq("status", current.status)
-      .select("id, requester_id, recipient_id, status, updated_at, responded_at")
-      .maybeSingle();
-    if (updateError) {
-      console.error("connection-request transition failed");
+      console.error("connection-request atomic mutation failed", error.code ?? "unknown");
       return respond({ error: "Unable to update connection." }, 500);
     }
-    if (!updated) return respond({ code: "CONNECTION_CHANGED", error: "Connection changed. Reload and try again." }, 409);
 
-    return respond({ success: true, connection: updated });
+    const connection = data && typeof data === "object" && "connection_id" in data
+      ? {
+          id: data.connection_id,
+          requester_id: data.requester_id,
+          recipient_id: data.recipient_id,
+          status: data.status,
+        }
+      : null;
+    if (!connection) {
+      console.error("connection-request RPC returned an invalid response");
+      return respond({ error: "Unable to verify connection result." }, 500);
+    }
+    return respond({ success: true, connection }, action === "request" ? 201 : 200);
   } catch (error) {
     console.error("connection-request error", error);
     return respond({ error: "Unexpected server error." }, 500);
