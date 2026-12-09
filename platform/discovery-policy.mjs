@@ -16,6 +16,7 @@ export function normalizeDiscoveryQuery(value) {
 }
 
 export function canDiscoverProfile(profile, viewer, blockedPairs = []) {
+  if (!viewer || typeof viewer.userId !== "string" || !viewer.userId || viewer.accountStatus !== "active") return false;
   if (!profile || profile.accountStatus !== "active" || profile.discoverable !== true) return false;
   if (!profile.userId || profile.userId === viewer?.userId) return false;
   const blocked = blockedPairs.some(pair =>
