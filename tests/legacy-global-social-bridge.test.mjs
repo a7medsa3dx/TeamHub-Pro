@@ -11,6 +11,7 @@ test("legacy social bridge is opt-in and requires an authenticated Supabase sess
   assert.match(bridge, /db\.auth\.onAuthStateChange/);
   assert.match(bridge, /if \(session\?\.user\?\.id\) mount\(\);\s*else unmount\(\)/);
   assert.match(bridge, /TEAMHUB_CONNECTION_MESSAGING_ENABLED === true/);
+  assert.match(bridge, /windowRef\?\.getAppLocale\?\.\(\)/);
 });
 
 test("legacy shell loads the bridge without enabling global social features by default", () => {
