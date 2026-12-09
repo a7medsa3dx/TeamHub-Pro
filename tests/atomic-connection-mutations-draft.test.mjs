@@ -8,7 +8,7 @@ test("atomic social mutation SQL is explicitly unapplied and transactional", () 
   assert.match(sql, /DRAFT ONLY[\s\S]*NOT APPLIED/i);
   assert.match(sql, /\bbegin;/i);
   assert.match(sql.trimEnd(), /commit;$/i);
-  assert.equal((sql.match(/\\$\\$/g) || []).length, 4, "both PL/pgSQL functions must have balanced dollar-quote delimiters");
+  assert.equal((sql.match(/\$\$/g) || []).length, 4, "both PL/pgSQL functions must have balanced dollar-quote delimiters");
 });
 
 test("connection and block mutations share an unordered-pair advisory transaction lock", () => {
