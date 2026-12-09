@@ -79,7 +79,7 @@ Deno.serve(async (req) => {
     }
 
     const limit = body.limit === undefined ? 30 : body.limit;
-    if (!Number.isInteger(limit) || (limit as number) < 1 || (limit as number) > 50) {
+    if (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > 50) {
       return respond({ code: "INVALID_LIMIT", error: "Page size must be between 1 and 50." }, 400);
     }
 
