@@ -80,3 +80,16 @@ test("older and send controls call the controller and use accessible labels", as
 test("rejects missing root or controller", () => {
   assert.throws(() => mountConnectionConversationView({ root: null, controller: {} }), /required/);
 });
+
+test("keeps a failed-send message visible after the controller refreshes", async () => {
+  const h = setup();
+  h.controller.sendMessage = async () => { throw new Error("offline"); };
+  mountConnectionConversationView({ root: h.root, controller: h.controller, documentRef, locale: "en" });
+  const section = h.root.children[0];
+  const input = section.children[4];
+  const send = section.children[5];
+  input.value = "Hello";
+  input.listeners.get("input")();
+  await send.listeners.get("click")();
+  assert.equal(section.children[3].textContent, "Unable to complete this action.");
+});
