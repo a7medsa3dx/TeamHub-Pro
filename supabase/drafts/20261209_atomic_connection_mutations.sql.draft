@@ -1,0 +1,141 @@
+-- DRAFT ONLY — NOT APPLIED TO ANY SUPABASE PROJECT.
+-- Atomic connection mutations: re-check trusted account, policy, membership and block
+-- state in the same transaction as insert/update. Edge Function must call as service_role
+-- and pass only the ID returned by auth.getUser(); clients receive no EXECUTE grant.
+begin;
+
+create or replace function public.mutate_user_connection(
+  p_actor_id uuid,
+  p_action text,
+  p_recipient_id uuid default null,
+  p_connection_id uuid default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  v_actor public.profiles%rowtype;
+  v_recipient public.profiles%rowtype;
+  v_connection public.user_connections%rowtype;
+  v_allowed boolean := false;
+  v_shared_company boolean := false;
+  v_blocked boolean := false;
+begin
+  if p_actor_id is null or p_action not in ('request','accept','decline','cancel') then
+    raise exception 'INVALID_ARGUMENT';
+  end if;
+
+  select * into v_actor from public.profiles
+   where id = p_actor_id and active is true and account_status = 'active'
+   for share;
+  if not found then raise exception 'ACTOR_INACTIVE'; end if;
+
+  if p_action = 'request' then
+    if p_recipient_id is null or p_recipient_id = p_actor_id then
+      raise exception 'INVALID_RECIPIENT';
+    end if;
+
+    select * into v_recipient from public.profiles
+     where id = p_recipient_id and active is true and account_status = 'active'
+     for share;
+    if not found then raise exception 'RECIPIENT_UNAVAILABLE'; end if;
+
+    select exists (
+      select 1 from public.user_blocks
+       where (blocker_id = p_actor_id and blocked_id = p_recipient_id)
+          or (blocker_id = p_recipient_id and blocked_id = p_actor_id)
+    ) into v_blocked;
+    if v_blocked then raise exception 'BLOCKED'; end if;
+
+    select exists (
+      select 1 from public.company_memberships a
+      join public.company_memberships b on b.company_id = a.company_id
+      where a.user_id = p_actor_id and a.status = 'active'
+        and b.user_id = p_recipient_id and b.status = 'active'
+    ) into v_shared_company;
+
+    v_allowed := v_recipient.connection_policy = 'any_teamhub_user'
+      or (v_recipient.connection_policy = 'company_only' and v_shared_company);
+    if not v_allowed then raise exception 'CONNECTION_NOT_ALLOWED'; end if;
+
+    insert into public.user_connections(requester_id, recipient_id, status)
+    values (p_actor_id, p_recipient_id, 'pending')
+    returning * into v_connection;
+
+    return jsonb_build_object('success', true, 'connection_id', v_connection.id,
+      'status', v_connection.status, 'requester_id', v_connection.requester_id,
+      'recipient_id', v_connection.recipient_id);
+  end if;
+
+  if p_connection_id is null then raise exception 'INVALID_CONNECTION'; end if;
+  select * into v_connection from public.user_connections
+   where id = p_connection_id for update;
+  if not found then raise exception 'CONNECTION_NOT_FOUND'; end if;
+
+  if p_action = 'accept' or p_action = 'decline' then
+    if v_connection.recipient_id <> p_actor_id or v_connection.status <> 'pending' then
+      raise exception 'CONNECTION_ACTION_DENIED';
+    end if;
+  elsif p_action = 'cancel' then
+    if v_connection.status = 'pending' and v_connection.requester_id <> p_actor_id then
+      raise exception 'CONNECTION_ACTION_DENIED';
+    elsif v_connection.status = 'accepted'
+      and p_actor_id not in (v_connection.requester_id, v_connection.recipient_id) then
+      raise exception 'CONNECTION_ACTION_DENIED';
+    elsif v_connection.status not in ('pending','accepted') then
+      raise exception 'CONNECTION_ACTION_DENIED';
+    end if;
+  end if;
+
+  if p_action = 'accept' then
+    select * into v_recipient from public.profiles
+     where id = v_connection.requester_id and active is true and account_status = 'active'
+     for share;
+    if not found then raise exception 'CONNECTION_UNAVAILABLE'; end if;
+
+    select * into v_actor from public.profiles
+     where id = v_connection.recipient_id and active is true and account_status = 'active'
+     for share;
+    if not found then raise exception 'CONNECTION_UNAVAILABLE'; end if;
+
+    select exists (
+      select 1 from public.user_blocks
+       where (blocker_id = v_connection.requester_id and blocked_id = v_connection.recipient_id)
+          or (blocker_id = v_connection.recipient_id and blocked_id = v_connection.requester_id)
+    ) into v_blocked;
+    if v_blocked then raise exception 'CONNECTION_UNAVAILABLE'; end if;
+
+    select exists (
+      select 1 from public.company_memberships a
+      join public.company_memberships b on b.company_id = a.company_id
+      where a.user_id = v_connection.requester_id and a.status = 'active'
+        and b.user_id = v_connection.recipient_id and b.status = 'active'
+    ) into v_shared_company;
+
+    if not (v_actor.connection_policy = 'any_teamhub_user'
+      or (v_actor.connection_policy = 'company_only' and v_shared_company)) then
+      raise exception 'CONNECTION_POLICY_CHANGED';
+    end if;
+  end if;
+
+  update public.user_connections
+     set status = case p_action when 'accept' then 'accepted'
+                                when 'decline' then 'declined'
+                                else 'cancelled' end,
+         updated_at = now(),
+         responded_at = case when p_action = 'cancel' then null else now() end
+   where id = v_connection.id
+   returning * into v_connection;
+
+  return jsonb_build_object('success', true, 'connection_id', v_connection.id,
+    'status', v_connection.status, 'requester_id', v_connection.requester_id,
+    'recipient_id', v_connection.recipient_id);
+end;
+$$;
+
+revoke all on function public.mutate_user_connection(uuid,text,uuid,uuid) from public, anon, authenticated;
+grant execute on function public.mutate_user_connection(uuid,text,uuid,uuid) to service_role;
+
+commit;
