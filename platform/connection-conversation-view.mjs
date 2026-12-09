@@ -51,7 +51,10 @@ export function mountConnectionConversationView({
   root.replaceChildren(section);
 
   let destroyed = false;
+  let actionError = "";
+  let latestState = controller.snapshot();
   const render = state => {
+    latestState = state;
     if (destroyed) return;
     list.replaceChildren();
     for (const message of state.messages) {
@@ -62,25 +65,27 @@ export function mountConnectionConversationView({
       item.append(body, time);
       list.append(item);
     }
-    if (!state.messages.length && !state.loading) status.textContent = t.empty;
-    else if (state.loading || state.sending) status.textContent = t.loading;
+    if (state.loading || state.sending) status.textContent = t.loading;
+    else if (actionError) status.textContent = actionError;
+    else if (!state.messages.length) status.textContent = t.empty;
     else status.textContent = "";
     older.disabled = state.loading || !state.hasMore || state.messages.length === 0;
     send.disabled = state.loading || state.sending || !input.value.trim();
   };
-  const onInput = () => { send.disabled = !input.value.trim(); };
+  const onInput = () => { send.disabled = latestState.loading || latestState.sending || !input.value.trim(); };
   const onOlder = async () => {
-    try { await controller.loadOlder(); }
-    catch { if (!destroyed) status.textContent = t.failed; }
+    try { actionError = ""; await controller.loadOlder(); }
+    catch { if (!destroyed) { actionError = t.failed; render(controller.snapshot()); } }
   };
   const onSend = async () => {
     const message = input.value;
     if (!message.trim() || send.disabled) return;
     try {
+      actionError = "";
       await controller.sendMessage(message);
       if (!destroyed) input.value = "";
     } catch {
-      if (!destroyed) status.textContent = t.failed;
+      if (!destroyed) actionError = t.failed;
     }
     if (!destroyed) render(controller.snapshot());
   };
@@ -90,7 +95,7 @@ export function mountConnectionConversationView({
   const unsubscribe = controller.subscribe?.(render);
   render(controller.snapshot());
   Promise.resolve(controller.loadInitial()).catch(() => {
-    if (!destroyed) status.textContent = t.failed;
+    if (!destroyed) { actionError = t.failed; render(controller.snapshot()); }
   });
 
   return Object.freeze({
