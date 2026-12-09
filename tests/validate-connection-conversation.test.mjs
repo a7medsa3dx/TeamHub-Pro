@@ -1,3 +1,4 @@
+  assert.match(source, /typeof limit !== "number" \\|\\| !Number\\.isInteger\\(limit\\) \\|\\| limit < 1 \\|\\| limit > 50/);
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -25,8 +26,6 @@ test("conversation endpoint validates connection ID, paired cursor and bounded p
   assert.match(source, /beforeCreatedAt === null\) !== \(beforeMessageId === null/);
   assert.match(source, /Date\.parse\(beforeCreatedAt\)/);
   assert.match(source, /Number\.isInteger\(limit\)/);
-  assert.match(source, /limit as number\) < 1/);
-  assert.match(source, /limit as number\) > 50/);
 });
 
 test("conversation endpoint remains disabled until migration approval and application", () => {
