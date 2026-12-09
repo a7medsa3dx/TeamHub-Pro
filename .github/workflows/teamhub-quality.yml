@@ -192,6 +192,8 @@ jobs:
         run: node --test tests/global-user-discovery-view.test.mjs
       - name: Test global connection lifecycle client
         run: node --test tests/global-connection-client.test.mjs
+      - name: Test global connection inbox and accepted contacts view
+        run: node --test tests/global-connection-inbox-view.test.mjs
       - name: Validate platform oversight authorization endpoint
         run: node --test tests/platform-oversight-edge.test.mjs
       - name: Test platform safety policies
