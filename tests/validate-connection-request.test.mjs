@@ -4,44 +4,44 @@ import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("../supabase/functions/connection-request/index.ts", import.meta.url), "utf8");
 
-test("connection endpoint authenticates the global actor and checks target account state", () => {
+test("connection endpoint authenticates the actor from the bearer token", () => {
   assert.match(source, /auth\.getUser\(authorization\.slice\(7\)\)/);
-  assert.match(source, /actorProfile\?\.active !== true \|\| actorProfile\?\.account_status !== "active"/);
-  assert.match(source, /recipient\.active !== true[\s\S]*?recipient\.account_status !== "active"/);
-});
-
-test("new requests enforce recipient policy, active same-company membership and bilateral blocks", () => {
-  assert.match(source, /canRequestConnection\(/);
-  assert.match(source, /recipientPolicy: recipient\.connection_policy/);
-  assert.match(source, /select\("id, active, account_status, connection_policy"\)/);
-  assert.match(source, /from\("company_memberships"\)[\s\S]*\.eq\("status", "active"\)/);
-  assert.match(source, /from\("user_blocks"\)[\s\S]*\.eq\("blocker_id", authData\.user\.id\)[\s\S]*\.eq\("blocked_id", recipientId\)/);
-  assert.match(source, /\.eq\("blocker_id", recipientId\)\.eq\("blocked_id", authData\.user\.id\)/);
-});
-
-test("connection transitions are delegated to the state machine and guarded against races", () => {
-  assert.match(source, /requesterProfile\.data\?\.active !== true/);
-  assert.match(source, /recipientProfile\.data\?\.active !== true/);
-  assert.match(source, /transitionConnection\(/);
-  assert.match(source, /\.eq\("status", current\.status\)/);
-  assert.match(source, /CONNECTION_CHANGED/);
-});
-
-test("connection endpoint never accepts client-supplied actor IDs", () => {
+  assert.match(source, /p_actor_id: authData\.user\.id/);
   assert.doesNotMatch(source, /body\?\.(actor_id|requester_id|user_id)/);
-  assert.match(source, /"Cache-Control": "no-store"/);
 });
 
-test("social mutation endpoint is disabled by default until tenant cutover is approved", () => {
+test("all connection writes and trusted eligibility checks go through one atomic RPC", () => {
+  assert.match(source, /admin\.rpc\("mutate_user_connection"/);
+  assert.match(source, /p_action: action/);
+  assert.match(source, /p_recipient_id: action === "request" \? body\.recipient_id : null/);
+  assert.match(source, /p_connection_id: action === "request" \? null : body\.connection_id/);
+  assert.doesNotMatch(source, /\.from\("(user_connections|user_blocks|company_memberships)"\)/);
+  assert.doesNotMatch(source, /canRequestConnection|transitionConnection/);
+});
+
+test("request and transition inputs are validated before invoking the RPC", () => {
+  assert.match(source, /const UUID_RE =/);
+  assert.match(source, /typeof body\.recipient_id !== "string" \|\| !UUID_RE\.test\(body\.recipient_id\)/);
+  assert.match(source, /typeof body\.connection_id !== "string" \|\| !UUID_RE\.test\(body\.connection_id\)/);
+  assert.match(source, /!\["request", "accept", "decline", "cancel"\]\.includes\(action\)/);
+});
+
+test("known transactional database errors map to stable API responses", () => {
+  for (const code of [
+    "ACTOR_INACTIVE", "RECIPIENT_UNAVAILABLE", "BLOCKED", "CONNECTION_NOT_ALLOWED",
+    "CONNECTION_ACTION_DENIED", "CONNECTION_NOT_FOUND", "CONNECTION_UNAVAILABLE",
+    "CONNECTION_POLICY_CHANGED",
+  ]) assert.ok(source.includes(code), `missing mapping for ${code}`);
+  assert.match(source, /error\.code === "23505"/);
+});
+
+test("social mutation endpoint remains disabled until the migration is approved and applied", () => {
   assert.match(source, /Deno\.env\.get\("TENANT_CONNECTION_REQUESTS_ENABLED"\) !== "true"/);
-  assert.match(source, /code: "CONNECTION_REQUESTS_NOT_ENABLED"/);
+  assert.match(source, /CONNECTION_REQUESTS_NOT_ENABLED/);
   assert.ok(source.indexOf("TENANT_CONNECTION_REQUESTS_ENABLED") < source.indexOf("createClient("));
 });
 
-test("acceptance revalidates the recipient privacy policy and active company membership", () => {
-  assert.match(source, /requesterMemberships, recipientMemberships, blockForward/);
-  assert.match(source, /requesterMemberships\.error \|\| recipientMemberships\.error/);
-  assert.match(source, /recipientPolicy: recipientProfile\.data\.connection_policy/);
-  assert.match(source, /code: "CONNECTION_POLICY_CHANGED"/);
-  assert.match(source, /const stillAllowed = canRequestConnection\(/);
+test("responses are not cacheable and unexpected RPC output fails closed", () => {
+  assert.match(source, /"Cache-Control": "no-store"/);
+  assert.match(source, /if \(!connection\)/);
 });
