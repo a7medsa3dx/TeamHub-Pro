@@ -1,6 +1,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { filterDiscoverableProfiles, normalizeDiscoveryQuery } from "../../../platform/discovery-policy.mjs";
+import { readLimitedRequestBody } from "../../../platform/read-limited-request-body.mjs";
 
+const MAX_REQUEST_BODY_BYTES = 4096;
 const ALLOWED_ORIGINS = new Set([
   "https://teamhub-pro.pages.dev",
   "https://el-lithy-group.pages.dev",
@@ -52,7 +54,9 @@ Deno.serve(async (req) => {
 
     let rawQuery: unknown;
     try {
-      const body = await req.json();
+      const rawBody = await readLimitedRequestBody(req, MAX_REQUEST_BODY_BYTES);
+      if (rawBody === null) return respond({ code: "REQUEST_BODY_TOO_LARGE", error: "Request body is too large." }, 413);
+      const body = JSON.parse(rawBody);
       rawQuery = body?.query;
     } catch {
       return respond({ error: "Invalid JSON body." }, 400);
