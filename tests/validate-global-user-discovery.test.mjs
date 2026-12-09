@@ -20,6 +20,11 @@ test("search requires normalized 3-80 character input and opts-in profiles", () 
   assert.match(source, /\.ilike\("full_name", pattern\)/);
 });
 
+test("privacy policy receives the authenticated viewer account status from the database", () => {
+  assert.match(source, /accountStatus: viewer\.account_status/);
+  assert.doesNotMatch(source, /userId: authData\.user\.id,\s*status: "active"/);
+});
+
 test("both directions of global blocks are excluded before public cards are returned", () => {
   assert.match(source, /fetchAllBlockEdges\(admin, "blocker_id", authData\.user\.id\)/);
   assert.match(source, /fetchAllBlockEdges\(admin, "blocked_id", authData\.user\.id\)/);
