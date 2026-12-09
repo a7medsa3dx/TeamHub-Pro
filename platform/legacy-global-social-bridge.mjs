@@ -45,11 +45,31 @@ export function installLegacyGlobalSocialBridge({
     runtime = null;
     shell?.remove();
     shell = null;
+    profileRoot = null;
   };
-  const openProfile = userId => {
-    windowRef?.dispatchEvent?.(new windowRef.CustomEvent("teamhub:open-global-profile", {
-      detail: { userId },
-    }));
+  let profileRoot = null;
+  const openProfile = (userId, profile) => {
+    if (!profileRoot || typeof userId !== "string" ||
+        !profile || profile.userId !== userId) return;
+    profileRoot.replaceChildren();
+    const card = documentRef.createElement("section");
+    card.setAttribute("aria-label", locale() === "en" ? "Public profile preview" : "معاينة الملف الشخصي العام");
+    const heading = documentRef.createElement("h3");
+    heading.textContent = profile.displayName || (locale() === "en" ? "Profile" : "الملف الشخصي");
+    const username = documentRef.createElement("p");
+    username.textContent = profile.username ? "@" + profile.username : "";
+    const headline = documentRef.createElement("p");
+    headline.textContent = profile.headline || "";
+    const close = documentRef.createElement("button");
+    close.type = "button";
+    close.textContent = locale() === "en" ? "Close profile" : "إغلاق الملف الشخصي";
+    close.addEventListener("click", () => {
+      profileRoot.hidden = true;
+      profileRoot.replaceChildren();
+    });
+    card.append(heading, username, headline, close);
+    profileRoot.append(card);
+    profileRoot.hidden = false;
   };
   const mount = () => {
     if (destroyed || runtime || !documentRef.body) return;
@@ -65,7 +85,10 @@ export function installLegacyGlobalSocialBridge({
     const conversationRoot = documentRef.createElement("div");
     conversationRoot.id = "teamhub-global-conversation";
     conversationRoot.hidden = true;
-    shell.append(summary, discoveryRoot, inboxRoot, conversationRoot);
+    profileRoot = documentRef.createElement("div");
+    profileRoot.id = "teamhub-global-profile-preview";
+    profileRoot.hidden = true;
+    shell.append(summary, discoveryRoot, inboxRoot, profileRoot, conversationRoot);
     documentRef.body.append(shell);
 
     runtime = mountGlobalSocialRuntime({
