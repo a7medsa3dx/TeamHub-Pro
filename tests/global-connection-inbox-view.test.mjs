@@ -45,14 +45,18 @@ test("loads incoming requests by default and renders safe profile text",async()=
   assert.equal(list.children[0].children[1].textContent,"@sam");
 });
 
-test("accepts or declines an incoming request and refreshes the inbox",async()=>{
-  const h=setup();
+test("accepts and declines incoming requests and refreshes the inbox",async()=>{
+  const acceptedView=setup();
   await new Promise(resolve=>setImmediate(resolve));
-  const row=h.section.children[3].children[0];
-  await row.children[2].fire("click");
-  assert.ok(h.calls.some(x=>Array.isArray(x)&&x[0]==="accept"&&x[1]==="c1"));
-  await row.children[3].fire("click").catch(()=>{});
-  assert.ok(h.calls.some(x=>Array.isArray(x)&&x[0]==="decline"&&x[1]==="c1")===false);
+  const acceptRow=acceptedView.section.children[3].children[0];
+  await acceptRow.children[3].fire("click");
+  assert.ok(acceptedView.calls.some(x=>Array.isArray(x)&&x[0]==="accept"&&x[1]==="c1"));
+
+  const declinedView=setup();
+  await new Promise(resolve=>setImmediate(resolve));
+  const declineRow=declinedView.section.children[3].children[0];
+  await declineRow.children[4].fire("click");
+  assert.ok(declinedView.calls.some(x=>Array.isArray(x)&&x[0]==="decline"&&x[1]==="c1"));
 });
 
 test("accepted tab exposes message action for accepted connections",async()=>{
@@ -61,7 +65,7 @@ test("accepted tab exposes message action for accepted connections",async()=>{
   await new Promise(resolve=>setImmediate(resolve));
   assert.ok(h.calls.includes("accepted"));
   const row=h.section.children[3].children[0];
-  await row.children[3].fire("click");
+  await row.children[2].fire("click");
   assert.deepEqual(h.opened,[["c2","p2"]]);
 });
 
