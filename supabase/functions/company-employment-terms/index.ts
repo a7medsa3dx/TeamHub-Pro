@@ -178,6 +178,7 @@ Deno.serve(async (req) => {
       const pathParts = signaturePath.split("/");
       const fileName = pathParts.pop();
       const folder = pathParts.join("/");
+      if (!fileName) return respond({ code: "INVALID_SIGNATURE_PATH", error: "The signature file name is invalid." }, 400);
       const { data: uploadedFiles, error: storageListError } = await admin.storage
         .from("employee-signatures").list(folder, { search: fileName });
       if (storageListError || !Array.isArray(uploadedFiles) || !uploadedFiles.some((file) => file.name === fileName)) {
