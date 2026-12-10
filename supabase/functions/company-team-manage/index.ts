@@ -78,7 +78,7 @@ Deno.serve(async (req) => {
     if (typeof companyId !== "string" || !UUID.test(companyId)) {
       return respond({ error: "A valid company is required." }, 400);
     }
-    if (!["create_team", "assign_member", "remove_member"].includes(action)) {
+    if (action !== "create_team" && action !== "assign_member" && action !== "remove_member") {
       return respond({ error: "Unsupported team action." }, 400);
     }
 
