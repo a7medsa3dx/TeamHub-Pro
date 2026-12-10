@@ -56,3 +56,23 @@ test("tenant mutation controls no longer use direct browser table writes in the 
     assert.match(source, /termsProvider\?\.enabled === true/);
   }
 });
+
+
+test("employee employment terms view uses tenant-scoped reads when company context is enabled", () => {
+  const source = sourceBetween("async function loadEmployeeEmploymentTerms(", "\n}");
+  assert.match(source, /loadTenantEmploymentTermsData\(profile\.id\)/);
+  assert.match(source, /termsProvider\?\.enabled === true/);
+  assert.match(source, /employee_employment_terms/);
+});
+
+test("employee acceptance and objection/rejection submissions use tenant server actions", () => {
+  const acceptStart = html.indexOf('$("acceptEmployeeTermsButton").onclick');
+  const responseStart = html.indexOf('$("submitEmployeeTermsResponse").onclick');
+  const sectionEnd = html.indexOf("\nfunction showSection", responseStart);
+  const acceptSource = html.slice(acceptStart, responseStart);
+  const responseSource = html.slice(responseStart, sectionEnd);
+  assert.match(acceptSource, /action: "acknowledge"/);
+  assert.match(responseSource, /action: "respond"/);
+  assert.match(acceptSource, /termsProvider\?\.enabled === true/);
+  assert.match(responseSource, /termsProvider\?\.enabled === true/);
+});
