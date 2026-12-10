@@ -12,21 +12,18 @@ function sourceBetween(startMarker, endMarker) {
   return html.slice(start, end);
 }
 
-test("employment terms read and mutation paths remain explicitly identified as legacy cutover blockers", () => {
-  const read = sourceBetween("async function loadEmployeeTerms(", "async function loadManagerEmploymentResponse(");
-  const response = sourceBetween("async function loadManagerEmploymentResponse(", "async function");
-  const history = sourceBetween("async function loadEmploymentTermsHistory(", "async function");
+test("employment terms tenant reads are separated from legacy mutation blockers", () => {
   const save = sourceBetween("async function saveEmploymentTermsDraft(", "async function");
   const publish = sourceBetween("async function publishEmploymentTerms(", "async function");
   const remove = sourceBetween("async function deleteEmploymentTermsDraft(", "async function");
 
-  for (const source of [read, response, history, save, publish, remove]) {
-    assert.match(source, /employee_employment_terms/);
-    assert.match(source, /employee_id/);
-  }
-  assert.match(save, /\.from\(["']profiles["']\)/, "draft save still reads legacy profile job title");
+  assert.match(save, /\.from\(["']profiles["']\)/, "legacy draft save still reads profile job title");
+  assert.match(save, /\.from\(["']employee_employment_terms["']\)/);
   assert.match(publish, /\.update\(/);
   assert.match(remove, /\.delete\(/);
+  for (const source of [save, publish, remove]) {
+    assert.match(source, /employee_id/);
+  }
 });
 
 test("employment terms legacy workflow cannot be mistaken for an enabled tenant cutover", () => {
