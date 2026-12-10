@@ -51,3 +51,20 @@ Status: read-only audit; no live Supabase changes or deployments.
 - Company-context bootstrap remains hard-disabled in the frontend.
 - Member-administration and username-update Edge Function gates remain disabled.
 - No SQL draft was applied, no live table or record was changed, no Edge Function was deployed, and PR #9 was not merged.
+
+
+## Follow-up implementation — tenant-aware leave settings
+
+- Added `company-member-leave-settings`, a server endpoint guarded by `TENANT_LEAVE_SETTINGS_ENABLED` (disabled unless explicitly configured).
+- The endpoint authenticates the bearer token, resolves the selected company from the authenticated actor's active membership, restricts access to owner/admin, and verifies the target is a member of that same company.
+- Reads filter by both `company_id` and `employee_id`; writes use the planned composite conflict key `company_id,employee_id`.
+- Added a fail-closed browser client and connected the existing employee leave-settings read/save UI to it only when the company-context provider is enabled. The legacy path remains only while the provider is disabled.
+- The separate employee account list now uses the selected-company admin roster when the provider is enabled; an enabled-path error does not fall back to a global profile query.
+- Added client, endpoint-contract and frontend cutover tests, and wired them into GitHub Actions.
+
+### Remaining prerequisites
+
+- `TENANT_LEAVE_SETTINGS_ENABLED` is not enabled and the Edge Function is not deployed.
+- The company context provider remains hard-disabled in `index.html`.
+- The endpoint assumes the reviewed tenant schema has `company_id` and the composite primary key on `employee_leave_settings`; the SQL draft has not been applied. Do not enable this endpoint until staging schema/RLS and two-company isolation tests pass.
+- The account-list password reset and username update paths still require a complete explicit selected-company review; no production behavior has been activated.
