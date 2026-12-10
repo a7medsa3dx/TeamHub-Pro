@@ -100,7 +100,10 @@ export function createCompanySessionController({ invoke, onChange = () => {} } =
         return Promise.reject(new TypeError("companyId must be a non-empty string"));
       }
       // A selection is accepted only if the server previously offered it.
+      // Invalidate pending resolutions even for a rejected selection so an
+      // older response cannot silently replace the latest user decision.
       if (!state.companies.some(company => company.id === companyId)) {
+        revision++;
         return Promise.resolve(setState({
           status: "error",
           active: null,
