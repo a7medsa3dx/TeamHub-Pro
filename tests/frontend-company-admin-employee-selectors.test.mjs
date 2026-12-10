@@ -38,9 +38,9 @@ test("smart-message, employment-terms, and leave selectors share the tenant-awar
 });
 
 test("sales entry, sales history, attendance report, and day-off history use selected-company employee choices", () => {
-  const saleEntry = functionSource("$(\"addSaleForm\")?.addEventListener", "// تحميل سجل المبيعات حسب التاريخ المختار");
+  const saleEntry = functionSource("$(\"addSaleForm\").addEventListener", "// تحميل سجل المبيعات حسب التاريخ المختار");
   const salesHistory = functionSource("async function loadSalesList", "async function loadMonthlySalesPerformance");
-  const attendance = functionSource("async function loadAttendanceReport", "async function loadAttendanceReportHistory");
+  const attendance = functionSource("async function loadAttendanceReport", "// تحميل الإجازات المعتمدة في نفس التاريخ");
   const dayOffHistory = functionSource("async function loadDayOffHistory", "async function renderDayOffHistory");
   for (const source of [saleEntry, salesHistory, attendance, dayOffHistory]) {
     assert.match(source, /loadCompanyAdminEmployeeChoices/);
