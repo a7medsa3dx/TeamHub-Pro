@@ -135,7 +135,7 @@ declare
 begin
   if p_company_id is null or p_employee_id is null or p_terms_id is null
      or p_actor_id is null or p_actor_id <> p_employee_id
-     or p_action not in ('acknowledge', 'respond') then
+     or p_action is null or p_action not in ('acknowledge', 'respond') then
     raise exception 'Invalid employee agreement action' using errcode = '22023';
   end if;
 
@@ -173,7 +173,7 @@ begin
     return jsonb_build_object('action', 'acknowledge', 'record', to_jsonb(v_ack));
   end if;
 
-  if p_response_type not in ('objection', 'rejected')
+  if p_response_type is null or p_response_type not in ('objection', 'rejected')
      or nullif(btrim(p_response_note), '') is null
      or length(p_response_note) > 2000 then
     raise exception 'Invalid employee response' using errcode = '22023';
