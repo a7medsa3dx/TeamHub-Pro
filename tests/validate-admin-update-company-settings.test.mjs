@@ -12,7 +12,7 @@ test("company settings writes are disabled until tenant settings migration is en
 
 test("company settings feature gate runs before parsing input or creating privileged clients", () => {
   const gate = source.indexOf('Deno.env.get("TENANT_COMPANY_SETTINGS_ENABLED")');
-  const parseBody = source.indexOf("await req.json()");
+  const parseBody = source.indexOf("readLimitedRequestBody(req, 16384)");
   const serviceClient = source.indexOf("createClient(url, serviceKey");
   const authClient = source.indexOf("createClient(url, anonKey");
   assert.ok(gate >= 0);
