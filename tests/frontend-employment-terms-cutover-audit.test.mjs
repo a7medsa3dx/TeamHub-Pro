@@ -49,7 +49,7 @@ test("all legacy employment-terms entry points fail closed when tenant context i
     "deleteEmploymentTermsDraft"
   ]) {
     const start = html.indexOf(`async function ${name}(`);
-    const end = html.indexOf("\\nasync function ", start + 10);
+    const end = html.indexOf("\nasync function ", start + 10);
     const source = html.slice(start, end < 0 ? html.length : end);
     assert.match(source, /await assertEmploymentTermsTenantCutoverReady\(\)/, `${name} must guard legacy access`);
   }
