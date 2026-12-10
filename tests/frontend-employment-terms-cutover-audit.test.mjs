@@ -34,3 +34,23 @@ test("employment terms legacy workflow cannot be mistaken for an enabled tenant 
   assert.match(html, /async function loadCompanyAdminEmployeeChoices/);
   assert.match(html, /loadCompanyMemberAdminRoster/);
 });
+
+test("all legacy employment-terms entry points fail closed when tenant context is enabled", () => {
+  const guard = sourceBetween("async function assertEmploymentTermsTenantCutoverReady()", "async function loadEmployeeTerms(");
+  assert.match(guard, /teamHubCompanyContextProviderReady/);
+  assert.match(guard, /provider\?\.enabled === true/);
+  assert.match(guard, /throw new Error/);
+  for (const name of [
+    "loadEmployeeTerms",
+    "loadManagerEmploymentResponse",
+    "loadEmploymentTermsHistory",
+    "saveEmploymentTermsDraft",
+    "publishEmploymentTerms",
+    "deleteEmploymentTermsDraft"
+  ]) {
+    const start = html.indexOf(`async function ${name}(`);
+    const end = html.indexOf("\\nasync function ", start + 10);
+    const source = html.slice(start, end < 0 ? html.length : end);
+    assert.match(source, /await assertEmploymentTermsTenantCutoverReady\(\)/, `${name} must guard legacy access`);
+  }
+});
