@@ -48,6 +48,14 @@ test("signature links are generated server-side only after tenant authorization 
   assert.match(source, /signature_url: signedFile\.signedUrl/);
 });
 
+test("employee profile lookup and privileged draft RPC happen only after authorization", () => {
+  const authorization = source.indexOf('if (!authorized) return respond');
+  const profileLookup = source.indexOf('admin.from("profiles")');
+  const mutationRpc = source.indexOf('admin.rpc("save_company_employment_terms_draft"');
+  assert.ok(authorization >= 0 && profileLookup > authorization && mutationRpc > profileLookup);
+  assert.match(source, /EMPLOYMENT_TERMS_SAVE_FAILED/);
+});
+
 test("employment term mutations require manager scope and same-company target membership", () => {
   assert.match(source, /action !== "read" && !canManage/);
   assert.match(source, /\.eq\("company_id", actor\.companyId\)\.eq\("employee_id", employeeId\)/);
