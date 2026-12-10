@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { readLimitedRequestBody } from "../_shared/read-limited-request-body.ts";
+import { readLimitedRequestBody } from "../_shared/read-limited-request-body.mjs";
 import {
   canManageCompanyMember,
   resolveActiveCompanyTeamIds,
