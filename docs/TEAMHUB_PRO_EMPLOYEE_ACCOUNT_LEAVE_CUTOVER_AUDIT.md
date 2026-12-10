@@ -11,6 +11,8 @@ Status: implementation audit; all tenant cutovers remain gated and unapplied.
 - The operational employee roster and the separate employee account/leave list both use the selected-company admin roster when `CompanyContextProvider` is enabled.
 - The enabled path fails closed; it does not fall back to a global `profiles` query after a tenant roster error.
 - The legacy global profile query remains only while the provider is hard-disabled.
+- Added a shared fail-closed employee-choice loader and migrated the smart-message, employment-terms, day-off request, and day-off history selectors to the selected-company roster when tenant context is enabled. These selectors do not fall back to global profiles after a tenant roster error.
+- Other operational/reporting selectors and employee-ID-based operational reads still need a full inventory and tenant-bound migration; this change does not claim the entire frontend cutover is complete.
 - Password reset and employee creation independently validate the selected company on the server.
 
 ### Administrator password reset
