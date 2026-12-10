@@ -7689,7 +7689,7 @@ async function loadEmploymentTermsHistory(employeeId) {
         addInfo(
           ackGrid,
           "التوقيع الإلكتروني",
-          ack.signature_path ? "تم حفظ التوقيع" : "غير متوفر"
+          (tenantData ? ack.signature_url : ack.signature_path) ? "تم حفظ التوقيع" : "غير متوفر"
         );
 
         ackSection.append(ackStatus, ackGrid);
