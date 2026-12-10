@@ -29,13 +29,13 @@ Deno.serve(async (req: Request) => {
     if (authError || !user) return out({ error: "Unauthorized" }, 401);
 
     const rawBody = await readLimitedRequestBody(req, 8192);
-    if (rawBody === null) return json({ code: "REQUEST_TOO_LARGE", error: "Request body is too large." }, 413);
+    if (rawBody === null) return out({ code: "REQUEST_TOO_LARGE", error: "Request body is too large." }, 413);
     let body: Record<string, unknown>;
     try {
       const parsed: unknown = rawBody ? JSON.parse(rawBody) : {};
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: "Invalid JSON body." }, 400);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return out({ error: "Invalid JSON body." }, 400);
       body = parsed as Record<string, unknown>;
-    } catch { return json({ error: "Invalid JSON body." }, 400); }
+    } catch { return out({ error: "Invalid JSON body." }, 400); }
     const isTest = body.test === true;
     const messageId = String(body.message_id || "");
     if (!isTest && !/^[0-9a-f-]{36}$/i.test(messageId)) return out({ error: "Invalid message id" }, 400);
