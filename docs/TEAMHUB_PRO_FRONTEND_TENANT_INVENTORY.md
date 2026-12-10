@@ -19,7 +19,7 @@ Read-only static scans of both production `main` and the development branch `fea
 | Distinct `functions.invoke(...)` names — production `main` | 6 |
 | Distinct `functions.invoke(...)` names — development branch | 7 |
 
-The development branch replaces the direct `set_my_avatar_url` RPC call with the `employee-avatar-update` Edge Function. This explains the RPC/Edge Function count difference; it is not yet a company-context integration. Both branches still have 60 `employee_code` references and zero `company_id` references.\n\nThe three storage resources are `company-media`, `employee-chat-files`, and `employee-signatures`. The five views are `campaign_summary`, `master_customer_employee_apps`, `monthly_company_sales_performance`, `monthly_employee_sales_performance`, and `owner_customer_overview`.
+The development branch replaces the direct `set_my_avatar_url` RPC call with the `employee-avatar-update` Edge Function. This explains the RPC/Edge Function count difference; it is not yet a company-context integration. Both branches still have 60 `employee_code` references. Production `main` has zero `company_id` references; the development branch has only the three gated account/admin payload references listed above and still has no tenant-scoped operational table queries.\n\nThe three storage resources are `company-media`, `employee-chat-files`, and `employee-signatures`. The five views are `campaign_summary`, `master_customer_employee_apps`, `monthly_company_sales_performance`, `monthly_employee_sales_performance`, and `owner_customer_overview`.
 
 ## Highest-volume direct table chains
 
