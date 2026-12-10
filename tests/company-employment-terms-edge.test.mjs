@@ -72,6 +72,12 @@ test("employee acknowledgement and response actions are self-only and tied to a 
   assert.match(source, /SIGNER_NAME_MISMATCH/);
 });
 
+test("employee agreement acknowledgement and response are mutually exclusive and duplicate-safe", () => {
+  assert.match(source, /existingAckResult, existingResponseResult/);
+  assert.match(source, /existingAckResult\.data \|\| existingResponseResult\.data/);
+  assert.match(source, /EMPLOYMENT_TERMS_ALREADY_RESPONDED/);
+});
+
 test("employee signature acknowledgement verifies the uploaded object path before recording it", () => {
   assert.match(source, /new RegExp\("\^" \+ employeeId \+ "\/" \+ termsId/);
   assert.match(source, /admin\.storage[\s\S]*?\.list\(folder, \{ search: fileName \}\)/);
