@@ -78,6 +78,10 @@ jobs:
         run: node --test tests/company-member-admin-client.test.mjs
       - name: Test fail-closed company admin roster browser client
         run: node --test tests/company-member-admin-directory-client.test.mjs
+      - name: Test fail-closed company leave settings browser client
+        run: node --test tests/company-member-leave-settings-client.test.mjs
+      - name: Validate tenant-authorized company leave settings endpoint
+        run: node --test tests/company-member-leave-settings-edge.test.mjs
       - name: Validate tenant-gated company settings update endpoint
         run: node --test tests/validate-admin-update-company-settings.test.mjs
       - name: Validate tenant member administration feature gates
@@ -244,6 +248,7 @@ jobs:
           deno check supabase/functions/company-invitations/index.ts
           deno check supabase/functions/company-employee-directory/index.ts
           deno check supabase/functions/company-member-admin-directory/index.ts
+          deno check supabase/functions/company-member-leave-settings/index.ts
           deno check supabase/functions/employee-account-update/index.ts
           deno check supabase/functions/employee-directory-consent/index.ts
           deno check supabase/functions/global-user-discovery/index.ts
