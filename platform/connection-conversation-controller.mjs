@@ -90,6 +90,11 @@ export function createConnectionConversationController({
     }
   }
 
+  async function refreshLatest() {
+    // Re-fetch from the newest edge without discarding already loaded history.
+    return loadInitial();
+  }
+
   async function loadOlder() {
     if (destroyed || loading || !hasMore || messages.length === 0) return snapshot();
     const oldest = messages[0];
@@ -149,6 +154,7 @@ export function createConnectionConversationController({
       return () => subscribers.delete(listener);
     },
     loadInitial,
+    refreshLatest,
     loadOlder,
     sendMessage,
     destroy() {
