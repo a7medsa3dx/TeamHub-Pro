@@ -14447,7 +14447,9 @@ const filterReportEmployees = rows => (rows || []).filter(employee => !isReportE
 const excludedReportEmployeeIds = () => (A.employees || []).filter(isReportExcluded).map(employee => employee.id);
 const sortStaff=rows=>(rows||[]).slice().sort((a,b)=>{const ia=STAFF_ORDER.indexOf(a.full_name),ib=STAFF_ORDER.indexOf(b.full_name);return (ia<0?999:ia)-(ib<0?999:ib)||String(a.employee_code||'').localeCompare(String(b.employee_code||''));});
 async function loadEmployees() {
-  const companyContextProvider = window.teamHubCompanyContextProvider;
+  const companyContextProvider = window.teamHubCompanyContextProviderReady
+    ? await window.teamHubCompanyContextProviderReady
+    : window.teamHubCompanyContextProvider;
   if (companyContextProvider?.enabled === true) {
     const [{ loadCompanyMemberAdminRoster }, { toLegacyCompanyEmployees }] = await Promise.all([
       import('./platform/company-member-admin-directory-client.mjs'),
@@ -16694,7 +16696,9 @@ Owner.initEmployeesEdit = function () {
   const save = $('empEditSave');
   save.onclick = () => guard(save, async () => {
     const id = $('empEditCard').dataset.id, name = $('empEditName').value.trim(); if (!id || !name) throw new Error('اسم الموظف مطلوب.');
-    const companyContextProvider = window.teamHubCompanyContextProvider;
+    const companyContextProvider = window.teamHubCompanyContextProviderReady
+      ? await window.teamHubCompanyContextProviderReady
+      : window.teamHubCompanyContextProvider;
     if (companyContextProvider?.enabled === true) {
       const { updateCompanyMemberProfile } = await import('./platform/company-member-admin-client.mjs');
       await updateCompanyMemberProfile({
@@ -21153,13 +21157,19 @@ button:disabled{opacity:.56;cursor:not-allowed;}
   <!-- Tenant context is integrated through an idempotent, hard-disabled bootstrap.
        Do not enable until schema, RLS, Edge Functions and resource cutover pass staging. -->
   <script>
-    import("./platform/legacy-company-context-bootstrap.mjs")
+    const teamHubCompanyContextEnabled = false;
+    window.teamHubCompanyContextBootstrapEnabled = teamHubCompanyContextEnabled;
+    window.teamHubCompanyContextProviderReady = import("./platform/legacy-company-context-bootstrap.mjs")
       .then(({ bootLegacyCompanyContext }) => bootLegacyCompanyContext({
         windowRef: window,
         supabase: window.db,
-        enabled: false
+        enabled: teamHubCompanyContextEnabled
       }))
-      .catch(error => console.error("TEAMHUB company context bootstrap could not load", error));
+      .catch(error => {
+        console.error("TEAMHUB company context bootstrap could not load", error);
+        if (teamHubCompanyContextEnabled) throw error;
+        return null;
+      });
   </script>
 </body>
 </html>
