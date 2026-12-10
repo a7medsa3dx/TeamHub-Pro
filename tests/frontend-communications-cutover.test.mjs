@@ -30,7 +30,8 @@ test("communications and notification legacy callsites remain inventoried and ex
     assert.match(guards, new RegExp("tenant_guard_" + resource));
   }
   assert.equal((html.match(/company_id/g) || []).length, 1);
-  assert.match(html, /admin-reset-employee-password[\\s\\S]*?company_id: companyId/);
+  const passwordResetCall = html.split("admin-reset-employee-password")[1]?.slice(0, 1800) || "";
+  assert.match(passwordResetCall, /company_id: companyId/);
 });
 
 test("chat push preferences and subscriptions are scoped to the persisted message company", () => {
