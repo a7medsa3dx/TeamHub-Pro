@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
     }
 
     const action = typeof body.action === "string" ? body.action : "read";
-    if (!["read", "save_draft", "publish_draft", "delete_draft", "acknowledge", "respond"].includes(action)) return respond({ code: "INVALID_ACTION", error: "Unsupported employment terms action." }, 400);
+    if (!["read", "save_draft", "publish_draft", "delete_draft", "prepare_signature_upload", "acknowledge", "respond"].includes(action)) return respond({ code: "INVALID_ACTION", error: "Unsupported employment terms action." }, 400);
     const employeeId = body.employee_id;
     if (typeof employeeId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(employeeId)) {
       return respond({ code: "INVALID_EMPLOYEE", error: "A valid employee is required." }, 400);
@@ -116,7 +116,7 @@ Deno.serve(async (req) => {
     }
     if (!authorized) return respond({ code: "EMPLOYEE_ACCESS_DENIED", error: "You cannot view this employee's employment terms." }, 403);
 
-    if (action === "acknowledge" || action === "respond") {
+    if (action === "prepare_signature_upload" || action === "acknowledge" || action === "respond") {
       if (!selfRead || actor.userId !== employeeId) {
         return respond({ code: "EMPLOYMENT_TERMS_SELF_ACTION_ONLY", error: "Only the employee can submit their own acknowledgement or response." }, 403);
       }
@@ -144,6 +144,20 @@ Deno.serve(async (req) => {
         return respond({ code: "EMPLOYMENT_TERMS_ALREADY_RESPONDED", error: "A response or acknowledgement has already been recorded for this agreement." }, 409);
       }
 
+      if (action === "prepare_signature_upload") {
+        const signaturePath = employeeId + "/" + termsId + "/" + crypto.randomUUID() + ".png";
+        const { data: upload, error: uploadError } = await admin.storage
+          .from("employee-signatures").createSignedUploadUrl(signaturePath, { upsert: false });
+        if (uploadError || !upload?.token || !upload.path) {
+          console.error("company-employment-terms signature upload URL creation failed");
+          return respond({ code: "SIGNATURE_UPLOAD_PREPARATION_FAILED", error: "Unable to prepare a secure signature upload." }, 500);
+        }
+        return respond({
+          success: true, company_id: actor.companyId,
+          signature_upload: { path: upload.path, token: upload.token },
+        });
+      }
+
       if (action === "respond") {
         const responseType = body.response_type;
         const responseNote = body.response_note;
@@ -167,7 +181,7 @@ Deno.serve(async (req) => {
       const signaturePath = body.signature_path;
       if (typeof signerName !== "string" || !signerName.trim() || signerName.length > 150 ||
           typeof signaturePath !== "string" ||
-          !new RegExp("^" + employeeId + "/" + termsId + "/[0-9]{10,16}\\.png$").test(signaturePath)) {
+          !new RegExp("^" + employeeId + "/" + termsId + "/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\.png$", "i").test(signaturePath)) {
         return respond({ code: "INVALID_EMPLOYMENT_ACKNOWLEDGEMENT", error: "The signer name or signature file is invalid." }, 400);
       }
       const { data: employeeProfile, error: employeeProfileError } = await admin.from("profiles")
