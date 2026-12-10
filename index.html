@@ -6389,10 +6389,22 @@ async function loadEmployeeList() {
 }
 
     
+async function assertEmploymentTermsTenantCutoverReady() {
+  const provider = window.teamHubCompanyContextProviderReady
+    ? await window.teamHubCompanyContextProviderReady
+    : window.teamHubCompanyContextProvider;
+  if (provider?.enabled === true) {
+    throw new Error(
+      "تم إيقاف الملف الوظيفي مؤقتًا لحماية عزل الشركات حتى اكتمال ترحيل واجهة وشروط التوظيف."
+    );
+  }
+}
+
 async function loadEmployeeTerms(employeeId) {
   const status = $("employmentTermsStatus");
 
   try {
+    await assertEmploymentTermsTenantCutoverReady();
     status.textContent = "جارٍ تحميل الملف الوظيفي...";
 
     const { data: terms, error } = await db
@@ -6490,6 +6502,7 @@ async function loadManagerEmploymentResponse(employeeId) {
   signatureArea.replaceChildren();
 
   try {
+    await assertEmploymentTermsTenantCutoverReady();
     // جلب آخر عقد منشور للموظف
     const { data: terms, error: termsError } = await db
       .from("employee_employment_terms")
@@ -6708,6 +6721,7 @@ async function saveEmploymentTermsDraft() {
   };
 
   try {
+    await assertEmploymentTermsTenantCutoverReady();
     status.textContent = "جارٍ حفظ المسودة...";
 
     const { data: authData, error: authError } =
@@ -6860,6 +6874,7 @@ async function publishEmploymentTerms() {
   if (!confirmed) return;
 
   try {
+    await assertEmploymentTermsTenantCutoverReady();
     publishButton.disabled = true;
     status.textContent = "جارٍ نشر الاتفاق...";
 
@@ -6930,6 +6945,7 @@ async function deleteEmploymentTermsDraft() {
   if (!confirmed) return;
 
   try {
+    await assertEmploymentTermsTenantCutoverReady();
     deleteButton.disabled = true;
     status.textContent = "جارٍ حذف المسودة...";
 
@@ -7217,6 +7233,7 @@ async function loadEmploymentTermsHistory(employeeId) {
   container.appendChild(loading);
 
   try {
+    await assertEmploymentTermsTenantCutoverReady();
     const { data: termsList, error } = await db
       .from("employee_employment_terms")
       .select("*")
