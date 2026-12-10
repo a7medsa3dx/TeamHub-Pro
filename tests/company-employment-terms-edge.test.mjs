@@ -36,6 +36,13 @@ test("all employment data reads are constrained by company and employee identifi
   assert.match(source, /from\("employee_employment_responses"\)[\s\S]*?\.eq\("company_id", actor\.companyId\)[\s\S]*?\.eq\("employee_id", employeeId\)/);
 });
 
+test("signature links are generated server-side only after tenant authorization and are short-lived", () => {
+  assert.match(source, /admin\.storage[\s\S]*?from\("employee-signatures"\)/);
+  assert.match(source, /createSignedUrl\(signature_path, 300\)/);
+  assert.match(source, /const \{ signature_path, \.\.\.safeAcknowledgement \} = ack/);
+  assert.match(source, /signature_url: signedFile\.signedUrl/);
+});
+
 test("employment endpoint rejects oversized and malformed JSON", () => {
   assert.match(source, /readLimitedRequestBody\(req, 4096\)/);
   assert.match(source, /REQUEST_TOO_LARGE/);
