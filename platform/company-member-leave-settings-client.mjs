@@ -1,0 +1,66 @@
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function requireCompanyAdmin(contextProvider, employeeId) {
+  if (contextProvider?.enabled !== true) throw new Error("Company leave settings are not enabled.");
+  const snapshot = contextProvider.getSnapshot?.();
+  const gate = snapshot?.gate;
+  if (
+    gate?.allowed !== true ||
+    gate.decision !== "open_dashboard" ||
+    !UUID.test(String(gate.companyId ?? "")) ||
+    !["owner", "admin"].includes(gate.role) ||
+    !UUID.test(String(employeeId ?? ""))
+  ) throw new Error("An active company owner/admin context and valid employee are required.");
+  return gate.companyId;
+}
+
+function normalizeSettings(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("Invalid leave settings response.");
+  }
+  const monthly = Number(value.monthly_leave_limit);
+  const annual = Number(value.annual_leave_allowance);
+  const consecutive = Number(value.max_consecutive_annual_days);
+  if (
+    !Number.isInteger(monthly) || monthly < 0 || monthly > 31 ||
+    !Number.isInteger(annual) || annual < 0 || annual > 366 ||
+    !Number.isInteger(consecutive) || consecutive < 1 || consecutive > 31
+  ) throw new Error("Invalid leave settings response.");
+  return Object.freeze({
+    monthly_leave_limit: monthly,
+    annual_leave_allowance: annual,
+    max_consecutive_annual_days: consecutive
+  });
+}
+
+export async function loadCompanyMemberLeaveSettings({ supabase, contextProvider, employeeId }) {
+  const companyId = requireCompanyAdmin(contextProvider, employeeId);
+  if (!supabase?.functions?.invoke) throw new Error("Supabase Functions client is required.");
+  const { data, error } = await supabase.functions.invoke("company-member-leave-settings", {
+    body: { action: "read", company_id: companyId, employee_id: employeeId }
+  });
+  if (error || data?.success !== true || data.company_id !== companyId || data.employee_id !== employeeId) {
+    throw new Error(data?.error || error?.message || "Unable to load company leave settings.");
+  }
+  return normalizeSettings(data.settings);
+}
+
+export async function saveCompanyMemberLeaveSettings({
+  supabase, contextProvider, employeeId, settings
+}) {
+  const companyId = requireCompanyAdmin(contextProvider, employeeId);
+  if (!supabase?.functions?.invoke) throw new Error("Supabase Functions client is required.");
+  const normalized = normalizeSettings(settings);
+  const { data, error } = await supabase.functions.invoke("company-member-leave-settings", {
+    body: {
+      action: "save",
+      company_id: companyId,
+      employee_id: employeeId,
+      settings: normalized
+    }
+  });
+  if (error || data?.success !== true || data.company_id !== companyId || data.employee_id !== employeeId) {
+    throw new Error(data?.error || error?.message || "Unable to save company leave settings.");
+  }
+  return normalizeSettings(data.settings);
+}
