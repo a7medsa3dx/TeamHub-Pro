@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { readLimitedRequestBody } from "../_shared/read-limited-request-body.mjs";
 import { requireTenantRole, resolveTenantActor } from "../_shared/tenant-auth.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -62,8 +63,15 @@ Deno.serve(async (req) => {
       return respond({ error: "Service configuration error." }, 500);
     }
 
-    const body = await req.json();
-    const { action, company_id, employee_id, settings } = body ?? {};
+    const rawBody = await readLimitedRequestBody(req, 8192);
+    if (rawBody === null) return respond({ code: "REQUEST_TOO_LARGE", error: "Request body is too large." }, 413);
+    let body: Record<string, unknown>;
+    try {
+      const parsed: unknown = rawBody ? JSON.parse(rawBody) : {};
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return respond({ error: "Invalid JSON body." }, 400);
+      body = parsed as Record<string, unknown>;
+    } catch { return respond({ error: "Invalid JSON body." }, 400); }
+    const { action, company_id, employee_id, settings } = body;
     if (
       !["read", "save"].includes(action) ||
       typeof company_id !== "string" || !UUID.test(company_id) ||
