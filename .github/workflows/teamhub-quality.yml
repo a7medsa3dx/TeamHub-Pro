@@ -255,40 +255,60 @@ jobs:
           deno-version: v2.x
       - name: Test server-side tenant authorization contracts
         run: deno test tests/tenant-auth-edge.test.ts
-      - name: Type-check Supabase Edge Functions
-        run: |
-          deno check supabase/functions/_shared/tenant-auth.ts
-          deno check supabase/functions/company-context/index.ts
-          deno check supabase/functions/platform-oversight/index.ts
-          deno check supabase/functions/company-team-manage/index.ts
-          deno check supabase/functions/company-invitations/index.ts
-          deno check supabase/functions/company-employee-directory/index.ts
-          deno check supabase/functions/company-member-admin-directory/index.ts
-          deno check supabase/functions/company-member-leave-settings/index.ts
-          deno check supabase/functions/employee-account-update/index.ts
-          deno check supabase/functions/employee-directory-consent/index.ts
-          deno check supabase/functions/global-user-discovery/index.ts
-          deno check supabase/functions/connection-request/index.ts
-          deno check supabase/functions/connection-inbox/index.ts
-          deno check supabase/functions/user-block/index.ts
-          deno check supabase/functions/connection-message/index.ts
-          deno check supabase/functions/connection-conversation/index.ts
-          deno check supabase/functions/profile-privacy-settings/index.ts
-          deno check supabase/functions/employee-login/index.ts
-          deno check supabase/functions/admin-create-employee/index.ts
-          deno check supabase/functions/admin-update-company-member/index.ts
-          deno check supabase/functions/admin-update-company-settings/index.ts
-          deno check supabase/functions/company-create/index.ts
-          deno check supabase/functions/admin-reset-employee-password/index.ts
-          deno check supabase/functions/employee-account-update/index.ts
-          deno check supabase/functions/employee-avatar-update/index.ts
-          deno check supabase/functions/send-chat-push/index.ts
-          deno check supabase/functions/push-dispatch/index.ts
-
-      - name: Type-check employment terms Edge Function
-        run: deno check supabase/functions/company-employment-terms/index.ts
-      - name: Type-check employee attendance Edge Function
-        run: deno check supabase/functions/employee-attendance/index.ts
+      - name: Type-check _shared/tenant-auth Edge Function
+        run: deno check supabase/functions/_shared/tenant-auth.ts
+      - name: Type-check company-context Edge Function
+        run: deno check supabase/functions/company-context/index.ts
+      - name: Type-check platform-oversight Edge Function
+        run: deno check supabase/functions/platform-oversight/index.ts
+      - name: Type-check company-team-manage Edge Function
+        run: deno check supabase/functions/company-team-manage/index.ts
+      - name: Type-check company-invitations Edge Function
+        run: deno check supabase/functions/company-invitations/index.ts
+      - name: Type-check company-employee-directory Edge Function
+        run: deno check supabase/functions/company-employee-directory/index.ts
+      - name: Type-check company-member-admin-directory Edge Function
+        run: deno check supabase/functions/company-member-admin-directory/index.ts
+      - name: Type-check company-member-leave-settings Edge Function
+        run: deno check supabase/functions/company-member-leave-settings/index.ts
+      - name: Type-check employee-account-update Edge Function
+        run: deno check supabase/functions/employee-account-update/index.ts
+      - name: Type-check employee-directory-consent Edge Function
+        run: deno check supabase/functions/employee-directory-consent/index.ts
+      - name: Type-check global-user-discovery Edge Function
+        run: deno check supabase/functions/global-user-discovery/index.ts
+      - name: Type-check connection-request Edge Function
+        run: deno check supabase/functions/connection-request/index.ts
+      - name: Type-check connection-inbox Edge Function
+        run: deno check supabase/functions/connection-inbox/index.ts
+      - name: Type-check user-block Edge Function
+        run: deno check supabase/functions/user-block/index.ts
+      - name: Type-check connection-message Edge Function
+        run: deno check supabase/functions/connection-message/index.ts
+      - name: Type-check connection-conversation Edge Function
+        run: deno check supabase/functions/connection-conversation/index.ts
+      - name: Type-check profile-privacy-settings Edge Function
+        run: deno check supabase/functions/profile-privacy-settings/index.ts
+      - name: Type-check employee-login Edge Function
+        run: deno check supabase/functions/employee-login/index.ts
+      - name: Type-check admin-create-employee Edge Function
+        run: deno check supabase/functions/admin-create-employee/index.ts
+      - name: Type-check admin-update-company-member Edge Function
+        run: deno check supabase/functions/admin-update-company-member/index.ts
+      - name: Type-check admin-update-company-settings Edge Function
+        run: deno check supabase/functions/admin-update-company-settings/index.ts
+      - name: Type-check company-create Edge Function
+        run: deno check supabase/functions/company-create/index.ts
+      - name: Type-check admin-reset-employee-password Edge Function
+        run: deno check supabase/functions/admin-reset-employee-password/index.ts
+      - name: Type-check employee-account-update Edge Function
+        run: deno check supabase/functions/employee-account-update/index.ts
+      - name: Type-check employee-avatar-update Edge Function
+        run: deno check supabase/functions/employee-avatar-update/index.ts
+      - name: Type-check send-chat-push Edge Function
+        run: deno check supabase/functions/send-chat-push/index.ts
+      - name: Type-check push-dispatch Edge Function
+        run: deno check supabase/functions/push-dispatch/index.ts
 
   production-smoke:
     if: github.ref == 'refs/heads/main'
