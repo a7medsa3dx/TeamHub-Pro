@@ -1,0 +1,71 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { updateCompanyMemberProfile } from "../platform/company-member-admin-client.mjs";
+
+const companyId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const employeeId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const readyProvider = (role = "owner") => ({
+  enabled: true,
+  getSnapshot: () => ({
+    gate: { decision: "open_dashboard", allowed: true, companyId, role }
+  })
+});
+
+test("company member updates use only the server-resolved active company context", async () => {
+  let invocation;
+  const supabase = { functions: { invoke: async (...args) => {
+    invocation = args;
+    return { data: { success: true, employee: { user_id: employeeId, company_id: companyId } }, error: null };
+  } } };
+  const result = await updateCompanyMemberProfile({
+    supabase, contextProvider: readyProvider(), employeeId,
+    displayName: "  Ahmed  ", jobTitle: " Sales ", active: true
+  });
+  assert.equal(result.company_id, companyId);
+  assert.equal(invocation[0], "admin-update-company-member");
+  assert.deepEqual(invocation[1].body, {
+    company_id: companyId, employee_id: employeeId,
+    display_name: "Ahmed", job_title: "Sales", active: true
+  });
+});
+
+test("disabled or missing company context fails closed without invoking the endpoint", async () => {
+  let calls = 0;
+  const supabase = { functions: { invoke: async () => { calls++; return { data: { success: true } }; } } };
+  await assert.rejects(updateCompanyMemberProfile({
+    supabase, contextProvider: { enabled: false }, employeeId,
+    displayName: "Ahmed", active: true
+  }), /Company context is not enabled/);
+  await assert.rejects(updateCompanyMemberProfile({
+    supabase, contextProvider: { enabled: true, getSnapshot: () => ({ gate: { allowed: false } }) },
+    employeeId, displayName: "Ahmed", active: true
+  }), /authorized active company owner\/admin context/);
+  assert.equal(calls, 0);
+});
+
+test("manager, team leader, and member roles cannot use the owner/admin update client", async () => {
+  const supabase = { functions: { invoke: async () => { throw new Error("must not invoke"); } } };
+  for (const role of ["manager", "team_leader", "member"]) {
+    await assert.rejects(updateCompanyMemberProfile({
+      supabase, contextProvider: readyProvider(role), employeeId,
+      displayName: "Ahmed", active: true
+    }), /authorized active company owner\/admin context/);
+  }
+});
+
+test("invalid member payloads and server errors are surfaced without legacy fallback", async () => {
+  let calls = 0;
+  const supabase = { functions: { invoke: async () => {
+    calls++;
+    return { data: { success: false, code: "MEMBER_MANAGEMENT_NOT_ENABLED", error: "Disabled" }, error: null };
+  } } };
+  await assert.rejects(updateCompanyMemberProfile({
+    supabase, contextProvider: readyProvider(), employeeId: "not-a-uuid",
+    displayName: "Ahmed", active: true
+  }), /Invalid company member profile details/);
+  await assert.rejects(updateCompanyMemberProfile({
+    supabase, contextProvider: readyProvider(), employeeId,
+    displayName: "Ahmed", active: true
+  }), error => error.code === "MEMBER_MANAGEMENT_NOT_ENABLED");
+  assert.equal(calls, 1);
+});
