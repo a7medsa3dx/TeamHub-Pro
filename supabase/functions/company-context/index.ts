@@ -6,6 +6,34 @@ const ALLOWED_ORIGINS = new Set([
   "https://el-lithy-group.pages.dev",
 ]);
 
+async function readLimitedRequestBody(request: Request, maxBytes: number): Promise<string | null> {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 function corsHeaders(req: Request) {
   const origin = req.headers.get("Origin") ?? "";
   const headers: Record<string, string> = {
@@ -32,6 +60,22 @@ Deno.serve(async (req) => {
     const authorization = req.headers.get("Authorization") ?? "";
     if (!authorization.startsWith("Bearer ")) {
       return respond({ code: "AUTH_REQUIRED", error: "Sign in is required." }, 401);
+    }
+
+    // Parse and bound untrusted input before making privileged database queries.
+    const rawBody = await readLimitedRequestBody(req, 4096);
+    if (rawBody === null) {
+      return respond({ code: "REQUEST_TOO_LARGE", error: "Request body is too large." }, 413);
+    }
+    let body: Record<string, unknown>;
+    try {
+      const parsed = rawBody ? JSON.parse(rawBody) : {};
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return respond({ error: "Invalid JSON body." }, 400);
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return respond({ error: "Invalid JSON body." }, 400);
     }
 
     const url = Deno.env.get("SUPABASE_URL");
@@ -117,16 +161,11 @@ Deno.serve(async (req) => {
     }
 
     let requestedCompanyId: string | null = null;
-    try {
-      const body = await req.json();
-      if (body && body.company_id !== undefined && body.company_id !== null) {
-        if (typeof body.company_id !== "string" || !body.company_id.trim()) {
-          return respond({ code: "COMPANY_ACCESS_DENIED", error: "Invalid company selection." }, 400);
-        }
-        requestedCompanyId = body.company_id.trim();
+    if (body.company_id !== undefined && body.company_id !== null) {
+      if (typeof body.company_id !== "string" || !body.company_id.trim()) {
+        return respond({ code: "COMPANY_ACCESS_DENIED", error: "Invalid company selection." }, 400);
       }
-    } catch {
-      return respond({ error: "Invalid JSON body." }, 400);
+      requestedCompanyId = body.company_id.trim();
     }
 
     if (requestedCompanyId && !availableCompanies.some((company) => company.id === requestedCompanyId)) {
