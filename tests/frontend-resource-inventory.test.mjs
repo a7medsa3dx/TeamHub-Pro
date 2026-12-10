@@ -23,6 +23,13 @@ test("the legacy inventory separates operational data from storage buckets", () 
   assert.ok(domains.includes("company-media"));
 });
 
+test("tenant cutover documentation matches the measured current branch inventory", () => {
+  const doc = readFileSync(new URL("../docs/TEAMHUB_PRO_FRONTEND_TENANT_CUTOVER.md", import.meta.url), "utf8");
+  assert.match(doc, new RegExp(`${inventory.tableCallCount} table calls across ${inventory.tableResources.length} distinct resources`));
+  assert.match(doc, new RegExp(`${inventory.rpcCallCount} RPC calls`));
+  assert.match(doc, new RegExp(`${inventory.edgeCallCount} Edge Function invocations`));
+});
+
 test("inventory remains descriptive and never grants tenant authorization", () => {
   assert.match(
     readFileSync(new URL("../platform/frontend-resource-inventory.mjs", import.meta.url), "utf8"),
