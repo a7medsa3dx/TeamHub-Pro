@@ -6389,6 +6389,15 @@ async function loadEmployeeList() {
 }
 
     
+async function loadTenantEmploymentTermsData(employeeId) {
+  const provider = window.teamHubCompanyContextProviderReady
+    ? await window.teamHubCompanyContextProviderReady
+    : window.teamHubCompanyContextProvider;
+  if (provider?.enabled !== true) return null;
+  const { loadCompanyEmploymentTerms } = await import("./platform/company-employment-terms-client.mjs");
+  return loadCompanyEmploymentTerms({ supabase: db, contextProvider: provider, employeeId });
+}
+
 async function assertEmploymentTermsTenantCutoverReady() {
   const provider = window.teamHubCompanyContextProviderReady
     ? await window.teamHubCompanyContextProviderReady
@@ -6404,18 +6413,22 @@ async function loadEmployeeTerms(employeeId) {
   const status = $("employmentTermsStatus");
 
   try {
-    await assertEmploymentTermsTenantCutoverReady();
     status.textContent = "جارٍ تحميل الملف الوظيفي...";
-
-    const { data: terms, error } = await db
-      .from("employee_employment_terms")
-      .select("*")
-      .eq("employee_id", employeeId)
-      .order("version_number", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (error) throw error;
+    const tenantData = await loadTenantEmploymentTermsData(employeeId);
+    let terms;
+    if (tenantData) {
+      terms = tenantData.terms[0] || null;
+    } else {
+      const { data, error } = await db
+        .from("employee_employment_terms")
+        .select("*")
+        .eq("employee_id", employeeId)
+        .order("version_number", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      terms = data;
+    }
 
    if (!terms) {
   $("employmentTermsForm").reset();
@@ -6502,18 +6515,47 @@ async function loadManagerEmploymentResponse(employeeId) {
   signatureArea.replaceChildren();
 
   try {
-    await assertEmploymentTermsTenantCutoverReady();
-    // جلب آخر عقد منشور للموظف
-    const { data: terms, error: termsError } = await db
-      .from("employee_employment_terms")
-      .select("id, version_number, effective_from")
-      .eq("employee_id", employeeId)
-      .eq("status", "published")
-      .order("version_number", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (termsError) throw termsError;
+    const tenantData = await loadTenantEmploymentTermsData(employeeId);
+    let terms;
+    let acknowledgement = null;
+    let response = null;
+    if (tenantData) {
+      terms = tenantData.terms.find(item => item.status === "published") || null;
+      if (terms) {
+        acknowledgement = tenantData.acknowledgements.find(item => item.terms_id === terms.id) || null;
+        response = tenantData.responses.find(item => item.terms_id === terms.id) || null;
+      }
+    } else {
+      // Legacy read remains available only while company context is disabled.
+      const { data, error: termsError } = await db
+        .from("employee_employment_terms")
+        .select("id, version_number, effective_from")
+        .eq("employee_id", employeeId)
+        .eq("status", "published")
+        .order("version_number", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (termsError) throw termsError;
+      terms = data;
+      if (terms) {
+        const { data: ack, error: ackError } = await db
+          .from("employee_employment_acknowledgements")
+          .select("signer_name, signature_path, acknowledged_at, terms_id")
+          .eq("terms_id", terms.id)
+          .eq("employee_id", employeeId)
+          .maybeSingle();
+        if (ackError) throw ackError;
+        acknowledgement = ack;
+        const { data: employeeResponse, error: responseError } = await db
+          .from("employee_employment_responses")
+          .select("response_type, response_note, responded_at, terms_id")
+          .eq("terms_id", terms.id)
+          .eq("employee_id", employeeId)
+          .maybeSingle();
+        if (responseError) throw responseError;
+        response = employeeResponse;
+      }
+    }
 
     if (!terms) {
       status.textContent = "لا يوجد عقد منشور";
@@ -6522,27 +6564,7 @@ async function loadManagerEmploymentResponse(employeeId) {
       return;
     }
 
-    // التحقق من وجود قبول وتوقيع
-    const { data: acknowledgement, error: ackError } = await db
-      .from("employee_employment_acknowledgements")
-      .select("signer_name, signature_path, acknowledged_at")
-      .eq("terms_id", terms.id)
-      .eq("employee_id", employeeId)
-      .maybeSingle();
-
-    if (ackError) throw ackError;
-
-    // التحقق من وجود اعتراض أو رفض
-    const { data: response, error: responseError } = await db
-      .from("employee_employment_responses")
-      .select("response_type, response_note, responded_at")
-      .eq("terms_id", terms.id)
-      .eq("employee_id", employeeId)
-      .maybeSingle();
-
-    if (responseError) throw responseError;
-
-    const formatDate = value =>
+manager old ack queries    const formatDate = value =>
       value
        ? new Date(value).toLocaleString((document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn')))
         : "غير متاح";
@@ -6559,7 +6581,7 @@ async function loadManagerEmploymentResponse(employeeId) {
         "\nتاريخ القبول: " +
         formatDate(acknowledgement.acknowledged_at);
 
-      if (acknowledgement.signature_path) {
+      if (acknowledgement.signature_path && !tenantData) {
         const { data: signedFile, error: signedError } =
           await db.storage
             .from("employee-signatures")
@@ -7233,14 +7255,32 @@ async function loadEmploymentTermsHistory(employeeId) {
   container.appendChild(loading);
 
   try {
-    await assertEmploymentTermsTenantCutoverReady();
-    const { data: termsList, error } = await db
-      .from("employee_employment_terms")
-      .select("*")
-      .eq("employee_id", employeeId)
-      .order("version_number", { ascending: false });
-
-    if (error) throw error;
+    const tenantData = await loadTenantEmploymentTermsData(employeeId);
+    let termsList;
+    let acknowledgements;
+    if (tenantData) {
+      termsList = tenantData.terms;
+      acknowledgements = tenantData.acknowledgements;
+    } else {
+      const { data, error } = await db
+        .from("employee_employment_terms")
+        .select("*")
+        .eq("employee_id", employeeId)
+        .order("version_number", { ascending: false });
+      if (error) throw error;
+      termsList = data;
+      const termIds = (termsList || []).map(term => term.id);
+      if (termIds.length) {
+        const { data: ackData, error: ackError } = await db
+          .from("employee_employment_acknowledgements")
+          .select("*")
+          .in("terms_id", termIds);
+        if (ackError) throw ackError;
+        acknowledgements = ackData;
+      } else {
+        acknowledgements = [];
+      }
+    }
 
     container.replaceChildren();
 
@@ -7262,15 +7302,6 @@ async function loadEmploymentTermsHistory(employeeId) {
       container.appendChild(empty);
       return;
     }
-
-    const termIds = termsList.map(term => term.id);
-
-    const { data: acknowledgements, error: ackError } = await db
-      .from("employee_employment_acknowledgements")
-      .select("*")
-      .in("terms_id", termIds);
-
-    if (ackError) throw ackError;
 
     const ackMap = new Map(
       (acknowledgements || []).map(item => [item.terms_id, item])
