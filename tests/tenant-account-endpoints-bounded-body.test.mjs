@@ -6,6 +6,7 @@ const endpoints = [
   "../supabase/functions/admin-create-employee/index.ts",
   "../supabase/functions/admin-reset-employee-password/index.ts",
   "../supabase/functions/employee-account-update/index.ts",
+  "../supabase/functions/admin-update-company-member/index.ts",
 ].map((path) => readFileSync(new URL(path, import.meta.url), "utf8"));
 
 test("employee creation, password reset, and username update bound request bodies", () => {
