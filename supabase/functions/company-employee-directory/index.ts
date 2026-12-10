@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { readLimitedRequestBody } from "../_shared/read-limited-request-body.mjs";
 import { resolveTenantActor } from "../_shared/tenant-auth.ts";
 import { buildCompanyDirectory } from "../../../platform/company-directory.mjs";
 
@@ -69,18 +70,21 @@ Deno.serve(async (req) => {
       return respond({ code: "AUTH_REQUIRED", error: "Sign in is required." }, 401);
     }
 
-    let requestedCompanyId: string | null = null;
+    const rawBody = await readLimitedRequestBody(req, 4096);
+    if (rawBody === null) return respond({ code: "REQUEST_TOO_LARGE", error: "Request body is too large." }, 413);
+    let body: Record<string, unknown>;
     try {
-      const body = await req.json();
-      if (body?.company_id !== undefined && body.company_id !== null) {
-        if (typeof body.company_id !== "string" ||
-            !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.company_id)) {
-          return respond({ code: "COMPANY_ACCESS_DENIED", error: "Invalid company selection." }, 400);
-        }
-        requestedCompanyId = body.company_id;
+      const parsed: unknown = rawBody ? JSON.parse(rawBody) : {};
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return respond({ error: "Invalid JSON body." }, 400);
+      body = parsed as Record<string, unknown>;
+    } catch { return respond({ error: "Invalid JSON body." }, 400); }
+    let requestedCompanyId: string | null = null;
+    if (body.company_id !== undefined && body.company_id !== null) {
+      if (typeof body.company_id !== "string" ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.company_id)) {
+        return respond({ code: "COMPANY_ACCESS_DENIED", error: "Invalid company selection." }, 400);
       }
-    } catch {
-      return respond({ error: "Invalid JSON body." }, 400);
+      requestedCompanyId = body.company_id;
     }
 
     const url = Deno.env.get("SUPABASE_URL");
