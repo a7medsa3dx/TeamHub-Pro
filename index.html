@@ -5402,16 +5402,27 @@ if (signerName !== profile.full_name) {
 
     if (uploadError) throw uploadError;
 
-    const { error: insertError } = await db
-      .from("employee_employment_acknowledgements")
-      .insert({
-        terms_id: terms.id,
-        employee_id: profile.id,
-        signer_name: signerName,
-        signature_path: signaturePath
+    const termsProvider = window.teamHubCompanyContextProviderReady
+      ? await window.teamHubCompanyContextProviderReady
+      : window.teamHubCompanyContextProvider;
+    if (termsProvider?.enabled === true) {
+      const { mutateCompanyEmploymentTerms } = await import("./platform/company-employment-terms-client.mjs");
+      await mutateCompanyEmploymentTerms({
+        supabase: db, contextProvider: termsProvider, employeeId: profile.id,
+        action: "acknowledge",
+        payload: { terms_id: terms.id, signer_name: signerName, signature_path: signaturePath }
       });
-
-    if (insertError) throw insertError;
+    } else {
+      const { error: insertError } = await db
+        .from("employee_employment_acknowledgements")
+        .insert({
+          terms_id: terms.id,
+          employee_id: profile.id,
+          signer_name: signerName,
+          signature_path: signaturePath
+        });
+      if (insertError) throw insertError;
+    }
 
     employeeSignatureContext.clearRect(
       0,
@@ -5507,16 +5518,27 @@ $("submitEmployeeTermsResponse").onclick = async () => {
       throw new Error("تعذر التحقق من حساب الموظف.");
     }
 
-    const { error } = await db
-      .from("employee_employment_responses")
-      .insert({
-        terms_id: terms.id,
-        employee_id: profile.id,
-        response_type: employeePendingTermsResponseType,
-        response_note: note
+    const termsProvider = window.teamHubCompanyContextProviderReady
+      ? await window.teamHubCompanyContextProviderReady
+      : window.teamHubCompanyContextProvider;
+    if (termsProvider?.enabled === true) {
+      const { mutateCompanyEmploymentTerms } = await import("./platform/company-employment-terms-client.mjs");
+      await mutateCompanyEmploymentTerms({
+        supabase: db, contextProvider: termsProvider, employeeId: profile.id,
+        action: "respond",
+        payload: { terms_id: terms.id, response_type: employeePendingTermsResponseType, response_note: note }
       });
-
-    if (error) throw error;
+    } else {
+      const { error } = await db
+        .from("employee_employment_responses")
+        .insert({
+          terms_id: terms.id,
+          employee_id: profile.id,
+          response_type: employeePendingTermsResponseType,
+          response_note: note
+        });
+      if (error) throw error;
+    }
 
     employeePendingTermsResponseType = null;
 
