@@ -396,3 +396,13 @@ The next safe integration step is to add a real company-context consumer to one 
 - Added tests for successful payload projection, disabled/missing context, role denial, invalid inputs, and server-side feature-gate rejection; the quality workflow runs this test.
 - **Not wired into the legacy employee edit form yet.** The form's employee list still reads global `profiles` fields and its refresh path expects the old profile projection. Switching only the write would make the screen inconsistent (membership status/name would be updated while the old profile list remains unchanged). The read projection and write endpoint must be migrated together before this client is connected to the UI.
 - No Supabase schema/data, production function deployment, feature flag, or production frontend behavior was changed.
+
+
+### Separate owner/admin employee roster read path (10 December 2026)
+
+- Added `platform/company-member-admin-roster.mjs` and `supabase/functions/company-member-admin-directory/index.ts` for the private company administration roster.
+- This path is intentionally separate from the public/colleague directory: it includes active and company-suspended ordinary members, does not require employee directory consent, and still excludes globally disabled accounts.
+- The endpoint requires an authenticated actor resolved by `resolveTenantActor`, an active company, and owner/admin role. It derives the company from the verified membership, paginates membership/profile reads, and is gated by `TENANT_MEMBER_MANAGEMENT_ENABLED`.
+- Added `platform/company-member-admin-directory-client.mjs` to call the endpoint using only the provider's trusted dashboard gate, plus unit/contract tests for the projection, authorization, disabled flag, and response company binding.
+- The endpoint and browser client are **not yet wired into the legacy employee screen**. The legacy screen still depends on its old `profiles` roster and downstream employee shape; UI integration remains blocked until every roster consumer is adapted together.
+- No live Supabase schema/data, feature flag, Edge Function deployment, or production UI was changed. The new path remains disabled by default.
