@@ -63,6 +63,21 @@ test("employment term mutations require manager scope and same-company target me
   assert.match(source, /action === "publish_draft" \|\| action === "delete_draft"/);
 });
 
+test("employee acknowledgement and response actions are self-only and tied to a published same-company agreement", () => {
+  assert.match(source, /action === "acknowledge" \|\| action === "respond"/);
+  assert.match(source, /!selfRead \|\| actor\.userId !== employeeId/);
+  assert.match(source, /\.eq\("id", termsId\)\.eq\("company_id", actor\.companyId\)/);
+  assert.match(source, /\.eq\("employee_id", employeeId\)\.eq\("status", "published"\)/);
+  assert.match(source, /responseType !== "objection" && responseType !== "rejected"/);
+  assert.match(source, /SIGNER_NAME_MISMATCH/);
+});
+
+test("employee signature acknowledgement verifies the uploaded object path before recording it", () => {
+  assert.match(source, /new RegExp\("\^" \+ employeeId \+ "\/" \+ termsId/);
+  assert.match(source, /admin\.storage[\s\S]*?\.list\(folder, \{ search: fileName \}\)/);
+  assert.match(source, /company_id: actor\.companyId, terms_id: termsId, employee_id: employeeId/);
+});
+
 test("draft payload validates bounded text, nonnegative numeric values, and date/time formats", () => {
   assert.match(source, /value < 0/);
   assert.match(source, /value > 100/);
