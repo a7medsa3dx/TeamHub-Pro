@@ -70,3 +70,12 @@ test("team assignment cannot elevate or rewrite the company membership role", ()
   assert.match(source, /company_role: target\.role/);
   assert.doesNotMatch(source, /from\("company_memberships"\)[\s\S]*?\.update\(\{[^}]*role:/);
 });
+
+test("team management bounds untrusted JSON bodies before parsing", () => {
+  assert.match(source, /readLimitedRequestBody\(req, 8192\)/);
+  assert.match(source, /REQUEST_TOO_LARGE/);
+  assert.match(source, /}, 413\)/);
+  assert.match(source, /Invalid JSON body/);
+  assert.match(source, /Array\.isArray\(parsed\)/);
+  assert.match(source, /read-limited-request-body\.mjs/);
+});
