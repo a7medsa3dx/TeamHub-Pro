@@ -46,7 +46,7 @@ test("member-management feature gate executes before parsing input or creating p
   assert.ok(gate >= 0);
   assert.ok(parseBody > gate, "request body must not be processed before the gate");
   assert.match(source, /REQUEST_TOO_LARGE/);
-  assert.match(source, /JSON\\.parse\\(rawBody\\)/);
+  assert.match(source, /JSON\.parse\(rawBody\)/);
   assert.ok(serviceClient > gate, "service-role client must not be created before the gate");
   assert.ok(authClient > gate, "Auth client must not be created before the gate");
 });
