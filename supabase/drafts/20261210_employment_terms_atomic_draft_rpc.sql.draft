@@ -45,6 +45,7 @@ begin
   if found and v_latest.status = 'draft' then
     update public.employee_employment_terms
     set job_title = nullif(p_payload->>'job_title', ''),
+        monthly_target = null,
         monthly_salary = nullif(p_payload->>'monthly_salary', '')::numeric,
         monthly_target = null,
         tier1_min_target_percent = nullif(p_payload->>'tier1_min_target_percent', '')::numeric,
