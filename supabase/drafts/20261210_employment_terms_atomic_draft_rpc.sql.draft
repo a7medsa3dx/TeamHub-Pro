@@ -1,0 +1,106 @@
+-- DRAFT ONLY — NOT APPLIED TO ANY SUPABASE PROJECT.
+-- Atomic, tenant-scoped employment-terms draft save.
+-- Prerequisites: workspace membership foundation, company_id backfill,
+-- employee_employment_terms.company_id NOT NULL, and the reviewed tenant FK/RLS plan.
+-- Apply and validate on isolated Staging only; never run directly on Production.
+
+begin;
+
+create unique index if not exists employee_employment_terms_company_employee_version_uidx
+  on public.employee_employment_terms (company_id, employee_id, version_number);
+
+create or replace function public.save_company_employment_terms_draft(
+  p_company_id uuid,
+  p_employee_id uuid,
+  p_actor_id uuid,
+  p_payload jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $function$
+declare
+  v_latest public.employee_employment_terms%rowtype;
+  v_saved public.employee_employment_terms%rowtype;
+  v_next_version integer;
+begin
+  if p_company_id is null or p_employee_id is null or p_actor_id is null
+     or p_payload is null or jsonb_typeof(p_payload) <> 'object' then
+    raise exception 'Invalid employment terms draft input' using errcode = '22023';
+  end if;
+
+  -- Serialize version allocation and edits for this employee within this company.
+  perform pg_advisory_xact_lock(
+    hashtextextended(p_company_id::text || ':' || p_employee_id::text, 0)
+  );
+
+  select * into v_latest
+  from public.employee_employment_terms
+  where company_id = p_company_id and employee_id = p_employee_id
+  order by version_number desc
+  limit 1
+  for update;
+
+  if found and v_latest.status = 'draft' then
+    update public.employee_employment_terms
+    set job_title = nullif(p_payload->>'job_title', ''),
+        monthly_salary = nullif(p_payload->>'monthly_salary', '')::numeric,
+        monthly_target = null,
+        tier1_min_target_percent = nullif(p_payload->>'tier1_min_target_percent', '')::numeric,
+        tier1_total_sales_rate = nullif(p_payload->>'tier1_total_sales_rate', '')::numeric,
+        tier2_min_target_percent = nullif(p_payload->>'tier2_min_target_percent', '')::numeric,
+        tier2_triple_zero_rate = nullif(p_payload->>'tier2_triple_zero_rate', '')::numeric,
+        tier2_plus_rate = nullif(p_payload->>'tier2_plus_rate', '')::numeric,
+        work_start = nullif(p_payload->>'work_start', '')::time,
+        work_end = nullif(p_payload->>'work_end', '')::time,
+        break_minutes = nullif(p_payload->>'break_minutes', '')::integer,
+        weekly_day_off = nullif(p_payload->>'weekly_day_off', ''),
+        effective_from = nullif(p_payload->>'effective_from', '')::date,
+        additional_terms = nullif(p_payload->>'additional_terms', ''),
+        status = 'draft'
+    where id = v_latest.id and company_id = p_company_id
+      and employee_id = p_employee_id and status = 'draft'
+    returning * into v_saved;
+    if not found then
+      raise exception 'Draft changed while saving; reload and retry' using errcode = '40001';
+    end if;
+  else
+    select coalesce(max(version_number), 0) + 1 into v_next_version
+    from public.employee_employment_terms
+    where company_id = p_company_id and employee_id = p_employee_id;
+
+    insert into public.employee_employment_terms (
+      company_id, employee_id, job_title, monthly_salary, monthly_target,
+      tier1_min_target_percent, tier1_total_sales_rate,
+      tier2_min_target_percent, tier2_triple_zero_rate, tier2_plus_rate,
+      work_start, work_end, break_minutes, weekly_day_off, effective_from,
+      additional_terms, status, version_number, created_by
+    ) values (
+      p_company_id, p_employee_id, nullif(p_payload->>'job_title', ''),
+      nullif(p_payload->>'monthly_salary', '')::numeric, null,
+      nullif(p_payload->>'tier1_min_target_percent', '')::numeric,
+      nullif(p_payload->>'tier1_total_sales_rate', '')::numeric,
+      nullif(p_payload->>'tier2_min_target_percent', '')::numeric,
+      nullif(p_payload->>'tier2_triple_zero_rate', '')::numeric,
+      nullif(p_payload->>'tier2_plus_rate', '')::numeric,
+      nullif(p_payload->>'work_start', '')::time,
+      nullif(p_payload->>'work_end', '')::time,
+      nullif(p_payload->>'break_minutes', '')::integer,
+      nullif(p_payload->>'weekly_day_off', ''),
+      nullif(p_payload->>'effective_from', '')::date,
+      nullif(p_payload->>'additional_terms', ''),
+      'draft', v_next_version, p_actor_id
+    ) returning * into v_saved;
+  end if;
+
+  return to_jsonb(v_saved);
+end;
+$function$;
+
+revoke all on function public.save_company_employment_terms_draft(uuid, uuid, uuid, jsonb)
+  from public, anon, authenticated;
+grant execute on function public.save_company_employment_terms_draft(uuid, uuid, uuid, jsonb)
+  to service_role;
+
+commit;
