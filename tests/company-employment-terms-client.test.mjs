@@ -86,6 +86,19 @@ test("employment terms client supports employee acknowledgement and response act
   assert.equal(calls.length, 2);
 });
 
+test("employment terms client returns the server-authorized signature upload session", async () => {
+  const supabase = { functions: { invoke: async () => ({
+    data: { success: true, company_id: companyId, signature_upload: { path: employeeId + "/33333333-3333-4333-8333-333333333333/44444444-4444-4444-8444-444444444444.png", token: "signed-token" } },
+    error: null,
+  }) } } };
+  const result = await mutateCompanyEmploymentTerms({
+    supabase, contextProvider: contextProvider(), employeeId,
+    action: "prepare_signature_upload",
+    payload: { terms_id: "33333333-3333-4333-8333-333333333333" },
+  });
+  assert.equal(result.signatureUpload.token, "signed-token");
+});
+
 test("employment terms mutation client blocks disabled context and unsupported actions", async () => {
   let invoked = false;
   const supabase = { functions: { invoke: async () => { invoked = true; return {}; } } };
