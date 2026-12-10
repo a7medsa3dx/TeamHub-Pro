@@ -66,6 +66,10 @@ jobs:
         run: node --test tests/validate-company-team-manage.test.mjs
       - name: Validate tenant-scoped company member update endpoint
         run: node --test tests/validate-admin-update-company-member.test.mjs
+      - name: Validate admin-only company employee roster endpoint
+        run: node --test tests/validate-company-member-admin-directory.test.mjs
+      - name: Test admin company employee roster projection
+        run: node --test tests/company-member-admin-roster.test.mjs
       - name: Test fail-closed company member admin browser client
         run: node --test tests/company-member-admin-client.test.mjs
       - name: Validate tenant-gated company settings update endpoint
@@ -233,6 +237,7 @@ jobs:
           deno check supabase/functions/company-team-manage/index.ts
           deno check supabase/functions/company-invitations/index.ts
           deno check supabase/functions/company-employee-directory/index.ts
+          deno check supabase/functions/company-member-admin-directory/index.ts
           deno check supabase/functions/employee-account-update/index.ts
           deno check supabase/functions/employee-directory-consent/index.ts
           deno check supabase/functions/global-user-discovery/index.ts
