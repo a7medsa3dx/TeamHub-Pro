@@ -73,7 +73,7 @@ export function mountConnectionConversationView({
     else if (!state.messages.length) status.textContent = t.empty;
     else status.textContent = "";
     refresh.disabled = state.loading || state.sending;
-    older.disabled = state.loading || !state.hasMore || state.messages.length === 0;
+    older.disabled = state.loading || state.sending || !state.hasMore || state.messages.length === 0;
     send.disabled = state.loading || state.sending || !input.value.trim();
   };
   const onInput = () => { send.disabled = latestState.loading || latestState.sending || !input.value.trim(); };
