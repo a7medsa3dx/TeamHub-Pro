@@ -6,8 +6,10 @@ import { buildFrontendResourceInventory, classifyFrontendResource } from "../pla
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const inventory = buildFrontendResourceInventory(html);
 
-test("legacy app remains blocked from multi-company activation until schema and query cutover", () => {
+test("legacy app loads the company context facade but keeps it hard-disabled before schema and query cutover", () => {
   assert.equal((html.match(/company_id/g) || []).length, 0);
+  assert.match(html, /import\\s*\\{\\s*createCompanyContextProvider\\s*\\}\\s*from\\s*["']\\.\\/platform\\/company-context-provider\\.mjs["']/);
+  assert.match(html, /createCompanyContextProvider\\(\\{[\\s\\S]*?enabled:\\s*false/);
   assert.doesNotMatch(html, /TEAMHUB_COMPANY_CONTEXT_ENABLED|bootLegacyCompanySession|TEAMHUB_COMPANY_SESSION/);
 });
 
