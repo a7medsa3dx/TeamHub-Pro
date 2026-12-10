@@ -1,0 +1,57 @@
+/**
+ * Safe integration adapter for the legacy single-file application.
+ *
+ * The company context stays disabled until tenant schema, RLS, Edge Functions
+ * and resource cutover are verified in staging. This adapter only exposes an
+ * event-driven seam and never rewrites the legacy profile or data access.
+ */
+import { createCompanyContextProvider } from "./company-context-provider.mjs";
+
+export function bootLegacyCompanyContext({
+  windowRef = globalThis.window,
+  supabase = windowRef?.db,
+  enabled = false,
+  onError = error => windowRef?.console?.error?.("TEAMHUB company context bootstrap failed", error)
+} = {}) {
+  if (!windowRef || typeof windowRef !== "object") {
+    throw new TypeError("A window reference is required");
+  }
+
+  const existing = windowRef.teamHubCompanyContextProvider;
+  if (existing) return existing;
+
+  let emittedDuringStart = false;
+  const emit = snapshot => {
+    emittedDuringStart = true;
+    try {
+      if (typeof windowRef.dispatchEvent === "function" &&
+          typeof windowRef.CustomEvent === "function") {
+        windowRef.dispatchEvent(new windowRef.CustomEvent(
+          "teamhub:company-context-change",
+          { detail: snapshot }
+        ));
+      }
+    } catch (error) {
+      onError(error);
+    }
+  };
+
+  const provider = createCompanyContextProvider({
+    windowRef,
+    supabase,
+    enabled,
+    onChange: emit
+  });
+  windowRef.teamHubCompanyContextProvider = provider;
+
+  Promise.resolve()
+    .then(() => provider.start())
+    .then(snapshot => {
+      // Enabled runtimes publish through onChange. Disabled mode has no
+      // Auth listener, so publish its initial closed snapshot exactly once.
+      if (!emittedDuringStart) emit(snapshot);
+    })
+    .catch(error => onError(error));
+
+  return provider;
+}
