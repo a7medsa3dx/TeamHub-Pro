@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { requireTenantRole, resolveTenantActor } from "../_shared/tenant-auth.ts";
+import { readLimitedRequestBody } from "../_shared/read-limited-request-body.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://teamhub-pro.pages.dev",
@@ -51,8 +52,21 @@ Deno.serve(async (req) => {
       return respond({ code: "AUTH_REQUIRED", error: "Session is invalid." }, 401);
     }
 
-    const body = await req.json();
-    const { company_id, employee_id, display_name, job_title, active } = body ?? {};
+    const rawBody = await readLimitedRequestBody(req, 8192);
+    if (rawBody === null) {
+      return respond({ code: "REQUEST_TOO_LARGE", error: "Request body is too large." }, 413);
+    }
+    let body: Record<string, unknown>;
+    try {
+      const parsed: unknown = rawBody ? JSON.parse(rawBody) : {};
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return respond({ error: "Invalid JSON body." }, 400);
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return respond({ error: "Invalid JSON body." }, 400);
+    }
+    const { company_id, employee_id, display_name, job_title, active } = body;
     if (
       (company_id !== undefined && company_id !== null &&
         (typeof company_id !== "string" ||
