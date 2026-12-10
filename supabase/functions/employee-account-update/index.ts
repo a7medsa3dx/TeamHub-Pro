@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { resolveTenantActor } from "../_shared/tenant-auth.ts";
+import { readLimitedRequestBody } from "../_shared/read-limited-request-body.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://teamhub-pro.pages.dev",
@@ -47,9 +48,22 @@ Deno.serve(async (req) => {
     const { data: authData, error: authError } = await authClient.auth.getUser(authorization.slice(7));
     if (authError || !authData.user) return respond({ code: "AUTH_REQUIRED", error: "جلسة الدخول غير صالحة" }, 401);
 
-    const body = await req.json();
-    const username = String(body?.username ?? "").trim().toLowerCase();
-    const companyId = body?.company_id;
+    const rawBody = await readLimitedRequestBody(req, 8192);
+    if (rawBody === null) {
+      return respond({ code: "REQUEST_TOO_LARGE", error: "حجم الطلب أكبر من المسموح" }, 413);
+    }
+    let body: Record<string, unknown>;
+    try {
+      const parsed: unknown = rawBody ? JSON.parse(rawBody) : {};
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return respond({ error: "بيانات الطلب غير صالحة" }, 400);
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return respond({ error: "بيانات الطلب غير صالحة" }, 400);
+    }
+    const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
+    const companyId = body.company_id;
     if (
       !/^[a-z0-9._-]{3,30}$/.test(username) ||
       (companyId !== undefined && companyId !== null &&
