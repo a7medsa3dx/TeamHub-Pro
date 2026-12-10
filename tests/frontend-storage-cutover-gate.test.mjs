@@ -4,8 +4,10 @@ import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
-test("legacy signature upload is explicitly identified as pre-tenant and must not be enabled by tenant Storage policies", () => {
-  assert.match(html, /const signaturePath\s*=\s*\x60\$\{profile\.id\}\/\$\{terms\.id\}\/\$\{Date\.now\(\)\}\.png\x60/);
+test("tenant signature upload uses a server-issued token and legacy upload stays provider-disabled", () => {
+  assert.match(html, /action: "prepare_signature_upload"/);
+  assert.match(html, /uploadToSignedUrl\(signaturePath, uploadSession\.signatureUpload\.token/);
+  assert.match(html, /signaturePath = \x60\$\{profile\.id\}\/\$\{terms\.id\}\/\$\{Date\.now\(\)\}\.png\x60/);
   assert.match(html, /\.from\(["']employee-signatures["']\)\s*\.upload\(signaturePath/);
   assert.doesNotMatch(html, /TEAMHUB_COMPANY_CONTEXT_ENABLED|bootLegacyCompanySession|TEAMHUB_COMPANY_SESSION/);
 });
