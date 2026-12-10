@@ -7,7 +7,7 @@
  * Enabling it is unsafe until the tenant schema, RLS, Edge Functions, account
  * backfill, and frontend resource cutover have been verified in staging.
  */
-import { bootLegacyCompanySession } from "./company-storage-context.mjs";
+import { bootLegacyCompanySession } from "./legacy-app-company-session.mjs";
 import { resolveCompanyDashboardGate } from "./company-dashboard-gate.mjs";
 
 function freeze(value) {
