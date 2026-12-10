@@ -6581,7 +6581,16 @@ manager old ack queries    const formatDate = value =>
         "\nتاريخ القبول: " +
         formatDate(acknowledgement.acknowledged_at);
 
-      if (acknowledgement.signature_path && !tenantData) {
+      if (tenantData && acknowledgement.signature_url) {
+        const image = document.createElement("img");
+        image.src = acknowledgement.signature_url;
+        image.alt = "توقيع الموظف";
+        image.style.cssText =
+          "display:block;max-width:100%;width:320px;margin-top:10px;border:1px solid #dce4eb;border-radius:10px;background:#fff;padding:8px;";
+        const caption = document.createElement("p");
+        caption.textContent = "صورة التوقيع الإلكتروني:";
+        signatureArea.append(caption, image);
+      } else if (acknowledgement.signature_path && !tenantData) {
         const { data: signedFile, error: signedError } =
           await db.storage
             .from("employee-signatures")
