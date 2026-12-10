@@ -386,3 +386,13 @@ This is deliberately an integration seam, not tenant activation:
 - The latest verified GitHub Actions push and pull-request runs for the integration checkpoint completed successfully. This validates repository checks only; it is not a browser end-to-end test or a live RLS proof.
 
 The next safe integration step is to add a real company-context consumer to one isolated UI surface only after the staging schema and authenticated resolver are available. Do not use this facade to scope legacy table calls while `company_id` is absent from the live schema.
+
+
+### Company member admin browser client contract (10 December 2026)
+
+- Added `platform/company-member-admin-client.mjs` as the only planned browser client for the existing `admin-update-company-member` endpoint.
+- It derives `company_id` exclusively from the authenticated provider's `gate.companyId`; it does not accept a caller-supplied company ID, and requires an allowed dashboard gate plus owner/admin role.
+- Invalid context, unsupported roles, malformed member data, endpoint errors, and disabled server feature gates fail closed. There is no fallback to a direct `profiles` update.
+- Added tests for successful payload projection, disabled/missing context, role denial, invalid inputs, and server-side feature-gate rejection; the quality workflow runs this test.
+- **Not wired into the legacy employee edit form yet.** The form's employee list still reads global `profiles` fields and its refresh path expects the old profile projection. Switching only the write would make the screen inconsistent (membership status/name would be updated while the old profile list remains unchanged). The read projection and write endpoint must be migrated together before this client is connected to the UI.
+- No Supabase schema/data, production function deployment, feature flag, or production frontend behavior was changed.
