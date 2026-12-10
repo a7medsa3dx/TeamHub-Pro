@@ -40,3 +40,12 @@ test("leave settings preserve bounded monthly, annual and consecutive-day rules"
   assert.match(source, /annual_leave_allowance\).*<= 366/);
   assert.match(source, /max_consecutive_annual_days\).*>= 1/);
 });
+
+test("leave settings validates action and narrows the validated settings payload for TypeScript", () => {
+  assert.match(source, /action !== "read" && action !== "save"/);
+  assert.doesNotMatch(source, /\["read", "save"\]\.includes\(action\)/);
+  assert.match(source, /const leaveSettings = settings as \{/);
+  assert.match(source, /monthly_leave_limit: leaveSettings\.monthly_leave_limit/);
+  assert.match(source, /annual_leave_allowance: leaveSettings\.annual_leave_allowance/);
+  assert.match(source, /max_consecutive_annual_days: leaveSettings\.max_consecutive_annual_days/);
+});
