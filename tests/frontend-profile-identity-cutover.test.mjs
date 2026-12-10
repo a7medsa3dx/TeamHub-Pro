@@ -13,7 +13,7 @@ test("legacy frontend profile access remains explicitly inventoried before ident
   assert.equal(profileCalls.length, 29, "profile callsite count changed; re-audit every global identity access");
   assert.equal(profileWrites.length, 1, "profile write inventory changed; review server-side replacement before cutover");
   assert.equal(profileWrites[0]?.[1], "update");
-  assert.equal((html.match(/company_id/g) || []).length, 1, "only the gated password-reset request may pass selected-company scope before the broader frontend cutover");
+  assert.equal((html.match(/company_id/g) || []).length, 3, "only gated account administration requests may pass selected-company scope before the broader frontend cutover");
   const passwordResetCall = html.split("admin-reset-employee-password")[1]?.slice(0, 1800) || "";
   assert.match(passwordResetCall, /company_id: companyId/);
 });
