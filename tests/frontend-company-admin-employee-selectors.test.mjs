@@ -27,7 +27,7 @@ test("shared admin employee choices use selected-company roster when tenant cont
 
 test("smart-message, employment-terms, and leave selectors share the tenant-aware employee source", () => {
   const smart = functionSource("async function loadSmartMessageEmployees", "// حفظ إعدادات الرسالة");
-  const terms = functionSource("async function loadTermsEmployees", "async function loadEmployeeTerms");
+  const terms = functionSource("async function loadTermsEmployees", "async function saveEmploymentTermsDraft");
   const days = functionSource("async function loadDayOffEmployees", "// إعدادات حصص الإجازات لكل موظف");
   const history = functionSource("async function loadDayOffHistory", "async function renderDayOffHistory");
   for (const source of [smart, terms, days, history]) {
