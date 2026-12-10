@@ -80,6 +80,16 @@ export async function mutateCompanyEmploymentTerms({
   if (["save_draft", "publish_draft"].includes(action) && (!data.terms || typeof data.terms !== "object")) {
     throw new Error("Invalid company employment terms mutation response.");
   }
+  if (action === "prepare_signature_upload" &&
+      (typeof data.signature_upload?.path !== "string" || typeof data.signature_upload?.token !== "string")) {
+    throw new Error("Invalid company employment terms signature upload response.");
+  }
+  if (action === "acknowledge" && (!data.acknowledgement || typeof data.acknowledgement !== "object")) {
+    throw new Error("Invalid company employment terms acknowledgement response.");
+  }
+  if (action === "respond" && (!data.response || typeof data.response !== "object")) {
+    throw new Error("Invalid company employment terms response submission.");
+  }
   return Object.freeze({
     companyId: gate.companyId,
     terms: data.terms ?? null,
