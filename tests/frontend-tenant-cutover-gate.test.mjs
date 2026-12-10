@@ -7,9 +7,13 @@ const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const inventory = buildFrontendResourceInventory(html);
 
 test("legacy app loads the company context facade but keeps it hard-disabled before schema and query cutover", () => {
-  assert.equal((html.match(/company_id/g) || []).length, 1);
+  assert.equal((html.match(/company_id/g) || []).length, 3);
   const passwordResetCall = html.split("admin-reset-employee-password")[1]?.slice(0, 1800) || "";
   assert.match(passwordResetCall, /company_id: companyId/);
+  const usernameUpdateCall = html.split("employee-account-update")[1]?.slice(0, 1400) || "";
+  assert.match(usernameUpdateCall, /company_id:companyId/);
+  const employeeCreateCall = html.split("admin-create-employee")[1]?.slice(0, 1500) || "";
+  assert.match(employeeCreateCall, /company_id: companyId/);
   assert.match(html, /import\(["']\.\/platform\/legacy-company-context-bootstrap\.mjs["']\)/);
   assert.match(html, /const teamHubCompanyContextEnabled = false/);
   assert.match(html, /bootLegacyCompanyContext\(\{[\s\S]*?enabled:\s*teamHubCompanyContextEnabled/);
