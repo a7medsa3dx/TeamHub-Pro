@@ -31,7 +31,6 @@ function setup() {
     subscribe(fn) { listeners.add(fn); fn(this.snapshot()); return () => listeners.delete(fn); },
     async loadInitial() { calls.push("initial"); },
     async refreshLatest() { calls.push("refresh"); },
-    async refreshLatest() { calls.push("refresh"); },
     async loadOlder() { calls.push("older"); },
     async sendMessage(message) { calls.push(["send", message]); },
     update(patch) { Object.assign(state, patch); for (const fn of listeners) fn(this.snapshot()); },
