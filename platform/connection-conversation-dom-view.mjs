@@ -6,8 +6,8 @@ function element(documentRef, tag, text) {
 
 function labels(locale) {
   return locale === "en"
-    ? { title: "Conversation", older: "Load older messages", placeholder: "Write a message…", send: "Send", loading: "Loading…", empty: "No messages yet.", failed: "Unable to complete this action." }
-    : { title: "المحادثة", older: "تحميل رسائل أقدم", placeholder: "اكتب رسالة…", send: "إرسال", loading: "جارٍ التحميل…", empty: "لا توجد رسائل بعد.", failed: "تعذر تنفيذ العملية." };
+    ? { title: "Conversation", refresh: "Refresh messages", older: "Load older messages", placeholder: "Write a message…", send: "Send", loading: "Loading…", empty: "No messages yet.", failed: "Unable to complete this action." }
+    : { title: "المحادثة", refresh: "تحديث الرسائل", older: "تحميل رسائل أقدم", placeholder: "اكتب رسالة…", send: "إرسال", loading: "جارٍ التحميل…", empty: "لا توجد رسائل بعد.", failed: "تعذر تنفيذ العملية." };
 }
 
 /**
@@ -24,6 +24,7 @@ export function mountConnectionConversationView({
       !controller || typeof controller.snapshot !== "function" ||
       typeof controller.loadInitial !== "function" ||
       typeof controller.loadOlder !== "function" ||
+      typeof controller.refreshLatest !== "function" ||
       typeof controller.sendMessage !== "function") {
     throw new TypeError("A root element and conversation controller are required");
   }
@@ -35,6 +36,8 @@ export function mountConnectionConversationView({
   const section = element(documentRef, "section");
   section.setAttribute("aria-label", t.title);
   const heading = element(documentRef, "h2", t.title);
+  const refresh = element(documentRef, "button", t.refresh);
+  refresh.type = "button";
   const older = element(documentRef, "button", t.older);
   older.type = "button";
   const list = element(documentRef, "ol");
@@ -47,7 +50,7 @@ export function mountConnectionConversationView({
   input.setAttribute("aria-label", t.placeholder);
   const send = element(documentRef, "button", t.send);
   send.type = "button";
-  section.append(heading, older, list, status, input, send);
+  section.append(heading, refresh, older, list, status, input, send);
   root.replaceChildren(section);
 
   let destroyed = false;
@@ -69,10 +72,15 @@ export function mountConnectionConversationView({
     else if (actionError) status.textContent = actionError;
     else if (!state.messages.length) status.textContent = t.empty;
     else status.textContent = "";
+    refresh.disabled = state.loading || state.sending;
     older.disabled = state.loading || !state.hasMore || state.messages.length === 0;
     send.disabled = state.loading || state.sending || !input.value.trim();
   };
   const onInput = () => { send.disabled = latestState.loading || latestState.sending || !input.value.trim(); };
+  const onRefresh = async () => {
+    try { actionError = ""; await controller.refreshLatest(); }
+    catch { if (!destroyed) { actionError = t.failed; render(controller.snapshot()); } }
+  };
   const onOlder = async () => {
     try { actionError = ""; await controller.loadOlder(); }
     catch { if (!destroyed) { actionError = t.failed; render(controller.snapshot()); } }
@@ -89,6 +97,7 @@ export function mountConnectionConversationView({
     }
     if (!destroyed) render(controller.snapshot());
   };
+  refresh.addEventListener("click", onRefresh);
   older.addEventListener("click", onOlder);
   input.addEventListener("input", onInput);
   send.addEventListener("click", onSend);
@@ -102,6 +111,7 @@ export function mountConnectionConversationView({
     destroy() {
       if (destroyed) return;
       destroyed = true;
+      refresh.removeEventListener("click", onRefresh);
       older.removeEventListener("click", onOlder);
       input.removeEventListener("input", onInput);
       send.removeEventListener("click", onSend);
