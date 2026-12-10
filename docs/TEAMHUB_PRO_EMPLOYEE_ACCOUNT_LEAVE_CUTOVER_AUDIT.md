@@ -60,6 +60,7 @@ Status: read-only audit; no live Supabase changes or deployments.
 - Reads filter by both `company_id` and `employee_id`; writes use the planned composite conflict key `company_id,employee_id`.
 - Added a fail-closed browser client and connected the existing employee leave-settings read/save UI to it only when the company-context provider is enabled. The legacy path remains only while the provider is disabled.
 - The separate employee account list now uses the selected-company admin roster when the provider is enabled; an enabled-path error does not fall back to a global profile query.
+- Employee creation and username-update browser requests now include the selected `company_id` when tenant context is enabled; employee creation additionally requires an allowed owner/admin gate in the browser, with server-side authorization still authoritative.
 - Added client, endpoint-contract and frontend cutover tests, and wired them into GitHub Actions.
 
 ### Remaining prerequisites
