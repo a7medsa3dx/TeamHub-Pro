@@ -124,7 +124,12 @@ Deno.serve(async (req) => {
       const numberFields = ["monthly_salary", "tier1_min_target_percent", "tier1_total_sales_rate", "tier2_min_target_percent", "tier2_triple_zero_rate", "tier2_plus_rate", "break_minutes"];
       for (const field of numberFields) {
         const value = body[field];
-        if (value !== null && value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || (field === "break_minutes" && (!Number.isInteger(value) || value < 0)))) {
+        const percentageField = field === "tier1_min_target_percent" || field === "tier2_min_target_percent";
+        if (value !== null && value !== undefined && (
+          typeof value !== "number" || !Number.isFinite(value) || value < 0 ||
+          (percentageField && value > 100) ||
+          (field === "break_minutes" && !Number.isInteger(value))
+        )) {
           return respond({ code: "INVALID_EMPLOYMENT_TERMS", error: "Invalid " + field + " value." }, 400);
         }
       }
@@ -133,6 +138,22 @@ Deno.serve(async (req) => {
         if (value !== null && value !== undefined && typeof value !== "string") {
           return respond({ code: "INVALID_EMPLOYMENT_TERMS", error: "Invalid " + field + " value." }, 400);
         }
+      }
+      if (typeof body.additional_terms === "string" && body.additional_terms.length > 4000) {
+        return respond({ code: "INVALID_EMPLOYMENT_TERMS", error: "Additional terms are too long." }, 400);
+      }
+      if (typeof body.weekly_day_off === "string" && body.weekly_day_off.length > 80) {
+        return respond({ code: "INVALID_EMPLOYMENT_TERMS", error: "Weekly day off value is too long." }, 400);
+      }
+      for (const field of ["work_start", "work_end"]) {
+        const value = body[field];
+        if (value !== null && value !== undefined && (typeof value !== "string" || !/^([01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d)?$/.test(value))) {
+          return respond({ code: "INVALID_EMPLOYMENT_TERMS", error: "Invalid " + field + " time." }, 400);
+        }
+      }
+      if (body.effective_from !== null && body.effective_from !== undefined &&
+          (typeof body.effective_from !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(body.effective_from))) {
+        return respond({ code: "INVALID_EMPLOYMENT_TERMS", error: "Invalid effective date." }, 400);
       }
       const { data: profile, error: profileError } = await admin.from("profiles")
         .select("job_title").eq("id", employeeId).maybeSingle();
