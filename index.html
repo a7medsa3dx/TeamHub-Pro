@@ -9406,14 +9406,11 @@ $("addSaleForm").addEventListener("submit", async event => {
   message.textContent = "";
 
   try {
-    const { data: employee, error: employeeError } = await db
-      .from("profiles")
-      .select("id, full_name")
-      .eq("employee_code", employeeCode)
-      .eq("role", "employee")
-      .single();
-
-    if (employeeError) throw employeeError;
+    const companyEmployees = await loadCompanyAdminEmployeeChoices({ activeOnly: true });
+    const employee = companyEmployees.find(item =>
+      String(item.employee_code || "").trim().toLowerCase() === employeeCode.toLowerCase()
+    );
+    if (!employee) throw new Error("الموظف غير موجود ضمن موظفي الشركة المحددة.");
 
     const { data: authData, error: authError } =
       await db.auth.getUser();
@@ -9501,13 +9498,7 @@ async function loadSalesList() {
   try {
 
     // تحميل قائمة الموظفين
-    const { data: employees, error: employeesError } = await db
-      .from("profiles")
-      .select("id, employee_code, full_name")
-      .eq("role", "employee")
-      .order("employee_code");
-
-    if (employeesError) throw employeesError;
+    const employees = await loadCompanyAdminEmployeeChoices();
 
     // تجهيز قائمة الاختيار
     select.replaceChildren();
@@ -10782,14 +10773,7 @@ async function loadAttendanceReport() {
   body.innerHTML = '<tr><td colspan="8">جارٍ التحميل...</td></tr>';
 
   try {
-    const { data: employees, error: employeesError } = await db
-      .from("profiles")
-      .select("id, full_name, employee_code")
-      .eq("role", "employee")
-      .eq("active", true)
-      .order("employee_code");
-
-    if (employeesError) throw employeesError;
+    const employees = await loadCompanyAdminEmployeeChoices({ activeOnly: true });
 
     
 const { data: records, error: recordsError } = await db
@@ -11129,11 +11113,7 @@ async function loadDayOffRecords() {
 
   if (error) throw error;
 
-  const { data: employees, error: employeesError } = await db
-    .from("profiles")
-    .select("id, full_name, employee_code");
-
-  if (employeesError) throw employeesError;
+  const employees = await loadCompanyAdminEmployeeChoices();
 
   const employeesMap = new Map(
     (employees || []).map(employee => [employee.id, employee])
