@@ -29,7 +29,7 @@ function setup() {
   const controller = {
     snapshot: () => ({ ...state, messages: [...state.messages] }),
     subscribe(fn) { listeners.add(fn); fn(this.snapshot()); return () => listeners.delete(fn); },
-    async loadInitial() { calls.push("initial"); },
+    async loadInitial() { calls.push("initial"); },\n    async refreshLatest() { calls.push("refresh"); },
     async loadOlder() { calls.push("older"); },
     async sendMessage(message) { calls.push(["send", message]); },
     update(patch) { Object.assign(state, patch); for (const fn of listeners) fn(this.snapshot()); },
@@ -54,7 +54,7 @@ test("renders message bodies as text, never as markup", () => {
     hasMore: false,
   });
   const section = h.root.children[0];
-  const list = section.children[2];
+  const list = section.children[3];
   assert.equal(list.children[0].children[0].textContent, "<img src=x onerror=alert(1)>");
   assert.equal(list.children[0].children[0].children.length, 0);
 });
@@ -77,7 +77,7 @@ test("older and send controls call the controller and use accessible labels", as
   assert.equal(input.attributes["aria-label"], "Write a message…");
 });
 
-test("rejects missing root or controller", () => {
+test("refresh control requests the newest page and is localized", async () => {\n  const h = setup();\n  mountConnectionConversationView({ root: h.root, controller: h.controller, documentRef, locale: "en" });\n  const section = h.root.children[0];\n  assert.equal(section.children[1].textContent, "Refresh messages");\n  await section.children[1].click();\n  assert.equal(h.calls.includes("refresh"), true);\n});\n\ntest("rejects missing root or controller", () => {
   assert.throws(() => mountConnectionConversationView({ root: null, controller: {} }), /required/);
 });
 
@@ -91,5 +91,5 @@ test("keeps a failed-send message visible after the controller refreshes", async
   input.value = "Hello";
   input.listeners.get("input")();
   await send.listeners.get("click")();
-  assert.equal(section.children[3].textContent, "Unable to complete this action.");
+  assert.equal(section.children[4].textContent, "Unable to complete this action.");
 });
