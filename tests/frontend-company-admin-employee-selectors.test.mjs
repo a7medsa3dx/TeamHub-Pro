@@ -49,3 +49,10 @@ test("sales entry, sales history, attendance report, and day-off history use sel
   assert.doesNotMatch(salesHistory, /\.from\(["']profiles["']\)/);
   assert.doesNotMatch(attendance, /\.from\(["']profiles["']\)/);
 });
+
+test("dashboard employee cache uses the shared fail-closed company roster source", () => {
+  const dashboardLoader = functionSource("async function loadEmployees()", "async function loadEmployeeTaskSettings");
+  assert.match(dashboardLoader, /loadCompanyAdminEmployeeChoices/);
+  assert.match(dashboardLoader, /A\.employees = sortStaff\(employees \|\| \[\]\)/);
+  assert.doesNotMatch(dashboardLoader, /\.from\(["']profiles["']\)/);
+});
