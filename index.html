@@ -6072,6 +6072,33 @@ async function loadSelectedSmartMessage() {
 
 
 // تحميل قائمة الموظفين
+async function loadCompanyAdminEmployeeChoices({ activeOnly = false } = {}) {
+  const companyContextProvider = window.teamHubCompanyContextProviderReady
+    ? await window.teamHubCompanyContextProviderReady
+    : window.teamHubCompanyContextProvider;
+  let employees;
+  if (companyContextProvider?.enabled === true) {
+    const [{ loadCompanyMemberAdminRoster }, { toLegacyCompanyEmployees }] = await Promise.all([
+      import("./platform/company-member-admin-directory-client.mjs"),
+      import("./platform/company-member-admin-roster-adapter.mjs")
+    ]);
+    const roster = await loadCompanyMemberAdminRoster({
+      supabase: db,
+      contextProvider: companyContextProvider
+    });
+    employees = toLegacyCompanyEmployees(roster);
+  } else {
+    const { data, error } = await db
+      .from("profiles")
+      .select("id, employee_code, full_name, active, job_title")
+      .eq("role", "employee")
+      .order("employee_code");
+    if (error) throw error;
+    employees = data || [];
+  }
+  return activeOnly ? employees.filter(employee => employee.active === true) : employees;
+}
+
 async function loadSmartMessageEmployees() {
 
   const select = $("smartMessageEmployee");
@@ -6081,13 +6108,7 @@ async function loadSmartMessageEmployees() {
 
   try {
 
-    const { data: employees, error } = await db
-      .from("profiles")
-      .select("id, employee_code, full_name")
-      .eq("role", "employee")
-      .order("employee_code");
-
-    if (error) throw error;
+    const employees = await loadCompanyAdminEmployeeChoices();
 
     select.replaceChildren();
 
@@ -6624,13 +6645,7 @@ async function loadTermsEmployees() {
   const formContainer = $("employmentTermsFormContainer");
 
   try {
-    const { data: employees, error } = await db
-      .from("profiles")
-      .select("id, employee_code, full_name, job_title, active")
-      .eq("role", "employee")
-      .order("employee_code");
-
-    if (error) throw error;
+    const employees = await loadCompanyAdminEmployeeChoices();
 
     select.replaceChildren();
 
@@ -10898,14 +10913,7 @@ function escapeDayOffText(value) {
 async function loadDayOffEmployees() {
   const select = $("dayOffEmployee");
 
-  const { data, error } = await db
-    .from("profiles")
-    .select("id, full_name, employee_code")
-    .eq("role", "employee")
-    .eq("active", true)
-    .order("employee_code");
-
-  if (error) throw error;
+  const data = await loadCompanyAdminEmployeeChoices({ activeOnly: true });
 
   select.innerHTML = '<option value="">اختر الموظف</option>';
 
@@ -11007,8 +11015,7 @@ async function loadDayOffHistory() {
   const select = $("dayOffHistoryEmployee");
   if (!select) return;
   const current = select.value;
-  const { data: employees, error: empError } = await db.from("profiles").select("id,full_name,employee_code").eq("role","employee").order("employee_code");
-  if (empError) throw empError;
+  const employees = await loadCompanyAdminEmployeeChoices();
   select.innerHTML = '<option value="">اختر الموظف لعرض سجله</option>' + (employees || []).map(e => `<option value="${escapeDayOffText(e.id)}">${escapeDayOffText(e.full_name)} - ${escapeDayOffText(e.employee_code)}</option>`).join("");
   if (current) select.value = current;
   await renderDayOffHistory();
