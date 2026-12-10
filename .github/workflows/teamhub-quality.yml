@@ -74,6 +74,8 @@ jobs:
         run: node --test tests/company-member-admin-roster-adapter.test.mjs
       - name: Verify gated legacy employee roster cutover
         run: node --test tests/frontend-company-member-roster-cutover.test.mjs
+      - name: Verify tenant-aware employee leave settings cutover
+        run: node --test tests/frontend-company-leave-settings-cutover.test.mjs
       - name: Test fail-closed company member admin browser client
         run: node --test tests/company-member-admin-client.test.mjs
       - name: Test fail-closed company admin roster browser client
