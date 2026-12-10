@@ -8,7 +8,7 @@ const source = readFileSync(
 );
 
 test("employee creation is fail-closed behind the tenant member-admin feature gate", () => {
-  assert.match(source, /TENANT_MEMBER_ADMIN_ENABLED\s*\)\s*!==\s*"true"/);
+  assert.match(source, /Deno\.env\.get\("TENANT_MEMBER_ADMIN_ENABLED"\)\s*!==\s*"true"/);
   assert.match(source, /MEMBER_ADMINISTRATION_NOT_ENABLED/);
 });
 
