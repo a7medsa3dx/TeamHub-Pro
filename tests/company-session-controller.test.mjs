@@ -180,3 +180,36 @@ test("latest company selection wins when an earlier selection resolves later", a
   assert.equal(controller.getSnapshot().status, "ready");
   assert.equal(controller.getSnapshot().active.company.id, "co-b");
 });
+
+
+test("rejected company selection invalidates an older pending valid selection", async () => {
+  let finishSelection;
+  let call = 0;
+  const controller = createCompanySessionController({
+    invoke: (_name, options) => {
+      call++;
+      if (call === 1) {
+        return Promise.resolve({
+          data: { code: "COMPANY_SELECTION_REQUIRED", requires_company_selection: true, companies },
+          error: null
+        });
+      }
+      assert.deepEqual(options.body, { company_id: "co-a" });
+      return new Promise(resolve => { finishSelection = resolve; });
+    }
+  });
+
+  await controller.load();
+  const pendingValidSelection = controller.selectCompany("co-a");
+  assert.equal(controller.getSnapshot().status, "loading");
+
+  const rejectedSelection = await controller.selectCompany("co-secret");
+  assert.equal(rejectedSelection.status, "error");
+  assert.equal(rejectedSelection.reason, "company_not_available");
+
+  finishSelection({ data: selected(companies[0]), error: null });
+  await pendingValidSelection;
+  assert.equal(controller.getSnapshot().status, "error");
+  assert.equal(controller.getSnapshot().reason, "company_not_available");
+  assert.equal(controller.getSnapshot().active, null);
+});
