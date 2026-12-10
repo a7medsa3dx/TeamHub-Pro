@@ -77,5 +77,15 @@ test("team management bounds untrusted JSON bodies before parsing", () => {
   assert.match(source, /}, 413\)/);
   assert.match(source, /Invalid JSON body/);
   assert.match(source, /Array\.isArray\(parsed\)/);
-  assert.match(source, /read-limited-request-body\.mjs/);
+  assert.match(source, /\.\.\/_shared\/read-limited-request-body\.ts/);
+});
+
+const boundedReader = readFileSync(new URL("../supabase/functions/_shared/read-limited-request-body.ts", import.meta.url), "utf8");
+
+test("Edge Function request reader is self-contained in the deployable shared directory", () => {
+  assert.match(boundedReader, /maxBytes: number/);
+  assert.match(boundedReader, /totalBytes > maxBytes/);
+  assert.match(boundedReader, /await reader\.cancel\(\)/);
+  assert.match(boundedReader, /reader\.releaseLock\(\)/);
+  assert.match(boundedReader, /new TextDecoder\(\)\.decode\(body\)/);
 });
