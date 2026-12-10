@@ -309,6 +309,10 @@ jobs:
         run: deno check supabase/functions/send-chat-push/index.ts
       - name: Type-check push-dispatch Edge Function
         run: deno check supabase/functions/push-dispatch/index.ts
+      - name: Type-check company-employment-terms Edge Function
+        run: deno check supabase/functions/company-employment-terms/index.ts
+      - name: Type-check employee-attendance Edge Function
+        run: deno check supabase/functions/employee-attendance/index.ts
 
   production-smoke:
     if: github.ref == 'refs/heads/main'
