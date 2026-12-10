@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { readLimitedRequestBody } from "../_shared/read-limited-request-body.mjs";
 import { resolveTenantActor } from "../_shared/tenant-auth.ts";
 import webpush from "npm:web-push@3.6.7";
 
@@ -27,7 +28,14 @@ Deno.serve(async (req: Request) => {
     const user = authData?.user;
     if (authError || !user) return out({ error: "Unauthorized" }, 401);
 
-    const body = await req.json().catch(() => ({}));
+    const rawBody = await readLimitedRequestBody(req, 8192);
+    if (rawBody === null) return json({ code: "REQUEST_TOO_LARGE", error: "Request body is too large." }, 413);
+    let body: Record<string, unknown>;
+    try {
+      const parsed: unknown = rawBody ? JSON.parse(rawBody) : {};
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: "Invalid JSON body." }, 400);
+      body = parsed as Record<string, unknown>;
+    } catch { return json({ error: "Invalid JSON body." }, 400); }
     const isTest = body.test === true;
     const messageId = String(body.message_id || "");
     if (!isTest && !/^[0-9a-f-]{36}$/i.test(messageId)) return out({ error: "Invalid message id" }, 400);
