@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readLimitedRequestBody } from "../platform/read-limited-request-body.mjs";
+import { readLimitedRequestBody } from "../supabase/functions/_shared/read-limited-request-body.mjs";
 
 test("decodes UTF-8 correctly when a multibyte character spans stream chunks", async () => {
   const bytes = new TextEncoder().encode("\u0645\u0631\u062d\u0628\u0627");
