@@ -263,6 +263,7 @@ jobs:
           deno check supabase/functions/company-employee-directory/index.ts
           deno check supabase/functions/company-member-admin-directory/index.ts
           deno check supabase/functions/company-member-leave-settings/index.ts
+          deno check supabase/functions/company-employment-terms/index.ts
           deno check supabase/functions/employee-account-update/index.ts
           deno check supabase/functions/employee-directory-consent/index.ts
           deno check supabase/functions/global-user-discovery/index.ts
