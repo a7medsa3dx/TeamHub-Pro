@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { loadCompanyEmploymentTerms } from "../platform/company-employment-terms-client.mjs";
+import { loadCompanyEmploymentTerms, mutateCompanyEmploymentTerms } from "../platform/company-employment-terms-client.mjs";
 
 const companyId = "11111111-1111-4111-8111-111111111111";
 const employeeId = "22222222-2222-4222-8222-222222222222";
@@ -42,4 +42,43 @@ test("employment terms client rejects cross-company or malformed responses", asy
     supabase: { functions: { invoke: async () => ({ data: { success: true, company_id: companyId, terms: {}, acknowledgements: [], responses: [] }, error: null }) } },
     contextProvider: contextProvider(), employeeId,
   }), /Invalid company employment terms response/i);
+});
+
+
+test("employment terms mutation client sends action and selected company in one server request", async () => {
+  let call;
+  const supabase = { functions: { invoke: async (...args) => {
+    call = args;
+    return { data: { success: true, company_id: companyId, terms: { id: "draft-1", version_number: 2 } }, error: null };
+  } } };
+  const result = await mutateCompanyEmploymentTerms({
+    supabase, contextProvider: contextProvider(), employeeId, action: "save_draft",
+    payload: { monthly_salary: 12000, tier1_total_sales_rate: 0.5 },
+  });
+  assert.deepEqual(call, ["company-employment-terms", { body: {
+    monthly_salary: 12000, tier1_total_sales_rate: 0.5,
+    action: "save_draft", company_id: companyId, employee_id: employeeId,
+  } }]);
+  assert.equal(result.terms.version_number, 2);
+});
+
+test("employment terms mutation client blocks disabled context and unsupported actions", async () => {
+  let invoked = false;
+  const supabase = { functions: { invoke: async () => { invoked = true; return {}; } } };
+  await assert.rejects(mutateCompanyEmploymentTerms({
+    supabase, contextProvider: contextProvider({ enabled: false }), employeeId, action: "delete_draft",
+  }), /not enabled/i);
+  await assert.rejects(mutateCompanyEmploymentTerms({
+    supabase, contextProvider: contextProvider(), employeeId, action: "read",
+  }), /Unsupported/i);
+  assert.equal(invoked, false);
+});
+
+test("employment terms mutation client rejects cross-company and malformed success responses", async () => {
+  const supabase = { functions: { invoke: async () => ({
+    data: { success: true, company_id: "33333333-3333-4333-8333-333333333333", terms: {} }, error: null,
+  }) } };
+  await assert.rejects(mutateCompanyEmploymentTerms({
+    supabase, contextProvider: contextProvider(), employeeId, action: "save_draft",
+  }), /Unable to update/i);
 });
