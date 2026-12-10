@@ -36,7 +36,20 @@ test("loads a newest page and presents messages in chronological order", async (
   assert.deepEqual(h.reads[0], { connectionId, limit: 30 });
 });
 
-test("refreshLatest re-reads the newest page and merges server-confirmed messages", async () => {\n  const h = harness([\n    { messages: [message("m2",2), message("m1",1)], has_more: true },\n    { messages: [message("m3",3), message("m2",2)], has_more: true },\n  ]);\n  const controller = createConnectionConversationController({ client:h.client, connectionId });\n  await controller.loadInitial();\n  const state = await controller.refreshLatest();\n  assert.deepEqual(state.messages.map(x => x.id), ["m1","m2","m3"]);\n  assert.equal(h.reads.length, 2);\n  assert.deepEqual(h.reads[1], { connectionId, limit: 30 });\n});\n\ntest("older-page cursor uses the oldest displayed row and deduplicates overlap", async () => {
+test("refreshLatest re-reads the newest page and merges server-confirmed messages", async () => {
+  const h = harness([
+    { messages: [message("m2",2), message("m1",1)], has_more: true },
+    { messages: [message("m3",3), message("m2",2)], has_more: true },
+  ]);
+  const controller = createConnectionConversationController({ client:h.client, connectionId });
+  await controller.loadInitial();
+  const state = await controller.refreshLatest();
+  assert.deepEqual(state.messages.map(x => x.id), ["m1","m2","m3"]);
+  assert.equal(h.reads.length, 2);
+  assert.deepEqual(h.reads[1], { connectionId, limit: 30 });
+});
+
+test("older-page cursor uses the oldest displayed row and deduplicates overlap", async () => {
   const h = harness([
     { messages: [message("m3",3), message("m2",2)], has_more: true },
     { messages: [message("m2",2), message("m1",1)], has_more: false },
