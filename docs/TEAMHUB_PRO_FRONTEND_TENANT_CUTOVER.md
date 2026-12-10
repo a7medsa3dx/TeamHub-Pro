@@ -416,3 +416,6 @@ The next safe integration step is to add a real company-context consumer to one 
 - Added adapter and frontend cutover regression tests to the quality workflow.
 - This does **not** complete every legacy employee administration surface. The separate `loadEmployeeList()` account-management screen still reads `profiles` and invokes the legacy password-reset / leave-settings paths; those require their own tenant-aware contracts before cutover. Do not enable the company context or member-management flag until those remaining paths and the live schema/RLS prerequisites are reviewed.
 - The provider remains hard-disabled in the legacy shell; no production UI behavior changes. No Supabase schema/data, Edge Function deployment, or feature flag was changed.
+
+
+- Bootstrap race hardening: `index.html` now exposes `window.teamHubCompanyContextProviderReady`; the operational roster loader and edit-save path await it before deciding which data/write path is allowed. Bootstrap remains explicitly disabled. If an enabled tenant bootstrap fails, the awaited failure prevents falling back to the legacy global profile path; when the current disabled bootstrap fails, the legacy app can still use its original path.
