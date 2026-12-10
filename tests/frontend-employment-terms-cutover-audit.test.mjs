@@ -35,22 +35,22 @@ test("employment terms legacy workflow cannot be mistaken for an enabled tenant 
   assert.match(html, /loadCompanyMemberAdminRoster/);
 });
 
-test("all legacy employment-terms entry points fail closed when tenant context is enabled", () => {
-  const guard = sourceBetween("async function assertEmploymentTermsTenantCutoverReady()", "async function loadEmployeeTerms(");
-  assert.match(guard, /teamHubCompanyContextProviderReady/);
-  assert.match(guard, /provider\?\.enabled === true/);
-  assert.match(guard, /throw new Error/);
-  for (const name of [
-    "loadEmployeeTerms",
-    "loadManagerEmploymentResponse",
-    "loadEmploymentTermsHistory",
-    "saveEmploymentTermsDraft",
-    "publishEmploymentTerms",
-    "deleteEmploymentTermsDraft"
-  ]) {
+test("tenant employment-terms read views use the company-scoped Edge Function client", () => {
+  assert.match(html, /async function loadTenantEmploymentTermsData/);
+  assert.match(html, /loadCompanyEmploymentTerms/);
+  for (const name of ["loadEmployeeTerms", "loadManagerEmploymentResponse", "loadEmploymentTermsHistory"]) {
     const start = html.indexOf(`async function ${name}(`);
-    const end = html.indexOf("\nasync function ", start + 10);
+    const end = html.indexOf("\\nasync function ", start + 10);
     const source = html.slice(start, end < 0 ? html.length : end);
-    assert.match(source, /await assertEmploymentTermsTenantCutoverReady\(\)/, `${name} must guard legacy access`);
+    assert.match(source, /loadTenantEmploymentTermsData\(employeeId\)/, `${name} must use tenant-scoped reads`);
+  }
+});
+
+test("employment-terms mutations remain fail-closed until server-side mutation endpoints exist", () => {
+  for (const name of ["saveEmploymentTermsDraft", "publishEmploymentTerms", "deleteEmploymentTermsDraft"]) {
+    const start = html.indexOf(`async function ${name}(`);
+    const end = html.indexOf("\\nasync function ", start + 10);
+    const source = html.slice(start, end < 0 ? html.length : end);
+    assert.match(source, /await assertEmploymentTermsTenantCutoverReady\(\)/, `${name} must not use legacy writes`);
   }
 });
