@@ -43,6 +43,15 @@ test("tenant employment-terms read views use the company-scoped Edge Function cl
   }
 });
 
+test("tenant manager response renders only the server-issued signature URL", () => {
+  const start = html.indexOf("async function loadManagerEmploymentResponse(");
+  const end = html.indexOf("\\nasync function ", start + 10);
+  const source = html.slice(start, end < 0 ? html.length : end);
+  assert.match(source, /tenantData && acknowledgement\.signature_url/);
+  assert.match(source, /image\.src = acknowledgement\.signature_url/);
+  assert.match(source, /acknowledgement\.signature_path && !tenantData/);
+});
+
 test("employment-terms mutations remain fail-closed until server-side mutation endpoints exist", () => {
   for (const name of ["saveEmploymentTermsDraft", "publishEmploymentTerms", "deleteEmploymentTermsDraft"]) {
     const start = html.indexOf(`async function ${name}(`);
