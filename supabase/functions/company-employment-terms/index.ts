@@ -41,7 +41,7 @@ Deno.serve(async (req) => {
       return respond({ code: "AUTH_REQUIRED", error: "Sign in is required." }, 401);
     }
 
-    const rawBody = await readLimitedRequestBody(req, 4096);
+    const rawBody = await readLimitedRequestBody(req, 8192);
     if (rawBody === null) return respond({ code: "REQUEST_TOO_LARGE", error: "Request body exceeds the allowed size." }, 413);
 
     let body: Record<string, unknown>;
@@ -53,6 +53,8 @@ Deno.serve(async (req) => {
       return respond({ error: "Invalid JSON body." }, 400);
     }
 
+    const action = typeof body.action === "string" ? body.action : "read";
+    if (!["read", "save_draft", "publish_draft", "delete_draft"].includes(action)) return respond({ code: "INVALID_ACTION", error: "Unsupported employment terms action." }, 400);
     const employeeId = body.employee_id;
     if (typeof employeeId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(employeeId)) {
       return respond({ code: "INVALID_EMPLOYEE", error: "A valid employee is required." }, 400);
@@ -101,7 +103,8 @@ Deno.serve(async (req) => {
     if (!target || (!selfRead && target.role !== "member")) return respond({ code: "EMPLOYEE_ACCESS_DENIED", error: "Employee is not an active member of this company." }, 403);
 
     let authorized = selfRead;
-    if (!authorized && requireTenantRole(actor, ["owner", "admin", "manager"])) authorized = true;
+    let canManage = requireTenantRole(actor, ["owner", "admin", "manager"]);
+    if (!authorized && canManage) authorized = true;
     if (!authorized && actor.role === "team_leader") {
       const [actorTeams, targetTeams] = await Promise.all([
         resolveActiveCompanyTeamIds(admin, actor.companyId, actor.userId),
@@ -109,8 +112,96 @@ Deno.serve(async (req) => {
       ]);
       const targetSet = new Set(targetTeams);
       authorized = actorTeams.some((teamId) => targetSet.has(teamId));
+      canManage = authorized;
     }
     if (!authorized) return respond({ code: "EMPLOYEE_ACCESS_DENIED", error: "You cannot view this employee's employment terms." }, 403);
+
+    if (action !== "read" && !canManage) {
+      return respond({ code: "EMPLOYMENT_TERMS_MANAGE_DENIED", error: "You cannot manage this employee's employment terms." }, 403);
+    }
+
+    if (action === "save_draft") {
+      const numberFields = ["monthly_salary", "tier1_min_target_percent", "tier1_total_sales_rate", "tier2_min_target_percent", "tier2_triple_zero_rate", "tier2_plus_rate", "break_minutes"];
+      for (const field of numberFields) {
+        const value = body[field];
+        if (value !== null && value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || (field === "break_minutes" && (!Number.isInteger(value) || value < 0)))) {
+          return respond({ code: "INVALID_EMPLOYMENT_TERMS", error: "Invalid " + field + " value." }, 400);
+        }
+      }
+      for (const field of ["job_title", "work_start", "work_end", "weekly_day_off", "effective_from", "additional_terms"]) {
+        const value = body[field];
+        if (value !== null && value !== undefined && typeof value !== "string") {
+          return respond({ code: "INVALID_EMPLOYMENT_TERMS", error: "Invalid " + field + " value." }, 400);
+        }
+      }
+      const { data: profile, error: profileError } = await admin.from("profiles")
+        .select("job_title").eq("id", employeeId).maybeSingle();
+      if (profileError || !profile) {
+        console.error("company-employment-terms profile lookup failed");
+        return respond({ error: "Unable to load employee job title." }, 500);
+      }
+      const payload = {
+        job_title: profile.job_title ?? null,
+        monthly_salary: body.monthly_salary ?? null,
+        tier1_min_target_percent: body.tier1_min_target_percent ?? 70,
+        tier1_total_sales_rate: body.tier1_total_sales_rate ?? 0.5,
+        tier2_min_target_percent: body.tier2_min_target_percent ?? 100,
+        tier2_triple_zero_rate: body.tier2_triple_zero_rate ?? 0.5,
+        tier2_plus_rate: body.tier2_plus_rate ?? 1,
+        work_start: body.work_start ?? null,
+        work_end: body.work_end ?? null,
+        break_minutes: body.break_minutes ?? 60,
+        weekly_day_off: body.weekly_day_off ?? null,
+        effective_from: body.effective_from ?? null,
+        additional_terms: body.additional_terms ?? null,
+      };
+      const { data: saved, error: saveError } = await admin.rpc("save_company_employment_terms_draft", {
+        p_company_id: actor.companyId,
+        p_employee_id: employeeId,
+        p_actor_id: actor.userId,
+        p_payload: payload,
+      });
+      if (saveError || !saved || typeof saved !== "object") {
+        console.error("company-employment-terms atomic draft save failed");
+        return respond({ code: "EMPLOYMENT_TERMS_SAVE_FAILED", error: "Unable to save the draft. Verify the Staging RPC migration is installed." }, 409);
+      }
+      return respond({ success: true, company_id: actor.companyId, terms: saved });
+    }
+
+    if (action === "publish_draft" || action === "delete_draft") {
+      const { data: latest, error: latestError } = await admin.from("employee_employment_terms")
+        .select("id, version_number, status")
+        .eq("company_id", actor.companyId).eq("employee_id", employeeId)
+        .order("version_number", { ascending: false }).limit(1).maybeSingle();
+      if (latestError) {
+        console.error("company-employment-terms latest draft lookup failed");
+        return respond({ error: "Unable to locate the latest draft." }, 500);
+      }
+      if (!latest || latest.status !== "draft") {
+        return respond({ code: "EMPLOYMENT_DRAFT_NOT_FOUND", error: "There is no latest draft to change." }, 409);
+      }
+      if (action === "publish_draft") {
+        const { data: published, error: publishError } = await admin.from("employee_employment_terms")
+          .update({ status: "published" })
+          .eq("id", latest.id).eq("company_id", actor.companyId)
+          .eq("employee_id", employeeId).eq("status", "draft")
+          .select("*").maybeSingle();
+        if (publishError || !published) {
+          console.error("company-employment-terms draft publish failed");
+          return respond({ code: "EMPLOYMENT_DRAFT_CONFLICT", error: "The draft changed before publishing. Reload and retry." }, 409);
+        }
+        return respond({ success: true, company_id: actor.companyId, terms: published });
+      }
+      const { data: deleted, error: deleteError } = await admin.from("employee_employment_terms")
+        .delete().eq("id", latest.id).eq("company_id", actor.companyId)
+        .eq("employee_id", employeeId).eq("status", "draft")
+        .select("id").maybeSingle();
+      if (deleteError || !deleted) {
+        console.error("company-employment-terms draft deletion failed");
+        return respond({ code: "EMPLOYMENT_DRAFT_CONFLICT", error: "The draft changed before deletion. Reload and retry." }, 409);
+      }
+      return respond({ success: true, company_id: actor.companyId, deleted_id: deleted.id });
+    }
 
     const termsResult = await admin.from("employee_employment_terms")
       .select("*")
