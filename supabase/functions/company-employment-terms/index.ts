@@ -147,12 +147,12 @@ Deno.serve(async (req) => {
       }
       for (const field of ["work_start", "work_end"]) {
         const value = body[field];
-        if (value !== null && value !== undefined && (typeof value !== "string" || !/^([01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d)?$/.test(value))) {
+        if (value !== null && value !== undefined && (typeof value !== "string" || !/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(value))) {
           return respond({ code: "INVALID_EMPLOYMENT_TERMS", error: "Invalid " + field + " time." }, 400);
         }
       }
       if (body.effective_from !== null && body.effective_from !== undefined &&
-          (typeof body.effective_from !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(body.effective_from))) {
+          (typeof body.effective_from !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(body.effective_from))) {
         return respond({ code: "INVALID_EMPLOYMENT_TERMS", error: "Invalid effective date." }, 400);
       }
       const { data: profile, error: profileError } = await admin.from("profiles")
