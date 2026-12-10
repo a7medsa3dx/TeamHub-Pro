@@ -12,17 +12,12 @@ function sourceBetween(startMarker, endMarker) {
   return html.slice(start, end);
 }
 
-test("employment terms tenant reads are separated from legacy mutation blockers", () => {
-  const save = sourceBetween("async function saveEmploymentTermsDraft(", "async function");
-  const publish = sourceBetween("async function publishEmploymentTerms(", "async function");
-  const remove = sourceBetween("async function deleteEmploymentTermsDraft(", "async function");
-
-  assert.match(save, /\.from\(["']profiles["']\)/, "legacy draft save still reads profile job title");
-  assert.match(save, /\.from\(["']employee_employment_terms["']\)/);
-  assert.match(publish, /\.update\(/);
-  assert.match(remove, /\.delete\(/);
-  for (const source of [save, publish, remove]) {
-    assert.match(source, /employee_id/);
+test("tenant employment mutations use the server client and retain only the provider-disabled legacy branch", () => {
+  for (const name of ["saveEmploymentTermsDraft", "publishEmploymentTerms", "deleteEmploymentTermsDraft"]) {
+    const source = sourceBetween(`async function ${name}(`, "async function");
+    assert.match(source, /mutateCompanyEmploymentTerms/);
+    assert.match(source, /termsProvider\?\.enabled === true/);
+    assert.match(source, /await assertEmploymentTermsTenantCutoverReady\(\)/);
   }
 });
 
@@ -52,11 +47,12 @@ test("tenant manager response renders only the server-issued signature URL", () 
   assert.match(source, /acknowledgement\.signature_path && !tenantData/);
 });
 
-test("employment-terms mutations remain fail-closed until server-side mutation endpoints exist", () => {
+test("tenant mutation controls no longer use direct browser table writes in the enabled path", () => {
   for (const name of ["saveEmploymentTermsDraft", "publishEmploymentTerms", "deleteEmploymentTermsDraft"]) {
     const start = html.indexOf(`async function ${name}(`);
     const end = html.indexOf("\nasync function ", start + 10);
     const source = html.slice(start, end < 0 ? html.length : end);
-    assert.match(source, /await assertEmploymentTermsTenantCutoverReady\(\)/, `${name} must not use legacy writes`);
+    assert.match(source, /mutateCompanyEmploymentTerms/);
+    assert.match(source, /termsProvider\?\.enabled === true/);
   }
 });
