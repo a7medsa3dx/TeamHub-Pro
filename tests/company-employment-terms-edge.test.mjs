@@ -68,7 +68,7 @@ test("publish and delete use compare-and-set draft status scoped to the selected
 });
 
 test("employment endpoint rejects oversized and malformed JSON", () => {
-  assert.match(source, /readLimitedRequestBody\(req, 4096\)/);
+  assert.match(source, /readLimitedRequestBody\(req, 8192\)/);
   assert.match(source, /REQUEST_TOO_LARGE/);
   assert.match(source, /JSON\.parse\(rawBody\)/);
   assert.match(source, /Array\.isArray\(parsed\)/);
