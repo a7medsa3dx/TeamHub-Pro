@@ -5390,29 +5390,41 @@ if (signerName !== profile.full_name) {
   alert("الاسم المكتوب يجب أن يطابق الاسم المسجل في الشركة.");
   return;
 }
-    const signaturePath =
-      `${profile.id}/${terms.id}/${Date.now()}.png`;
-
-    const { error: uploadError } = await db.storage
-      .from("employee-signatures")
-      .upload(signaturePath, signatureBlob, {
-        contentType: "image/png",
-        upsert: false
-      });
-
-    if (uploadError) throw uploadError;
-
     const termsProvider = window.teamHubCompanyContextProviderReady
       ? await window.teamHubCompanyContextProviderReady
       : window.teamHubCompanyContextProvider;
+    let signaturePath;
     if (termsProvider?.enabled === true) {
       const { mutateCompanyEmploymentTerms } = await import("./platform/company-employment-terms-client.mjs");
+      const uploadSession = await mutateCompanyEmploymentTerms({
+        supabase: db, contextProvider: termsProvider, employeeId: profile.id,
+        action: "prepare_signature_upload", payload: { terms_id: terms.id }
+      });
+      if (!uploadSession.signatureUpload?.path || !uploadSession.signatureUpload?.token) {
+        throw new Error("تعذر تجهيز رفع التوقيع بشكل آمن.");
+      }
+      signaturePath = uploadSession.signatureUpload.path;
+      const { error: uploadError } = await db.storage
+        .from("employee-signatures")
+        .uploadToSignedUrl(signaturePath, uploadSession.signatureUpload.token, signatureBlob, {
+          contentType: "image/png",
+          upsert: false
+        });
+      if (uploadError) throw uploadError;
       await mutateCompanyEmploymentTerms({
         supabase: db, contextProvider: termsProvider, employeeId: profile.id,
         action: "acknowledge",
         payload: { terms_id: terms.id, signer_name: signerName, signature_path: signaturePath }
       });
     } else {
+      signaturePath = `${profile.id}/${terms.id}/${Date.now()}.png`;
+      const { error: uploadError } = await db.storage
+        .from("employee-signatures")
+        .upload(signaturePath, signatureBlob, {
+          contentType: "image/png",
+          upsert: false
+        });
+      if (uploadError) throw uploadError;
       const { error: insertError } = await db
         .from("employee_employment_acknowledgements")
         .insert({
