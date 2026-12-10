@@ -84,6 +84,8 @@ jobs:
         run: node --test tests/company-employment-terms-edge.test.mjs
       - name: Test tenant-scoped employment terms browser client
         run: node --test tests/company-employment-terms-client.test.mjs
+      - name: Test atomic employment terms draft RPC migration
+        run: node --test tests/employment-terms-atomic-save-draft.test.mjs
       - name: Test fail-closed company member admin browser client
         run: node --test tests/company-member-admin-client.test.mjs
       - name: Test fail-closed company admin roster browser client
