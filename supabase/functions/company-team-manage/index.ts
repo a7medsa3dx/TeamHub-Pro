@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { readLimitedRequestBody } from "../../../platform/read-limited-request-body.mjs";
 import {
   canManageCompanyMember,
   resolveActiveCompanyTeamIds,
@@ -58,8 +59,21 @@ Deno.serve(async (req) => {
       return respond({ code: "AUTH_REQUIRED", error: "Session is invalid." }, 401);
     }
 
-    const body = await req.json();
-    const action = body?.action;
+    const rawBody = await readLimitedRequestBody(req, 8192);
+    if (rawBody === null) {
+      return respond({ code: "REQUEST_TOO_LARGE", error: "Request body is too large." }, 413);
+    }
+    let body: Record<string, unknown>;
+    try {
+      const parsed = rawBody ? JSON.parse(rawBody) : {};
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return respond({ error: "Invalid JSON body." }, 400);
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return respond({ error: "Invalid JSON body." }, 400);
+    }
+    const action = body.action;
     const companyId = body?.company_id;
     if (typeof companyId !== "string" || !UUID.test(companyId)) {
       return respond({ error: "A valid company is required." }, 400);
