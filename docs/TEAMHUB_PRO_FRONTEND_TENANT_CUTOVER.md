@@ -406,3 +406,13 @@ The next safe integration step is to add a real company-context consumer to one 
 - Added `platform/company-member-admin-directory-client.mjs` to call the endpoint using only the provider's trusted dashboard gate, plus unit/contract tests for the projection, authorization, disabled flag, and response company binding.
 - The endpoint and browser client are **not yet wired into the legacy employee screen**. The legacy screen still depends on its old `profiles` roster and downstream employee shape; UI integration remains blocked until every roster consumer is adapted together.
 - No live Supabase schema/data, feature flag, Edge Function deployment, or production UI was changed. The new path remains disabled by default.
+
+
+### Gated operational employee roster and edit integration (10 December 2026)
+
+- Added `platform/company-member-admin-roster-adapter.mjs` to map the tenant administration roster into the existing operational employee shape (`id`, `full_name`, `employee_code`, `job_title`, `avatar_url`, `active`).
+- Updated the legacy `loadEmployees()` path in `index.html`: when the company context provider is explicitly enabled, it loads the roster through `company-member-admin-directory` and adapts it for existing reports/task/employee selectors. When the provider is disabled, the original profile query remains unchanged.
+- Updated the operational employee edit save path: enabled company context routes writes through `updateCompanyMemberProfile()` and the tenant-scoped `admin-update-company-member` endpoint; disabled context retains the old profile write. If the tenant route is enabled but unavailable or unauthorized, the operation fails closed and does not fall back to a global profile write.
+- Added adapter and frontend cutover regression tests to the quality workflow.
+- This does **not** complete every legacy employee administration surface. The separate `loadEmployeeList()` account-management screen still reads `profiles` and invokes the legacy password-reset / leave-settings paths; those require their own tenant-aware contracts before cutover. Do not enable the company context or member-management flag until those remaining paths and the live schema/RLS prerequisites are reviewed.
+- The provider remains hard-disabled in the legacy shell; no production UI behavior changes. No Supabase schema/data, Edge Function deployment, or feature flag was changed.
