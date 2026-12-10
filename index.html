@@ -21128,17 +21128,20 @@ button:disabled{opacity:.56;cursor:not-allowed;}
 
   <!-- Tenant context facade is loaded into the legacy app but remains explicitly disabled
        until database migrations, RLS, Edge Functions and resource cutover pass staging. -->
-  <script type="module">
-    import { createCompanyContextProvider } from "./platform/company-context-provider.mjs";
-    const companyContextProvider = createCompanyContextProvider({
-      windowRef: window,
-      supabase: window.db,
-      enabled: false,
-      onChange: snapshot => window.dispatchEvent(
-        new CustomEvent("teamhub:company-context-change", { detail: snapshot })
-      )
-    });
-    window.teamHubCompanyContextProvider = companyContextProvider;
+  <script>
+    import("./platform/company-context-provider.mjs")
+      .then(({ createCompanyContextProvider }) => {
+        const companyContextProvider = createCompanyContextProvider({
+          windowRef: window,
+          supabase: window.db,
+          enabled: false,
+          onChange: snapshot => window.dispatchEvent(
+            new CustomEvent("teamhub:company-context-change", { detail: snapshot })
+          )
+        });
+        window.teamHubCompanyContextProvider = companyContextProvider;
+      })
+      .catch(error => console.error("TEAMHUB company context facade could not initialize", error));
   </script>
 </body>
 </html>
