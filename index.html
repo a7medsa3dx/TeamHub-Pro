@@ -16601,7 +16601,19 @@ function stAccount() {
     try{
       const oldUsername=String(A.profile?.username||A.profile?.employee_code||'').toLowerCase();
       if(username!==oldUsername){
-        const result=await db.functions.invoke('employee-account-update',{body:{username}});
+        const companyContextProvider = window.teamHubCompanyContextProviderReady
+          ? await window.teamHubCompanyContextProviderReady
+          : window.teamHubCompanyContextProvider;
+        let companyId;
+        if(companyContextProvider?.enabled === true){
+          const gate=companyContextProvider.getSnapshot()?.gate;
+          if(gate?.allowed!==true||gate.decision!=='open_dashboard'||!gate.companyId)
+            throw new Error('يلزم اختيار شركة نشطة قبل تحديث اسم المستخدم.');
+          companyId=gate.companyId;
+        }
+        const result=await db.functions.invoke('employee-account-update',{
+          body:{username,...(companyId?{company_id:companyId}:{})}
+        });
         if(result.error||!result.data?.success)throw new Error(result.data?.error||result.error?.message||'تعذر تحديث اسم المستخدم.');
         A.profile.username=username;
       }
