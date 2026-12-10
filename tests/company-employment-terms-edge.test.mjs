@@ -48,6 +48,25 @@ test("signature links are generated server-side only after tenant authorization 
   assert.match(source, /signature_url: signedFile\.signedUrl/);
 });
 
+test("employment term mutations require manager scope and same-company target membership", () => {
+  assert.match(source, /action !== "read" && !canManage/);
+  assert.match(source, /\.eq\("company_id", actor\.companyId\)\.eq\("employee_id", employeeId\)/);
+  assert.match(source, /action === "save_draft"/);
+  assert.match(source, /action === "publish_draft" \|\| action === "delete_draft"/);
+});
+
+test("draft creation delegates version allocation to the atomic database RPC", () => {
+  assert.match(source, /admin\.rpc\("save_company_employment_terms_draft"/);
+  assert.match(source, /p_company_id: actor\.companyId/);
+  assert.match(source, /p_employee_id: employeeId/);
+  assert.match(source, /p_actor_id: actor\.userId/);
+});
+
+test("publish and delete use compare-and-set draft status scoped to the selected company", () => {
+  assert.match(source, /\.update\(\{ status: "published" \}\)[\s\S]*?\.eq\("company_id", actor\.companyId\)[\s\S]*?\.eq\("status", "draft"\)/);
+  assert.match(source, /\.delete\(\)[\s\S]*?\.eq\("company_id", actor\.companyId\)[\s\S]*?\.eq\("status", "draft"\)/);
+});
+
 test("employment endpoint rejects oversized and malformed JSON", () => {
   assert.match(source, /readLimitedRequestBody\(req, 4096\)/);
   assert.match(source, /REQUEST_TOO_LARGE/);
