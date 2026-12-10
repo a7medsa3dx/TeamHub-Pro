@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { requireTenantRole, resolveTenantActor } from "../_shared/tenant-auth.ts";
 import { buildCompanyMemberAdminRoster } from "../../../platform/company-member-admin-roster.mjs";
+import { readLimitedRequestBody } from "../_shared/read-limited-request-body.mjs";
 
 const ALLOWED_ORIGINS = new Set(["https://teamhub-pro.pages.dev","https://el-lithy-group.pages.dev"]);
 function corsHeaders(req: Request) {
@@ -30,9 +31,13 @@ Deno.serve(async(req)=>{
   if(Deno.env.get("TENANT_MEMBER_MANAGEMENT_ENABLED")!=="true")return respond({code:"MEMBER_MANAGEMENT_NOT_ENABLED",error:"Company member management is not enabled yet."},403);
   const authorization=req.headers.get("Authorization")??"";
   if(!authorization.startsWith("Bearer "))return respond({code:"AUTH_REQUIRED",error:"Sign in is required."},401);
-  let requestedCompanyId:string|null=null;
-  try{const body=await req.json();if(body?.company_id!==undefined&&body.company_id!==null){if(typeof body.company_id!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.company_id))return respond({code:"COMPANY_ACCESS_DENIED",error:"Invalid company selection."},400);requestedCompanyId=body.company_id;}}
+  const rawBody=await readLimitedRequestBody(req,8192);
+  if(rawBody===null)return respond({code:"REQUEST_TOO_LARGE",error:"Request body exceeds the allowed size."},413);
+  let body:Record<string,unknown>;
+  try{const parsed:unknown=JSON.parse(rawBody);if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))return respond({error:"Invalid JSON body."},400);body=parsed as Record<string,unknown>;}
   catch{return respond({error:"Invalid JSON body."},400);}
+  let requestedCompanyId:string|null=null;
+  if(body.company_id!==undefined&&body.company_id!==null){if(typeof body.company_id!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.company_id))return respond({code:"COMPANY_ACCESS_DENIED",error:"Invalid company selection."},400);requestedCompanyId=body.company_id;}
   const url=Deno.env.get("SUPABASE_URL"),anonKey=Deno.env.get("SUPABASE_ANON_KEY"),serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if(!url||!anonKey||!serviceKey){console.error("company-member-admin-directory missing environment variables");return respond({error:"Service configuration error."},500);}
   const authClient=createClient(url,anonKey,{auth:{persistSession:false,autoRefreshToken:false}});
