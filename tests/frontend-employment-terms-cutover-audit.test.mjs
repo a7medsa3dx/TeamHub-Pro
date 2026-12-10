@@ -40,7 +40,7 @@ test("tenant employment-terms read views use the company-scoped Edge Function cl
   assert.match(html, /loadCompanyEmploymentTerms/);
   for (const name of ["loadEmployeeTerms", "loadManagerEmploymentResponse", "loadEmploymentTermsHistory"]) {
     const start = html.indexOf(`async function ${name}(`);
-    const end = html.indexOf("\\nasync function ", start + 10);
+    const end = html.indexOf("\nasync function ", start + 10);
     const source = html.slice(start, end < 0 ? html.length : end);
     assert.match(source, /loadTenantEmploymentTermsData\(employeeId\)/, `${name} must use tenant-scoped reads`);
   }
@@ -49,7 +49,7 @@ test("tenant employment-terms read views use the company-scoped Edge Function cl
 test("employment-terms mutations remain fail-closed until server-side mutation endpoints exist", () => {
   for (const name of ["saveEmploymentTermsDraft", "publishEmploymentTerms", "deleteEmploymentTermsDraft"]) {
     const start = html.indexOf(`async function ${name}(`);
-    const end = html.indexOf("\\nasync function ", start + 10);
+    const end = html.indexOf("\nasync function ", start + 10);
     const source = html.slice(start, end < 0 ? html.length : end);
     assert.match(source, /await assertEmploymentTermsTenantCutoverReady\(\)/, `${name} must not use legacy writes`);
   }
