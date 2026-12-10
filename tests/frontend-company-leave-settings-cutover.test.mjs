@@ -30,3 +30,13 @@ test("tenant roster and leave settings paths do not fall back after an enabled-p
   const leaveSource = html.slice(leaveStart, leaveEnd);
   assert.doesNotMatch(leaveSource, /catch[\s\S]{0,500}employee_leave_settings/);
 });
+
+
+test("username update sends the selected company when tenant context is enabled", () => {
+  const call = html.indexOf("db.functions.invoke('employee-account-update'");
+  assert.ok(call >= 0);
+  const source = html.slice(Math.max(0, call - 900), call + 500);
+  assert.match(source, /teamHubCompanyContextProviderReady/);
+  assert.match(source, /company_id:companyId/);
+  assert.match(source, /gate\.decision!=='open_dashboard'/);
+});
