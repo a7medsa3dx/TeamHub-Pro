@@ -40,11 +40,13 @@ test("company member writes remain disabled until the tenant migration is explic
 });
 test("member-management feature gate executes before parsing input or creating privileged clients", () => {
   const gate = source.indexOf('Deno.env.get("TENANT_MEMBER_MANAGEMENT_ENABLED")');
-  const parseBody = source.indexOf("await req.json()");
+  const parseBody = source.indexOf("readLimitedRequestBody(req, 8192)");
   const serviceClient = source.indexOf("createClient(url, serviceKey");
   const authClient = source.indexOf("createClient(url, anonKey");
   assert.ok(gate >= 0);
   assert.ok(parseBody > gate, "request body must not be processed before the gate");
+  assert.match(source, /REQUEST_TOO_LARGE/);
+  assert.match(source, /JSON\\.parse\\(rawBody\\)/);
   assert.ok(serviceClient > gate, "service-role client must not be created before the gate");
   assert.ok(authClient > gate, "Auth client must not be created before the gate");
 });
