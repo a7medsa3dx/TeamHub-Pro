@@ -36,7 +36,7 @@ test("multiple memberships require explicit company selection and unauthorized I
 test("company context bounds and parses request input before privileged database reads", () => {
   assert.match(source, /readLimitedRequestBody\(req, 4096\)/);
   assert.match(source, /REQUEST_TOO_LARGE/);
-  assert.match(source, /REQUEST_TOO_LARGE[\\s\\S]*?}, 413\)/);
+  assert.ok(source.includes('return respond({ code: "REQUEST_TOO_LARGE", error: "Request body is too large." }, 413);'));
   assert.ok(source.indexOf("readLimitedRequestBody(req, 4096)") < source.indexOf('.from("profiles")'));
   assert.doesNotMatch(source, /req\.json\(\)/);
 });
