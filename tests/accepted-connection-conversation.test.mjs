@@ -48,6 +48,6 @@ test("rejects invalid connection IDs before making a request", async () => {
   const runtime=mountAcceptedConnectionConversation({enabled:true,connectionStatus:"accepted",connectionId:"invalid",supabase:h.supabase,root:h.root,documentRef});
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(h.calls.length,0);
-  assert.match(h.root.children[0].children[3].textContent,/تعذر تنفيذ العملية/);
+  assert.match(h.root.children[0].children[4].textContent,/تعذر تنفيذ العملية/);
   runtime.destroy();
 });
