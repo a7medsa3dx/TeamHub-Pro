@@ -65,6 +65,11 @@ test("employee employment terms view uses tenant-scoped reads when company conte
   assert.match(source, /employee_employment_terms/);
 });
 
+test("employment history never relies on a raw storage path in the tenant-enabled view", () => {
+  const source = sourceBetween("async function loadEmploymentTermsHistory(", "async function");
+  assert.match(source, /tenantData \? ack\.signature_url : ack\.signature_path/);
+});
+
 test("employee acceptance and objection/rejection submissions use tenant server actions", () => {
   const acceptStart = html.indexOf('$("acceptEmployeeTermsButton").onclick');
   const responseStart = html.indexOf('$("submitEmployeeTermsResponse").onclick');
