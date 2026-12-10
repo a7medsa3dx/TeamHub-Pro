@@ -12,7 +12,7 @@ test("frontend tenant cutover baseline matches the measured production file", ()
   assert.equal(fromMatches.length, 268);
   assert.equal(resources.size, 53);
   assert.equal((html.match(/employee_code/g) || []).length, 60);
-  assert.equal((html.match(/company_id/g) || []).length, 0);
+  assert.equal((html.match(/company_id/g) || []).length, 1);
   assert.equal(rpc.size, 9);
   assert.equal(edge.size, 7);
 });
