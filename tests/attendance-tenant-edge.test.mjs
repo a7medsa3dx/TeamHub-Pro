@@ -41,3 +41,12 @@ test("legacy Friday shift overrides cannot leak into other companies", () => {
   assert.match(source, /companyIdentity\.slug === "el-lithy-group"[\s\S]*?fridaySchedules\[actor\.employeeCode/);
   assert.doesNotMatch(source, /profile\.employee_code/);
 });
+
+test("attendance rejects oversized and non-object JSON bodies before tenant resolution", () => {
+  assert.match(source, /readLimitedRequestBody\(req, 4096\)/);
+  assert.match(source, /REQUEST_TOO_LARGE/);
+  assert.match(source, /JSON\.parse\(rawBody\)/);
+  assert.match(source, /Array\.isArray\(parsed\)/);
+  assert.doesNotMatch(source, /await req\.json\(\)/);
+  assert.ok(source.indexOf("readLimitedRequestBody(req, 4096)") < source.indexOf("resolveTenantActor("));
+});
