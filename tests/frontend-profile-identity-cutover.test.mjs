@@ -10,7 +10,7 @@ const profileCalls = [...html.matchAll(/\.from\(\s*["']profiles["']\s*\)/g)];
 const profileWrites = [...html.matchAll(/\.from\(\s*["']profiles["']\s*\)\s*\.(insert|upsert|update|delete)\b/g)];
 
 test("legacy frontend profile access remains explicitly inventoried before identity cutover", () => {
-  assert.equal(profileCalls.length, 22, "profile callsite count changed; re-audit every global identity access");
+  assert.equal(profileCalls.length, 20, "profile callsite count changed; re-audit every global identity access");
   assert.equal(profileWrites.length, 1, "profile write inventory changed; review server-side replacement before cutover");
   assert.equal(profileWrites[0]?.[1], "update");
   assert.equal((html.match(/company_id/g) || []).length, 3, "only gated account administration requests may pass selected-company scope before the broader frontend cutover");
