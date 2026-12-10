@@ -86,7 +86,7 @@ Deno.serve(async (req) => {
     }
 
     const actor = resolution.actor;
-    const selfRead = actor.userId === employeeId && actor.role === "member";
+    const selfRead = actor.userId === employeeId;
     const targetResult = await admin.from("company_memberships")
       .select("user_id, company_id, role, status")
       .eq("company_id", actor.companyId)
@@ -98,7 +98,7 @@ Deno.serve(async (req) => {
       return respond({ error: "Unable to verify employee access." }, 500);
     }
     const target = targetResult.data;
-    if (!target || target.role !== "member") return respond({ code: "EMPLOYEE_ACCESS_DENIED", error: "Employee is not an active member of this company." }, 403);
+    if (!target || (!selfRead && target.role !== "member")) return respond({ code: "EMPLOYEE_ACCESS_DENIED", error: "Employee is not an active member of this company." }, 403);
 
     let authorized = selfRead;
     if (!authorized && requireTenantRole(actor, ["owner", "admin", "manager"])) authorized = true;
