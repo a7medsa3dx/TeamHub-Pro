@@ -66,6 +66,8 @@ jobs:
         run: node --test tests/validate-company-team-manage.test.mjs
       - name: Validate tenant-scoped company member update endpoint
         run: node --test tests/validate-admin-update-company-member.test.mjs
+      - name: Test fail-closed company member admin browser client
+        run: node --test tests/company-member-admin-client.test.mjs
       - name: Validate tenant-gated company settings update endpoint
         run: node --test tests/validate-admin-update-company-settings.test.mjs
       - name: Validate tenant member administration feature gates
