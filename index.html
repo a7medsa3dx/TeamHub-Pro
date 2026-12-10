@@ -21140,6 +21140,11 @@ button:disabled{opacity:.56;cursor:not-allowed;}
           )
         });
         window.teamHubCompanyContextProvider = companyContextProvider;
+        companyContextProvider.start()
+          .then(snapshot => window.dispatchEvent(
+            new CustomEvent("teamhub:company-context-change", { detail: snapshot })
+          ))
+          .catch(error => console.error("TEAMHUB company context snapshot could not initialize", error));
       })
       .catch(error => console.error("TEAMHUB company context facade could not initialize", error));
   </script>
