@@ -137,11 +137,26 @@ Deno.serve(async (req) => {
       return respond({ error: "Unable to load employment responses." }, 500);
     }
 
+    const acknowledgements = await Promise.all((Array.isArray(ackResult.data) ? ackResult.data : []).map(async (ack: Record<string, unknown>) => {
+      const { signature_path, ...safeAcknowledgement } = ack;
+      if (typeof signature_path !== "string" || !signature_path) {
+        return { ...safeAcknowledgement, signature_url: null };
+      }
+      const { data: signedFile, error: signedError } = await admin.storage
+        .from("employee-signatures")
+        .createSignedUrl(signature_path, 300);
+      if (signedError || !signedFile?.signedUrl) {
+        console.error("company-employment-terms signature URL creation failed");
+        throw new Error("Unable to create authorized signature link");
+      }
+      return { ...safeAcknowledgement, signature_url: signedFile.signedUrl };
+    }));
+
     return respond({
       success: true,
       company_id: actor.companyId,
       terms,
-      acknowledgements: Array.isArray(ackResult.data) ? ackResult.data : [],
+      acknowledgements,
       responses: Array.isArray(responseResult.data) ? responseResult.data : [],
     });
   } catch (error) {
