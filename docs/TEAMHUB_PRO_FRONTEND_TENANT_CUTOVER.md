@@ -419,3 +419,6 @@ The next safe integration step is to add a real company-context consumer to one 
 
 
 - Bootstrap race hardening: `index.html` now exposes `window.teamHubCompanyContextProviderReady`; the operational roster loader and edit-save path await it before deciding which data/write path is allowed. Bootstrap remains explicitly disabled. If an enabled tenant bootstrap fails, the awaited failure prevents falling back to the legacy global profile path; when the current disabled bootstrap fails, the legacy app can still use its original path.
+
+
+- Password-reset context hardening: when the company context is enabled, the legacy employee account screen now awaits the bootstrap, verifies the trusted owner/admin dashboard gate, and sends that selected `company_id` to `admin-reset-employee-password`. This is required for administrators who belong to multiple companies; the server still resolves and authorizes the membership independently. Disabled context retains the legacy request body.
