@@ -60,7 +60,7 @@ export async function mutateCompanyEmploymentTerms({
   if (!gate?.allowed || !UUID.test(String(gate.companyId ?? "")) || !UUID.test(String(employeeId ?? ""))) {
     throw new Error("An active company context and valid employee are required.");
   }
-  if (!["save_draft", "publish_draft", "delete_draft", "acknowledge", "respond"].includes(action)) {
+  if (!["save_draft", "publish_draft", "delete_draft", "prepare_signature_upload", "acknowledge", "respond"].includes(action)) {
     throw new TypeError("Unsupported employment terms mutation.");
   }
   if (typeof supabase?.functions?.invoke !== "function") {
@@ -86,5 +86,6 @@ export async function mutateCompanyEmploymentTerms({
     deletedId: data.deleted_id ?? null,
     acknowledgement: data.acknowledgement ?? null,
     response: data.response ?? null,
+    signatureUpload: data.signature_upload ?? null,
   });
 }
