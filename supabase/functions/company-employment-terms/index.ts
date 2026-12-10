@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
     }
 
     const action = typeof body.action === "string" ? body.action : "read";
-    if (!["read", "save_draft", "publish_draft", "delete_draft"].includes(action)) return respond({ code: "INVALID_ACTION", error: "Unsupported employment terms action." }, 400);
+    if (!["read", "save_draft", "publish_draft", "delete_draft", "acknowledge", "respond"].includes(action)) return respond({ code: "INVALID_ACTION", error: "Unsupported employment terms action." }, 400);
     const employeeId = body.employee_id;
     if (typeof employeeId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(employeeId)) {
       return respond({ code: "INVALID_EMPLOYEE", error: "A valid employee is required." }, 400);
@@ -115,6 +115,85 @@ Deno.serve(async (req) => {
       canManage = authorized;
     }
     if (!authorized) return respond({ code: "EMPLOYEE_ACCESS_DENIED", error: "You cannot view this employee's employment terms." }, 403);
+
+    if (action === "acknowledge" || action === "respond") {
+      if (!selfRead || actor.userId !== employeeId) {
+        return respond({ code: "EMPLOYMENT_TERMS_SELF_ACTION_ONLY", error: "Only the employee can submit their own acknowledgement or response." }, 403);
+      }
+      const termsId = body.terms_id;
+      if (typeof termsId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(termsId)) {
+        return respond({ code: "INVALID_TERMS_ID", error: "A valid published agreement is required." }, 400);
+      }
+      const { data: publishedTerms, error: publishedTermsError } = await admin.from("employee_employment_terms")
+        .select("id").eq("id", termsId).eq("company_id", actor.companyId)
+        .eq("employee_id", employeeId).eq("status", "published").maybeSingle();
+      if (publishedTermsError || !publishedTerms) {
+        return respond({ code: "PUBLISHED_TERMS_NOT_FOUND", error: "The published agreement is not available for this employee." }, 404);
+      }
+
+      if (action === "respond") {
+        const responseType = body.response_type;
+        const responseNote = body.response_note;
+        if ((responseType !== "objection" && responseType !== "rejected") ||
+            typeof responseNote !== "string" || !responseNote.trim() || responseNote.length > 2000) {
+          return respond({ code: "INVALID_EMPLOYMENT_RESPONSE", error: "Choose objection or rejection and provide a note up to 2,000 characters." }, 400);
+        }
+        const { data: savedResponse, error: responseInsertError } = await admin.from("employee_employment_responses")
+          .insert({
+            company_id: actor.companyId, terms_id: termsId, employee_id: employeeId,
+            response_type: responseType, response_note: responseNote.trim(),
+          }).select("id, response_type, response_note, responded_at").single();
+        if (responseInsertError || !savedResponse) {
+          console.error("company-employment-terms employee response insert failed");
+          return respond({ code: "EMPLOYMENT_RESPONSE_SAVE_FAILED", error: "Unable to save your response. It may already have been submitted." }, 409);
+        }
+        return respond({ success: true, company_id: actor.companyId, response: savedResponse });
+      }
+
+      const signerName = body.signer_name;
+      const signaturePath = body.signature_path;
+      if (typeof signerName !== "string" || !signerName.trim() || signerName.length > 150 ||
+          typeof signaturePath !== "string" ||
+          !new RegExp("^" + employeeId + "/" + termsId + "/[0-9]{10,16}\\.png$").test(signaturePath)) {
+        return respond({ code: "INVALID_EMPLOYMENT_ACKNOWLEDGEMENT", error: "The signer name or signature file is invalid." }, 400);
+      }
+      const { data: employeeProfile, error: employeeProfileError } = await admin.from("profiles")
+        .select("full_name").eq("id", employeeId).maybeSingle();
+      if (employeeProfileError || !employeeProfile || employeeProfile.full_name !== signerName.trim()) {
+        return respond({ code: "SIGNER_NAME_MISMATCH", error: "The signer name must match the employee profile." }, 403);
+      }
+      const pathParts = signaturePath.split("/");
+      const fileName = pathParts.pop();
+      const folder = pathParts.join("/");
+      const { data: uploadedFiles, error: storageListError } = await admin.storage
+        .from("employee-signatures").list(folder, { search: fileName });
+      if (storageListError || !Array.isArray(uploadedFiles) || !uploadedFiles.some((file) => file.name === fileName)) {
+        return respond({ code: "SIGNATURE_UPLOAD_NOT_FOUND", error: "Upload the signature image before submitting acceptance." }, 400);
+      }
+      const { data: existingAcknowledgement, error: existingAcknowledgementError } = await admin.from("employee_employment_acknowledgements")
+        .select("id").eq("company_id", actor.companyId).eq("terms_id", termsId)
+        .eq("employee_id", employeeId).maybeSingle();
+      if (existingAcknowledgementError) return respond({ error: "Unable to verify existing acknowledgement." }, 500);
+      if (existingAcknowledgement) return respond({ code: "ALREADY_ACKNOWLEDGED", error: "This agreement has already been acknowledged." }, 409);
+
+      const { data: acknowledgement, error: acknowledgementError } = await admin.from("employee_employment_acknowledgements")
+        .insert({
+          company_id: actor.companyId, terms_id: termsId, employee_id: employeeId,
+          signer_name: signerName.trim(), signature_path: signaturePath,
+        }).select("id, signer_name, acknowledged_at, signature_path").single();
+      if (acknowledgementError || !acknowledgement) {
+        console.error("company-employment-terms acknowledgement insert failed");
+        return respond({ code: "EMPLOYMENT_ACKNOWLEDGEMENT_SAVE_FAILED", error: "Unable to save the acknowledgement." }, 409);
+      }
+      const { signature_path: storedPath, ...safeAcknowledgement } = acknowledgement;
+      const { data: signedFile, error: signedError } = await admin.storage
+        .from("employee-signatures").createSignedUrl(storedPath, 300);
+      if (signedError || !signedFile?.signedUrl) {
+        console.error("company-employment-terms acknowledgement signature URL failed");
+        return respond({ error: "Acknowledgement saved, but its signature link could not be created." }, 500);
+      }
+      return respond({ success: true, company_id: actor.companyId, acknowledgement: { ...safeAcknowledgement, signature_url: signedFile.signedUrl } });
+    }
 
     if (action !== "read" && !canManage) {
       return respond({ code: "EMPLOYMENT_TERMS_MANAGE_DENIED", error: "You cannot manage this employee's employment terms." }, 403);
