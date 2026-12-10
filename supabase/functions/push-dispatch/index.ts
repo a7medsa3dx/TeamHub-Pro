@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { readLimitedRequestBody } from "../_shared/read-limited-request-body.mjs";
 import webpush from "npm:web-push@3.6.7";
 
 const VAPID_PUBLIC_KEY = "BPnDJivmT3RNUqM0s3n1v7hRc4Qi0qymeQA3eFCfBuPcnvH53aQ3bHPveviXJEmSMY1UU6B8rPNQFoRPZa0Cjro";
@@ -23,7 +24,14 @@ Deno.serve(async (req: Request) => {
     const given = req.headers.get("x-dispatch-secret") || "";
     if (typeof secret !== "string" || !constantTimeEqual(given, secret)) return json({ error: "Unauthorized" }, 401);
 
-    const body = await req.json().catch(() => ({}));
+    const rawBody = await readLimitedRequestBody(req, 16384);
+    if (rawBody === null) return json({ code: "REQUEST_TOO_LARGE", error: "Request body is too large." }, 413);
+    let body: Record<string, unknown>;
+    try {
+      const parsed: unknown = rawBody ? JSON.parse(rawBody) : {};
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: "Invalid JSON body." }, 400);
+      body = parsed as Record<string, unknown>;
+    } catch { return json({ error: "Invalid JSON body." }, 400); }
     const { data: privateKey } = await admin.rpc("get_el_lithy_vapid_private_key");
     if (!privateKey) throw new Error("VAPID key unavailable");
     webpush.setVapidDetails("mailto:admin@teamhub.app", VAPID_PUBLIC_KEY, privateKey);
