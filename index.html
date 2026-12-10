@@ -6250,29 +6250,7 @@ async function loadEmployeeList() {
   previewButton.disabled = true;
 
   try {
-    let employees;
-    const companyContextProvider = window.teamHubCompanyContextProviderReady
-      ? await window.teamHubCompanyContextProviderReady
-      : window.teamHubCompanyContextProvider;
-    if (companyContextProvider?.enabled === true) {
-      const [{ loadCompanyMemberAdminRoster }, { toLegacyCompanyEmployees }] = await Promise.all([
-        import("./platform/company-member-admin-directory-client.mjs"),
-        import("./platform/company-member-admin-roster-adapter.mjs")
-      ]);
-      const roster = await loadCompanyMemberAdminRoster({
-        supabase: db,
-        contextProvider: companyContextProvider
-      });
-      employees = toLegacyCompanyEmployees(roster);
-    } else {
-      const { data, error } = await db
-        .from("profiles")
-        .select("id, employee_code, full_name, active, job_title")
-        .eq("role", "employee")
-        .order("employee_code");
-      if (error) throw error;
-      employees = data || [];
-    }
+    const employees = await loadCompanyAdminEmployeeChoices();
 
     select.replaceChildren();
 
