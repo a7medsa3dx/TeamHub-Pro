@@ -6313,10 +6313,23 @@ async function loadEmployeeList() {
       passwordButton.textContent = "جارٍ التغيير...";
 
       try {
+        const companyContextProvider = window.teamHubCompanyContextProviderReady
+          ? await window.teamHubCompanyContextProviderReady
+          : window.teamHubCompanyContextProvider;
+        let companyId;
+        if (companyContextProvider?.enabled === true) {
+          const gate = companyContextProvider.getSnapshot()?.gate;
+          if (gate?.allowed !== true || gate.decision !== "open_dashboard" ||
+              !gate.companyId || !["owner", "admin"].includes(gate.role)) {
+            throw new Error("يلزم وجود صلاحية مدير نشطة داخل الشركة لتغيير كلمة المرور.");
+          }
+          companyId = gate.companyId;
+        }
         const { data, error } = await db.functions.invoke(
           "admin-reset-employee-password",
           {
             body: {
+              ...(companyId ? { company_id: companyId } : {}),
               employee_id: selectedEmployee.id,
               new_password: newPassword
             }
