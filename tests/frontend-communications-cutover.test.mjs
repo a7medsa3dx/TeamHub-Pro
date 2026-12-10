@@ -29,7 +29,8 @@ test("communications and notification legacy callsites remain inventoried and ex
     assert.match(backfill, new RegExp("'" + resource + "'"));
     assert.match(guards, new RegExp("tenant_guard_" + resource));
   }
-  assert.equal((html.match(/company_id/g) || []).length, 0);
+  assert.equal((html.match(/company_id/g) || []).length, 1);
+  assert.match(html, /admin-reset-employee-password[\\s\\S]*?company_id: companyId/);
 });
 
 test("chat push preferences and subscriptions are scoped to the persisted message company", () => {
