@@ -13,7 +13,7 @@ Status: inventory and query-policy groundwork only. The production frontend is *
 
 ## Verified legacy callsite inventory
 
-The current branch inventory records **259 table calls across 53 distinct resources, 9 RPC calls, and 14 Edge Function invocations** in `index.html` (guarded by `tests/frontend-resource-inventory.test.mjs` and `tests/frontend-tenant-cutover-gate.test.mjs`). Earlier snapshots recorded 268 table calls; that historical count is superseded. Counts are code inventory only; they do not indicate tenant readiness.
+The current branch inventory records **260 table calls across 53 distinct resources, 9 RPC calls, and 7 Edge Function invocations** in `index.html` (guarded by `tests/frontend-resource-inventory.test.mjs` and `tests/frontend-tenant-cutover-gate.test.mjs`). Earlier snapshots recorded 268 table calls; that historical count is superseded. Counts are code inventory only; they do not indicate tenant readiness.
 
 ### People, attendance, and leave
 
@@ -22,7 +22,7 @@ The current branch inventory records **259 table calls across 53 distinct resour
 | `attendance` | 7 | Tenant scope every query and mutation; retain employee/date filters; validate attendance Edge Function company membership server-side |
 | `employee_days_off` | 8 | Tenant scope list, insert, delete, and employee self-service reads; preserve employee ownership checks |
 | `employee_work_schedules` | observed in attendance flows | Tenant-owned schedule rows; verify manager vs employee read permissions |
-| `profiles` | 29 | Global identity only; employee directory and manager lists must be joined/filtered through active company memberships and role policy |
+| `profiles` | 20 | Global identity only; employee directory and manager lists must be joined/filtered through active company memberships and role policy |
 
 ### Reports, sales, and customer records
 
