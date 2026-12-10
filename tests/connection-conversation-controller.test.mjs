@@ -73,6 +73,19 @@ test("sending uses the verified client and refreshes server-confirmed messages",
   assert.deepEqual(controller.snapshot().messages.map(x => x.id), ["m1"]);
 });
 
+test("does not start a message send while a conversation read is in progress", async () => {
+  let resolveRead;
+  const client = {
+    readMessages: () => new Promise(resolve => { resolveRead = resolve; }),
+    sendMessage: async () => ({ success:true }),
+  };
+  const controller = createConnectionConversationController({ client, connectionId });
+  const pendingRead = controller.loadInitial();
+  await assert.rejects(controller.sendMessage("hello"), /conversation is loading/i);
+  resolveRead({ messages:[], has_more:false });
+  await pendingRead;
+});
+
 test("rejects malformed message rows and invalid configuration", async () => {
   const h = harness([{ messages: [{ id:"bad" }], has_more:false }]);
   const controller = createConnectionConversationController({ client:h.client, connectionId });
