@@ -7731,45 +7731,54 @@ async function loadEmployeeEmploymentTerms(profile) {
     message.textContent = "";
     statusBadge.textContent = "جارٍ التحميل";
 
-    const { data: terms, error } = await db
-      .from("employee_employment_terms")
-      .select("*")
-      .eq("employee_id", profile.id)
-      .eq("status", "published")
-      .order("version_number", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (error) throw error;
+    let terms = null;
+    let acknowledgement = null;
+    let response = null;
+    const termsProvider = window.teamHubCompanyContextProviderReady
+      ? await window.teamHubCompanyContextProviderReady
+      : window.teamHubCompanyContextProvider;
+    if (termsProvider?.enabled === true) {
+      const tenantData = await loadTenantEmploymentTermsData(profile.id);
+      terms = tenantData.terms.find(item => item.status === "published") || null;
+      if (terms) {
+        acknowledgement = tenantData.acknowledgements.find(item => item.terms_id === terms.id) || null;
+        response = tenantData.responses.find(item => item.terms_id === terms.id) || null;
+      }
+    } else {
+      const { data, error } = await db
+        .from("employee_employment_terms")
+        .select("*")
+        .eq("employee_id", profile.id)
+        .eq("status", "published")
+        .order("version_number", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      terms = data;
+      if (terms) {
+        const { data: ack, error: ackError } = await db
+          .from("employee_employment_acknowledgements")
+          .select("id, signer_name, acknowledged_at")
+          .eq("terms_id", terms.id).eq("employee_id", profile.id).maybeSingle();
+        if (ackError) throw ackError;
+        acknowledgement = ack;
+        const { data: employeeResponse, error: responseError } = await db
+          .from("employee_employment_responses")
+          .select("response_type, response_note, responded_at")
+          .eq("terms_id", terms.id).eq("employee_id", profile.id).maybeSingle();
+        if (responseError) throw responseError;
+        response = employeeResponse;
+      }
+    }
 
     if (!terms) {
       statusBadge.textContent = "لا يوجد عقد منشور";
-      intro.textContent =
-        "لم تقم الإدارة بنشر اتفاق وظيفي لك حتى الآن.";
-      message.textContent =
-        "سيظهر عقدك هنا بمجرد اعتماده ونشره من الإدارة.";
+      intro.textContent = "لم تقم الإدارة بنشر اتفاق وظيفي لك حتى الآن.";
+      message.textContent = "سيظهر عقدك هنا بمجرد اعتماده ونشره من الإدارة.";
       return;
     }
 
     employeeContractTermsRecord = terms;
-
-    const { data: acknowledgement, error: ackError } = await db
-      .from("employee_employment_acknowledgements")
-      .select("id, signer_name, acknowledged_at")
-      .eq("terms_id", terms.id)
-      .eq("employee_id", profile.id)
-      .maybeSingle();
-
-    if (ackError) throw ackError;
-
-    const { data: response, error: responseError } = await db
-      .from("employee_employment_responses")
-      .select("response_type, response_note, responded_at")
-      .eq("terms_id", terms.id)
-      .eq("employee_id", profile.id)
-      .maybeSingle();
-
-    if (responseError) throw responseError;
 
     const formatMoney = value =>
       value == null
