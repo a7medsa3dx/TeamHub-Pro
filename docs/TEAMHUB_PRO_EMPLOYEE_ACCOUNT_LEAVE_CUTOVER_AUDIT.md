@@ -47,10 +47,11 @@ Status: implementation audit; all tenant cutovers remain gated and unapplied.
 ## Remaining prerequisites before enabling member administration
 
 1. Complete a full review of every selected-employee action (password reset, dashboard preview, leave history and related controls) to ensure the selected company and target membership remain aligned.
-2. Replace the global employee-code compatibility dependency only after every operational read and database constraint has been migrated; then prove duplicate codes are allowed across companies but rejected within one company.
-3. Add executable integration tests for Auth/profile/membership rollback, global username collisions, same-company duplicate employee codes, cross-company duplicate employee codes, cross-company target rejection, suspended memberships, and multi-company administrators.
-4. Review the leave-settings composite key and RLS prerequisites, then run two-company isolation tests against a non-production staging schema.
-5. Keep all feature gates disabled until the above tests pass.
+2. Migrate the employment-terms workflow before enabling tenant context: `loadEmployeeTerms`, `loadManagerEmploymentResponse`, `loadEmploymentTermsHistory`, draft save, publish, and draft delete still query or mutate `employee_employment_terms` using `employee_id` without an explicit `company_id`; the draft-save path also reads `profiles.job_title` directly. The employee picker is now tenant-aware, but picker scoping alone is not authorization for these reads/writes. Require a company-authorized server endpoint and company-bound schema/RLS before enabling this workflow for multiple tenants.
+3. Replace the global employee-code compatibility dependency only after every operational read and database constraint has been migrated; then prove duplicate codes are allowed across companies but rejected within one company.
+4. Add executable integration tests for Auth/profile/membership rollback, global username collisions, same-company duplicate employee codes, cross-company duplicate employee codes, cross-company target rejection, suspended memberships, and multi-company administrators.
+5. Review the leave-settings composite key and RLS prerequisites, then run two-company isolation tests against a non-production staging schema.
+6. Keep all feature gates disabled until the above tests pass.
 
 ## Safety state
 
