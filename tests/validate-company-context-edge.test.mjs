@@ -33,6 +33,14 @@ test("multiple memberships require explicit company selection and unauthorized I
   assert.doesNotMatch(source, /body\.(role|account_status|membership_status)/);
 });
 
+test("company context bounds and parses request input before privileged database reads", () => {
+  assert.match(source, /readLimitedRequestBody\(req, 4096\)/);
+  assert.match(source, /REQUEST_TOO_LARGE/);
+  assert.match(source, /status = 413/);
+  assert.ok(source.indexOf("readLimitedRequestBody(req, 4096)") < source.indexOf('.from("profiles")'));
+  assert.doesNotMatch(source, /req\.json\(\)/);
+});
+
 test("company context responses do not expose service secrets and are not cacheable", () => {
   assert.match(source, /Cache-Control["']:\s*["']no-store["']/);
   assert.doesNotMatch(source, /JSON\.stringify\(\{[^}]*serviceKey/i);
