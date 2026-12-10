@@ -23,6 +23,11 @@ test("employee access is restricted to active same-company member records", () =
   assert.match(source, /target\.role !== "member"/);
 });
 
+test("users may read their own record while cross-user access stays limited to ordinary employees", () => {
+  assert.match(source, /const selfRead = actor\.userId === employeeId/);
+  assert.match(source, /!selfRead && target\.role !== "member"/);
+});
+
 test("managers and team leaders use explicit least-privilege authorization", () => {
   assert.match(source, /requireTenantRole\(actor, \["owner", "admin", "manager"\]\)/);
   assert.match(source, /resolveActiveCompanyTeamIds\(admin, actor\.companyId, actor\.userId\)/);
