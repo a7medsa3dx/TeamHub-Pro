@@ -104,4 +104,92 @@ revoke all on function public.save_company_employment_terms_draft(uuid, uuid, uu
 grant execute on function public.save_company_employment_terms_draft(uuid, uuid, uuid, jsonb)
   to service_role;
 
+
+-- Enforce one acknowledgement and one response per employee/agreement.
+-- The RPC below also serializes the cross-table state transition, so an
+-- acknowledgement and objection/rejection cannot win concurrently.
+create unique index if not exists employee_employment_ack_company_terms_employee_uidx
+  on public.employee_employment_acknowledgements (company_id, terms_id, employee_id);
+create unique index if not exists employee_employment_response_company_terms_employee_uidx
+  on public.employee_employment_responses (company_id, terms_id, employee_id);
+
+create or replace function public.record_company_employment_terms_employee_action(
+  p_company_id uuid,
+  p_employee_id uuid,
+  p_terms_id uuid,
+  p_actor_id uuid,
+  p_action text,
+  p_signer_name text default null,
+  p_signature_path text default null,
+  p_response_type text default null,
+  p_response_note text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $function$
+declare
+  v_ack public.employee_employment_acknowledgements%rowtype;
+  v_response public.employee_employment_responses%rowtype;
+begin
+  if p_company_id is null or p_employee_id is null or p_terms_id is null
+     or p_actor_id is null or p_actor_id <> p_employee_id
+     or p_action not in ('acknowledge', 'respond') then
+    raise exception 'Invalid employee agreement action' using errcode = '22023';
+  end if;
+
+  perform pg_advisory_xact_lock(
+    hashtextextended(p_company_id::text || ':' || p_employee_id::text || ':' || p_terms_id::text, 0)
+  );
+
+  if not exists (
+    select 1 from public.employee_employment_terms
+    where id = p_terms_id and company_id = p_company_id
+      and employee_id = p_employee_id and status = 'published'
+  ) then
+    raise exception 'Published agreement not found' using errcode = 'P0002';
+  end if;
+
+  if exists (
+    select 1 from public.employee_employment_acknowledgements
+    where company_id = p_company_id and terms_id = p_terms_id and employee_id = p_employee_id
+  ) or exists (
+    select 1 from public.employee_employment_responses
+    where company_id = p_company_id and terms_id = p_terms_id and employee_id = p_employee_id
+  ) then
+    raise exception 'Employee has already responded to this agreement' using errcode = '23505';
+  end if;
+
+  if p_action = 'acknowledge' then
+    if nullif(btrim(p_signer_name), '') is null or nullif(p_signature_path, '') is null then
+      raise exception 'Signer name and signature path are required' using errcode = '22023';
+    end if;
+    insert into public.employee_employment_acknowledgements (
+      company_id, terms_id, employee_id, signer_name, signature_path
+    ) values (
+      p_company_id, p_terms_id, p_employee_id, btrim(p_signer_name), p_signature_path
+    ) returning * into v_ack;
+    return jsonb_build_object('action', 'acknowledge', 'record', to_jsonb(v_ack));
+  end if;
+
+  if p_response_type not in ('objection', 'rejected')
+     or nullif(btrim(p_response_note), '') is null
+     or length(p_response_note) > 2000 then
+    raise exception 'Invalid employee response' using errcode = '22023';
+  end if;
+  insert into public.employee_employment_responses (
+    company_id, terms_id, employee_id, response_type, response_note
+  ) values (
+    p_company_id, p_terms_id, p_employee_id, p_response_type, btrim(p_response_note)
+  ) returning * into v_response;
+  return jsonb_build_object('action', 'respond', 'record', to_jsonb(v_response));
+end;
+$function$;
+
+revoke all on function public.record_company_employment_terms_employee_action(uuid, uuid, uuid, uuid, text, text, text, text, text)
+  from public, anon, authenticated;
+grant execute on function public.record_company_employment_terms_employee_action(uuid, uuid, uuid, uuid, text, text, text, text, text)
+  to service_role;
+
 commit;
