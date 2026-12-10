@@ -55,6 +55,15 @@ test("employment term mutations require manager scope and same-company target me
   assert.match(source, /action === "publish_draft" \|\| action === "delete_draft"/);
 });
 
+test("draft payload validates bounded text, nonnegative numeric values, and date/time formats", () => {
+  assert.match(source, /value < 0/);
+  assert.match(source, /value > 100/);
+  assert.match(source, /body\.additional_terms\.length > 4000/);
+  assert.match(source, /body\.weekly_day_off\.length > 80/);
+  assert.match(source, /work_start.*work_end/);
+  assert.match(source, /effective_from/);
+});
+
 test("draft creation delegates version allocation to the atomic database RPC", () => {
   assert.match(source, /admin\.rpc\("save_company_employment_terms_draft"/);
   assert.match(source, /p_company_id: actor\.companyId/);
