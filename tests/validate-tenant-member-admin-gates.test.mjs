@@ -18,7 +18,7 @@ for (const [label, relativePath] of endpoints) {
 
   test(`${label} feature gate runs before body parsing and privileged client setup`, () => {
     const gate = source.indexOf('Deno.env.get("TENANT_MEMBER_ADMIN_ENABLED")');
-    const parseBody = source.indexOf("await req.json()");
+    const parseBody = source.indexOf("readLimitedRequestBody(req, 8192)");
     const serviceClient = source.indexOf("createClient(url, serviceKey");
     const authClient = source.indexOf("createClient(url, anonKey");
     assert.ok(gate >= 0);
