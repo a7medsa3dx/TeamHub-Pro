@@ -1,0 +1,33 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+
+test("employee account list uses the selected company roster when tenant context is enabled", () => {
+  assert.match(html, /async function loadEmployeeList\(\)[\s\S]*?companyContextProvider\?\.enabled === true/);
+  assert.match(html, /loadCompanyMemberAdminRoster\(\{[\s\S]*?contextProvider: companyContextProvider[\s\S]*?\}\)/);
+  assert.match(html, /toLegacyCompanyEmployees\(roster\)/);
+});
+
+test("employee leave settings read uses the tenant endpoint when company context is enabled", () => {
+  assert.match(html, /async function loadEmployeeLeaveSettings\(employeeId\)[\s\S]*?loadCompanyMemberLeaveSettings/);
+  assert.match(html, /company-member-leave-settings-client\.mjs/);
+  assert.match(html, /action: "read"/);
+});
+
+test("employee leave settings save uses the tenant endpoint and preserves legacy behavior only while disabled", () => {
+  assert.match(html, /saveCompanyMemberLeaveSettings\(\{[\s\S]*?employeeId,[\s\S]*?settings:/);
+  assert.match(html, /if \(companyContextProvider\?\.enabled === true\)[\s\S]*?saveCompanyMemberLeaveSettings[\s\S]*?\} else \{[\s\S]*?onConflict: "employee_id"/);
+});
+
+test("tenant roster and leave settings paths do not fall back after an enabled-path error", () => {
+  const listStart = html.indexOf("async function loadEmployeeList()");
+  const listEnd = html.indexOf("\nfunction ", listStart + 20);
+  const listSource = html.slice(listStart, listEnd > listStart ? listEnd : listStart + 9000);
+  assert.doesNotMatch(listSource, /catch[\s\S]{0,500}from\("profiles"\)/);
+  const leaveStart = html.indexOf("async function loadEmployeeLeaveSettings(employeeId)");
+  const leaveEnd = html.indexOf("$(\"saveEmployeeLeaveSettings\")", leaveStart);
+  const leaveSource = html.slice(leaveStart, leaveEnd);
+  assert.doesNotMatch(leaveSource, /catch[\s\S]{0,500}employee_leave_settings/);
+});
