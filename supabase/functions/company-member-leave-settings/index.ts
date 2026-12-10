@@ -72,12 +72,19 @@ Deno.serve(async (req) => {
       body = parsed as Record<string, unknown>;
     } catch { return respond({ error: "Invalid JSON body." }, 400); }
     const { action, company_id, employee_id, settings } = body;
+    if (action !== "read" && action !== "save") {
+      return respond({ error: "Invalid company, employee, action or leave settings." }, 400);
+    }
     if (
-      !["read", "save"].includes(action) ||
       typeof company_id !== "string" || !UUID.test(company_id) ||
       typeof employee_id !== "string" || !UUID.test(employee_id) ||
       (action === "save" && !validSettings(settings))
     ) return respond({ error: "Invalid company, employee, action or leave settings." }, 400);
+    const leaveSettings = settings as {
+      monthly_leave_limit: number;
+      annual_leave_allowance: number;
+      max_consecutive_annual_days: number;
+    };
 
     const authClient = createClient(url, anonKey, {
       auth: { persistSession: false, autoRefreshToken: false },
@@ -139,9 +146,9 @@ Deno.serve(async (req) => {
     const { data, error } = await admin.from("employee_leave_settings").upsert({
       company_id: actor.companyId,
       employee_id,
-      monthly_leave_limit: settings.monthly_leave_limit,
-      annual_leave_allowance: settings.annual_leave_allowance,
-      max_consecutive_annual_days: settings.max_consecutive_annual_days,
+      monthly_leave_limit: leaveSettings.monthly_leave_limit,
+      annual_leave_allowance: leaveSettings.annual_leave_allowance,
+      max_consecutive_annual_days: leaveSettings.max_consecutive_annual_days,
       updated_by: actor.userId,
       updated_at: new Date().toISOString(),
     }, { onConflict: "company_id,employee_id" })
