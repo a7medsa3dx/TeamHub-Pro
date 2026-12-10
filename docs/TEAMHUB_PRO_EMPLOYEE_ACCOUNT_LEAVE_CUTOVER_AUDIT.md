@@ -14,6 +14,7 @@ Status: implementation audit; all tenant cutovers remain gated and unapplied.
 - Added a shared fail-closed employee-choice loader and migrated the smart-message, employment-terms, day-off request, and day-off history selectors to the selected-company roster when tenant context is enabled. These selectors do not fall back to global profiles after a tenant roster error.
 - Other operational/reporting selectors and employee-ID-based operational reads still need a full inventory and tenant-bound migration; this change does not claim the entire frontend cutover is complete.
 - The dashboard employee cache (`A.employees`) now reuses the same shared selector instead of maintaining a second independent legacy `profiles` roster query. This removes a duplicate roster implementation and inherits the selector's fail-closed tenant behavior; it does not migrate the remaining employee-ID-based operational reads.
+- The selected-employee administration picker used by password-reset and dashboard-preview controls now uses that same shared roster selector; it no longer maintains a second copy of the global `profiles` list query. This scopes the available target choices, while server-side target validation and tenant RLS remain mandatory for every action and data read.
 - Password reset and employee creation independently validate the selected company on the server.
 
 ### Administrator password reset
