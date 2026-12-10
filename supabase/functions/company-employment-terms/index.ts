@@ -131,6 +131,19 @@ Deno.serve(async (req) => {
         return respond({ code: "PUBLISHED_TERMS_NOT_FOUND", error: "The published agreement is not available for this employee." }, 404);
       }
 
+      const [existingAckResult, existingResponseResult] = await Promise.all([
+        admin.from("employee_employment_acknowledgements").select("id")
+          .eq("company_id", actor.companyId).eq("terms_id", termsId).eq("employee_id", employeeId).maybeSingle(),
+        admin.from("employee_employment_responses").select("id")
+          .eq("company_id", actor.companyId).eq("terms_id", termsId).eq("employee_id", employeeId).maybeSingle(),
+      ]);
+      if (existingAckResult.error || existingResponseResult.error) {
+        return respond({ error: "Unable to verify the current agreement response." }, 500);
+      }
+      if (existingAckResult.data || existingResponseResult.data) {
+        return respond({ code: "EMPLOYMENT_TERMS_ALREADY_RESPONDED", error: "A response or acknowledgement has already been recorded for this agreement." }, 409);
+      }
+
       if (action === "respond") {
         const responseType = body.response_type;
         const responseNote = body.response_note;
@@ -170,29 +183,16 @@ Deno.serve(async (req) => {
       if (storageListError || !Array.isArray(uploadedFiles) || !uploadedFiles.some((file) => file.name === fileName)) {
         return respond({ code: "SIGNATURE_UPLOAD_NOT_FOUND", error: "Upload the signature image before submitting acceptance." }, 400);
       }
-      const { data: existingAcknowledgement, error: existingAcknowledgementError } = await admin.from("employee_employment_acknowledgements")
-        .select("id").eq("company_id", actor.companyId).eq("terms_id", termsId)
-        .eq("employee_id", employeeId).maybeSingle();
-      if (existingAcknowledgementError) return respond({ error: "Unable to verify existing acknowledgement." }, 500);
-      if (existingAcknowledgement) return respond({ code: "ALREADY_ACKNOWLEDGED", error: "This agreement has already been acknowledged." }, 409);
-
       const { data: acknowledgement, error: acknowledgementError } = await admin.from("employee_employment_acknowledgements")
         .insert({
           company_id: actor.companyId, terms_id: termsId, employee_id: employeeId,
           signer_name: signerName.trim(), signature_path: signaturePath,
-        }).select("id, signer_name, acknowledged_at, signature_path").single();
+        }).select("id, signer_name, acknowledged_at").single();
       if (acknowledgementError || !acknowledgement) {
         console.error("company-employment-terms acknowledgement insert failed");
         return respond({ code: "EMPLOYMENT_ACKNOWLEDGEMENT_SAVE_FAILED", error: "Unable to save the acknowledgement." }, 409);
       }
-      const { signature_path: storedPath, ...safeAcknowledgement } = acknowledgement;
-      const { data: signedFile, error: signedError } = await admin.storage
-        .from("employee-signatures").createSignedUrl(storedPath, 300);
-      if (signedError || !signedFile?.signedUrl) {
-        console.error("company-employment-terms acknowledgement signature URL failed");
-        return respond({ error: "Acknowledgement saved, but its signature link could not be created." }, 500);
-      }
-      return respond({ success: true, company_id: actor.companyId, acknowledgement: { ...safeAcknowledgement, signature_url: signedFile.signedUrl } });
+      return respond({ success: true, company_id: actor.companyId, acknowledgement });
     }
 
     if (action !== "read" && !canManage) {
