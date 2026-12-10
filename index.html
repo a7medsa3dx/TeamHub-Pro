@@ -14509,20 +14509,8 @@ const filterReportEmployees = rows => (rows || []).filter(employee => !isReportE
 const excludedReportEmployeeIds = () => (A.employees || []).filter(isReportExcluded).map(employee => employee.id);
 const sortStaff=rows=>(rows||[]).slice().sort((a,b)=>{const ia=STAFF_ORDER.indexOf(a.full_name),ib=STAFF_ORDER.indexOf(b.full_name);return (ia<0?999:ia)-(ib<0?999:ib)||String(a.employee_code||'').localeCompare(String(b.employee_code||''));});
 async function loadEmployees() {
-  const companyContextProvider = window.teamHubCompanyContextProviderReady
-    ? await window.teamHubCompanyContextProviderReady
-    : window.teamHubCompanyContextProvider;
-  if (companyContextProvider?.enabled === true) {
-    const [{ loadCompanyMemberAdminRoster }, { toLegacyCompanyEmployees }] = await Promise.all([
-      import('./platform/company-member-admin-directory-client.mjs'),
-      import('./platform/company-member-admin-roster-adapter.mjs')
-    ]);
-    const roster = await loadCompanyMemberAdminRoster({ supabase: db, contextProvider: companyContextProvider });
-    A.employees = sortStaff(toLegacyCompanyEmployees(roster));
-    return A.employees;
-  }
-  const r = await safe(db.from('profiles').select('id,full_name,employee_code,job_title,active').eq('role', 'employee').order('employee_code'));
-  A.employees = sortStaff(r.data || []);
+  const employees = await loadCompanyAdminEmployeeChoices();
+  A.employees = sortStaff(employees || []);
   return A.employees;
 }
 async function loadEmployeeTaskSettings(employeeId) {
