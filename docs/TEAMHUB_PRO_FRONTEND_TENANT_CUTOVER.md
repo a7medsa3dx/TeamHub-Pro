@@ -13,7 +13,7 @@ Status: inventory and query-policy groundwork only. The production frontend is *
 
 ## Verified legacy callsite inventory
 
-The static inventory currently records 268 table calls, 9 RPC calls, and 14 Edge Function invocations in `index.html`. Counts are code inventory only; they do not indicate tenant readiness.
+The current branch inventory records **259 table calls across 53 distinct resources, 9 RPC calls, and 14 Edge Function invocations** in `index.html` (guarded by `tests/frontend-resource-inventory.test.mjs` and `tests/frontend-tenant-cutover-gate.test.mjs`). Earlier snapshots recorded 268 table calls; that historical count is superseded. Counts are code inventory only; they do not indicate tenant readiness.
 
 ### People, attendance, and leave
 
