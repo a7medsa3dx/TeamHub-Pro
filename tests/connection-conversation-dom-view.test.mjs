@@ -29,7 +29,9 @@ function setup() {
   const controller = {
     snapshot: () => ({ ...state, messages: [...state.messages] }),
     subscribe(fn) { listeners.add(fn); fn(this.snapshot()); return () => listeners.delete(fn); },
-    async loadInitial() { calls.push("initial"); },\n    async refreshLatest() { calls.push("refresh"); },
+    async loadInitial() { calls.push("initial"); },
+    async refreshLatest() { calls.push("refresh"); },
+    async refreshLatest() { calls.push("refresh"); },
     async loadOlder() { calls.push("older"); },
     async sendMessage(message) { calls.push(["send", message]); },
     update(patch) { Object.assign(state, patch); for (const fn of listeners) fn(this.snapshot()); },
@@ -63,9 +65,9 @@ test("older and send controls call the controller and use accessible labels", as
   const h = setup();
   mountConnectionConversationView({ root: h.root, controller: h.controller, documentRef, locale: "en" });
   const section = h.root.children[0];
-  const older = section.children[1];
-  const input = section.children[4];
-  const send = section.children[5];
+  const older = section.children[2];
+  const input = section.children[5];
+  const send = section.children[6];
   h.controller.update({ messages: [{ id: "m1", body: "Hi", created_at: "2026-12-09T10:00:00.000Z" }], hasMore: true });
   older.click();
   assert.equal(h.calls.includes("older"), true);
@@ -77,7 +79,16 @@ test("older and send controls call the controller and use accessible labels", as
   assert.equal(input.attributes["aria-label"], "Write a message…");
 });
 
-test("refresh control requests the newest page and is localized", async () => {\n  const h = setup();\n  mountConnectionConversationView({ root: h.root, controller: h.controller, documentRef, locale: "en" });\n  const section = h.root.children[0];\n  assert.equal(section.children[1].textContent, "Refresh messages");\n  await section.children[1].click();\n  assert.equal(h.calls.includes("refresh"), true);\n});\n\ntest("rejects missing root or controller", () => {
+test("refresh control requests the newest page and is localized", async () => {
+  const h = setup();
+  mountConnectionConversationView({ root: h.root, controller: h.controller, documentRef, locale: "en" });
+  const section = h.root.children[0];
+  assert.equal(section.children[1].textContent, "Refresh messages");
+  await section.children[1].click();
+  assert.equal(h.calls.includes("refresh"), true);
+});
+
+test("rejects missing root or controller", () => {
   assert.throws(() => mountConnectionConversationView({ root: null, controller: {} }), /required/);
 });
 
@@ -86,8 +97,8 @@ test("keeps a failed-send message visible after the controller refreshes", async
   h.controller.sendMessage = async () => { throw new Error("offline"); };
   mountConnectionConversationView({ root: h.root, controller: h.controller, documentRef, locale: "en" });
   const section = h.root.children[0];
-  const input = section.children[4];
-  const send = section.children[5];
+  const input = section.children[5];
+  const send = section.children[6];
   input.value = "Hello";
   input.listeners.get("input")();
   await send.listeners.get("click")();
