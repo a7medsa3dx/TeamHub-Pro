@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { readLimitedRequestBody } from "../_shared/read-limited-request-body.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://teamhub-pro.pages.dev",
@@ -53,9 +54,16 @@ Deno.serve(async (req) => {
     if (authError || !authData.user) return respond({ code: "AUTH_REQUIRED", error: "Session is invalid." }, 401);
     if (!authData.user.email_confirmed_at) return respond({ code: "EMAIL_NOT_VERIFIED", error: "Verify your account before creating a workspace." }, 403);
 
-    const body = await req.json();
-    const name = typeof body?.name === "string" ? body.name.trim() : "";
-    const requestedSlug = typeof body?.slug === "string" ? body.slug.trim().toLowerCase() : "";
+    const rawBody = await readLimitedRequestBody(req, 8192);
+    if (rawBody === null) return respond({ code: "REQUEST_TOO_LARGE", error: "Request body is too large." }, 413);
+    let body: Record<string, unknown>;
+    try {
+      const parsed: unknown = rawBody ? JSON.parse(rawBody) : {};
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return respond({ error: "Invalid JSON body." }, 400);
+      body = parsed as Record<string, unknown>;
+    } catch { return respond({ error: "Invalid JSON body." }, 400); }
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const requestedSlug = typeof body.slug === "string" ? body.slug.trim().toLowerCase() : "";
     if (name.length < 2 || name.length > 100) return respond({ error: "Company name must be between 2 and 100 characters." }, 400);
     if (requestedSlug && !/^[a-z0-9][a-z0-9-]{1,62}$/.test(requestedSlug)) {
       return respond({ error: "Workspace slug must use 2–63 lowercase letters, numbers, or hyphens." }, 400);
