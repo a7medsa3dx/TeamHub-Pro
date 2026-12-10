@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { readLimitedRequestBody } from "../_shared/read-limited-request-body.mjs";
 import { requireTenantRole, resolveTenantActor } from "../_shared/tenant-auth.ts";
 
 const ALLOWED_ORIGINS = new Set([
@@ -82,8 +83,15 @@ Deno.serve(async (req) => {
     const { data: authData, error: authError } = await authClient.auth.getUser(authorization.slice(7));
     if (authError || !authData.user) return respond({ code: "AUTH_REQUIRED", error: "Session is invalid." }, 401);
 
-    const body = await req.json();
-    const companyId = body?.company_id;
+    const rawBody = await readLimitedRequestBody(req, 16384);
+    if (rawBody === null) return respond({ code: "REQUEST_TOO_LARGE", error: "Request body is too large." }, 413);
+    let body: Record<string, unknown>;
+    try {
+      const parsed: unknown = rawBody ? JSON.parse(rawBody) : {};
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return respond({ error: "Invalid JSON body." }, 400);
+      body = parsed as Record<string, unknown>;
+    } catch { return respond({ error: "Invalid JSON body." }, 400); }
+    const companyId = body.company_id;
     if (
       companyId !== undefined && companyId !== null &&
       (typeof companyId !== "string" ||
