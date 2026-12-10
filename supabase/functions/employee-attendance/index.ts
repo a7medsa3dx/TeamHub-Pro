@@ -1,5 +1,6 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { readLimitedRequestBody } from "../_shared/read-limited-request-body.mjs";
 import { requireTenantRole, resolveTenantActor } from "../_shared/tenant-auth.ts";
 
 const corsHeaders = {
@@ -205,8 +206,21 @@ Deno.serve(async (req) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    const body = await req.json();
-    const { action, latitude, longitude, accuracy, company_id } = body ?? {};
+    const rawBody = await readLimitedRequestBody(req, 4096);
+    if (rawBody === null) {
+      return respond({ code: "REQUEST_TOO_LARGE", error: "حجم الطلب أكبر من المسموح" }, 413);
+    }
+    let body: Record<string, unknown>;
+    try {
+      const parsed: unknown = rawBody ? JSON.parse(rawBody) : {};
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return respond({ error: "بيانات الطلب غير صالحة" }, 400);
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return respond({ error: "بيانات الطلب غير صالحة" }, 400);
+    }
+    const { action, latitude, longitude, accuracy, company_id } = body;
     if (
       company_id !== undefined &&
       company_id !== null &&
