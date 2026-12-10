@@ -372,3 +372,17 @@ The offline RLS contract test now checks these role/team visibility boundaries a
 - This complements controller revision invalidation during account switches: stale responses cannot publish, and a mismatched successful response cannot establish a session for another identity.
 - Regression coverage verifies that a mismatched actor response leaves the company session blocked with no active tenant.
 - This remains an isolated runtime contract; the legacy index.html is not wired to the bridge and no live database or deployment changes were made.
+
+## Legacy shell bootstrap checkpoint (10 December 2026)
+
+The legacy `index.html` now lazily imports `platform/company-context-provider.mjs` after the existing application markup and exposes the disabled facade as `window.teamHubCompanyContextProvider`. It requests the initial snapshot and emits `teamhub:company-context-change` so later UI work can subscribe without replacing the legacy shell.
+
+This is deliberately an integration seam, not tenant activation:
+
+- The provider is constructed with the literal `enabled: false`; no Auth listener, company-context Edge Function request, company selector, or tenant data query is activated.
+- Existing `window.db` and legacy `APP.profile` behavior remain untouched.
+- A failed lazy import or snapshot initialization is logged and does not block the existing app.
+- `tests/frontend-tenant-cutover-gate.test.mjs` verifies the lazy import, hard-disabled configuration, initial snapshot call, and event contract.
+- The latest verified GitHub Actions push and pull-request runs for the integration checkpoint completed successfully. This validates repository checks only; it is not a browser end-to-end test or a live RLS proof.
+
+The next safe integration step is to add a real company-context consumer to one isolated UI surface only after the staging schema and authenticated resolver are available. Do not use this facade to scope legacy table calls while `company_id` is absent from the live schema.
