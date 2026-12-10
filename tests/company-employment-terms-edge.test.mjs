@@ -88,7 +88,9 @@ test("employee signature uploads use server-issued signed upload tokens for self
 test("employee signature acknowledgement verifies the uploaded object path before recording it", () => {
   assert.match(source, /new RegExp\("\^" \+ employeeId \+ "\/" \+ termsId/);
   assert.match(source, /admin\.storage[\s\S]*?\.list\(folder, \{ search: fileName \}\)/);
-  assert.match(source, /p_company_id: actor\.companyId/);\n  assert.match(source, /p_employee_id: employeeId/);\n  assert.match(source, /p_terms_id: termsId/);
+  assert.match(source, /p_company_id: actor\.companyId/);
+  assert.match(source, /p_employee_id: employeeId/);
+  assert.match(source, /p_terms_id: termsId/);
 });
 
 test("draft payload validates bounded text, nonnegative numeric values, and date/time formats", () => {
