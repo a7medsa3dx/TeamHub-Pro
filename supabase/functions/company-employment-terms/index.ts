@@ -165,13 +165,18 @@ Deno.serve(async (req) => {
             typeof responseNote !== "string" || !responseNote.trim() || responseNote.length > 2000) {
           return respond({ code: "INVALID_EMPLOYMENT_RESPONSE", error: "Choose objection or rejection and provide a note up to 2,000 characters." }, 400);
         }
-        const { data: savedResponse, error: responseInsertError } = await admin.from("employee_employment_responses")
-          .insert({
-            company_id: actor.companyId, terms_id: termsId, employee_id: employeeId,
-            response_type: responseType, response_note: responseNote.trim(),
-          }).select("id, response_type, response_note, responded_at").single();
-        if (responseInsertError || !savedResponse) {
-          console.error("company-employment-terms employee response insert failed");
+        const { data: responseAction, error: responseInsertError } = await admin.rpc("record_company_employment_terms_employee_action", {
+          p_company_id: actor.companyId,
+          p_employee_id: employeeId,
+          p_terms_id: termsId,
+          p_actor_id: actor.userId,
+          p_action: "respond",
+          p_response_type: responseType,
+          p_response_note: responseNote.trim(),
+        });
+        const savedResponse = responseAction?.record;
+        if (responseInsertError || !savedResponse || responseAction?.action !== "respond") {
+          console.error("company-employment-terms employee response RPC failed");
           return respond({ code: "EMPLOYMENT_RESPONSE_SAVE_FAILED", error: "Unable to save your response. It may already have been submitted." }, 409);
         }
         return respond({ success: true, company_id: actor.companyId, response: savedResponse });
@@ -198,13 +203,18 @@ Deno.serve(async (req) => {
       if (storageListError || !Array.isArray(uploadedFiles) || !uploadedFiles.some((file) => file.name === fileName)) {
         return respond({ code: "SIGNATURE_UPLOAD_NOT_FOUND", error: "Upload the signature image before submitting acceptance." }, 400);
       }
-      const { data: acknowledgement, error: acknowledgementError } = await admin.from("employee_employment_acknowledgements")
-        .insert({
-          company_id: actor.companyId, terms_id: termsId, employee_id: employeeId,
-          signer_name: signerName.trim(), signature_path: signaturePath,
-        }).select("id, signer_name, acknowledged_at").single();
-      if (acknowledgementError || !acknowledgement) {
-        console.error("company-employment-terms acknowledgement insert failed");
+      const { data: acknowledgementAction, error: acknowledgementError } = await admin.rpc("record_company_employment_terms_employee_action", {
+        p_company_id: actor.companyId,
+        p_employee_id: employeeId,
+        p_terms_id: termsId,
+        p_actor_id: actor.userId,
+        p_action: "acknowledge",
+        p_signer_name: signerName.trim(),
+        p_signature_path: signaturePath,
+      });
+      const acknowledgement = acknowledgementAction?.record;
+      if (acknowledgementError || !acknowledgement || acknowledgementAction?.action !== "acknowledge") {
+        console.error("company-employment-terms acknowledgement RPC failed");
         return respond({ code: "EMPLOYMENT_ACKNOWLEDGEMENT_SAVE_FAILED", error: "Unable to save the acknowledgement." }, 409);
       }
       return respond({ success: true, company_id: actor.companyId, acknowledgement });
