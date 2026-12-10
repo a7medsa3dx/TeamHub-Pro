@@ -56,3 +56,9 @@ test("dashboard employee cache uses the shared fail-closed company roster source
   assert.match(dashboardLoader, /A\.employees = sortStaff\(employees \|\| \[\]\)/);
   assert.doesNotMatch(dashboardLoader, /\.from\(["']profiles["']\)/);
 });
+
+test("selected employee password and preview picker uses shared tenant-aware roster", () => {
+  const picker = functionSource("async function loadEmployeeList()", "async function");
+  assert.match(picker, /loadCompanyAdminEmployeeChoices/);
+  assert.doesNotMatch(picker, /\.from\(["']profiles["']\)/);
+});
