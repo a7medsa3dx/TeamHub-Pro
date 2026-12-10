@@ -76,6 +76,8 @@ test("employee acceptance and objection/rejection submissions use tenant server 
   const sectionEnd = html.indexOf("\nfunction showSection", responseStart);
   const acceptSource = html.slice(acceptStart, responseStart);
   const responseSource = html.slice(responseStart, sectionEnd);
+  assert.match(acceptSource, /action: "prepare_signature_upload"/);
+  assert.match(acceptSource, /uploadToSignedUrl/);
   assert.match(acceptSource, /action: "acknowledge"/);
   assert.match(responseSource, /action: "respond"/);
   assert.match(acceptSource, /termsProvider\?\.enabled === true/);
