@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { isStrongPassword, requireTenantRole, resolveTenantActor } from "../_shared/tenant-auth.ts";
+import { readLimitedRequestBody } from "../_shared/read-limited-request-body.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://teamhub-pro.pages.dev",
@@ -64,14 +65,27 @@ Deno.serve(async (req) => {
       return respond({ code: "AUTH_REQUIRED", error: "جلسة الدخول غير صالحة" }, 401);
     }
 
-    const body = await req.json();
+    const rawBody = await readLimitedRequestBody(req, 8192);
+    if (rawBody === null) {
+      return respond({ code: "REQUEST_TOO_LARGE", error: "حجم الطلب أكبر من المسموح" }, 413);
+    }
+    let body: Record<string, unknown>;
+    try {
+      const parsed: unknown = rawBody ? JSON.parse(rawBody) : {};
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return respond({ error: "بيانات الطلب غير صالحة" }, 400);
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return respond({ error: "بيانات الطلب غير صالحة" }, 400);
+    }
     const {
       employee_code: rawEmployeeCode,
       full_name,
       username: rawUsername,
       password,
       company_id,
-    } = body ?? {};
+    } = body;
 
     const employee_code = typeof rawEmployeeCode === "string"
       ? rawEmployeeCode.trim().toUpperCase()
