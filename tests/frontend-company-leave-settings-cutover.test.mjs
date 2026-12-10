@@ -40,3 +40,13 @@ test("username update sends the selected company when tenant context is enabled"
   assert.match(source, /company_id:companyId/);
   assert.match(source, /gate\.decision!=='open_dashboard'/);
 });
+
+
+test("employee creation sends the selected company and requires owner/admin context", () => {
+  const call = html.indexOf('"admin-create-employee"');
+  assert.ok(call >= 0);
+  const source = html.slice(Math.max(0, call - 1300), call + 500);
+  assert.match(source, /teamHubCompanyContextProviderReady/);
+  assert.match(source, /\["owner", "admin"\]\.includes\(gate\.role\)/);
+  assert.match(source, /company_id: companyId/);
+});
