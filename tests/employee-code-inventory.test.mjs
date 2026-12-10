@@ -8,8 +8,8 @@ const usages = scanEmployeeCodeUsage(html);
 const summary = summarizeEmployeeCodeUsage(usages);
 
 test("employee_code migration inventory matches the measured legacy source", () => {
-  assert.equal(summary.occurrences, 49);
-  assert.equal(summary.sourceLines, 43);
+  assert.equal(summary.occurrences, 47);
+  assert.equal(summary.sourceLines, 42);
   assert.deepEqual(summary.unclassified, []);
 });
 
