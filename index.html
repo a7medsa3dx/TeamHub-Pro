@@ -6752,6 +6752,32 @@ async function saveEmploymentTermsDraft() {
   };
 
   try {
+    const termsProvider = window.teamHubCompanyContextProviderReady
+      ? await window.teamHubCompanyContextProviderReady
+      : window.teamHubCompanyContextProvider;
+    if (termsProvider?.enabled === true) {
+      const { mutateCompanyEmploymentTerms } = await import("./platform/company-employment-terms-client.mjs");
+      const result = await mutateCompanyEmploymentTerms({
+        supabase: db, contextProvider: termsProvider, employeeId, action: "save_draft",
+        payload: {
+          monthly_salary: numberValue("termsSalary"),
+          tier1_min_target_percent: numberValue("termsTier1Min", 70),
+          tier1_total_sales_rate: numberValue("termsTier1Rate", 0.5),
+          tier2_min_target_percent: numberValue("termsTier2Min", 100),
+          tier2_triple_zero_rate: numberValue("termsTripleZeroRate", 0.5),
+          tier2_plus_rate: numberValue("termsPlusRate", 1),
+          work_start: $("termsWorkStart").value || null,
+          work_end: $("termsWorkEnd").value || null,
+          break_minutes: numberValue("termsBreakMinutes", 60),
+          weekly_day_off: $("termsWeeklyDayOff").value.trim() || null,
+          effective_from: $("termsEffectiveFrom").value || null,
+          additional_terms: $("termsAdditionalTerms").value.trim() || null
+        }
+      });
+      $("publishEmploymentTermsButton").disabled = false;
+      status.textContent = "تم حفظ المسودة بنجاح. رقم الإصدار: " + result.terms.version_number + ". لم يتم نشر العقد.";
+      return;
+    }
     await assertEmploymentTermsTenantCutoverReady();
     status.textContent = "جارٍ حفظ المسودة...";
 
@@ -6905,6 +6931,20 @@ async function publishEmploymentTerms() {
   if (!confirmed) return;
 
   try {
+    const termsProvider = window.teamHubCompanyContextProviderReady
+      ? await window.teamHubCompanyContextProviderReady
+      : window.teamHubCompanyContextProvider;
+    if (termsProvider?.enabled === true) {
+      const { mutateCompanyEmploymentTerms } = await import("./platform/company-employment-terms-client.mjs");
+      const result = await mutateCompanyEmploymentTerms({
+        supabase: db, contextProvider: termsProvider, employeeId, action: "publish_draft"
+      });
+      await loadEmployeeTerms(employeeId);
+      await loadManagerEmploymentResponse(employeeId);
+      await loadEmploymentTermsHistory(employeeId);
+      status.textContent = "تم نشر الاتفاق بنجاح للموظف. رقم الإصدار: " + result.terms.version_number;
+      return;
+    }
     await assertEmploymentTermsTenantCutoverReady();
     publishButton.disabled = true;
     status.textContent = "جارٍ نشر الاتفاق...";
@@ -6976,6 +7016,19 @@ async function deleteEmploymentTermsDraft() {
   if (!confirmed) return;
 
   try {
+    const termsProvider = window.teamHubCompanyContextProviderReady
+      ? await window.teamHubCompanyContextProviderReady
+      : window.teamHubCompanyContextProvider;
+    if (termsProvider?.enabled === true) {
+      const { mutateCompanyEmploymentTerms } = await import("./platform/company-employment-terms-client.mjs");
+      await mutateCompanyEmploymentTerms({
+        supabase: db, contextProvider: termsProvider, employeeId, action: "delete_draft"
+      });
+      await loadEmployeeTerms(employeeId);
+      await loadEmploymentTermsHistory(employeeId);
+      status.textContent = "تم حذف المسودة بنجاح.";
+      return;
+    }
     await assertEmploymentTermsTenantCutoverReady();
     deleteButton.disabled = true;
     status.textContent = "جارٍ حذف المسودة...";
