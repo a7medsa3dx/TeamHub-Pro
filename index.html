@@ -9311,10 +9311,25 @@ $("addEmployeeForm").addEventListener("submit", async event => {
   submitButton.textContent = "جارٍ إنشاء الحساب...";
 
   try {
+    const companyContextProvider = window.teamHubCompanyContextProviderReady
+      ? await window.teamHubCompanyContextProviderReady
+      : window.teamHubCompanyContextProvider;
+    let companyId;
+    if (companyContextProvider?.enabled === true) {
+      const gate = companyContextProvider.getSnapshot()?.gate;
+      if (gate?.allowed !== true || gate.decision !== "open_dashboard" ||
+          !gate.companyId || !["owner", "admin"].includes(gate.role)) {
+        throw new Error("يلزم وجود صلاحية مالك أو مدير نشطة داخل الشركة لإنشاء موظف.");
+      }
+      companyId = gate.companyId;
+    }
     const { data, error } = await db.functions.invoke(
       "admin-create-employee",
       {
-        body: { employee_code, full_name, username, password }
+        body: {
+          employee_code, full_name, username, password,
+          ...(companyId ? { company_id: companyId } : {})
+        }
       }
     );
 
