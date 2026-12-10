@@ -23,3 +23,14 @@ test("employment terms save RPC can only be executed by service role", () => {
   assert.match(sql, /revoke all on function[\s\S]*from public, anon, authenticated/i);
   assert.match(sql, /grant execute on function[\s\S]*to service_role/i);
 });
+
+
+test("employee acknowledgement and response writes are serialized as one mutually exclusive lifecycle", () => {
+  assert.match(sql, /employee_employment_ack_company_terms_employee_uidx/);
+  assert.match(sql, /employee_employment_response_company_terms_employee_uidx/);
+  assert.match(sql, /record_company_employment_terms_employee_action/);
+  assert.match(sql, /p_company_id::text \|\| ':' \|\| p_employee_id::text \|\| ':' \|\| p_terms_id::text/);
+  assert.match(sql, /employee has already responded to this agreement/i);
+  assert.match(sql, /revoke all on function public\.record_company_employment_terms_employee_action/);
+  assert.match(sql, /grant execute on function public\.record_company_employment_terms_employee_action[\s\S]*to service_role/i);
+});
