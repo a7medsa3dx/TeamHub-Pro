@@ -78,6 +78,8 @@ jobs:
         run: node --test tests/frontend-company-leave-settings-cutover.test.mjs
       - name: Verify tenant-aware administrative employee selectors
         run: node --test tests/frontend-company-admin-employee-selectors.test.mjs
+      - name: Audit employment terms tenant cutover blockers
+        run: node --test tests/frontend-employment-terms-cutover-audit.test.mjs
       - name: Test fail-closed company member admin browser client
         run: node --test tests/company-member-admin-client.test.mjs
       - name: Test fail-closed company admin roster browser client
