@@ -7,13 +7,13 @@ Read-only static scans of both production `main` and the development branch `fea
 | Item | Count |
 |---|---:|
 | Direct `.from(...)` chains — production `main` | 270 |
-| Direct `.from(...)` chains — development branch | 268 |
+| Direct `.from(...)` chains — development branch | 259 |
 | Distinct resources passed to `.from(...)` | 53 |
 | Distinct public base tables directly used | 45 |
 | Distinct views directly used | 5 |
 | Storage buckets directly used | 3 |
 | Literal `employee_code` references | 60 |
-| Literal `company_id` references | 0 |
+| Literal `company_id` references | 3 (limited to gated account/admin request payloads; not tenant-wide query cutover) |
 | Distinct literal `.rpc(...)` names — production `main` | 10 |
 | Distinct literal `.rpc(...)` names — development branch | 9 |
 | Distinct `functions.invoke(...)` names — production `main` | 6 |
