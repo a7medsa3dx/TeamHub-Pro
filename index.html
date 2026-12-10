@@ -6229,13 +6229,29 @@ async function loadEmployeeList() {
   previewButton.disabled = true;
 
   try {
-    const { data: employees, error } = await db
-      .from("profiles")
-      .select("id, employee_code, full_name, active, job_title")
-      .eq("role", "employee")
-      .order("employee_code");
-
-    if (error) throw error;
+    let employees;
+    const companyContextProvider = window.teamHubCompanyContextProviderReady
+      ? await window.teamHubCompanyContextProviderReady
+      : window.teamHubCompanyContextProvider;
+    if (companyContextProvider?.enabled === true) {
+      const [{ loadCompanyMemberAdminRoster }, { toLegacyCompanyEmployees }] = await Promise.all([
+        import("./platform/company-member-admin-directory-client.mjs"),
+        import("./platform/company-member-admin-roster-adapter.mjs")
+      ]);
+      const roster = await loadCompanyMemberAdminRoster({
+        supabase: db,
+        contextProvider: companyContextProvider
+      });
+      employees = toLegacyCompanyEmployees(roster);
+    } else {
+      const { data, error } = await db
+        .from("profiles")
+        .select("id, employee_code, full_name, active, job_title")
+        .eq("role", "employee")
+        .order("employee_code");
+      if (error) throw error;
+      employees = data || [];
+    }
 
     select.replaceChildren();
 
@@ -10892,10 +10908,24 @@ async function loadEmployeeLeaveSettings(employeeId) {
   const status = $("employeeLeaveSettingsStatus");
   if (!employeeId) { status.textContent = "اختر موظفًا بالأعلى لتعديل حدود إجازاته."; return; }
   status.textContent = "جارٍ تحميل إعدادات الإجازات...";
-  const { data, error } = await db.from("employee_leave_settings")
-    .select("monthly_leave_limit,annual_leave_allowance,max_consecutive_annual_days")
-    .eq("employee_id", employeeId).maybeSingle();
-  if (error) throw error;
+  const companyContextProvider = window.teamHubCompanyContextProviderReady
+    ? await window.teamHubCompanyContextProviderReady
+    : window.teamHubCompanyContextProvider;
+  let data;
+  if (companyContextProvider?.enabled === true) {
+    const { loadCompanyMemberLeaveSettings } = await import("./platform/company-member-leave-settings-client.mjs");
+    data = await loadCompanyMemberLeaveSettings({
+      supabase: db,
+      contextProvider: companyContextProvider,
+      employeeId
+    });
+  } else {
+    const result = await db.from("employee_leave_settings")
+      .select("monthly_leave_limit,annual_leave_allowance,max_consecutive_annual_days")
+      .eq("employee_id", employeeId).maybeSingle();
+    if (result.error) throw result.error;
+    data = result.data;
+  }
   $("employeeMonthlyLeaveLimit").value = data?.monthly_leave_limit ?? 4;
   $("employeeAnnualLeaveAllowance").value = data?.annual_leave_allowance ?? 9;
   $("employeeMaxConsecutiveAnnualDays").value = data?.max_consecutive_annual_days ?? 3;
@@ -10918,17 +10948,34 @@ $("saveEmployeeLeaveSettings")?.addEventListener("click", async () => {
   }
   button.disabled = true;
   try {
-    const { data: userData, error: userError } = await db.auth.getUser();
-    if (userError) throw userError;
-    const { error } = await db.from("employee_leave_settings").upsert({
-      employee_id: employeeId,
-      monthly_leave_limit: monthly,
-      annual_leave_allowance: annual,
-      max_consecutive_annual_days: maxConsecutive,
-      updated_by: userData?.user?.id || null,
-      updated_at: new Date().toISOString()
-    }, { onConflict: "employee_id" });
-    if (error) throw error;
+    const companyContextProvider = window.teamHubCompanyContextProviderReady
+      ? await window.teamHubCompanyContextProviderReady
+      : window.teamHubCompanyContextProvider;
+    if (companyContextProvider?.enabled === true) {
+      const { saveCompanyMemberLeaveSettings } = await import("./platform/company-member-leave-settings-client.mjs");
+      await saveCompanyMemberLeaveSettings({
+        supabase: db,
+        contextProvider: companyContextProvider,
+        employeeId,
+        settings: {
+          monthly_leave_limit: monthly,
+          annual_leave_allowance: annual,
+          max_consecutive_annual_days: maxConsecutive
+        }
+      });
+    } else {
+      const { data: userData, error: userError } = await db.auth.getUser();
+      if (userError) throw userError;
+      const { error } = await db.from("employee_leave_settings").upsert({
+        employee_id: employeeId,
+        monthly_leave_limit: monthly,
+        annual_leave_allowance: annual,
+        max_consecutive_annual_days: maxConsecutive,
+        updated_by: userData?.user?.id || null,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "employee_id" });
+      if (error) throw error;
+    }
     status.textContent = "تم حفظ إعدادات الإجازات بنجاح، وسيتم تطبيقها فورًا في إدارة الإجازات.";
     if ($("dayOffEmployee")?.value === employeeId) await loadDayOffBalance(employeeId);
     if ($("dayOffHistoryEmployee")?.value === employeeId) await renderDayOffHistory();
