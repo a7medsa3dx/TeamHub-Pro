@@ -62,6 +62,30 @@ test("employment terms mutation client sends action and selected company in one 
   assert.equal(result.terms.version_number, 2);
 });
 
+test("employment terms client supports employee acknowledgement and response actions", async () => {
+  const calls = [];
+  const supabase = { functions: { invoke: async (...args) => {
+    calls.push(args);
+    const action = args[1].body.action;
+    return { data: {
+      success: true, company_id: companyId,
+      acknowledgement: action === "acknowledge" ? { id: "ack-1" } : null,
+      response: action === "respond" ? { id: "response-1" } : null,
+    }, error: null };
+  } } };
+  const ack = await mutateCompanyEmploymentTerms({
+    supabase, contextProvider: contextProvider(), employeeId, action: "acknowledge",
+    payload: { terms_id: "33333333-3333-4333-8333-333333333333" },
+  });
+  const response = await mutateCompanyEmploymentTerms({
+    supabase, contextProvider: contextProvider(), employeeId, action: "respond",
+    payload: { terms_id: "33333333-3333-4333-8333-333333333333", response_type: "objection" },
+  });
+  assert.equal(ack.acknowledgement.id, "ack-1");
+  assert.equal(response.response.id, "response-1");
+  assert.equal(calls.length, 2);
+});
+
 test("employment terms mutation client blocks disabled context and unsupported actions", async () => {
   let invoked = false;
   const supabase = { functions: { invoke: async () => { invoked = true; return {}; } } };
