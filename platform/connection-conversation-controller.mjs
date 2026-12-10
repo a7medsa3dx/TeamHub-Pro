@@ -71,7 +71,7 @@ export function createConnectionConversationController({
   };
 
   async function loadInitial() {
-    if (destroyed || loading) return snapshot();
+    if (destroyed || loading || sending) return snapshot();
     const requestGeneration = ++generation;
     loading = true;
     publish();
@@ -96,7 +96,7 @@ export function createConnectionConversationController({
   }
 
   async function loadOlder() {
-    if (destroyed || loading || !hasMore || messages.length === 0) return snapshot();
+    if (destroyed || loading || sending || !hasMore || messages.length === 0) return snapshot();
     const oldest = messages[0];
     loading = true;
     publish();
@@ -123,6 +123,7 @@ export function createConnectionConversationController({
   async function sendMessage(message) {
     if (destroyed) throw new Error("Conversation controller is closed");
     if (sending) throw new Error("A message is already being sent");
+    if (loading) throw new Error("Conversation is loading");
     sending = true;
     publish();
     try {
