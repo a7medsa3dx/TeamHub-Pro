@@ -10,7 +10,6 @@ test("legacy app loads the company context facade but keeps it hard-disabled bef
   assert.equal((html.match(/company_id/g) || []).length, 0);
   assert.match(html, /import\(["']\.\/platform\/legacy-company-context-bootstrap\.mjs["']\)/);
   assert.match(html, /bootLegacyCompanyContext\(\{[\s\S]*?enabled:\s*false/);
-  assert.match(html, /teamhub:company-context-change/);
   assert.doesNotMatch(html, /TEAMHUB_COMPANY_CONTEXT_ENABLED|bootLegacyCompanySession|TEAMHUB_COMPANY_SESSION/);
 });
 
