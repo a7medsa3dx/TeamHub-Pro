@@ -7,7 +7,7 @@ const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const inventory = buildFrontendResourceInventory(html);
 
 test("every legacy table, RPC and Edge Function callsite has an explicit tenant migration domain", () => {
-  assert.equal(inventory.tableCallCount, 261);
+  assert.equal(inventory.tableCallCount, 260);
   assert.equal(inventory.tableResources.length, 53);
   assert.equal(inventory.rpcCallCount, 9);
   assert.ok(inventory.edgeCallCount >= 4);
