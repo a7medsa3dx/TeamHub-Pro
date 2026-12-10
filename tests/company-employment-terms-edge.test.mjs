@@ -72,6 +72,12 @@ test("employee acknowledgement and response actions are self-only and tied to a 
   assert.match(source, /SIGNER_NAME_MISMATCH/);
 });
 
+test("employee acknowledgement and response writes use the atomic lifecycle RPC", () => {
+  assert.match(source, /admin\.rpc\("record_company_employment_terms_employee_action"/);
+  assert.match(source, /p_action: "acknowledge"/);
+  assert.match(source, /p_action: "respond"/);
+});
+
 test("employee agreement acknowledgement and response are mutually exclusive and duplicate-safe", () => {
   assert.match(source, /existingAckResult, existingResponseResult/);
   assert.match(source, /existingAckResult\.data \|\| existingResponseResult\.data/);
