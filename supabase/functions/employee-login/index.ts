@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { resolveTenantActor } from "../_shared/tenant-auth.ts";
+import { readLimitedRequestBody } from "../_shared/read-limited-request-body.mjs";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://teamhub-pro.pages.dev",
@@ -14,7 +15,21 @@ Deno.serve(async (req) => {
 
   try {
     if (req.method !== "POST") return respond({ error: "طريقة الطلب غير مسموحة" }, 405);
-    const { username, password, locale } = await req.json();
+    const rawBody = await readLimitedRequestBody(req, 4096);
+    if (rawBody === null) {
+      return respond({ code: "REQUEST_TOO_LARGE", error: "Request body is too large." }, 413);
+    }
+    let body: Record<string, unknown>;
+    try {
+      const parsed: unknown = rawBody ? JSON.parse(rawBody) : {};
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return respond({ error: "Invalid login request." }, 400);
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return respond({ error: "Invalid login request." }, 400);
+    }
+    const { username, password, locale } = body;
     const language = locale === "en" ? "en" : "ar";
     const loginName = String(username ?? "").trim().toLowerCase();
     if (!/^[a-z0-9._-]{3,30}$/.test(loginName) || typeof password !== "string" || password.length < 8) {
