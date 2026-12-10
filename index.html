@@ -21126,27 +21126,16 @@ button:disabled{opacity:.56;cursor:not-allowed;}
       .catch(error => console.error("TEAMHUB social bridge could not initialize", error));
   </script>
 
-  <!-- Tenant context facade is loaded into the legacy app but remains explicitly disabled
-       until database migrations, RLS, Edge Functions and resource cutover pass staging. -->
+  <!-- Tenant context is integrated through an idempotent, hard-disabled bootstrap.
+       Do not enable until schema, RLS, Edge Functions and resource cutover pass staging. -->
   <script>
-    import("./platform/company-context-provider.mjs")
-      .then(({ createCompanyContextProvider }) => {
-        const companyContextProvider = createCompanyContextProvider({
-          windowRef: window,
-          supabase: window.db,
-          enabled: false,
-          onChange: snapshot => window.dispatchEvent(
-            new CustomEvent("teamhub:company-context-change", { detail: snapshot })
-          )
-        });
-        window.teamHubCompanyContextProvider = companyContextProvider;
-        companyContextProvider.start()
-          .then(snapshot => window.dispatchEvent(
-            new CustomEvent("teamhub:company-context-change", { detail: snapshot })
-          ))
-          .catch(error => console.error("TEAMHUB company context snapshot could not initialize", error));
-      })
-      .catch(error => console.error("TEAMHUB company context facade could not initialize", error));
+    import("./platform/legacy-company-context-bootstrap.mjs")
+      .then(({ bootLegacyCompanyContext }) => bootLegacyCompanyContext({
+        windowRef: window,
+        supabase: window.db,
+        enabled: false
+      }))
+      .catch(error => console.error("TEAMHUB company context bootstrap could not load", error));
   </script>
 </body>
 </html>
