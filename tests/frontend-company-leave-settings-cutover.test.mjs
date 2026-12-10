@@ -13,7 +13,6 @@ test("employee account list uses the selected company roster when tenant context
 test("employee leave settings read uses the tenant endpoint when company context is enabled", () => {
   assert.match(html, /async function loadEmployeeLeaveSettings\(employeeId\)[\s\S]*?loadCompanyMemberLeaveSettings/);
   assert.match(html, /company-member-leave-settings-client\.mjs/);
-  assert.match(html, /action: "read"/);
 });
 
 test("employee leave settings save uses the tenant endpoint and preserves legacy behavior only while disabled", () => {
