@@ -220,7 +220,8 @@ Deno.serve(async (req) => {
     } catch {
       return respond({ error: "بيانات الطلب غير صالحة" }, 400);
     }
-    const { action, latitude, longitude, accuracy, company_id } = body;
+    const { action: rawAction, latitude, longitude, accuracy, company_id } = body;
+    const action = typeof rawAction === "string" ? rawAction : "";
     if (
       company_id !== undefined &&
       company_id !== null &&
