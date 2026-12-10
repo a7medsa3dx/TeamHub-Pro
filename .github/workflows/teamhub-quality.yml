@@ -265,7 +265,6 @@ jobs:
           deno check supabase/functions/company-employee-directory/index.ts
           deno check supabase/functions/company-member-admin-directory/index.ts
           deno check supabase/functions/company-member-leave-settings/index.ts
-          deno check supabase/functions/company-employment-terms/index.ts
           deno check supabase/functions/employee-account-update/index.ts
           deno check supabase/functions/employee-directory-consent/index.ts
           deno check supabase/functions/global-user-discovery/index.ts
@@ -283,9 +282,13 @@ jobs:
           deno check supabase/functions/admin-reset-employee-password/index.ts
           deno check supabase/functions/employee-account-update/index.ts
           deno check supabase/functions/employee-avatar-update/index.ts
-          deno check supabase/functions/employee-attendance/index.ts
           deno check supabase/functions/send-chat-push/index.ts
           deno check supabase/functions/push-dispatch/index.ts
+
+      - name: Type-check employment terms Edge Function
+        run: deno check supabase/functions/company-employment-terms/index.ts
+      - name: Type-check employee attendance Edge Function
+        run: deno check supabase/functions/employee-attendance/index.ts
 
   production-smoke:
     if: github.ref == 'refs/heads/main'
