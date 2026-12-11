@@ -82,18 +82,20 @@ export function installEmployeeCompanyLeaveRequests({windowRef=globalThis.window
   const panel=el("details"),title=el("summary"),workspace=el("p"),form=el("form"),status=el("p");
   const day=el("input"),type=el("select"),note=el("textarea"),preview=el("button");
   const dateLabel=el("label"),typeLabel=el("label"),noteLabel=el("label"),review=el("div"),summary=el("p"),reviewNote=el("p");
-  const confirm=el("button"),back=el("button"),history=el("div"),previous=el("button"),next=el("button"),refresh=el("button");
+  const confirm=el("button"),back=el("button"),history=el("div"),historyStatus=el("p"),previous=el("button"),next=el("button"),refresh=el("button");
   panel.setAttribute("data-employee-company-leave-requests","");
   status.setAttribute("role","status");history.setAttribute("aria-live","polite");
+  historyStatus.setAttribute("role","status");historyStatus.dataset.leaveHistoryStatus="";
   day.type="date";day.required=type.required=true;note.rows=2;note.maxLength=1000;
   preview.type="submit";
   for(const b of [confirm,back,previous,next,refresh]){b.type="button";b.className="btn sec";}
   for(const value of Object.keys(TYPES)){const option=el("option");option.value=value;type.append(option);}
   form.append(dateLabel,typeLabel,noteLabel,preview);review.append(summary,reviewNote,confirm,back);
-  panel.append(title,workspace,form,review,status,history,previous,next,refresh);section.append(panel);
+  panel.append(title,workspace,form,review,status,historyStatus,history,previous,next,refresh);section.append(panel);
 
   let stopped=false,version=0,busy=false,historyLoad=0,scope=null,client=null,intent=null,attempted=false,page=0;
-  const visible=()=>!dashboard.classList.contains("hidden")&&tab.classList.contains("on")&&doc.body?.dataset?.preview!=="1";
+  let historyPending=false,historyReceipt=null;
+  const visible=()=>!dashboard.hidden&&!section.hidden&&!dashboard.classList.contains("hidden")&&tab.classList.contains("on")&&doc.body?.dataset?.preview!=="1";
   const current=ticket=>!stopped&&ticket===version&&panel.open&&visible()&&scope?.isCurrent()&&
     windowRef.APP?.profile?.id===scope.employeeId;
   const labels=()=>{
@@ -111,13 +113,14 @@ export function installEmployeeCompanyLeaveRequests({windowRef=globalThis.window
     labels();
     form.hidden=!!intent;review.hidden=!intent;
     confirm.disabled=busy;back.disabled=busy||attempted;
-    refresh.disabled=previous.disabled=next.disabled=busy;
+    refresh.disabled=previous.disabled=next.disabled=busy||historyPending;
     summary.textContent=intent?workspace.textContent+" · "+intent.date+" · "+TYPES[intent.type][lang()]+" · "+
       tr("هيتسجل قيد المراجعة، مش إجازة معتمدة.","This is a pending request, not approved leave."):"";
     reviewNote.textContent=intent?.note??"";
   }
   function reset(removeIntent){
-    ++version;++historyLoad;busy=false;history.replaceChildren();
+    ++version;++historyLoad;busy=historyPending=false;historyReceipt=null;
+    history.replaceChildren();historyStatus.textContent="";
     previous.hidden=next.hidden=true;status.textContent="";
     if(removeIntent){intent=null;attempted=false;day.value=note.value="";type.selectedIndex=0;page=0;}
     controls();
@@ -137,22 +140,37 @@ export function installEmployeeCompanyLeaveRequests({windowRef=globalThis.window
     controls();
   }
 
-  async function showHistory(target){
+  async function showHistory(target,{preserve=false}={}){
+    if(!current(version)||busy||historyPending||!client)return;
     const ticket=version,generation=++historyLoad,pinned=client;
     const active=()=>current(ticket)&&generation===historyLoad&&client===pinned;
-    if(!active()||busy)return;
-    history.textContent=tr("جارٍ تحميل طلباتك…","Loading your requests…");
-    previous.hidden=next.hidden=true;
+    const keep=preserve&&historyReceipt?.page===target&&historyReceipt.client===pinned&&scope?.isCurrent();
+    if(!keep){historyReceipt=null;history.replaceChildren();previous.hidden=next.hidden=true;}
+    historyPending=true;controls();
+    historyStatus.textContent=keep?tr("جارٍ تحديث سجل الطلبات…","Refreshing request history…"):
+      tr("جارٍ تحميل طلباتك…","Loading your requests…");
     try{
       const result=await pinned.list(target,active);
-      if(!active()||!result)return;
+      if(!active())return;
+      if(!result){historyReceipt=null;history.replaceChildren();historyStatus.textContent="";return;}
       page=target;previous.hidden=page===0;next.hidden=!result.hasNext;
-      history.replaceChildren();
+      historyStatus.textContent="";history.replaceChildren();
+      historyReceipt={page,client:pinned};
       if(!result.requests.length){history.textContent=tr("مفيش طلبات في الصفحة دي.","No requests on this page.");return;}
       const list=el("ul");
       for(const row of result.requests)list.append(el("li",[row.date,TYPES[row.type][lang()],STATES[row.status][lang()]].join(" · ")));
       history.append(list);
-    }catch{if(active())history.textContent=tr("تعذر تحميل سجل الطلبات.","Could not load request history.");}
+    }catch(error){
+      if(!active())return;
+      const http=error?.context?.status;
+      const transient=http===429||(http>=500&&http<=599)||error?.name==="FunctionsFetchError";
+      if(keep&&transient){
+        historyStatus.textContent=tr("التحديث ما نجحش. ده آخر سجل اتحمّل.","Refresh failed. Showing the last loaded requests.");
+      }else{
+        historyReceipt=null;history.replaceChildren();previous.hidden=next.hidden=true;
+        historyStatus.textContent=tr("تعذر تحميل سجل الطلبات.","Could not load request history.");
+      }
+    }finally{if(active()){historyPending=false;controls();}}
   }
   form.addEventListener("submit",event=>{
     event.preventDefault();
@@ -166,6 +184,7 @@ export function installEmployeeCompanyLeaveRequests({windowRef=globalThis.window
     const ticket=version,pinned=client,prepared=intent;
     const active=()=>current(ticket)&&client===pinned&&intent===prepared;
     if(!active()||busy||!prepared)return;
+    ++historyLoad;historyPending=false;historyStatus.textContent="";
     busy=true;attempted=true;status.textContent=tr("جارٍ إرسال الطلب…","Sending your request…");controls();
     let saved=null;
     try{saved=await pinned.submit(prepared,active);}
@@ -192,13 +211,14 @@ export function installEmployeeCompanyLeaveRequests({windowRef=globalThis.window
     }
     controls();
   });
-  refresh.addEventListener("click",()=>showHistory(page));
+  refresh.addEventListener("click",()=>showHistory(page,{preserve:true}));
   previous.addEventListener("click",()=>{if(!previous.hidden)void showHistory(page-1);});
   next.addEventListener("click",()=>{if(!next.hidden)void showHistory(page+1);});
   panel.addEventListener("toggle",()=>{if(panel.open)void showHistory(page);else reset(!attempted);});
   windowRef.addEventListener("teamhub:company-context-change",sync);
   const observer=typeof windowRef.MutationObserver==="function"?new windowRef.MutationObserver(sync):null;
-  observer?.observe(dashboard,{attributes:true,attributeFilter:["class"]});
+  observer?.observe(dashboard,{attributes:true,attributeFilter:["class","hidden"]});
+  observer?.observe(section,{attributes:true,attributeFilter:["hidden"]});
   observer?.observe(tab,{attributes:true,attributeFilter:["class"]});
   if(doc.body)observer?.observe(doc.body,{attributes:true,attributeFilter:["data-preview"]});
   if(doc.documentElement)observer?.observe(doc.documentElement,{attributes:true,attributeFilter:["lang"]});

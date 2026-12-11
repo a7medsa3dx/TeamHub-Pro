@@ -92,6 +92,7 @@ let offsiteFixture=false;
 const offsiteRecords=new Map();
 let attendanceMode="normal",releaseAttendance=()=>{},onAttendanceHeld=()=>{};
 const attendanceWrites=[],attendanceReads=[],leaveCalls=[],submitLeaveCalls=[],recordedLeave=new Map();
+let heldLeaveHistory=null,releaseLeaveHistory=()=>{};
 let holdLeave=false,releaseLeave=()=>{},onLeaveHeld=()=>{};
 const cairoDay=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const later=days=>new Date(Date.parse(cairoDay+"T12:00:00Z")+days*86400000).toISOString().slice(0,10);
@@ -224,6 +225,11 @@ try{
       const body=JSON.parse(Buffer.concat(chunks).toString()),company=companies.find(row=>row.id===body.company_id);
       if(!company||method!=="POST"||auth!=="Bearer "+token)return reply(403,{code:"UNAVAILABLE"});
       if(body.action==="list"&&body.page===0){
+        if(heldLeaveHistory){
+          const held=heldLeaveHistory;heldLeaveHistory=null;
+          await new Promise(resolve=>{releaseLeaveHistory=resolve;held.onHold();});
+          if(held.status!==200)return reply(held.status,{code:"UNAVAILABLE"});
+        }
         return reply(200,{success:true,company_id:company.id,page:0,has_next:false,
           requests:[...recordedLeave.values()].filter(row=>row.company===company.id).map(row=>row.receipt)});
       }
@@ -841,10 +847,28 @@ try{
     assert.deepEqual(submitLeaveCalls[0],submitLeaveCalls[1]);
     assert.equal(recordedLeave.size,1);
     assert.doesNotMatch(await requestPanel.textContent(),/Fixture note not shown/);
+    const refreshHistory=requestPanel.getByRole("button",{name:"Refresh request history"});
+    const historyStatus=requestPanel.locator("[data-leave-history-status]");
+    const held=code=>new Promise(resolve=>{heldLeaveHistory={status:code,onHold:resolve};});
+    const transient=held(503);await refreshHistory.click();await transient;
+    await historyStatus.getByText(/Refreshing request history/).waitFor();
+    assert.equal(await requestPanel.getByRole("listitem").filter({hasText:"Pending review"}).count(),1);
+    releaseLeaveHistory();
+    await historyStatus.getByText("Refresh failed. Showing the last loaded requests.").waitFor();
+    assert.equal(await requestPanel.getByRole("listitem").filter({hasText:"Pending review"}).count(),1);
+    const denial=held(403);await refreshHistory.click();await denial;releaseLeaveHistory();
+    await historyStatus.getByText("Could not load request history.").waitFor();
+    assert.equal(await requestPanel.getByRole("listitem").count(),0);
+    await refreshHistory.click();
+    await requestPanel.getByRole("listitem").filter({hasText:"Pending review"}).waitFor();
+    const delayed=held(200);await refreshHistory.click();await delayed;
     await reportsNav.click();await choose(companies[0].name);
     await box.getByText("Fixture North report",{exact:true}).waitFor();
     await attendanceNav.click();await requestPanel.locator("summary").click();
     await requestPanel.getByText("No requests on this page.").waitFor();
+    const lateHistory=page.waitForResponse(r=>r.url().endsWith("/company-employee-leave-requests")&&
+      r.request().postDataJSON()?.company_id===companies[1].id&&r.request().postDataJSON()?.action==="list");
+    releaseLeaveHistory();await lateHistory;
     assert.doesNotMatch(await requestPanel.textContent(),/Fixture South|Fixture employee note|Pending review/);
   }else assert.equal(await requestPanel.count(),0);
   // Switch a fixture in which only South may start an offsite shift.
@@ -1223,9 +1247,9 @@ try{
   assert.equal(await employeeShell.isHidden(),true);
   await clean.close();
 
-  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503, and a scoped offsite shift from start to checkout"+(editReportFixture?", plus session-only count recovery, revision-conflict refresh and same-day edit":linkedReportFixture?", plus scoped linked report and refresh after unconfirmed":initialReportFixture?", plus a confirmed first daily report":"")+(directCustomerFixture?", plus direct registration, exact retry, conflict review and stale catalog isolation":"")+(assignmentReplyFixture?", plus assignment response, conflict refresh and stale company response isolation":"")+(employeeSalesFixture?", plus scoped employee sales, separate zero/missing/disabled states and old month isolation":"")+(inviteLinkFixture?", plus invite URL scrubbing, explicit acceptance, refreshed membership and expiry":"")+(firstInviteFixture?", plus isolated first-company Auth, MFA denial and no persisted session":"")+(notebookFixture?", plus read-only notebook scope and late-company response isolation":"")+(leadDashboardFixture?", plus isolated lead shell with two teams, company switch and role revocation":", plus team leader shell off by default")+(platformRegistryFixture?", plus separate platform registry authorization, MFA and revocation":", plus platform registry off by default")+". Account-bound device preferences and local employee sign-out/reload passed. All Auth/API responses are synthetic.");
+  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503, and a scoped offsite shift from start to checkout"+(editReportFixture?", plus session-only count recovery, revision-conflict refresh and same-day edit":linkedReportFixture?", plus scoped linked report and refresh after unconfirmed":initialReportFixture?", plus a confirmed first daily report":"")+(directCustomerFixture?", plus direct registration, exact retry, conflict review and stale catalog isolation":"")+(assignmentReplyFixture?", plus assignment response, conflict refresh and stale company response isolation":"")+(employeeSalesFixture?", plus scoped employee sales, separate zero/missing/disabled states and old month isolation":"")+(inviteLinkFixture?", plus invite URL scrubbing, explicit acceptance, refreshed membership and expiry":"")+(firstInviteFixture?", plus isolated first-company Auth, MFA denial and no persisted session":"")+(notebookFixture?", plus read-only notebook scope and late-company response isolation":"")+(leadDashboardFixture?", plus isolated lead shell with two teams, company switch and role revocation":", plus team leader shell off by default")+(platformRegistryFixture?", plus separate platform registry authorization, MFA and revocation":", plus platform registry off by default")+". Account-bound device preferences and local employee sign-out/reload passed. All Auth/API responses are synthetic."+(leaveRequestFixture?" Leave-request refresh and isolation passed.":""));
 }finally{
-  releaseNorth();releaseAttendance();releaseLeave();releaseDirect();releaseAssignmentReply();releaseSales();releaseNote();releaseLead();
+  releaseNorth();releaseAttendance();releaseLeave();releaseLeaveHistory();releaseDirect();releaseAssignmentReply();releaseSales();releaseNote();releaseLead();
   await browser?.close();
   await Promise.all(servers.map(server=>new Promise(resolve=>server.close(resolve))));
   await rm(root,{force:true,recursive:true});
