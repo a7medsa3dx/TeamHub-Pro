@@ -16914,8 +16914,99 @@ Owner.renderAppTypes = async function (mountTarget) {
 // =====================================================================
 // التقرير الشهري الشامل (للمدير فقط)
 // =====================================================================
+let companyMonthlyView = 0;
+window.addEventListener('teamhub:company-context-change', event => {
+  if (event.detail?.enabled !== true || !companyMonthlyView) return;
+  ++companyMonthlyView;
+  const sec = $('monthlyReportSection');
+  if (sec) sec.replaceChildren();
+  if (A.activeNav === 'monthly' && event.detail.gate?.decision === 'open_dashboard' &&
+      ['owner','admin'].includes(event.detail.gate.role)) void Owner.renderMonthlyReport();
+});
+
+async function renderCompanyMonthlyReport(sec,provider,view) {
+  const en = getAppLocale() === 'en', tr = (ar,eng) => en ? eng : ar;
+  sec.innerHTML = pageHead(tr('التقرير الشهري للشركة','Company monthly report'),
+    tr('الحضور والمبيعات والأهداف للشركة المختارة. العرض فقط حاليًا.','Attendance, sales and targets for the selected company. Read only.')) +
+    '<div class="card monthly-report-controls"><label for="companyMonthlyMonth">' + tr('الشهر','Month') +
+      '</label><input type="month" id="companyMonthlyMonth" value="' + cairoToday().slice(0,7) +
+      '"><label for="companyMonthlyStaff">' + tr('الموظف','Employee') +
+      '</label><select id="companyMonthlyStaff"><option value="">' + tr('الكل','All') + '</option></select></div>' +
+      '<div id="companyMonthlyResult" aria-live="polite"></div>';
+  const input = $('companyMonthlyMonth'), staff = $('companyMonthlyStaff'), box = $('companyMonthlyResult');
+  let requestId = 0, paint = null;
+  staff.onchange = () => { if (paint) paint(); };
+  const load = async () => {
+    const id = ++requestId, month = input.value;
+    const active = provider?.getSnapshot?.()?.company?.active;
+    const current = () => view === companyMonthlyView && id === requestId && input.isConnected &&
+      input.value === month && provider?.getSnapshot?.()?.company?.active === active;
+    paint = null;
+    staff.disabled = true;
+    staff.innerHTML = '<option value="">' + tr('الكل','All') + '</option>';
+    if (!month) { box.textContent = tr('اختار الشهر.','Choose a month.'); return; }
+    box.textContent = tr('جارٍ تحميل التقرير…','Loading the report…');
+    try {
+      const {loadCompanyMonthlyReport} = await import("./platform/company-monthly-report-client.mjs");
+      if (!current()) return;
+      const data = await loadCompanyMonthlyReport({
+        supabase:db,contextProvider:provider,month,loadEmployeeChoices:loadCompanyAdminEmployeeChoices
+      });
+      if (!current() || !data?.isCurrent()) return;
+      staff.innerHTML += data.employees.map(person => '<option value="' + esc(person.id) + '">' +
+        esc(person.full_name || '—') + '</option>').join('');
+      staff.disabled = false;
+      const table = (labels,rows) => '<div class="home-attendance-table-wrap"><table class="home-attendance-table"><thead><tr>' +
+        labels.map(label => '<th>' + esc(label) + '</th>').join('') + '</tr></thead><tbody>' +
+        rows.map(row=>'<tr>' + row.map(value=>'<td>' + esc(value == null ? '—' : String(value)) + '</td>').join('') + '</tr>').join('') +
+        '</tbody></table></div>';
+      const numeric = v => v == null ? '—' : num(v);
+      const percent = v => v == null ? '—' : num(v) + '%';
+      paint = () => {
+        if (!current() || !data.isCurrent()) return;
+        const people = data.employees.filter(person=>!staff.value || person.id===staff.value);
+        const selected = new Map(people.map(person=>[person.id,person.full_name]));
+        const summary = data.summary;
+        const totals = !staff.value && summary ? '<div class="card"><p>' + tr('مبيعات الشركة: ','Company sales: ') +
+          numeric(summary.total_sales) + ' · ' + tr('هدف الشركة: ','Company target: ') +
+          numeric(summary.company_target) + ' · ' + percent(summary.achievement_percentage) + '</p></div>' : '';
+        box.innerHTML = totals + '<section class="card"><h3>' + tr('ملخص الموظفين','Employee summary') + '</h3>' +
+          table(en ? ['Employee','Days in','Late minutes','Break minutes','Missing checkouts','Sales','Target','Achievement']
+            : ['الموظف','أيام الحضور','دقائق التأخير','دقائق الاستراحة','انصراف غير مسجّل','المبيعات','الهدف','التحقيق'],
+          people.map(p=>[p.full_name,p.attendance?.days??0,p.attendance?.lateMinutes??0,p.attendance?.breakMinutes??0,
+            p.attendance?.missingCheckout??0,numeric(p.sales?.total_sales),numeric(p.sales?.target_amount),percent(p.sales?.achievement_percentage)])) +
+          '</section><section class="card"><h3>' + tr('الحضور اليومي','Daily attendance') + '</h3>' +
+          table(en ? ['Employee','Date','Check-in','Check-out'] : ['الموظف','التاريخ','الحضور','الانصراف'],
+            data.attendance.filter(row=>selected.has(row.employee_id)).map(row=>[selected.get(row.employee_id),row.work_date,
+              row.check_in ? fmtDT(row.check_in) : '—',row.check_out ? fmtDT(row.check_out) : '—'])) + '</section>';
+      };
+      paint();
+    } catch (error) {
+      if (!current()) return;
+      console.warn('[TEAMHUB] Company monthly report failed:',error);
+      box.textContent = tr('تعذر تحميل التقرير الشهري.','The company monthly report could not load.');
+    }
+  };
+  input.onchange = load;
+  await load();
+}
+
 Owner.renderMonthlyReport = async function () {
-  const sec=$('monthlyReportSection'); await loadEmployees();
+  const sec=$('monthlyReportSection'); if (!sec) return;
+  const view=++companyMonthlyView;
+  let provider;
+  try {
+    provider = window.teamHubCompanyContextProviderReady
+      ? await window.teamHubCompanyContextProviderReady : window.teamHubCompanyContextProvider;
+  } catch (error) {
+    if (view===companyMonthlyView) sec.textContent='تعذر تحميل بيانات الشركة.';
+    return;
+  }
+  if (view!==companyMonthlyView) return;
+  if (provider?.enabled===true || window.teamHubCompanyContextBootstrapEnabled===true) {
+    return renderCompanyMonthlyReport(sec,provider,view);
+  }
+  await loadEmployees();
   const now=cairoToday(), month=now.slice(0,7);
   sec.innerHTML=pageHead('التقرير الشهري الشامل','الحضور والانصراف والتأخير والاستراحات والمبيعات والتارجت — للمدير فقط.')+
     '<div class="card monthly-report-controls"><div class="monthly-report-filters">'+field('الشهر','<input type="month" id="mrMonth" value="'+month+'">')+field('الموظف','<select id="mrEmp">'+empOptions('',true)+'</select>')+'</div><div class="monthly-report-actions"><button class="btn" id="mrLoad">عرض التقرير</button><button class="btn sec" id="mrExcel">تصدير Excel</button><button class="btn sec" id="mrPdf">طباعة / حفظ PDF</button></div></div><div id="mrResult" class="monthly-report-results" style="margin-top:16px"></div>';
