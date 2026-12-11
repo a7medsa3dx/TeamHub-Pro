@@ -26,6 +26,7 @@ export function bootLegacyCompanyContext({
   windowRef = globalThis.window,
   supabase = windowRef?.db,
   enabled = false,
+  firstInviteClientConfig,
   onAccessRevoked = () => {},
   onWorkspaceChanged = () => {},
   onError = error => windowRef?.console?.error?.("TEAMHUB company context bootstrap failed", error)
@@ -62,7 +63,7 @@ export function bootLegacyCompanyContext({
   });
   windowRef.teamHubCompanyContextProvider = provider;
   if (provider.enabled) windowRef.teamHubCompanyDashboardEntry = installCompanyDashboardEntry({windowRef,provider,onAccessRevoked,onWorkspaceChanged});
-  installCompanyInviteLink({windowRef,provider,supabase,invite});
+  installCompanyInviteLink({windowRef,provider,supabase,invite,firstInviteClientConfig});
   installEmployeeReportCompanySelector({windowRef,provider});
   installCompanyEmployeeMonthlySales({windowRef,provider,supabase});
   installCompanyEmployeeInitialReport({windowRef,provider,supabase});

@@ -43,13 +43,14 @@ try{
     assert.deepEqual(await q("select has_function_privilege($1,$2,'execute') as allowed",[role,signature]),[{allowed:false}]);
   }
   await db.exec(`grant execute on function ${signature} to service_role`);
-  let enabled=false,idx=0,confirmed=true,anonymous=false,proof=true,origin="http://127.0.0.1:9000",checks=0,calls=0;
+  let enabled=false,idx=0,confirmed=true,anonymous=false,proof=true,withFactor=false,origin="http://127.0.0.1:9000",checks=0,calls=0;
   const handler=buildFirstCompanyInvitationHandler({enabled:()=>enabled,allowedOrigins:[origin],
     getAuthClient:()=>({auth:{async getUser(token){
       assert.equal(token,"fixture-ephemeral-auth");checks++;
       return proof?{data:{user:{id:actors[idx],email:email(idx).toUpperCase(),
-        email_confirmed_at:confirmed?"2026-01-01T00:00:00Z":null,is_anonymous:anonymous}}}:{error:{message:"fixture"}};
-    }}}),
+        email_confirmed_at:confirmed?"2026-01-01T00:00:00Z":null,is_anonymous:anonymous,
+        factors:withFactor?[{status:"verified"}]:[]}}}:{error:{message:"fixture"}};
+    },async getClaims(){return {data:{claims:{sub:actors[idx],aal:"aal1"}}};}}}),
     getServiceClient:()=>({async rpc(fn,args){
       assert.equal(fn,"accept_first_company_invitation");calls++;
       assert.equal(args.p_actor,actors[idx]);assert.equal(args.p_verified_email,email(idx));assert.match(args.p_token_hash,/^[a-f0-9]{64}$/);
@@ -74,6 +75,7 @@ try{
   proof=false;assert.equal((await post()).status,401);proof=true;
   confirmed=false;assert.equal((await post()).status,403);confirmed=true;
   anonymous=true;assert.equal((await post()).status,403);anonymous=false;
+  withFactor=true;assert.equal((await post()).status,403);withFactor=false;
   assert.equal(calls,0);
   for(const i of [1,2,3,4]){
     idx=i;const failed=await post({token:tokens[i]});assert.equal(failed.status,403);

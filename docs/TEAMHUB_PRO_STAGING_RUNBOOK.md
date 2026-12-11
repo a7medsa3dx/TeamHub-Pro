@@ -118,10 +118,12 @@ and requires sign-in with the invited verified account and an explicit
 Accept click. Refreshing loses the in-memory token; reopen the original link
 if needed. Acceptance refreshes server-verified company choices before
 offering to open the company. It does not create a new Auth account.
-Accounts with no existing workspace use the separate, still-ungranted
-`company-first-invitation` service after a dedicated temporary Auth sign-in
-is wired. No dashboard credentials are minted or returned by the service;
-normal employee login still requires membership.
+Accounts with no existing workspace can use a separate, temporary Auth
+client on the invite page when the first-company browser flag
+(`TEAMHUB_FIRST_COMPANY_INVITE_SIGNIN_ENABLED`) is explicitly enabled.
+It never sets the normal sign-in session. MFA-required accounts are not
+permitted to complete with a password alone. The Edge/SQL path still defaults
+off with no new grant. Normal login remains required after acceptance.
 The UI is default off behind `TEAMHUB_COMPANY_INVITE_LINKS_ENABLED`, separate
 from `TENANT_INVITATIONS_ENABLED`. Before rollout, verify the rewrite,
 referrer and no-store headers, and acceptance on isolated hosting.

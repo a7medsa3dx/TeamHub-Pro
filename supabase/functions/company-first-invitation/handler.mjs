@@ -38,11 +38,15 @@ export function buildFirstCompanyInvitationHandler({enabled=()=>false,getAuthCli
       !Object.hasOwn(input,"action")||!Object.hasOwn(input,"token")||input.action!=="accept_first"||
       typeof input.token!=="string"||!TOKEN.test(input.token))return json({code:"INVALID_INVITATION"},400);
     try{
-      const result=await getAuthClient().auth.getUser(bearer[1]),user=result.data?.user;
+      const auth=getAuthClient().auth,result=await auth.getUser(bearer[1]),user=result.data?.user;
       if(result.error||typeof user?.id!=="string"||!UUID.test(user.id))return json({code:"SIGN_IN_REQUIRED"},401);
       const email=typeof user.email==="string"?user.email.trim().toLowerCase():"";
       if(user.is_anonymous===true||!user.email_confirmed_at||email.length<5||email.length>320||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
         return unavailable();
+      if(user.factors?.some(factor=>factor.status==="verified")){
+        const claims=await auth.getClaims(bearer[1]);
+        if(claims.error||claims.data?.claims?.sub!==user.id||claims.data.claims.aal!=="aal2")return unavailable();
+      }
       const {data,error}=await getServiceClient().rpc("accept_first_company_invitation",{
         p_token_hash:await hashInvitation(input.token),p_actor:user.id.toLowerCase(),p_verified_email:email,
       });

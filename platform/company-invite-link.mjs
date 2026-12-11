@@ -1,3 +1,4 @@
+import {acceptFirstInviteWithAuth,createFirstInviteAuthClient} from "./company-first-invite-client.mjs";
 const TOKEN=/^[0-9a-f]{64}$/i;
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const INVITED_ROLES=new Set(["admin","manager","team_leader","member"]);
@@ -15,7 +16,8 @@ export function consumeCompanyInviteLink(windowRef){
   return {token:candidates.length===1&&TOKEN.test(candidates[0])?candidates[0].toLowerCase():null};
 }
 
-export function installCompanyInviteLink({windowRef=globalThis.window,provider,supabase,invite,
+export function installCompanyInviteLink({windowRef=globalThis.window,provider,supabase,invite,firstInviteClientConfig,
+  firstEnabled=windowRef?.TEAMHUB_FIRST_COMPANY_INVITE_SIGNIN_ENABLED===true,
   enabled=windowRef?.TEAMHUB_COMPANY_INVITE_LINKS_ENABLED===true}={}){
   if(!invite||enabled!==true||provider?.enabled!==true||!supabase?.auth?.getSession)return null;
   const doc=windowRef.document,root=doc?.querySelector("main.container"),login=doc?.getElementById("loginSection");
@@ -24,11 +26,18 @@ export function installCompanyInviteLink({windowRef=globalThis.window,provider,s
   const make=(tag)=>doc.createElement(tag);
   const panel=make("section"),heading=make("h2"),plain=make("p"),status=make("p"),accept=make("button"),
     refresh=make("button"),open=make("button"),dismiss=make("button");
+  const firstForm=make("form"),emailField=make("input"),secretField=make("input"),firstSubmit=make("button"),
+    emailLabel=make("label"),emailCopy=make("span"),secretLabel=make("label"),secretCopy=make("span");
+  emailField.type="email";emailField.required=true;emailField.autocomplete="username";emailField.maxLength=320;
+  secretField.type="password";secretField.required=true;secretField.autocomplete="current-password";secretField.maxLength=1024;
+  firstSubmit.type="submit";firstSubmit.className="btn sec";
+  emailLabel.append(emailCopy,emailField);secretLabel.append(secretCopy,secretField);firstForm.append(emailLabel,secretLabel,firstSubmit);
+  const firstAvailable=firstEnabled===true&&typeof firstInviteClientConfig?.[0]==="function";
   const buttons=[accept,refresh,open,dismiss];
   for(const button of buttons){button.type="button";button.className="btn sec";}
   panel.dataset.companyInviteLink="";panel.className="card";status.setAttribute("role","status");
-  panel.append(heading,plain,status,...buttons);root.insertBefore(panel,login);
-  let token=invite.token,receipt=null,ready=false,busy=false,closed=false,revision=0,startedFor=null;
+  panel.append(heading,plain,status,firstForm,...buttons);root.insertBefore(panel,login);
+  let token=invite.token,receipt=null,ready=false,busy=false,closed=false,revision=0,startedFor=null,firstDone=false;
   invite.token=null;
   const show=(el,on)=>{el.hidden=!on;el.style.display=on?"":"none";};
   const liveUser=()=>{
@@ -48,7 +57,10 @@ export function installCompanyInviteLink({windowRef=globalThis.window,provider,s
     if(closed)return;
     const user=liveUser();
     heading.textContent=tr("دعوة للانضمام لشركة","Company invitation");
-    plain.textContent=receipt?tr("اختار الشركة بعد ما تظهر في حسابك.","Open the company once it appears in your account."):
+    plain.textContent=firstDone?tr("تقدر دلوقتي تسجّل دخولك بالطريقة العادية.","You can now sign in normally."):
+      firstAvailable&&token&&!user?tr("لو دي أول شركة ليك، استخدم البريد المدعو تحت عشان تقبل الدعوة.",
+        "For your first company, use the invited email below to accept the invitation."):
+      receipt?tr("اختار الشركة بعد ما تظهر في حسابك.","Open the company once it appears in your account."):
       token?(user?tr("اتأكد إن ده الحساب اللي استلم الدعوة قبل ما توافق.","Use the account that received the invitation before accepting."):
         tr("سجّل دخولك بالحساب اللي استلم الدعوة.","Sign in with the account that received the invitation.")):
         tr("الدعوة مش متاحة من الصفحة دي. افتح الرابط الأصلي لو لسه صالح.","The invitation is unavailable on this page. Open the original link if it is still valid.");
@@ -56,6 +68,12 @@ export function installCompanyInviteLink({windowRef=globalThis.window,provider,s
     refresh.textContent=tr("حدّث قائمة الشركات","Refresh my companies");
     open.textContent=tr("افتح الشركة","Open the company");
     dismiss.textContent=tr("إغلاق","Close");
+    emailCopy.textContent=tr("البريد المدعو ","Invited email ");
+    secretCopy.textContent=tr("كلمة مرور الحساب ","Account password ");
+    firstSubmit.textContent=tr("تحقّق واقبل أول دعوة","Verify and accept first invitation");
+    show(firstForm,Boolean(firstAvailable&&token&&!user&&!receipt&&!firstDone));
+    if(firstForm.hidden){emailField.value="";secretField.value="";}
+    for(const input of [emailField,secretField,firstSubmit])input.disabled=busy;
     show(accept,Boolean(token&&user&&!receipt));
     show(refresh,Boolean(receipt&&!ready&&user===receipt.user));
     show(open,Boolean(receipt&&ready&&user===receipt.user));
@@ -115,6 +133,41 @@ export function installCompanyInviteLink({windowRef=globalThis.window,provider,s
       }
     }finally{if(!closed&&key===revision){busy=false;render();}}
   }
+  firstForm.onsubmit=async event=>{
+    event.preventDefault();
+    if(!firstAvailable||closed||busy||firstDone||!token||liveUser())return;
+    const key=revision,candidate=emailField.value;
+    let password=secretField.value;
+    secretField.value="";
+    const still=()=>current(key,null);
+    busy=true;render();
+    status.textContent=tr("جارٍ التحقق من الحساب والدعوة…","Verifying your account and invitation…");
+    try{
+      const result=await acceptFirstInviteWithAuth({
+        createTemporaryClient:()=>createFirstInviteAuthClient(...firstInviteClientConfig),email:candidate,password,token,current:still,
+      });
+      if(!still()||!result)return;
+      if(result.state==="accepted"){
+        token=null;firstDone=true;emailField.value="";
+        status.textContent=tr("اتقبلت دعوة أول شركة.","First company invitation accepted.");
+      }else if(result.state==="credentials")status.textContent=tr(
+        "تعذر التحقق من الحساب المدعو.","Could not verify the invited account.");
+      else if(result.state==="mfa_required")status.textContent=tr(
+        "الحساب محتاج إكمال التحقق الإضافي. طلب الدعوة ما اتبعتش.","This account requires additional verification. The invitation was not submitted.");
+      else{
+        token=null;
+        status.textContent=result.state==="unavailable"?tr(
+          "الدعوة مش متاحة للحساب ده.","This invitation is unavailable for this account."):tr(
+          "مقدرناش نأكد قبول الدعوة. جرّب تسجيل الدخول العادي قبل إعادة المحاولة.",
+          "Acceptance could not be confirmed. Try normal sign-in before attempting again.");
+      }
+    }catch{
+      if(still())status.textContent=tr("تعذر التحقق من الحساب المدعو.","Could not verify the invited account.");
+    }finally{
+      password="";
+      if(!closed&&key===revision){busy=false;render();}
+    }
+  };
   function onContext(){
     const user=liveUser();
     if(startedFor&&user!==startedFor){
@@ -123,7 +176,7 @@ export function installCompanyInviteLink({windowRef=globalThis.window,provider,s
     render();
   }
   function destroy(){
-    closed=true;++revision;token=receipt=null;panel.remove();
+    closed=true;++revision;token=receipt=null;emailField.value="";secretField.value="";panel.remove();
     windowRef.removeEventListener(EVENT,onContext);
   }
   accept.onclick=()=>void work("accept");refresh.onclick=()=>void work("refresh");
