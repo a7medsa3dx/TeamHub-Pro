@@ -25,7 +25,7 @@ function cors(req){
   return headers;
 }
 
-export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>false,publicReadingEnabled=()=>false,reactionsEnabled=()=>false,editingEnabled=()=>false,getUserClient,getServiceClient}) {
+export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>false,publicReadingEnabled=()=>false,reactionsEnabled=()=>false,editingEnabled=()=>false,removalEnabled=()=>false,getUserClient,getServiceClient}) {
   return async req=>{
     const headers={...cors(req),"Cache-Control":"no-store"};
     if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
@@ -50,6 +50,9 @@ export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>fal
       const reactionSummary=input.action==="reaction_summary" && keys.length===2 && keys.includes("post_id");
       const changingReaction=input.action==="set_reaction" && keys.length===3 && keys.includes("post_id") && keys.includes("reaction");
       const reacting=reactionSummary||changingReaction;
+      const readingRemoval=input.action==="get_removal_state" && keys.length===2 && keys.includes("post_id");
+      const removing=input.action==="remove_post" && keys.length===4 &&
+        ["post_id","expected_revision","expected_visibility"].every(key=>keys.includes(key));
       const readingEdit=input.action==="get_edit_state" && keys.length===2 && keys.includes("post_id");
       const editing=input.action==="edit_body" && keys.length===5 &&
         ["post_id","expected_revision","expected_visibility","body"].every(key=>keys.includes(key));
@@ -58,12 +61,12 @@ export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>fal
         keys.includes("post_id") && keys.includes("visibility");
       const page=Object.hasOwn(input,"page")?input.page:0;
       const body=(creating||editing) && typeof input.body==="string" ? input.body.trim():"";
-      if((!listing&&!readingPublic&&!creating&&!changing&&!reacting&&!readingEdit&&!editing) || ((listing||readingPublic)&&(!Number.isInteger(page)||page<0||page>MAX_PAGE)) ||
+      if((!listing&&!readingPublic&&!creating&&!changing&&!reacting&&!readingEdit&&!editing&&!readingRemoval&&!removing) || ((listing||readingPublic)&&(!Number.isInteger(page)||page<0||page>MAX_PAGE)) ||
         (readingPublic&&(typeof input.profile_id!=="string"||!POST_ID.test(input.profile_id))) ||
-        ((reacting||readingEdit||editing)&&(typeof input.post_id!=="string"||!POST_ID.test(input.post_id))) ||
+        ((reacting||readingEdit||editing||readingRemoval||removing)&&(typeof input.post_id!=="string"||!POST_ID.test(input.post_id))) ||
         (changingReaction&&input.reaction!==null&&!REACTIONS.includes(input.reaction)) ||
         ((creating||editing)&&(!body||[...body].length>3000||body.includes("\u0000"))) ||
-        (editing&&(typeof input.expected_revision!=="string"||!POST_ID.test(input.expected_revision)||
+        ((editing||removing)&&(typeof input.expected_revision!=="string"||!POST_ID.test(input.expected_revision)||
           !["private","public"].includes(input.expected_visibility))) ||
         (changing&&(typeof input.post_id!=="string"||!POST_ID.test(input.post_id)||
           !["private","public"].includes(input.visibility))))return send({error:"Invalid post or page."},400);
@@ -72,6 +75,7 @@ export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>fal
 
       if(reacting&&(!publicReadingEnabled()||!reactionsEnabled()))return send({error:"Public reactions are not enabled."},403);
 
+      if((readingRemoval||removing)&&!removalEnabled())return send({error:"Post removal is not enabled."},403);
       if((readingEdit||editing)&&!editingEnabled())return send({error:"Post editing is not enabled."},403);
       if(editing&&input.expected_visibility==="public"&&!publicationEnabled())return send({error:"Public post editing is not enabled."},403);
 
@@ -122,7 +126,7 @@ export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>fal
         return send({success:true,post_id,counts,my_reaction:data.my_reaction});
       }
 
-      if(readingEdit){
+      if(readingEdit||readingRemoval){
         const post_id=input.post_id.toLowerCase();
         const {data,error}=await viewer.from("profile_text_posts").select(PROJECTION+",content_revision,author_id")
           .eq("id",post_id).eq("author_id",actor).maybeSingle();
@@ -130,7 +134,23 @@ export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>fal
         if(!data)return send({error:"Post unavailable."},404);
         const post=data.author_id===actor?editState(data,post_id):null;
         if(!post)return send({error:"Could not load post for editing."},500);
+        if(readingRemoval)return send({success:true,post:{
+          id:post.id,visibility:post.visibility,content_revision:post.content_revision,
+        }});
         return send({success:true,post});
+      }
+
+      if(removing){
+        const post_id=input.post_id.toLowerCase();
+        const {data,error}=await getServiceClient().rpc("remove_profile_text_post",{
+          p_actor_id:actor,p_post_id:post_id,p_expected_revision:input.expected_revision.toLowerCase(),
+          p_expected_visibility:input.expected_visibility,
+        });
+        if(error?.code==="42501")return send({error:"Post unavailable."},404);
+        if(error?.code==="PT409")return send({error:"Post changed; reload before removing."},409);
+        if(error?.code==="22023")return send({error:"Invalid post removal."},400);
+        if(error||data!==post_id)return send({error:"Could not remove post."},500);
+        return send({success:true,post_id,removed:true});
       }
 
       if(editing){

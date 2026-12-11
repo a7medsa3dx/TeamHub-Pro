@@ -152,5 +152,29 @@ try{
   await db.query("update profiles set active=false where id=$1",[author]);
   await assert.rejects(edit(author,stillPublic,"inactive"),{code:"42501"});
   console.log("Post editing SQL: owner only, revision conflict, no audience change, active public profile required.");
+  await db.exec(await draft("20261211_remove_profile_text_post"));
+  const removeSql="select public.remove_profile_text_post($1,$2,$3,$4) as id";
+  const remove=(actor,row,revision=row.content_revision,visibility=row.visibility)=>
+    as(null,removeSql,[actor,row.id,revision,visibility],"service_role");
+  const forRemoval=await beginEdit(visibleId);
+  await db.query("update profiles set active=true,discoverable=true where id=$1",[author]);
+  assert.deepEqual(await publicPage(reader,author),[{body:"تعديل عام"}]);
+  await assert.rejects(as(author,removeSql,[author,visibleId,forRemoval.content_revision,"public"]),{code:"42501"});
+  await assert.rejects(remove(reader,forRemoval),{code:"42501"});
+  await assert.rejects(remove(author,forRemoval,original.content_revision),{code:"PT409"});
+  await assert.rejects(remove(author,forRemoval,forRemoval.content_revision,"private"),{code:"PT409"});
+  assert.deepEqual(await remove(author,forRemoval),[{id:visibleId}]);
+  assert.deepEqual(await publicPage(reader,author),[]);
+  assert.deepEqual(await as(author,"select id from profile_text_posts where id=$1",[visibleId]),[]);
+  const [retained]=(await db.query("select body,removed_at,content_revision from profile_text_posts where id=$1",[visibleId])).rows;
+  assert.equal(retained.body,"تعديل عام");
+  assert.ok(retained.removed_at);
+  assert.notEqual(retained.content_revision,forRemoval.content_revision);
+  await assert.rejects(remove(author,forRemoval),{code:"42501"});
+  await assert.rejects(as(null,visibilitySql,[author,visibleId,"private"],"service_role"),{code:"42501"});
+  await assert.rejects(edit(author,forRemoval,"unavailable",retained.content_revision),{code:"42501"});
+  await assert.rejects(reaction(reader,visibleId,"summary",null),{code:"42501"});
+  await assert.rejects(reaction(author,visibleId,"set","like"),{code:"42501"});
+  console.log("Removed post stays stored but cannot be read, edited, republished or reacted to.");
   console.log("Profile text post SQL: private default, block rules, service-only creation and owner-only explicit transitions.");
 }finally{await db.close();}

@@ -37,7 +37,7 @@ begin
   end if;
 
   select p.author_id into v_author from public.profile_text_posts p
-  where p.id=p_post_id and p.visibility='public';
+  where p.id=p_post_id and p.visibility='public' and p.removed_at is null;
 
   -- Match publication's order: profiles first, then the post. A share lock
   -- permits independent readers/reactors but protects against an unpublish.
@@ -50,7 +50,7 @@ begin
     raise exception using errcode='42501',message='Public post unavailable';
   end if;
   perform 1 from public.profile_text_posts p
-  where p.id=p_post_id and p.author_id=v_author and p.visibility='public' for share;
+  where p.id=p_post_id and p.author_id=v_author and p.visibility='public' and p.removed_at is null for share;
   if not found or exists (
     select 1 from public.user_blocks b
     where (b.blocker_id=p_actor_id and b.blocked_id=v_author)

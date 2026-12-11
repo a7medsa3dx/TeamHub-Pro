@@ -434,6 +434,17 @@ has an inline editor under the separate default-off browser flag
 revision only on edit click, retains input on failed save, and requires
 explicit review/reload before a retry. Close and sign-out clear the editor.
 
+For soft removal, use the refreshed drafts as one dependency set in isolated
+Staging: foundation (adds the removal marker and restrictive SELECT guard),
+create-private/visibility/reactions/edit, then
+`20261211_remove_profile_text_post.sql.draft`. If a test environment used an
+older draft, refresh the foundation and the visibility, reaction and edit
+functions before applying removal. Verify both direct reads and service
+paths exclude removed posts before enabling
+`TENANT_PROFILE_TEXT_POST_REMOVAL_ENABLED`. Removal needs explicit owner
+revision and audience confirmation; it retains the row and is not permanent
+data erasure. No removal button is wired to the UI yet.
+
 Before activation, verify actual signed-in profile visibility, feature gate
 behavior, write validation and moderation in isolated Staging. Do not import
 employee notes, customer records, or other internal operational data as

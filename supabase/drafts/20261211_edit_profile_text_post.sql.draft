@@ -32,7 +32,7 @@ begin
     raise exception using errcode='42501',message='Post edit not allowed';
   end if;
   select post.content_revision,post.visibility into v_revision,v_visibility
-    from public.profile_text_posts post where post.id=p_post_id and post.author_id=p_actor_id for update;
+    from public.profile_text_posts post where post.id=p_post_id and post.author_id=p_actor_id and post.removed_at is null for update;
   if not found then
     raise exception using errcode='42501',message='Post edit not allowed';
   end if;
@@ -44,7 +44,7 @@ begin
   end if;
   return query update public.profile_text_posts post
     set body=v_body,content_revision=pg_catalog.gen_random_uuid()
-    where post.id=p_post_id and post.author_id=p_actor_id
+    where post.id=p_post_id and post.author_id=p_actor_id and post.removed_at is null
     returning post.id,post.body,post.visibility,post.created_at,post.content_revision;
 end;
 $function$;

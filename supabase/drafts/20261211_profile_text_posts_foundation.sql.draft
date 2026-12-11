@@ -10,6 +10,8 @@ create table if not exists public.profile_text_posts (
   visibility text not null default 'private' check (visibility in ('private','public')),
   created_at timestamptz not null default now()
 );
+-- Additive during a staging-only refresh of these unapplied drafts.
+alter table public.profile_text_posts add column if not exists removed_at timestamptz;
 create index if not exists profile_text_posts_author_created_idx
   on public.profile_text_posts (author_id,created_at desc,id desc);
 
@@ -53,6 +55,10 @@ drop policy if exists profile_text_posts_select on public.profile_text_posts;
 create policy profile_text_posts_select on public.profile_text_posts
   for select to authenticated
   using (private.can_read_profile_text_post(author_id,visibility));
+
+drop policy if exists profile_text_posts_exclude_removed on public.profile_text_posts;
+create policy profile_text_posts_exclude_removed on public.profile_text_posts
+  as restrictive for select to authenticated using (removed_at is null);
 
 -- No INSERT/UPDATE/DELETE is granted. A future write path must derive the
 -- author from the signed-in session and keep private as the initial default.

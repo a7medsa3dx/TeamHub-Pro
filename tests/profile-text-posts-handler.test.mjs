@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {buildProfileTextPostsHandler} from "../supabase/functions/profile-text-posts/handler.mjs";
 const post={id:"fixture-post",body:"First post",visibility:"private",created_at:"2026-12-11T09:00:00Z"};
-function fixture({enabled=true,canPublish=false,canReadPublic=false,canReact=false,canEdit=false,editData,reactionData,reactionError,actor="fixture-user",rows=[post],createError}={}){
+function fixture({enabled=true,canPublish=false,canReadPublic=false,canReact=false,canEdit=false,canRemove=false,removedId,editData,reactionData,reactionError,actor="fixture-user",rows=[post],createError}={}){
   const calls=[];
-  const handler=buildProfileTextPostsHandler({enabled:()=>enabled,publicationEnabled:()=>canPublish,publicReadingEnabled:()=>canReadPublic,reactionsEnabled:()=>canReact,editingEnabled:()=>canEdit,getUserClient:authorization=>{
+  const handler=buildProfileTextPostsHandler({enabled:()=>enabled,publicationEnabled:()=>canPublish,publicReadingEnabled:()=>canReadPublic,reactionsEnabled:()=>canReact,editingEnabled:()=>canEdit,removalEnabled:()=>canRemove,getUserClient:authorization=>{
     calls.push(["viewer header",authorization]);
     return {auth:{async getUser(token){calls.push(["validate token",token]);return {data:{user:actor?{id:actor}:null}};}},
       from(table){calls.push(["from",table]);const q={};
@@ -14,6 +14,7 @@ function fixture({enabled=true,canPublish=false,canReadPublic=false,canReact=fal
     },getServiceClient:()=>{
       calls.push(["service"]);return {rpc(name,args){
         calls.push(["rpc",name,args]);
+        if(name==="remove_profile_text_post")return Promise.resolve(createError?{error:{code:createError}}:{data:removedId});
         if(name==="edit_profile_text_post")return {async single(){return createError?{error:{code:createError}}:{data:editData};}};
         if(name==="profile_text_post_reaction")return Promise.resolve({data:reactionData,error:reactionError});
         return {async single(){return createError?{error:{code:createError}}:{data:name==="set_profile_text_post_visibility"?{...post,id:args.p_post_id,visibility:args.p_visibility}:{...post,body:args.p_body}};}};
@@ -178,4 +179,27 @@ test("edit saves only normalized text for the verified owner with exact revision
   assert.equal((await fixture({canEdit:true,createError:"PT409"}).send(payload)).status,409);
   assert.equal((await fixture({canEdit:true,createError:"42501"}).send(payload)).status,404);
   assert.equal((await fixture({canEdit:true,editData:{...editData,visibility:"public"}}).send(payload)).status,500);
+});
+
+test("removal is separately gated and only exposes the exact owner confirmation state",async()=>{
+  const payload={action:"get_removal_state",post_id:publicRow.id};
+  assert.equal((await fixture({canEdit:true}).send(payload)).status,403);
+  const h=fixture({canRemove:true,editData:{...publicRow,author_id:"fixture-user",content_revision:revision}});
+  const response=await h.send(payload);
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{success:true,post:{id:publicRow.id,visibility:"public",content_revision:revision}});
+  assert.deepEqual(h.calls.slice(-2),[["eq","id",publicRow.id],["eq","author_id","fixture-user"]]);
+  assert.equal(h.calls.some(row=>row[0]==="service"),false);
+});
+test("owner confirmation is passed atomically and removal is available even with publishing disabled",async()=>{
+  const payload={action:"remove_post",post_id:publicRow.id,expected_revision:revision,expected_visibility:"public"};
+  const h=fixture({canRemove:true,removedId:publicRow.id});
+  const result=await h.send(payload);
+  assert.equal(result.status,200);
+  assert.deepEqual(await result.json(),{success:true,post_id:publicRow.id,removed:true});
+  assert.deepEqual(h.calls.at(-1),["rpc","remove_profile_text_post",{
+    p_actor_id:"fixture-user",p_post_id:publicRow.id,p_expected_revision:revision,p_expected_visibility:"public"}]);
+  assert.equal((await fixture({canRemove:true,createError:"PT409"}).send(payload)).status,409);
+  assert.equal((await fixture({canRemove:true,createError:"42501"}).send(payload)).status,404);
+  assert.equal((await h.send({...payload,actor_id:profile_id})).status,400);
 });
