@@ -1,0 +1,159 @@
+// Optional local browser smoke: all app and backend traffic stays on loopback.
+// Supply locally installed Playwright and the Supabase SDK's browser UMD.
+import assert from "node:assert/strict";
+import {createHmac} from "node:crypto";
+import {createServer} from "node:http";
+import {mkdtemp,readFile,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {extname,join} from "node:path";
+import {pathToFileURL} from "node:url";
+import {buildStagingPreview} from "./build-staging-preview.mjs";
+
+const {chromium}=await import(pathToFileURL(process.env.TEAMHUB_PLAYWRIGHT_MODULE??"node_modules/playwright-core/index.mjs").href);
+const sdk=await readFile(process.env.TEAMHUB_BROWSER_SUPABASE_SDK??"node_modules/@supabase/supabase-js/dist/umd/supabase.js");
+const root=await mkdtemp(join(tmpdir(),"teamhub-browser-employee-report-"));
+const artifact=join(root,"preview");
+const servers=[];
+const start=async handler=>{
+  const server=createServer(handler);
+  servers.push(server);
+  await new Promise((resolve,reject)=>server.once("error",reject).listen(0,"127.0.0.1",resolve));
+  return "http://127.0.0.1:"+server.address().port;
+};
+const staticPreview=async(req,res)=>{
+  const name=new URL(req.url,"http://127.0.0.1").pathname.slice(1)||"index.html";
+  if(!/^(?:platform\/)?[a-zA-Z0-9_.-]+$/.test(name)){res.writeHead(404).end();return;}
+  try{
+    let file=await readFile(join(artifact,name));
+    if(name==="index.html"){
+      const marker="const teamHubCompanyContextEnabled = false;";
+      const html=file.toString("utf8");
+      if(html.split(marker).length!==2)throw new Error("Company bootstrap test anchor missing");
+      // Enable only in this temporary, loopback-served browser fixture.
+      file=html.replace(marker,"const teamHubCompanyContextEnabled = true;");
+    }
+    const mime={".mjs":"text/javascript",".html":"text/html; charset=utf-8",".png":"image/png",".ico":"image/x-icon"};
+    res.writeHead(200,{"Content-Type":mime[extname(name)]??"application/octet-stream","Cache-Control":"no-store"}).end(file);
+  }catch{res.writeHead(404).end();}
+};
+const employee="00000000-0000-4000-8000-000000000001";
+const companies=[
+  {id:"00000000-0000-4000-8000-000000000011",name:"Fixture North",role:"member"},
+  {id:"00000000-0000-4000-8000-000000000022",name:"Fixture South",role:"member"},
+];
+const profile={id:employee,full_name:"Synthetic employee",username:"fixture",employee_code:"TEST001",
+  role:"employee",job_title:"Test only",active:true,avatar_url:null};
+const user={id:employee,aud:"authenticated",role:"authenticated",email:"fixture@example.invalid",app_metadata:{},
+  user_metadata:{el_lithy_locale:"en"},created_at:"2026-01-01T00:00:00Z"};
+const b64=value=>Buffer.from(JSON.stringify(value)).toString("base64url");
+const now=Math.floor(Date.now()/1000),parts=b64({alg:"HS256",typ:"JWT"})+"."+b64({sub:employee,
+  aud:"authenticated",role:"authenticated",iat:now,exp:now+3600});
+const token=parts+"."+createHmac("sha256","local-fixture-signature-only").update(parts).digest("base64url");
+let browser,holdNorth=false,releaseNorth=()=>{},onNorthHeld=()=>{};
+const intercepted=[],contextCalls=[],reportCalls=[];
+try{
+  const appOrigin=await start(staticPreview);
+  const backendOrigin=await start(async(req,res)=>{
+    const headers={"Access-Control-Allow-Origin":appOrigin,"Access-Control-Allow-Headers":"*",
+      "Access-Control-Allow-Methods":"GET,POST,OPTIONS","Content-Type":"application/json"};
+    const reply=(status,value)=>res.writeHead(status,headers).end(JSON.stringify(value));
+    if(req.method==="OPTIONS"){res.writeHead(204,headers).end();return;}
+    const url=new URL(req.url,"http://127.0.0.1");
+    const method=req.method,auth=req.headers.authorization;
+    if(url.pathname==="/functions/v1/employee-login"&&method==="POST"){
+      const parts=[];for await(const chunk of req)parts.push(chunk);
+      const payload=JSON.parse(Buffer.concat(parts).toString());
+      if(payload.username!=="fixture"||payload.password!=="FixtureOnly123")return reply(401,{error:"Fixture login denied"});
+      return reply(200,{success:true,session:{access_token:token,refresh_token:"fixture-refresh"}});
+    }
+    if(url.pathname==="/auth/v1/user")return auth==="Bearer "+token?reply(200,user):reply(401,{message:"Fixture session missing"});
+    if(url.pathname==="/functions/v1/company-context"){
+      const parts=[];for await(const chunk of req)parts.push(chunk);
+      const choice=JSON.parse(Buffer.concat(parts).toString()).company_id??null;
+      contextCalls.push(choice);
+      if(auth!=="Bearer "+token)return reply(401,{code:"AUTH_REQUIRED"});
+      if(choice===null)return reply(409,{code:"COMPANY_SELECTION_REQUIRED",requires_company_selection:true,companies});
+      const company=companies.find(row=>row.id===choice);
+      if(!company)return reply(403,{code:"COMPANY_ACCESS_DENIED"});
+      return reply(200,{success:true,actor:{user_id:employee,company_id:company.id,role:"member",employee_code:"TEST001"},
+        company,company_settings:{},available_companies:companies});
+    }
+    if(url.pathname.startsWith("/rest/v1/")){
+      const table=url.pathname.slice("/rest/v1/".length),q=url.searchParams;
+      const rows=(items)=>reply(200,(req.headers.accept??"").includes("vnd.pgrst.object")?items[0]??null:items);
+      const scope=q.get("company_id")?.replace(/^eq\./,"");
+      const company=companies.find(row=>row.id===scope);
+      if(table==="profiles")return rows([profile]);
+      if(["employee_task_settings","ad_campaigns","daily_reports"].includes(table)&&scope){
+        reportCalls.push({table,method,scope,employee:q.get("employee_id"),date:q.get("report_date"),auth});
+        if(!company||auth!=="Bearer "+token||method!=="GET"||
+          (table!=="ad_campaigns"&&q.get("employee_id")!=="eq."+employee))return reply(403,{message:"Fixture scope mismatch"});
+        if(table==="employee_task_settings")return rows([{setting_value:true}]);
+        if(table==="ad_campaigns")return rows([{company_id:scope,title:company.name+" campaign",starts_on:"2026-01-01",ends_on:null}]);
+        const day=q.get("report_date");
+        if(!day?.startsWith("eq."))return rows([]);
+        let note=company.name+" report";
+        if(holdNorth&&scope===companies[0].id){
+          holdNorth=false;note="Late North response";
+          await new Promise(resolve=>{releaseNorth=resolve;onNorthHeld();});
+        }
+        return rows([{company_id:scope,employee_id:employee,report_date:day.slice(3),campaign_title_snapshot:company.name,
+          total_messages:6,interested:3,no_reply:2,not_interested:1,with_them:0,notes:note}]);
+      }
+      if(table==="daily_reports"){
+        reportCalls.push({table,method,scope:null,employee:q.get("employee_id"),date:q.get("report_date"),auth});
+        return reply(403,{message:"Unscoped report access"});
+      }
+      return rows([]); // Unrelated dashboard reads get no records; no write is performed.
+    }
+    return reply(404,{message:"No loopback fixture for this route"});
+  });
+  await buildStagingPreview({outDir:artifact,appOrigin,backendOrigin,
+    publishableKey:"sb_publishable_local_employee_fixture_abcdefghijklmnopqrstuvwxyz"});
+  browser=await chromium.launch({headless:true,executablePath:process.env.TEAMHUB_CHROMIUM??"/usr/bin/chromium",
+    args:["--no-sandbox","--disable-background-networking"]});
+  const context=await browser.newContext();
+  await context.route("**/*",async route=>{
+    const url=route.request().url();
+    if(url==="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2")return route.fulfill({body:sdk,contentType:"text/javascript"});
+    if([appOrigin,backendOrigin].includes(new URL(url).origin))return route.continue();
+    intercepted.push(url);return route.abort();
+  });
+  const page=await context.newPage();
+  page.setDefaultTimeout(8000);
+  await page.goto(appOrigin,{waitUntil:"domcontentloaded"});
+  await page.locator("#username").fill("fixture");
+  await page.locator("#password").fill("FixtureOnly123");
+  await page.locator("#loginButton").click();
+  await page.waitForFunction(()=>window.teamHubCompanyContextProvider?.getSnapshot().gate.decision==="select_company");
+  await page.waitForFunction(()=>window.APP?.profile?.username==="fixture");
+  await page.locator('[data-etab="report"]').click();
+  assert.equal(reportCalls.filter(row=>row.table==="daily_reports").length,0);
+  const choose=id=>page.evaluate(id=>window.teamHubCompanyContextProvider.selectCompany(id),id);
+  const box=page.locator("#empReportBox");
+  await choose(companies[0].id);
+  await box.getByText("Fixture North report",{exact:true}).waitFor();
+  holdNorth=true;
+  const northHeld=new Promise(resolve=>{onNorthHeld=resolve;});
+  // Trigger the same report renderer while the first company is active.
+  const oldRender=page.evaluate(()=>window.Emp.renderReport());
+  await Promise.race([northHeld,new Promise((_,reject)=>setTimeout(()=>reject(new Error("North fixture not held")),5000))]);
+  await choose(companies[1].id);
+  await box.getByText("Fixture South report",{exact:true}).waitFor();
+  assert.doesNotMatch(await box.textContent(),/North/);
+  releaseNorth();await oldRender;
+  assert.match(await box.textContent(),/Fixture South report/);
+  assert.doesNotMatch(await box.textContent(),/North/);
+  assert.deepEqual(contextCalls,[null,companies[0].id,companies[1].id]);
+  const daily=reportCalls.filter(row=>row.table==="daily_reports");
+  assert.ok(daily.length>=6);
+  assert.deepEqual(new Set(daily.map(row=>row.scope)),new Set(companies.map(c=>c.id)));
+  assert.ok(daily.every(row=>row.method==="GET"&&row.employee==="eq."+employee&&row.auth==="Bearer "+token));
+  assert.ok(intercepted.every(url=>!url.includes(".supabase.co")));
+  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 selection, two company reads, late North response dropped. All Auth/API responses are synthetic.");
+}finally{
+  releaseNorth();
+  await browser?.close();
+  await Promise.all(servers.map(server=>new Promise(resolve=>server.close(resolve))));
+  await rm(root,{force:true,recursive:true});
+}

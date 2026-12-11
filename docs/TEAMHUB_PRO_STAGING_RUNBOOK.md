@@ -55,6 +55,17 @@ It serves a synthetic backend on loopback and blocks all external requests.
 The smoke proves browser request routing and origin/CSP guards; it does
 not verify real sign-in, RLS, Storage, Edge, Realtime, or hosted staging.
 
+With the same local browser dependencies, run
+`node scripts/check-company-employee-reports-browser.mjs` to exercise the
+actual employee login form, Supabase SDK, company context provider and
+report tab against synthetic Auth/Edge/Data API responses. The harness
+enables company mode in served loopback HTML only and calls the application's
+selection API to choose each company. It checks the real HTTP 409 selection
+response, exact company and employee filters, and that a late previous
+company response cannot replace the report after a switch. This test
+does not enable the product's company mode or validate hosted Auth/RLS.
+
+
 ## 3. Baseline and recovery checkpoint
 
 Record before each migration batch:

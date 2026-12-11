@@ -107,17 +107,22 @@ function normalizeFailureCode(code) {
 }
 
 /**
- * Supabase Functions returns non-2xx responses in result.error while preserving
- * the JSON response body in result.data. A 409 selection response is valid
- * control flow, not a transport failure, and must be normalized before errors.
+ * Supabase Functions may expose a non-2xx body on error.context, not data.
+ * A 409 invitation to select a company is valid control flow, but a non-2xx
+ * body can never authorize a company or an actor.
  */
 export async function requestCompanyContext(invoke, companyId = null) {
   if (typeof invoke !== "function") throw new TypeError("invoke must be a function");
   const options = { body: companyId == null ? {} : { company_id: companyId } };
   const result = await invoke("company-context", options);
-  const data = result?.data;
+  let data = result?.data;
+  const response = result?.error?.context;
+  if (!data && typeof response?.clone === "function") {
+    try { data = await response.clone().json(); } catch (_) { /* Keep transport failure. */ }
+  }
 
-  if (data?.code === "COMPANY_SELECTION_REQUIRED" &&
+  if ((!result?.error || !response || response.status === 409) &&
+      data?.code === "COMPANY_SELECTION_REQUIRED" &&
       data.requires_company_selection === true) {
     return normalizeCompanyContextResponse(data);
   }

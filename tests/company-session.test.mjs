@@ -161,3 +161,16 @@ test("rejects unsupported company roles including platform super-admin as a tena
   });
   assert.equal(active.reason, "company_context_mismatch");
 });
+
+test("real Supabase Functions HTTP errors expose multi-company selection through error.context",async()=>{
+  const json={code:"COMPANY_SELECTION_REQUIRED",requires_company_selection:true,companies:[companyA,companyB]};
+  const call=async (status,body)=>requestCompanyContext(async()=>({data:null,error:{
+    context:new Response(JSON.stringify(body),{status}),code:"FunctionsHttpError",
+  }}));
+  const selecting=await call(409,json);
+  assert.equal(selecting.reason,"company_selection_required");
+  assert.equal(selecting.companies.length,2);
+  assert.equal((await call(403,json)).companies,undefined);
+  assert.equal((await call(409,success)).ok,false);
+  assert.equal((await call(403,{code:"COMPANY_ACCESS_DENIED"})).reason,"company_access_denied");
+});
