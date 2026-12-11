@@ -8,6 +8,7 @@ export function installEmployeeCompanyCustomers({
   windowRef=globalThis.window,provider,supabase,
   enabled=windowRef?.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED===true,
   registrationEnabled=windowRef?.TEAMHUB_COMPANY_EMPLOYEE_DIRECT_CUSTOMER_ENABLED===true,
+  assignmentResponseEnabled=windowRef?.TEAMHUB_COMPANY_EMPLOYEE_ASSIGNMENT_RESPONSE_ENABLED===true,
   assignmentsEnabled=windowRef?.TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED===true,
 }={}){
   if(provider?.enabled!==true)return null;
@@ -75,7 +76,8 @@ export function installEmployeeCompanyCustomers({
       if(result.hasNext)button(text("التالي","Next"),page+1);
       button(text("تحديث","Refresh"),page);
       if(assignmentsEnabled===true)mountEmployeePendingAssignments({
-        root:host,add,text,provider,supabase,employeeId,isCurrent:()=>current()&&result.isCurrent(),
+        root:host,add,text,provider,supabase,employeeId,windowRef,responseEnabled:assignmentResponseEnabled,
+        isCurrent:()=>current()&&result.isCurrent()&&windowRef.APP?.empTab==="customers",
       });
     }catch{
       if(current())status.textContent=text("تعذر عرض عملاء الشركة.","Company customers could not load.");

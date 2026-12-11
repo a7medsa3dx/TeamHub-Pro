@@ -31,12 +31,13 @@ const staticPreview=async(req,res)=>{
       if(html.split(marker).length!==2)throw new Error("Company bootstrap test anchor missing");
       // Enable only in this temporary, loopback-served browser fixture.
       file=html.replace(marker,
-        "window.TEAMHUB_COMPANY_OFFSITE_ATTENDANCE_ENABLED = true; window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; window.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED = true; window.TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED = true; window.TEAMHUB_PRIVATE_EMPLOYEE_RATINGS_ENABLED = true; "+(directCustomerFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_DIRECT_CUSTOMER_ENABLED = true; ":"")+(editReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_SAME_DAY_EDIT_ENABLED = true; ":"")+(linkedReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_LINKED_REPORT_ENABLED = true; ":"")+(initialReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_INITIAL_REPORT_ENABLED = true; ":"")+(badgeFixture?"window.TEAMHUB_EMPLOYEE_RATING_BADGE_PUBLICATION_ENABLED = true; ":"")+(leaveRequestFixture?"window.TEAMHUB_EMPLOYEE_LEAVE_REQUESTS_ENABLED = true; ":"")+marker.replace("false","true"));
+        "window.TEAMHUB_COMPANY_OFFSITE_ATTENDANCE_ENABLED = true; window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; window.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED = true; window.TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED = true; window.TEAMHUB_PRIVATE_EMPLOYEE_RATINGS_ENABLED = true; "+(assignmentReplyFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_ASSIGNMENT_RESPONSE_ENABLED = true; ":"")+(directCustomerFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_DIRECT_CUSTOMER_ENABLED = true; ":"")+(editReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_SAME_DAY_EDIT_ENABLED = true; ":"")+(linkedReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_LINKED_REPORT_ENABLED = true; ":"")+(initialReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_INITIAL_REPORT_ENABLED = true; ":"")+(badgeFixture?"window.TEAMHUB_EMPLOYEE_RATING_BADGE_PUBLICATION_ENABLED = true; ":"")+(leaveRequestFixture?"window.TEAMHUB_EMPLOYEE_LEAVE_REQUESTS_ENABLED = true; ":"")+marker.replace("false","true"));
     }
     const mime={".mjs":"text/javascript",".html":"text/html; charset=utf-8",".png":"image/png",".ico":"image/x-icon"};
     res.writeHead(200,{"Content-Type":mime[extname(name)]??"application/octet-stream","Cache-Control":"no-store"}).end(file);
   }catch{res.writeHead(404).end();}
 };
+const assignmentReplyFixture=process.env.TEAMHUB_TEST_EMPLOYEE_ASSIGNMENT_RESPONSE==="1";
 const directCustomerFixture=process.env.TEAMHUB_TEST_EMPLOYEE_DIRECT_CUSTOMER==="1";
 const leaveRequestFixture=process.env.TEAMHUB_TEST_EMPLOYEE_LEAVE_REQUESTS==="1";
 const editReportFixture=process.env.TEAMHUB_TEST_EMPLOYEE_REPORT_EDIT==="1";
@@ -73,6 +74,15 @@ const unscopedStartup=[];
 let browser,holdNorth=false,releaseNorth=()=>{},onNorthHeld=()=>{};
 const directCalls=[],directRows=new Map();
 let directMode="unconfirmed",holdDirect=false,releaseDirect=()=>{},onDirectHeld=()=>{};
+const assignmentReplies=[],resolvedAssignments=new Set();
+let assignmentMode="normal",holdAssignmentReply=false,releaseAssignmentReply=()=>{},onAssignmentReplyHeld=()=>{};
+const pendingFor=company=>{
+  const rows=[{id:company.id,whatsapp_username:company.name+" assignment"}];
+  if(assignmentReplyFixture)for(let n=1;n<=3;n++)rows.push({
+    id:company.id.slice(0,-1)+(n+5),whatsapp_username:company.name+" assignment "+n,
+  });
+  return rows.map(row=>({...row,company_id:company.id,assigned_to:employee,phone:null,assigned_at:"2026-12-11T10:00:00Z"}));
+};
 const intercepted=[],contextCalls=[],reportCalls=[],customerCalls=[],assignmentCalls=[],ratingCalls=[];
 try{
   const appOrigin=await start(staticPreview);
@@ -234,14 +244,33 @@ try{
       return reply(200,{success:true,actor:{user_id:employee,company_id:company.id,role,employee_code:"TEST001"},
         company:{...company,role},company_settings:{},available_companies:companies});
     }
+    if(url.pathname==="/functions/v1/company-employee-assignment-response"){
+      const parts=[];for await(const chunk of req)parts.push(chunk);
+      const body=JSON.parse(Buffer.concat(parts).toString());
+      const company=companies.find(row=>row.id===body.company_id);
+      assignmentReplies.push(body);
+      if(!assignmentReplyFixture||auth!=="Bearer "+token||method!=="POST"||!company||
+        !pendingFor(company).some(row=>row.id===body.assignment_id))return reply(403,{code:"ASSIGNMENT_RESPONSE_UNAVAILABLE"});
+      if(assignmentMode==="unconfirmed"){
+        assignmentMode="normal";return reply(503,{code:"ASSIGNMENT_RESPONSE_UNCONFIRMED"});
+      }
+      if(assignmentMode==="conflict"){
+        assignmentMode="normal";resolvedAssignments.add(body.assignment_id);return reply(409,{code:"ASSIGNMENT_RELOAD_REQUIRED"});
+      }
+      if(resolvedAssignments.has(body.assignment_id))return reply(409,{code:"ASSIGNMENT_RELOAD_REQUIRED"});
+      resolvedAssignments.add(body.assignment_id);
+      if(holdAssignmentReply){
+        holdAssignmentReply=false;await new Promise(resolve=>{releaseAssignmentReply=resolve;onAssignmentReplyHeld();});
+      }
+      return reply(200,{success:true,company_id:body.company_id,assignment_id:body.assignment_id,result:body.result});
+    }
     if(url.pathname==="/rest/v1/rpc/list_company_employee_pending_assignments"){
       const parts=[];for await(const chunk of req)parts.push(chunk);
       const body=JSON.parse(Buffer.concat(parts).toString());
       const company=companies.find(row=>row.id===body.p_company_id);
       assignmentCalls.push(body);
       if(!company||auth!=="Bearer "+token||method!=="POST"||body.p_page!==0)return reply(403,{message:"Fixture assignment scope mismatch"});
-      return reply(200,[{id:company.id,company_id:company.id,assigned_to:employee,phone:null,
-        whatsapp_username:company.name+" assignment",assigned_at:"2026-12-11T10:00:00Z"}]);
+      return reply(200,pendingFor(company).filter(row=>!resolvedAssignments.has(row.id)));
     }
     if(url.pathname.startsWith("/rest/v1/")){
       const table=url.pathname.slice("/rest/v1/".length),q=url.searchParams;
@@ -392,6 +421,48 @@ try{
   assert.ok(customerCalls.length>=2);
   assert.deepEqual(new Set(customerCalls.map(row=>row.scope)),new Set(companies.map(company=>company.id)));
   assert.ok(customerCalls.every(row=>row.table==="employee_customers"&&row.method==="GET"&&row.employee==="eq."+employee));
+  if(!assignmentReplyFixture)assert.equal(await assignmentPanel.locator("[data-assignment-reply]").count(),0);
+  if(assignmentReplyFixture){
+    assert.equal(assignmentReplies.length,0);
+    const rowFor=name=>assignmentPanel.locator("li").filter({has:page.getByText(name,{exact:true})});
+    const replyTo=async(name,outcome,note="")=>{
+      const row=rowFor(name);
+      await row.getByLabel("Outcome").selectOption(outcome);
+      await row.getByLabel("Optional note").fill(note);
+      page.once("dialog",dialog=>dialog.accept());
+      await row.getByRole("button",{name:"Save response"}).click();
+    };
+    await replyTo("Fixture North assignment","accepted","Synthetic note");
+    await assignmentPanel.getByText("Response saved.",{exact:true}).waitFor();
+    assert.equal(await rowFor("Fixture North assignment").count(),0);
+    assert.equal(await rowFor("Fixture North assignment 1").count(),1);
+    assert.deepEqual(assignmentReplies[0],{company_id:companies[0].id,assignment_id:companies[0].id,result:"accepted",employee_note:"Synthetic note"});
+    assignmentMode="conflict";
+    await replyTo("Fixture North assignment 1","refused");
+    await assignmentPanel.getByText(/assignment changed/).waitFor();
+    assert.equal(await rowFor("Fixture North assignment 1").count(),0);
+    assert.equal(await rowFor("Fixture North assignment 2").count(),1);
+    assignmentMode="unconfirmed";
+    await replyTo("Fixture North assignment 2","no_answer");
+    await assignmentPanel.getByText(/Save not confirmed/).waitFor();
+    assert.equal(await rowFor("Fixture North assignment 2").count(),1);
+    assert.equal(assignmentReplies.length,3);
+    holdAssignmentReply=true;
+    const held=new Promise(resolve=>{onAssignmentReplyHeld=resolve;});
+    await replyTo("Fixture North assignment 2","no_answer");
+    await Promise.race([held,new Promise((_,reject)=>setTimeout(()=>reject(new Error("Assignment response was not held")),5000))]);
+    await customerSelector.getByRole("button",{name:companies[1].name,exact:true}).click();
+    await customers.getByText(/Fixture South customer/).waitFor();
+    await assignmentPanel.locator("summary").click();
+    await rowFor("Fixture South assignment").waitFor();
+    const oldReply=page.waitForResponse(r=>r.url().endsWith("/company-employee-assignment-response")&&r.request().postDataJSON()?.company_id===companies[0].id);
+    releaseAssignmentReply();await oldReply;
+    assert.equal(await assignmentPanel.getByText("Response saved.",{exact:true}).count(),0);
+    assert.equal(await rowFor("Fixture South assignment").count(),1);
+    assert.doesNotMatch(await assignmentPanel.textContent(),/Fixture North assignment|Synthetic note/);
+    await customerSelector.getByRole("button",{name:companies[0].name,exact:true}).click();
+    await customers.getByText(/Fixture North customer/).waitFor();
+  }
   const directPanel=customers.locator("[data-employee-direct-customer]");
   if(!directCustomerFixture)assert.equal(await directPanel.count(),0);
   if(directCustomerFixture){
@@ -730,9 +801,9 @@ try{
   assert.equal((await leaves.textContent())?.trim(),"");
   if(leaveRequestFixture)await requestPanel.waitFor({state:"hidden"});
   assert.ok(intercepted.every(url=>!url.includes(".supabase.co")));
-  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503, and a scoped offsite shift from start to checkout"+(editReportFixture?", plus revision-conflict refresh and same-day edit":linkedReportFixture?", plus scoped linked report and refresh after unconfirmed":initialReportFixture?", plus a confirmed first daily report":"")+(directCustomerFixture?", plus direct registration, exact retry, conflict review and stale catalog isolation":"")+". All Auth/API responses are synthetic.");
+  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503, and a scoped offsite shift from start to checkout"+(editReportFixture?", plus revision-conflict refresh and same-day edit":linkedReportFixture?", plus scoped linked report and refresh after unconfirmed":initialReportFixture?", plus a confirmed first daily report":"")+(directCustomerFixture?", plus direct registration, exact retry, conflict review and stale catalog isolation":"")+(assignmentReplyFixture?", plus assignment response, conflict refresh and stale company response isolation":"")+". All Auth/API responses are synthetic.");
 }finally{
-  releaseNorth();releaseAttendance();releaseLeave();releaseDirect();
+  releaseNorth();releaseAttendance();releaseLeave();releaseDirect();releaseAssignmentReply();
   await browser?.close();
   await Promise.all(servers.map(server=>new Promise(resolve=>server.close(resolve))));
   await rm(root,{force:true,recursive:true});

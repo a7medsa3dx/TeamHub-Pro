@@ -74,15 +74,17 @@ customer or assignment entry points. With
 section uses the read-only `20261211_company_employee_pending_assignments.sql.draft`
 RPC. It checks the active authenticated employee and workspace, today's task
 setting and pending state. It returns only the current employee's minimal
-contact fields, does not show an assignment badge, and has no response or
-mutation route. Linked app details, customer writes and assignment responses
-are intentionally not enabled. The unpublished
+contact fields and does not show an assignment badge. The separate
+`TEAMHUB_COMPANY_EMPLOYEE_ASSIGNMENT_RESPONSE_ENABLED` browser flag and
+`TENANT_EMPLOYEE_ASSIGNMENT_RESPONSE_ENABLED` Edge flag are default off;
+the local runner tests them with synthetic responses only. The unpublished
 `20261211_company_employee_assignment_initial_response.sql.draft` prepares
-a private first-response transaction. It checks the effective task setting
-and the pending assignment, assignee and customer within the same company,
-updates only the result and employee note, and grants no execution to API
-roles. Verify the real result type, customer links and update triggers and
-retire the unscoped legacy write before exposing this route. Other legacy
+a first-response transaction. It checks the effective task setting and the
+pending assignment, assignee and customer within the same company, updates
+only the result and employee note, and grants no execution to API roles.
+A conflict or unconfirmed write refreshes only the scoped pending list without
+retrying the write. Verify the real result type, customer links and update
+triggers and retire the unscoped legacy write before exposing this route. Other legacy
 sections remain subject to separate review. This test
 does not enable the product's company mode or validate hosted Auth/RLS.
 
