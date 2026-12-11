@@ -4,6 +4,7 @@ import {
   loadCompanyMemberLeaveSettings,
   loadCompanyMemberLeaveHistory,
   loadCompanyMemberLeaveBalance,
+  loadCompanyLeaveList,
   saveCompanyMemberLeaveSettings
 } from "../platform/company-member-leave-settings-client.mjs";
 
@@ -153,5 +154,23 @@ test("tenant leave balance reads only balance fields and limits rows to the requ
     ["select", "leave_date,leave_type"],
     ["eq", "company_id", companyId], ["eq", "employee_id", employeeId],
     ["gte", "leave_date", "2026-01-01"], ["lte", "leave_date", "2026-12-31"]
+  ]);
+});
+
+test("company leave list scopes every row and rejects non-admin contexts before querying", async () => {
+  const supabase = mockSupabase(), calls = [];
+  const query = {
+    select: (...args) => (calls.push(["select", ...args]), query),
+    eq: (...args) => (calls.push(["eq", ...args]), query),
+    order: (...args) => (calls.push(["order", ...args]), Promise.resolve({ data: [] }))
+  };
+  supabase.from = resource => (calls.push(["from", resource]), query);
+  await assert.rejects(loadCompanyLeaveList({ supabase, contextProvider: provider({ role: "member" }) }), /active company owner\/admin/);
+  assert.deepEqual(calls, []);
+  const result = await loadCompanyLeaveList({ supabase, contextProvider: provider() });
+  assert.deepEqual(result.rows, []);
+  assert.deepEqual(calls, [
+    ["from", "employee_days_off"], ["select", "id,employee_id,leave_date,leave_type,reason"],
+    ["eq", "company_id", companyId], ["order", "leave_date", { ascending: false }]
   ]);
 });

@@ -1,6 +1,6 @@
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function requireCompanyAdmin(contextProvider, employeeId) {
+function requireCompanyAdminSnapshot(contextProvider) {
   if (contextProvider?.enabled !== true) throw new Error("Company leave settings are not enabled.");
   const snapshot = contextProvider.getSnapshot?.();
   const gate = snapshot?.gate;
@@ -8,10 +8,25 @@ function requireCompanyAdmin(contextProvider, employeeId) {
     gate?.allowed !== true ||
     gate.decision !== "open_dashboard" ||
     !UUID.test(String(gate.companyId ?? "")) ||
-    !["owner", "admin"].includes(gate.role) ||
-    !UUID.test(String(employeeId ?? ""))
+    !["owner", "admin"].includes(gate.role)
   ) throw new Error("An active company owner/admin context and valid employee are required.");
-  return gate.companyId;
+  return snapshot;
+}
+
+function requireCompanyAdmin(contextProvider, employeeId) {
+  const snapshot = requireCompanyAdminSnapshot(contextProvider);
+  if (!UUID.test(String(employeeId ?? ""))) {
+    throw new Error("An active company owner/admin context and valid employee are required.");
+  }
+  return snapshot.gate.companyId;
+}
+
+function isSameCompanyAdmin(provider, initial) {
+  const current = provider.getSnapshot();
+  return current?.userId === initial.userId &&
+    current?.company?.active === initial.company?.active &&
+    current?.gate?.allowed === true && current.gate.decision === "open_dashboard" &&
+    current.gate.companyId === initial.gate.companyId && current.gate.role === initial.gate.role;
 }
 
 function normalizeSettings(value) {
@@ -68,13 +83,7 @@ export async function saveCompanyMemberLeaveSettings({
 async function loadCompanyMemberLeaveRecords({ supabase, contextProvider, employeeId, year }) {
   const companyId = requireCompanyAdmin(contextProvider, employeeId);
   const initial = contextProvider.getSnapshot();
-  const isCurrent = () => {
-    const current = contextProvider.getSnapshot();
-    return current.userId === initial.userId &&
-      current.company?.active === initial.company?.active &&
-      current.gate?.allowed === true && current.gate.decision === "open_dashboard" &&
-      current.gate.companyId === companyId && current.gate.role === initial.gate.role;
-  };
+  const isCurrent = () => isSameCompanyAdmin(contextProvider, initial);
   const settings = await loadCompanyMemberLeaveSettings({ supabase, contextProvider, employeeId });
   if (!isCurrent()) return null;
   let query = supabase.from("employee_days_off")
@@ -98,4 +107,17 @@ export async function loadCompanyMemberLeaveBalance(options) {
     throw new Error("Invalid leave balance year.");
   }
   return loadCompanyMemberLeaveRecords(options);
+}
+
+export async function loadCompanyLeaveList({ supabase, contextProvider }) {
+  const initial = requireCompanyAdminSnapshot(contextProvider);
+  const isCurrent = () => isSameCompanyAdmin(contextProvider, initial);
+  const { data, error } = await supabase.from("employee_days_off")
+    .select("id,employee_id,leave_date,leave_type,reason")
+    .eq("company_id", initial.gate.companyId)
+    .order("leave_date", { ascending: false });
+  if (!isCurrent()) return null;
+  if (error) throw error;
+  if (!Array.isArray(data)) throw new Error("Invalid company leave list response.");
+  return { rows: data, isCurrent };
 }

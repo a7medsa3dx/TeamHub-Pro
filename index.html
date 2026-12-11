@@ -11274,18 +11274,36 @@ $("dayOffEmployee")?.addEventListener("change", async () => {
 });
 
 // تحميل الإجازات المسجلة
+let dayOffRecordsLoadId = 0;
 async function loadDayOffRecords() {
+  const loadId = ++dayOffRecordsLoadId;
   const body = $("dayOffTableBody");
+  if (!body) return;
   body.innerHTML = '<tr><td colspan="4">جارٍ تحميل الإجازات...</td></tr>';
+  const companyContextProvider = window.teamHubCompanyContextProviderReady
+    ? await window.teamHubCompanyContextProviderReady
+    : window.teamHubCompanyContextProvider;
+  if (loadId !== dayOffRecordsLoadId) return;
 
-  const { data: daysOff, error } = await db
-    .from("employee_days_off")
-    .select("*")
-    .order("leave_date", { ascending: false });
-
-  if (error) throw error;
+  let daysOff, tenantList;
+  if (companyContextProvider?.enabled === true) {
+    const { loadCompanyLeaveList } = await import("./platform/company-member-leave-settings-client.mjs");
+    if (loadId !== dayOffRecordsLoadId) return;
+    tenantList = await loadCompanyLeaveList({ supabase: db, contextProvider: companyContextProvider });
+    if (!tenantList || !tenantList.isCurrent() || loadId !== dayOffRecordsLoadId) return;
+    daysOff = tenantList.rows;
+  } else {
+    const { data, error } = await db
+      .from("employee_days_off")
+      .select("*")
+      .order("leave_date", { ascending: false });
+    if (loadId !== dayOffRecordsLoadId) return;
+    if (error) throw error;
+    daysOff = data;
+  }
 
   const employees = await loadCompanyAdminEmployeeChoices();
+  if (loadId !== dayOffRecordsLoadId || (tenantList && !tenantList.isCurrent())) return;
 
   const employeesMap = new Map(
     (employees || []).map(employee => [employee.id, employee])
