@@ -53,11 +53,12 @@ test("leave settings validates action and narrows the validated settings payload
 test("company leave mutations have a separate gate and are addressed within the active company", () => {
   assert.ok(source.indexOf('TENANT_LEAVE_RECORD_MUTATIONS_ENABLED') < source.indexOf('createClient(url, serviceKey'));
   const cancel = source.slice(source.indexOf('    if (action === "cancel_day") {'), source.indexOf('    const { data: target'));
-  assert.match(cancel, /\.delete\(\)[\s\S]*\.eq\("company_id", actor\.companyId\)[\s\S]*\.eq\("id", leave_id\)/);
+  assert.match(cancel, /rpc\("cancel_company_approved_leave_day"[\s\S]*p_actor: actor\.userId[\s\S]*p_company: actor\.companyId[\s\S]*p_day_id: leave_id/);
   const approve = source.slice(source.indexOf('    if (action === "approve_days" && leaveDays) {'), source.indexOf('    if (action === "read")'));
   assert.match(approve, /target\.status !== "active"/);
-  assert.match(approve, /\.insert\([\s\S]*leaveDays\.map\([\s\S]*company_id: actor\.companyId[\s\S]*created_by: actor\.userId/);
-  assert.match(approve, /LEAVE_ALREADY_RECORDED/);
+  assert.match(approve, /rpc\("record_company_manual_leave_days"[\s\S]*p_actor: actor\.userId[\s\S]*p_company: actor\.companyId[\s\S]*p_employee: employee_id[\s\S]*p_days: leaveDays/);
+  assert.match(approve, /LEAVE_POLICY_CONFLICT/);
+  assert.doesNotMatch(cancel+approve,/\.from\("employee_days_off"\)|\.delete\(\)|\.insert\(/);
 });
 
 test("leave input validates real calendar dates, unique dates and supported types", async () => {

@@ -230,5 +230,40 @@ try{
   await query("delete from public.employee_days_off where id=$1",[saved[0].id]);
   await assert.rejects(approval(),/Approved leave no longer matches/);
   console.log("Leave approval: no service grant, scoped yearly/monthly/consecutive limits, duplicate-safe receipts and atomic rollback.");
+  const manualDraft=await draft("20261211_company_leave_calendar_mutations");
+  await db.exec("grant select,insert,update,delete on public.employee_days_off to authenticated; "+
+    "create policy fixture_old_writer on public.employee_days_off for all to authenticated using(true) with check(true)");
+  await db.exec(manualDraft);await db.exec(manualDraft);
+  const batchSql="select public.record_company_manual_leave_days($1,$2,$3,$4::jsonb) as saved";
+  const cancelSql="select public.cancel_company_approved_leave_day($1,$2,$3) as cancelled";
+  const manual=({actor=owner,company=north,target=peer,days=[]}={})=>
+    as("service_role",batchSql,[actor,company,target,JSON.stringify(days)]);
+  const cancel=(actor,company,key)=>as("service_role",cancelSql,[actor,company,key]);
+  const firstDay=await day(60),firstRow={date:firstDay,type:"public_holiday"};
+  await assert.rejects(manual({actor:leader,days:[firstRow]}),{code:"42501"});
+  await assert.rejects(manual({actor:southAdmin,days:[firstRow]}),{code:"42501"});
+  await assert.rejects(manual({target:owner,days:[firstRow]}),{code:"42501"});
+  await assert.rejects(manual({days:[firstRow,firstRow]}),{code:"22023"});
+  await assert.rejects(manual({days:[firstRow,{date:"2026-02-30",type:"annual_leave"}]}),{code:"22023"});
+  await assert.rejects(manual({days:[firstRow,{...firstRow,date:await day(38)}]}),{code:"PT409"});
+  assert.deepEqual(await query("select id from public.employee_days_off where company_id=$1 and employee_id=$2 and leave_date=$3",[north,peer,firstDay]),[]);
+  await assert.rejects(as("authenticated","insert into public.employee_days_off(company_id,employee_id,leave_date) values ($1,$2,$3)",
+    [north,peer,firstDay]),{code:"42501"});
+  assert.deepEqual(await manual({days:[firstRow]}),[{saved:1}]);
+  const manualDay=(await query("select id from public.employee_days_off where company_id=$1 and employee_id=$2 and leave_date=$3",[north,peer,firstDay]))[0].id;
+  assert.deepEqual(await as("authenticated","delete from public.employee_days_off where id=$1 returning id",[manualDay]),[]);
+  await assert.rejects(cancel(leader,north,manualDay),{code:"42501"});
+  assert.deepEqual(await cancel(southAdmin,south,manualDay),[{cancelled:null}]);
+  assert.deepEqual(await cancel(reviewer,north,manualDay),[{cancelled:manualDay}]);
+  assert.deepEqual(await cancel(reviewer,north,manualDay),[{cancelled:null}]);
+
+  assert.deepEqual(await approval({key:weekly,date:weeklyDate,type:weeklyType}),[{request_id:weekly,status:"approved"}]);
+  const linked=(await query("select approved_day_id from private.company_employee_leave_requests where id=$1",[weekly]))[0].approved_day_id;
+  assert.deepEqual(await cancel(reviewer,north,linked),[{cancelled:linked}]);
+  const audit=(await query("select status,reviewed_by,cancelled_by,approved_day_id from private.company_employee_leave_requests where id=$1",[weekly]))[0];
+  assert.deepEqual(audit,{status:"withdrawn",reviewed_by:owner,cancelled_by:reviewer,approved_day_id:null});
+  assert.equal((await list(peer)).find(row=>row.request_id===weekly).status,"withdrawn");
+  await assert.rejects(approval({key:weekly,date:weeklyDate,type:weeklyType}),{code:"PT409"});
+  console.log("Calendar cutover: service-only atomic manual batch, direct client writes denied, and cancellation reconciled with the linked request.");
   console.log("Employee leave request queue: authentic scope, effective setting, pending-only dates, exact retry, duplicate/pending caps and minimal histories.");
 }finally{await db.close();}

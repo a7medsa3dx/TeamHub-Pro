@@ -683,3 +683,12 @@ back the calendar row. Before that approval is granted or enabled, route
 the existing tenant manual add/cancel operations through the same locked
 boundary and verify they cannot bypass balances or leave stale receipts.
 Do not use the tenant draft against production or enable one writer alone.
+
+The follow-on manual calendar draft routes tenant manual additions and
+cancellations through the same staff lock and policy checks as request
+approval. Batch additions are all-or-nothing; cancellation of a linked
+day also withdraws the request and retains the original reviewer alongside
+the cancellation audit. The draft denies direct browser calendar writes
+while retaining read policies. Verify both RPCs with the matching new
+tenant function in isolated staging before enabling any write flag.
+Request approval remains ungranted until its separately gated review service.

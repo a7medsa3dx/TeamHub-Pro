@@ -98,7 +98,7 @@ Deno.serve(async (req) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const { data: authData, error: authError } = await authClient.auth.getUser(authorization.slice(7));
-    if (authError || !authData.user) {
+    if (authError || !authData.user || authData.user.is_anonymous === true) {
       return respond({ code: "AUTH_REQUIRED", error: "Session is invalid." }, 401);
     }
 
@@ -116,18 +116,20 @@ Deno.serve(async (req) => {
     }
 
     if (action === "cancel_day") {
-      const { data, error } = await admin.from("employee_days_off")
-        .delete()
-        .eq("company_id", actor.companyId)
-        .eq("id", leave_id)
-        .select("id")
-        .maybeSingle();
+      const { data, error } = await admin.rpc("cancel_company_approved_leave_day", {
+        p_actor: actor.userId, p_company: actor.companyId, p_day_id: leave_id,
+      });
+      if (error?.code === "42501") return respond({ error: "Company leave change unavailable." }, 403);
+      if (error?.code === "PT409") return respond({ error: "Calendar and request state did not match." }, 409);
       if (error) {
         console.error("company-member-leave-settings cancel failed", error.code);
         return respond({ error: "Unable to cancel company leave." }, 500);
       }
-      if (!data) return respond({ code: "LEAVE_NOT_FOUND", error: "Leave record not found." }, 404);
-      return respond({ success: true, company_id: actor.companyId, leave_id: data.id });
+      if (data === null) return respond({ code: "LEAVE_NOT_FOUND", error: "Leave record not found." }, 404);
+      if (typeof data !== "string" || data !== String(leave_id).toLowerCase()) {
+        return respond({ error: "Unable to confirm company leave cancellation." }, 500);
+      }
+      return respond({ success: true, company_id: actor.companyId, leave_id: data });
     }
     if (typeof employee_id !== "string") return respond({ error: "Invalid employee." }, 400);
 
@@ -147,24 +149,19 @@ Deno.serve(async (req) => {
 
     if (action === "approve_days" && leaveDays) {
       if (target.status !== "active") return respond({ error: "Employee membership is not active." }, 409);
-      const { error } = await admin.from("employee_days_off").insert(
-        leaveDays.map(({ date, type }) => ({
-          company_id: actor.companyId,
-          employee_id,
-          leave_date: date,
-          leave_type: type,
-          reason: type,
-          created_by: actor.userId,
-        })),
-      );
-      if (error?.code === "23505") {
-        return respond({ code: "LEAVE_ALREADY_RECORDED", error: "At least one date is already recorded. No dates were added." }, 409);
+      const { data, error } = await admin.rpc("record_company_manual_leave_days", {
+        p_actor: actor.userId, p_company: actor.companyId, p_employee: employee_id, p_days: leaveDays,
+      });
+      if (error?.code === "42501") return respond({ error: "Company leave change unavailable." }, 403);
+      if (error?.code === "22023") return respond({ error: "Invalid company leave dates." }, 400);
+      if (error?.code === "PT409") {
+        return respond({ code: "LEAVE_POLICY_CONFLICT", error: "A date is already recorded or exceeds leave policy. No dates were added." }, 409);
       }
-      if (error) {
-        console.error("company-member-leave-settings approve failed", error.code);
-        return respond({ error: "Unable to approve company leave." }, 500);
+      if (error || data !== leaveDays.length) {
+        console.error("company-member-leave-settings approve failed", error?.code);
+        return respond({ error: "Unable to confirm company leave approval." }, 500);
       }
-      return respond({ success: true, company_id: actor.companyId, employee_id, approved_count: leaveDays.length });
+      return respond({ success: true, company_id: actor.companyId, employee_id, approved_count: data });
     }
 
     if (action === "read") {
