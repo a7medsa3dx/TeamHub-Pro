@@ -16,6 +16,7 @@ try {
   await db.exec(`
     create role anon;
     create role authenticated;
+    create role service_role;
     create schema auth;
     create schema private;
     create function auth.uid() returns uuid language sql stable as
@@ -179,6 +180,69 @@ try {
   },noReports(northEmpty)]);
   assert.deepEqual(await stats(employee),[]);
   await assert.rejects(()=>stats(null,"anon"),error=>error?.code==="42501");
+  // Exercise the real private first-insert transaction, not a mock writer.
+  const writer="00000000-0000-4000-8000-000000000041";
+  await db.exec(`
+    -- Remove the deliberately inconsistent historical metrics fixture before
+    -- testing the exact uniqueness prerequisite for first submission.
+    delete from public.daily_reports where id='00000000-0000-4000-8000-000000000032';
+    alter table public.daily_reports alter column id set default gen_random_uuid();
+    alter table public.daily_reports add column campaign_title_snapshot text, add column notes text,
+      add column fixture_insert_trigger boolean not null default false,
+      add unique (company_id,employee_id,report_date);
+    alter table public.ad_campaigns add column title text;
+    update public.ad_campaigns set title='Fixture North campaign' where id='${campaign}';
+    update public.ad_campaigns set title='Fixture South campaign' where id='${southCampaign}';
+    insert into public.profiles(id,role,active,account_status) values ('${writer}','employee',true,'active');
+    insert into public.company_memberships(company_id,user_id,role) values
+      ('${company}','${writer}','member'),('${otherCompany}','${writer}','member');
+    create function public.fixture_report_insert_trigger() returns trigger language plpgsql as
+      $$ begin new.fixture_insert_trigger=true; return new; end $$;
+    create trigger fixture_report_insert before insert on public.daily_reports for each row
+      execute function public.fixture_report_insert_trigger();`);
+  await db.exec(await draft("20261211_company_employee_report_initial_submit"));
+  const fn="private.submit_initial_company_employee_report(uuid,date,uuid,integer,integer,integer,integer,integer,text)";
+  const submitSql="select private.submit_initial_company_employee_report($1,$2,$3,$4,$5,$6,$7,$8,$9) as id";
+  for(const role of ["anon","authenticated","service_role"]){
+    const {allowed}=(await db.query("select has_function_privilege($1,$2,'execute') as allowed",[role,fn])).rows[0];
+    assert.equal(allowed,false);
+  }
+  async function submit({actor=writer,workspace=company,day=today,expected=campaign,counts=[6,3,2,1,0],notes="  تجربة  "}={}){
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[actor??""]);
+    return (await db.query(submitSql,[workspace,day,expected,...counts,notes])).rows[0].id;
+  }
+  for(const actor of [owner,otherEmployee,null]){
+    await assert.rejects(submit({actor}),{code:"42501"});
+  }
+  await assert.rejects(submit({actor:employee}),{code:"42501"}); // reporting requirement is off
+  for(const day of [prior,tomorrow,null]){
+    await assert.rejects(submit({day}),{code:"22023"});
+  }
+  for(const counts of [[5,3,2,1,0],[6,-1,2,5,0],[2147483647,2147483647,2147483647,0,0]]){
+    await assert.rejects(submit({counts}),{code:"22023"});
+  }
+  await assert.rejects(submit({notes:"a".repeat(4001)}),{code:"22023"});
+  await assert.rejects(submit({expected:southCampaign}),{code:"PT409"});
+  await assert.rejects(submit({counts:[7,3,2,1,1]}),{code:"PT409"});
+  await db.query("update public.profiles set active=false where id=$1",[writer]);
+  await assert.rejects(submit(),{code:"42501"});
+  await db.query("update public.profiles set active=true where id=$1",[writer]);
+  await db.query("update public.ad_campaigns set status='closed' where id=$1",[campaign]);
+  await assert.rejects(submit(),{code:"PT409"});
+  await db.query("update public.ad_campaigns set status='open' where id=$1",[campaign]);
+  const northId=await submit();
+  await assert.rejects(submit({counts:[12,6,4,2,0]}),{code:"PT409"});
+  const southId=await submit({workspace:otherCompany,expected:southCampaign});
+  assert.notEqual(northId,southId);
+  const rows=(await db.query(`select id,employee_id,company_id,campaign_id,campaign_title_snapshot,
+    report_date::text,notes,total_messages,fixture_insert_trigger from public.daily_reports where employee_id=$1`,[writer])).rows;
+  assert.equal(rows.length,2);
+  for(const [id,company_id,campaign_id,campaign_title_snapshot] of [[northId,company,campaign,"Fixture North campaign"],
+    [southId,otherCompany,southCampaign,"Fixture South campaign"]]){
+    assert.deepEqual(rows.find(row=>row.id===id),{id,employee_id:writer,company_id,campaign_id,campaign_title_snapshot,
+      report_date:today,notes:"تجربة",total_messages:6,fixture_insert_trigger:true});
+  }
+  console.log("Employee report initial submission: tenant, campaign, current Cairo day, counts and no overwrites.");
   console.log("Report context, customer links, alerts and campaign stats SQL smoke passed (two synthetic companies).");
 } finally {
   await db.close();

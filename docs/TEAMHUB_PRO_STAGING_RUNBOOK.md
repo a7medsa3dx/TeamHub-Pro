@@ -286,7 +286,7 @@ with the same local module override:
 | `check-company-customer-catalog-local.mjs` | Catalog and completed sales aggregates; sale review queue; team notes and custom departments/field definitions |
 | `check-company-monthly-targets-local.mjs` | Private manager target upsert, scoped month and roles, and target views |
 | `check-company-report-controls-local.mjs` | Deferral/exemption draft RPCs: tenant and actor checks, Cairo dates, and idempotent writes and removal |
-| `check-company-report-customers-local.mjs` | Exact report/customer links, linked manager alerts, campaign report counts, and employee report write context |
+| `check-company-report-customers-local.mjs` | Exact report/customer links, linked manager alerts, campaign report counts, employee report context and private first submit |
 | `check-company-sales-months-local.mjs` | Scoped monthly sales/targets, including months missing one type of row |
 | `check-profile-text-posts-local.mjs` | Private-by-default text posts; owner access; public profile opt-in; bilateral blocks; no anonymous access or browser writes |
 
@@ -325,6 +325,17 @@ does not authorize or implement writes. It resolves the authenticated member,
 company, existing report and original campaign, current open campaign,
 reporting requirement, explicit exemption and deferral fields. The local
 report/customer smoke script tests this context with two synthetic companies.
+
+`20261211_company_employee_report_initial_submit.sql.draft` prepares the
+private, first-insert transaction for current Cairo-day reports with **no**
+linked customers. It locks the active company/member/profile and the exact
+open campaign, derives the actor from Auth, refuses stale date/campaign
+and duplicate submissions, and leaves ordinary INSERT triggers intact.
+No browser, public API or service grant is added. It does not change
+deadlines, exemptions or deductions and cannot update existing reports.
+A nonzero “with them” count is rejected until report/customer/application
+writes can be made atomic. Before exposing even this bounded path, validate
+the real triggers, campaign fields and tenant constraints in isolated Staging.
 
 Do not use an exemption or an elapsed deadline as an inferred submission
 lock. The legacy UI describes those rules in terms of deductions; the
