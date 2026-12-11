@@ -1,0 +1,17 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {localStaffFixtureEnv} from "../scripts/check-staff-rollout-local.mjs";
+const fixture={
+  PATH:"/usr/bin",TEAMHUB_CHROMIUM:process.execPath,TEAMHUB_PLAYWRIGHT_MODULE:process.execPath,
+  TEAMHUB_BROWSER_SUPABASE_SDK:process.execPath,TEAMHUB_PGLITE_MODULE:process.execPath,
+};
+test("local staff runner passes only local fixtures and never inherits hosted settings or secrets",()=>{
+  const output=localStaffFixtureEnv({...fixture,SUPABASE_URL:"https://production.example.test",SUPABASE_SERVICE_ROLE_KEY:"not-passed",
+    TEAMHUB_STAGING_SUPABASE_ORIGIN:"https://production.example.test",TEAMHUB_TEST_EMPLOYEE_LEAVE_REQUESTS:"0"});
+  assert.deepEqual(output,{...fixture,TEAMHUB_TEST_EMPLOYEE_LEAVE_REQUESTS:"1"});
+});
+test("local staff runner rejects missing, remote or relative dependencies",()=>{
+  for(const value of [undefined,"https://production.example.test","relative/demo","/unavailable/fixture"]){
+    assert.throws(()=>localStaffFixtureEnv({...fixture,TEAMHUB_CHROMIUM:value}),/TEAMHUB_CHROMIUM/);
+  }
+});

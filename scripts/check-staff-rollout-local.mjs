@@ -1,0 +1,53 @@
+/** One local fixture pass; never a hosted staging or release approval. */
+import {spawnSync} from "node:child_process";
+import {accessSync, constants} from "node:fs";
+import {isAbsolute} from "node:path";
+import {fileURLToPath} from "node:url";
+const root=fileURLToPath(new URL("../",import.meta.url));
+
+const localPaths=Object.freeze({
+  TEAMHUB_CHROMIUM: constants.X_OK,
+  TEAMHUB_PLAYWRIGHT_MODULE: constants.R_OK,
+  TEAMHUB_BROWSER_SUPABASE_SDK: constants.R_OK,
+  TEAMHUB_PGLITE_MODULE: constants.R_OK,
+});
+const checks=[
+  ["Preview production guard","--test","tests/build-staging-preview.test.mjs"],
+  ["Preview isolation (Chromium)","scripts/check-staging-preview-browser.mjs"],
+  ["Employee login, attendance, leave and reports (Chromium)","scripts/check-company-employee-reports-browser.mjs"],
+  ["Manager employee accounts (Chromium)","scripts/check-company-staff-roster-browser.mjs"],
+  ["Manager attendance (Chromium)","scripts/check-company-manager-attendance-browser.mjs"],
+  ["Manager leave decisions (Chromium)","scripts/check-company-leave-review-browser.mjs"],
+  ["Tenant SQL rules (synthetic local databases)","scripts/check-teamhub-sql-local.mjs"],
+];
+
+export function localStaffFixtureEnv(env={}){
+  const safe={PATH:env.PATH??"",TEAMHUB_TEST_EMPLOYEE_LEAVE_REQUESTS:"1"};
+  for(const [key,mode] of Object.entries(localPaths)){
+    const value=env[key];
+    if(typeof value!=="string"||!isAbsolute(value))throw new Error(key+" must point to an absolute local file.");
+    try{accessSync(value,mode);}catch{throw new Error(key+" is not available or lacks permission.");}
+    safe[key]=value;
+  }
+  return Object.freeze(safe);
+}
+
+export function runStaffRolloutChecks(source=process.env){
+  const env=localStaffFixtureEnv(source);
+  let passed=0;
+  for(const [label,...args] of checks){
+    console.log("\n"+label);
+    const result=spawnSync(process.execPath,args,{cwd:root,env,stdio:"inherit",timeout:120000,killSignal:"SIGKILL"});
+    if(result.status===0)passed++;
+    else console.error("Failed: "+label+" ("+(result.error?.code??result.signal??result.status)+")");
+  }
+  console.log(`\nLocal staff readiness: ${passed}/${checks.length} passed. Hosted Auth, RLS and Storage are not verified.`);
+  return passed===checks.length;
+}
+
+if(process.argv[1]===fileURLToPath(import.meta.url)){
+  try{
+    if(process.argv.length!==2)throw new Error("This runner does not accept URLs or application arguments.");
+    if(!runStaffRolloutChecks())process.exitCode=1;
+  }catch(error){console.error(error.message);process.exitCode=1;}
+}

@@ -123,3 +123,16 @@ without displaying the password in the confirmation. The password field is
 cleared on confirmation, cancellation, change of workspace and close. A
 mismatched/missing receipt prompts review, never an automatic retry. Keep
 both frontend and service flags off until isolated hosted tests pass.
+
+### Repeatable local staff readiness pass
+
+Run `node scripts/check-staff-rollout-local.mjs` with these four absolute
+local dependency paths: `TEAMHUB_CHROMIUM` (executable),
+`TEAMHUB_PLAYWRIGHT_MODULE`, `TEAMHUB_BROWSER_SUPABASE_SDK` (UMD browser
+bundle), and `TEAMHUB_PGLITE_MODULE`. The runner starts the preview and
+employee fixtures, the manager edit/create, attendance and leave components,
+and the tenant SQL fixtures. It rejects missing dependencies, does not
+forward credentials/hosted environment settings to any check, and does not
+deploy a build. It reports local verification only. Before approving release,
+run the real two-company Auth, RLS, invitation and Storage scenarios on a
+separate confirmed project with synthetic accounts.
