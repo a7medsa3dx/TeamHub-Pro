@@ -634,3 +634,17 @@ reasons, and clears on workspace change, tab exit, manager preview or sign-out.
 The loopback fixture verifies two companies and a delayed old response.
 This is a display of approved leave only, not an employee leave request
 or a manager approval write path; verify real authenticated RLS in staging.
+
+### Employee leave request queue (draft only)
+
+The private queue is independent of any optional legacy `leave_requests`
+table and does not move, replace, or read old request history. Only a
+trusted future Edge endpoint can submit for the verified active member's
+exact company. The effective `leave_requests_enabled` setting defaults
+closed for new requests. Each pending request is one
+Cairo date (today through 365 days ahead) for annual or weekly leave;
+public holidays remain an administrative operation. Retries must carry the
+same request key and exact date/type/note. Only a receipt and minimal own
+history are returned. Pending requests neither create approved days off nor
+consume balances. A later review workflow must enforce the company's
+approval roles, remaining allowances, and date conflicts in a transaction.
