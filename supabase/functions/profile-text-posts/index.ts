@@ -12,6 +12,7 @@ Deno.serve(buildProfileTextPostsHandler({
   publicationEnabled:()=>Deno.env.get("TENANT_PROFILE_TEXT_POST_PUBLICATION_ENABLED")==="true",
   publicReadingEnabled:()=>Deno.env.get("TENANT_PUBLIC_PROFILE_TEXT_POSTS_ENABLED")==="true",
   reactionsEnabled:()=>Deno.env.get("TENANT_PROFILE_TEXT_POST_REACTIONS_ENABLED")==="true",
+  editingEnabled:()=>Deno.env.get("TENANT_PROFILE_TEXT_POST_EDITING_ENABLED")==="true",
   getUserClient:(authorization:string)=>createClient(
     required("SUPABASE_URL"),required("SUPABASE_ANON_KEY"),
     {auth,global:{headers:{Authorization:authorization}}}

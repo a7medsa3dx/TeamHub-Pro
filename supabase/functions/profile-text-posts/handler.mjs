@@ -5,6 +5,14 @@ const MAX_PAGE=99;
 const POST_ID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const REACTIONS=["like","love","angry","clap"];
 const PROJECTION="id,body,visibility,created_at";
+function editState(row,post_id){
+  if(row?.id!==post_id||typeof row.content_revision!=="string"||!POST_ID.test(row.content_revision)||
+    typeof row.body!=="string"||!row.body.trim()||[...row.body].length>3000||
+    !["private","public"].includes(row.visibility)||typeof row.created_at!=="string"||
+    !Number.isFinite(Date.parse(row.created_at)))return null;
+  const {id,content_revision,body,visibility,created_at}=row;
+  return {id,content_revision,body,visibility,created_at};
+}
 const ORIGINS=new Set(["https://teamhub-pro.pages.dev","https://el-lithy-group.pages.dev"]);
 
 function cors(req){
@@ -17,7 +25,7 @@ function cors(req){
   return headers;
 }
 
-export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>false,publicReadingEnabled=()=>false,reactionsEnabled=()=>false,getUserClient,getServiceClient}) {
+export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>false,publicReadingEnabled=()=>false,reactionsEnabled=()=>false,editingEnabled=()=>false,getUserClient,getServiceClient}) {
   return async req=>{
     const headers={...cors(req),"Cache-Control":"no-store"};
     if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
@@ -42,22 +50,30 @@ export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>fal
       const reactionSummary=input.action==="reaction_summary" && keys.length===2 && keys.includes("post_id");
       const changingReaction=input.action==="set_reaction" && keys.length===3 && keys.includes("post_id") && keys.includes("reaction");
       const reacting=reactionSummary||changingReaction;
+      const readingEdit=input.action==="get_edit_state" && keys.length===2 && keys.includes("post_id");
+      const editing=input.action==="edit_body" && keys.length===5 &&
+        ["post_id","expected_revision","expected_visibility","body"].every(key=>keys.includes(key));
       const creating=input.action==="create_private" && keys.length===2 && keys.includes("body");
       const changing=input.action==="set_visibility" && keys.length===3 &&
         keys.includes("post_id") && keys.includes("visibility");
       const page=Object.hasOwn(input,"page")?input.page:0;
-      const body=creating && typeof input.body==="string" ? input.body.trim():"";
-      if((!listing&&!readingPublic&&!creating&&!changing&&!reacting) || ((listing||readingPublic)&&(!Number.isInteger(page)||page<0||page>MAX_PAGE)) ||
+      const body=(creating||editing) && typeof input.body==="string" ? input.body.trim():"";
+      if((!listing&&!readingPublic&&!creating&&!changing&&!reacting&&!readingEdit&&!editing) || ((listing||readingPublic)&&(!Number.isInteger(page)||page<0||page>MAX_PAGE)) ||
         (readingPublic&&(typeof input.profile_id!=="string"||!POST_ID.test(input.profile_id))) ||
-        (reacting&&(typeof input.post_id!=="string"||!POST_ID.test(input.post_id))) ||
+        ((reacting||readingEdit||editing)&&(typeof input.post_id!=="string"||!POST_ID.test(input.post_id))) ||
         (changingReaction&&input.reaction!==null&&!REACTIONS.includes(input.reaction)) ||
-        (creating&&(!body||[...body].length>3000||body.includes("\u0000"))) ||
+        ((creating||editing)&&(!body||[...body].length>3000||body.includes("\u0000"))) ||
+        (editing&&(typeof input.expected_revision!=="string"||!POST_ID.test(input.expected_revision)||
+          !["private","public"].includes(input.expected_visibility))) ||
         (changing&&(typeof input.post_id!=="string"||!POST_ID.test(input.post_id)||
           !["private","public"].includes(input.visibility))))return send({error:"Invalid post or page."},400);
 
       if(readingPublic&&!publicReadingEnabled())return send({error:"Public posts are not enabled."},403);
 
       if(reacting&&(!publicReadingEnabled()||!reactionsEnabled()))return send({error:"Public reactions are not enabled."},403);
+
+      if((readingEdit||editing)&&!editingEnabled())return send({error:"Post editing is not enabled."},403);
+      if(editing&&input.expected_visibility==="public"&&!publicationEnabled())return send({error:"Public post editing is not enabled."},403);
 
       const viewer=getUserClient(authorization);
       const {data:auth,error:authError}=await viewer.auth.getUser(authorization.slice(7));
@@ -104,6 +120,32 @@ export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>fal
         }
         const counts=Object.fromEntries(REACTIONS.map(kind=>[kind,data.counts[kind]]));
         return send({success:true,post_id,counts,my_reaction:data.my_reaction});
+      }
+
+      if(readingEdit){
+        const post_id=input.post_id.toLowerCase();
+        const {data,error}=await viewer.from("profile_text_posts").select(PROJECTION+",content_revision,author_id")
+          .eq("id",post_id).eq("author_id",actor).maybeSingle();
+        if(error)return send({error:"Could not load post for editing."},500);
+        if(!data)return send({error:"Post unavailable."},404);
+        const post=data.author_id===actor?editState(data,post_id):null;
+        if(!post)return send({error:"Could not load post for editing."},500);
+        return send({success:true,post});
+      }
+
+      if(editing){
+        const post_id=input.post_id.toLowerCase();
+        const {data,error}=await getServiceClient().rpc("edit_profile_text_post",{
+          p_actor_id:actor,p_post_id:post_id,p_expected_revision:input.expected_revision.toLowerCase(),
+          p_expected_visibility:input.expected_visibility,p_body:body,
+        }).single();
+        if(error?.code==="42501")return send({error:"Post unavailable."},404);
+        if(error?.code==="PT409")return send({error:"Post changed or is not eligible for editing."},409);
+        if(error?.code==="22023")return send({error:"Invalid post edit."},400);
+        const post=error?null:editState(data,post_id);
+        if(!post||post.visibility!==input.expected_visibility||post.content_revision===input.expected_revision.toLowerCase()||
+          post.body!==body)return send({error:"Could not save post edit."},500);
+        return send({success:true,post});
       }
 
       if(changing){

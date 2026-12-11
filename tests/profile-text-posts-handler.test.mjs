@@ -2,17 +2,19 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {buildProfileTextPostsHandler} from "../supabase/functions/profile-text-posts/handler.mjs";
 const post={id:"fixture-post",body:"First post",visibility:"private",created_at:"2026-12-11T09:00:00Z"};
-function fixture({enabled=true,canPublish=false,canReadPublic=false,canReact=false,reactionData,reactionError,actor="fixture-user",rows=[post],createError}={}){
+function fixture({enabled=true,canPublish=false,canReadPublic=false,canReact=false,canEdit=false,editData,reactionData,reactionError,actor="fixture-user",rows=[post],createError}={}){
   const calls=[];
-  const handler=buildProfileTextPostsHandler({enabled:()=>enabled,publicationEnabled:()=>canPublish,publicReadingEnabled:()=>canReadPublic,reactionsEnabled:()=>canReact,getUserClient:authorization=>{
+  const handler=buildProfileTextPostsHandler({enabled:()=>enabled,publicationEnabled:()=>canPublish,publicReadingEnabled:()=>canReadPublic,reactionsEnabled:()=>canReact,editingEnabled:()=>canEdit,getUserClient:authorization=>{
     calls.push(["viewer header",authorization]);
     return {auth:{async getUser(token){calls.push(["validate token",token]);return {data:{user:actor?{id:actor}:null}};}},
       from(table){calls.push(["from",table]);const q={};
         for(const f of ["select","eq","order"])q[f]=(...args)=>(calls.push([f,...args]),q);
+        q.maybeSingle=async()=>({data:editData});
         q.range=async(...args)=>(calls.push(["range",...args]),{data:rows});return q;}};
     },getServiceClient:()=>{
       calls.push(["service"]);return {rpc(name,args){
         calls.push(["rpc",name,args]);
+        if(name==="edit_profile_text_post")return {async single(){return createError?{error:{code:createError}}:{data:editData};}};
         if(name==="profile_text_post_reaction")return Promise.resolve({data:reactionData,error:reactionError});
         return {async single(){return createError?{error:{code:createError}}:{data:name==="set_profile_text_post_visibility"?{...post,id:args.p_post_id,visibility:args.p_visibility}:{...post,body:args.p_body}};}};
       }};
@@ -143,4 +145,37 @@ test("reaction requests use verified actor and response exposes only fixed aggre
   }
   const invisible=fixture({canReadPublic:true,canReact:true,reactionError:{code:"42501"}});
   assert.equal((await invisible.send({action:"reaction_summary",post_id})).status,404);
+});
+
+const revision="33333333-3333-4333-8333-333333333333";
+const newRevision="44444444-4444-4444-8444-444444444444";
+test("get edit state is off by default and loads the exact own post through RLS only",async()=>{
+  const get={action:"get_edit_state",post_id:publicRow.id};
+  assert.equal((await fixture().send(get)).status,403);
+  const editData={...publicRow,author_id:"fixture-user",visibility:"private",content_revision:revision};
+  const h=fixture({canEdit:true,editData});
+  const response=await h.send(get);
+  assert.equal(response.status,200);
+  assert.deepEqual((await response.json()).post,{id:editData.id,body:editData.body,visibility:"private",
+    content_revision:revision,created_at:editData.created_at});
+  assert.deepEqual(h.calls.slice(-2),[["eq","id",publicRow.id],["eq","author_id","fixture-user"]]);
+  assert.equal(h.calls.some(v=>v[0]==="service"),false);
+  assert.equal((await fixture({canEdit:true,editData:publicRow}).send(get)).status,500);
+});
+test("edit saves only normalized text for the verified owner with exact revision and audience",async()=>{
+  const payload={action:"edit_body",post_id:publicRow.id,expected_revision:revision,expected_visibility:"private",body:" مسودة محدثة "};
+  assert.equal((await fixture().send(payload)).status,403);
+  assert.equal((await fixture({canEdit:true}).send({...payload,expected_visibility:"public"})).status,403);
+  assert.equal((await fixture({canEdit:true}).send({...payload,author_id:profile_id})).status,400);
+  const editData={...publicRow,body:"مسودة محدثة",visibility:"private",content_revision:newRevision};
+  const h=fixture({canEdit:true,editData});
+  const response=await h.send(payload);
+  assert.equal(response.status,200);
+  assert.equal((await response.json()).post.content_revision,newRevision);
+  assert.deepEqual(h.calls.at(-1),["rpc","edit_profile_text_post",{
+    p_actor_id:"fixture-user",p_post_id:publicRow.id,p_expected_revision:revision,
+    p_expected_visibility:"private",p_body:"مسودة محدثة"}]);
+  assert.equal((await fixture({canEdit:true,createError:"PT409"}).send(payload)).status,409);
+  assert.equal((await fixture({canEdit:true,createError:"42501"}).send(payload)).status,404);
+  assert.equal((await fixture({canEdit:true,editData:{...editData,visibility:"public"}}).send(payload)).status,500);
 });

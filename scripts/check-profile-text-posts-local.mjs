@@ -128,5 +128,29 @@ try{
   await assert.rejects(reaction(reader,visibleId,"summary",null),{code:"42501"});
   await assert.rejects(reaction(author,visibleId,"set","angry"),{code:"42501"});
   console.log("Public post reactions SQL: isolated per post/user, aggregates only, privacy rechecked.");
+  await db.exec(await draft("20261211_edit_profile_text_post"));
+  const editSql="select * from public.edit_profile_text_post($1,$2,$3,$4,$5)";
+  const beginEdit=async id=>(await db.query("select id,content_revision,visibility,created_at from profile_text_posts where id=$1",[id])).rows[0];
+  const original=await beginEdit(visibleId);
+  const edit=(actor,row,body,revision=row.content_revision,visibility=row.visibility)=>
+    as(null,editSql,[actor,row.id,revision,visibility,body],"service_role");
+  await assert.rejects(as(reader,editSql,[reader,visibleId,original.content_revision,"private","other editor"]),{code:"42501"});
+  await assert.rejects(edit(reader,original,"not my post"),{code:"42501"});
+  await assert.rejects(edit(author,original," ".repeat(3)),{code:"22023"});
+  await assert.rejects(edit(author,original,"م".repeat(3001)),{code:"22023"});
+  const [edited]=await edit(author,original,"   تعديل المنشور   ");
+  assert.deepEqual({...edited,content_revision:original.content_revision},{...original,body:"تعديل المنشور"});
+  assert.notEqual(edited.content_revision,original.content_revision);
+  await assert.rejects(edit(author,original,"overwrite"),{code:"PT409"});
+  await as(null,visibilitySql,[author,visibleId,"public"],"service_role");
+  await assert.rejects(edit(author,edited,"stale audience"),{code:"PT409"});
+  const liveAudience=await beginEdit(visibleId);
+  const [stillPublic]=await edit(author,liveAudience,"   تعديل عام  ");
+  assert.equal(stillPublic.visibility,"public");
+  await db.query("update profiles set discoverable=false where id=$1",[author]);
+  await assert.rejects(edit(author,stillPublic,"hidden profile"),{code:"PT409"});
+  await db.query("update profiles set active=false where id=$1",[author]);
+  await assert.rejects(edit(author,stillPublic,"inactive"),{code:"42501"});
+  console.log("Post editing SQL: owner only, revision conflict, no audience change, active public profile required.");
   console.log("Profile text post SQL: private default, block rules, service-only creation and owner-only explicit transitions.");
 }finally{await db.close();}

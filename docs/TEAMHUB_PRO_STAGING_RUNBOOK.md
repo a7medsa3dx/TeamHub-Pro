@@ -423,6 +423,14 @@ if `TEAMHUB_PROFILE_TEXT_POST_REACTIONS_ENABLED` is enabled separately in
 the browser. It loads a post's counts on explicit expansion, never on the
 initial list request, and makes replacement or removal explicit.
 
+The unapplied `20261211_edit_profile_text_post.sql.draft` and the independent
+`TENANT_PROFILE_TEXT_POST_EDITING_ENABLED` service gate support an owner-only
+edit state and text save. An edit checks the prior body revision and audience
+and never changes that audience. Editing already-public text also requires
+publication to be enabled and the author's public, discoverable profile to
+remain eligible. Ordinary post reads do not depend on this draft. There is
+no editor UI in this batch.
+
 Before activation, verify actual signed-in profile visibility, feature gate
 behavior, write validation and moderation in isolated Staging. Do not import
 employee notes, customer records, or other internal operational data as
