@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {pathToFileURL} from "node:url";
 import {buildCompanyEmployeeDailyReportHandler} from "../supabase/functions/company-employee-daily-report/handler.mjs";
+import {buildCompanyEmployeeAssignmentResponseHandler} from "../supabase/functions/company-employee-assignment-response/handler.mjs";
 const {PGlite} = await import(process.env.TEAMHUB_PGLITE_MODULE ?
   pathToFileURL(process.env.TEAMHUB_PGLITE_MODULE).href : "@electric-sql/pglite");
 const db = new PGlite();
@@ -382,6 +383,73 @@ try {
     {id:assignmentSouth,result:"no_answer",employee_note:null,assigned_to:writer,master_customer_id:customerSouth,fixture_updates:1},
   ]);
   console.log("Initial assignment response SQL: exact member/workspace/customer, normal UPDATE trigger, no repeated writes.");
+  const sig="public.submit_company_employee_assignment_response(uuid,uuid,uuid,text,text)";
+  const core="private.apply_first_company_customer_assignment_response(uuid,uuid,uuid,text,text)";
+  for(const role of ["anon","authenticated","service_role"]){
+    const {rows:[{allowed,core_allowed}]}=await db.query(
+      "select has_function_privilege($1,$2,'execute') allowed,has_function_privilege($1,$3,'execute') core_allowed",[role,sig,core]);
+    assert.equal(allowed,false);assert.equal(core_allowed,false);
+  }
+  await db.exec(`grant execute on function ${sig} to service_role`);
+  const newIds=["refused","needs_time","wrong_number","accepted","no_answer"].map((_,i)=>`00000000-0000-4000-8000-00000000008${i}`);
+  for(let i=0;i<newIds.length;i++)await db.query(
+    "insert into public.customer_assignments(id,company_id,assigned_to,assigned_at,master_customer_id) values($1,$2,$3,now(),$4)",
+    [newIds[i],i===2?otherCompany:company,writer,i===2?customerSouth:customerNorth]);
+  await db.exec(`create function public.fixture_assignment_mismatch() returns trigger language plpgsql as
+    $$ begin
+      if new.id='${newIds[3]}' then new.employee_note='different'; end if;
+      return new;
+    end $$;
+    create trigger fixture_assignment_mismatch before update on public.customer_assignments
+    for each row execute function public.fixture_assignment_mismatch();`);
+  let enabled=false,actor=writer,anonymous=false,authCount=0;
+  const origin="http://127.0.0.1:9100";
+  const responseHandler=buildCompanyEmployeeAssignmentResponseHandler({enabled:()=>enabled,allowedOrigins:[origin],
+    getUserClient:()=>({auth:{async getUser(token){assert.equal(token,"fixture-assignment-token");authCount++;
+      return {data:{user:{id:actor,is_anonymous:anonymous}}};}}}),
+    getServiceClient:()=>({async rpc(name,args){
+      assert.equal(name,"submit_company_employee_assignment_response");
+      await db.exec("set role service_role");
+      try{return {data:(await db.query("select * from public.submit_company_employee_assignment_response($1,$2,$3,$4,$5)",
+        [args.p_actor,args.p_company_id,args.p_assignment_id,args.p_result,args.p_employee_note])).rows};}
+      catch(error){return {error};}
+      finally{await db.exec("reset role");}
+    }})
+  });
+  const edgePayload={company_id:company,assignment_id:newIds[0],result:"refused",employee_note:"synthetic note"};
+  const sendAssignment=(body=edgePayload,headers={})=>responseHandler(new Request("http://127.0.0.1/assignment",{
+    method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer fixture-assignment-token",Origin:origin,...headers},
+    body:JSON.stringify(body)
+  }));
+  assert.equal((await sendAssignment()).status,403);
+  enabled=true;
+  assert.equal((await sendAssignment(edgePayload,{Origin:"http://127.0.0.1:9101"})).status,403);
+  assert.equal((await sendAssignment(edgePayload,{Authorization:""})).status,401);
+  assert.equal((await sendAssignment({...edgePayload,result:"pending"})).status,400);
+  assert.equal((await sendAssignment({...edgePayload,employee_note:"a".repeat(2001)})).status,400);
+  assert.equal(authCount,0);
+  anonymous=true;assert.equal((await sendAssignment()).status,401);anonymous=false;
+  actor=owner;assert.equal((await sendAssignment()).status,403);
+  actor=employee;assert.equal((await sendAssignment()).status,409);
+  actor=writer;assert.equal((await sendAssignment({...edgePayload,assignment_id:newIds[2]})).status,409);
+  await db.query("update public.employee_task_settings set setting_value='false' where company_id=$1 and employee_id=$2 and setting_key='customer_assignment_enabled'",[otherCompany,writer]);
+  assert.equal((await sendAssignment({...edgePayload,company_id:otherCompany,assignment_id:newIds[2]})).status,403);
+  await db.query("update public.employee_task_settings set setting_value='true' where company_id=$1 and employee_id=$2 and setting_key='customer_assignment_enabled'",[otherCompany,writer]);
+  assert.equal((await sendAssignment({...edgePayload,assignment_id:newIds[3],result:"accepted"})).status,409);
+  const {rows:[rolledBack]}=await db.query("select result,employee_note,fixture_updates from public.customer_assignments where id=$1",[newIds[3]]);
+  assert.deepEqual(rolledBack,{result:null,employee_note:null,fixture_updates:0});
+  for(const [i,result] of ["refused","needs_time","wrong_number","accepted","no_answer"].entries()){
+    if(i===3)await db.exec("drop trigger fixture_assignment_mismatch on public.customer_assignments");
+    const company_id=i===2?otherCompany:company,assignment_id=newIds[i];
+    const request={...edgePayload,company_id,assignment_id,result};
+    const saved=await sendAssignment(request);
+    assert.equal(saved.status,200);assert.equal(saved.headers.get("Cache-Control"),"private, no-store");
+    assert.deepEqual(await saved.json(),{success:true,company_id,assignment_id,result});
+    assert.equal((await sendAssignment(request)).status,409);
+    assert.deepEqual((await db.query("select result,employee_note,fixture_updates from public.customer_assignments where id=$1",
+      [assignment_id])).rows[0],{result,employee_note:"synthetic note",fixture_updates:1});
+  }
+  console.log("Assignment response Edge: default off, exact scoped actor and receipt, five result values, first-response only and trigger mismatch rollback.");
   console.log("Report context, customer links, alerts and campaign stats SQL smoke passed (two synthetic companies).");
 } finally {
   await db.close();
