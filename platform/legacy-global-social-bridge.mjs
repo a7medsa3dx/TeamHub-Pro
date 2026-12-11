@@ -21,6 +21,7 @@ export function installLegacyGlobalSocialBridge({
   textPostsEnabled = windowRef?.TEAMHUB_PROFILE_TEXT_POSTS_ENABLED === true,
   textPostPublicationEnabled = windowRef?.TEAMHUB_PROFILE_TEXT_POST_PUBLICATION_ENABLED === true,
   textPostEditingEnabled = windowRef?.TEAMHUB_PROFILE_TEXT_POST_EDITING_ENABLED === true,
+  textPostImageUploadEnabled = windowRef?.TEAMHUB_PROFILE_POST_IMAGE_UPLOAD_ENABLED === true,
   textPostRemovalEnabled = windowRef?.TEAMHUB_PROFILE_TEXT_POST_REMOVAL_ENABLED === true,
   publicRatingBadgeEnabled = windowRef?.TEAMHUB_PUBLIC_PROFILE_RATING_BADGE_ENABLED === true,
   publicTextPostsEnabled = windowRef?.TEAMHUB_PUBLIC_PROFILE_TEXT_POSTS_ENABLED === true,
@@ -162,7 +163,7 @@ export function installLegacyGlobalSocialBridge({
       shell.append(postsRoot);
       textPostsView = mountProfileTextPostsView({root:postsRoot,supabase:db,sessionUserId,documentRef,locale:locale(),
         publicationEnabled:textPostPublicationEnabled === true,editingEnabled:textPostEditingEnabled === true,
-        removalEnabled:textPostRemovalEnabled === true});
+        removalEnabled:textPostRemovalEnabled === true,imageUploadEnabled:textPostImageUploadEnabled === true});
     }
 
     runtime = mountGlobalSocialRuntime({

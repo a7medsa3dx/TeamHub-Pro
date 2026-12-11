@@ -49,7 +49,8 @@ test("company sale request UI cannot fall through to the unscoped owner notebook
   assert.match(ui,/loadCompanySaleRequestQueue\(/);
   assert.doesNotMatch(ui,/approve_employee_sale_request|customer_phone|db\.from/);
   assert.match(html,/async function renderManager\(\)\{\s*if\(!owner\(\)\|\|companyNotebookMode\(\)\)return;/);
-  assert.match(html,/function setupRealtime\(\)\{\s*if\(!uid\(\)\|\|channel\|\|\(owner\(\)&&companyNotebookMode\(\)\)\)return;/);
+  assert.match(html,/function setupRealtime\(\)\{\s*if\(companyNotebookMode\(\)\|\|!uid\(\)\|\|channel\)return;/);
+  assert.match(html,/async function renderEmployee\(\)\{\s*if\(companyNotebookMode\(\)\|\|!uid\(\)\|\|owner\(\)\)return;/);
   assert.match(html,/if\(managerNotebookChannel&&channel\)\{db\.removeChannel\(channel\);channel=null;/);
 });
 test("sale queue draft is read-only over exact company roster and avoids customer/private request details",()=>{

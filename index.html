@@ -21882,8 +21882,9 @@ function noteCard(n,replies,reactions){const own=n.employee_id===uid();
  '<div class="el-nb-card-foot"><span class="el-nb-date">'+fmt(n.updated_at||n.created_at)+'</span>'+(own?miniActions(n.id,'data-'):'')+'</div></article>';
 }
 async function renderEmployee(){
- if(!uid()||owner())return;const host=employeeHost();if(!host)return;if(!host.dataset.ready)noteForm(host);
+ if(companyNotebookMode()||!uid()||owner())return;const host=employeeHost();if(!host)return;if(!host.dataset.ready)noteForm(host);
  const {data:accountProfile}=await db.from('profiles').select('username,employee_code').eq('id',uid()).maybeSingle();
+ if(companyNotebookMode()||!host.isConnected)return;
  if(accountProfile&&$('elNbUsername')&&!$('elNbUsername').matches(':focus'))$('elNbUsername').value=accountProfile.username||String(accountProfile.employee_code||'').toLowerCase();
  const [nr,rr,sr]=await Promise.all([db.from('employee_daily_notes').select('*').order('updated_at',{ascending:false}).limit(100),db.from('employee_note_replies').select('*').eq('employee_id',uid()).order('created_at',{ascending:false}).limit(60),db.from('employee_sale_requests').select('*').eq('employee_id',uid()).in('status',['pending','rejected']).order('updated_at',{ascending:false}).limit(30)]);
  if(nr.error){$('elNbList').innerHTML='<div class="el-nb-empty">'+tr('تعذر تحميل المفكرة: ','Could not load notes: ')+esc(nr.error.message)+'</div>';return;}
@@ -21987,11 +21988,11 @@ async function refreshManager(){
  finally{refreshing=false;}
 }
 function setupRealtime(){
- if(!uid()||channel||(owner()&&companyNotebookMode()))return;
+ if(companyNotebookMode()||!uid()||channel)return;
  managerNotebookChannel=owner();
  channel=db.channel('el-notebook-'+uid()).on('postgres_changes',{event:'*',schema:'public',table:'employee_daily_notes'},p=>{if(owner())refreshManager();else if(p.new?.employee_id===uid()||p.old?.employee_id===uid())renderEmployee();}).on('postgres_changes',{event:'*',schema:'public',table:'employee_note_replies'},p=>{if(owner())refreshManager();else if(p.new?.employee_id===uid()||p.old?.employee_id===uid())renderEmployee();}).on('postgres_changes',{event:'*',schema:'public',table:'employee_sale_requests'},p=>{if(owner())refreshManager();else if(p.new?.employee_id===uid()||p.old?.employee_id===uid())renderEmployee();}).on('postgres_changes',{event:'*',schema:'public',table:'customer_sale_executions'},()=>{if(owner()&&Owner.cTab==='master'&&window.teamHubCompanyContextBootstrapEnabled!==true&&window.teamHubCompanyContextProvider?.enabled!==true)masterTab();}).subscribe();
 }
-function initEmployee(){if(!owner()&&document.body.dataset.preview!=='1'){renderEmployee().then(()=>{if(new URLSearchParams(location.search).get('open')==='notes'){const t=$('elNbNotesToggle');if(t&&!t.classList.contains('is-active'))t.click();}}).catch(e=>console.warn('[EL Notebook] employee load',e));setupRealtime();}}
+function initEmployee(){if(!companyNotebookMode()&&!owner()&&document.body.dataset.preview!=='1'){renderEmployee().then(()=>{if(new URLSearchParams(location.search).get('open')==='notes'){const t=$('elNbNotesToggle');if(t&&!t.classList.contains('is-active'))t.click();}}).catch(e=>console.warn('[EL Notebook] employee load',e));setupRealtime();}}
 const oldOnShow=window.Emp?.onShow;if(oldOnShow)window.Emp.onShow=function(){oldOnShow.apply(this,arguments);initEmployee();};
  // Also initialize when a restored employee session is already active at script startup.
  if(uid()&&!owner()&&document.body.dataset.preview!=='1')initEmployee();

@@ -11,11 +11,14 @@ const liveURL=source.match(/const SUPABASE_URL = "([^"]+)"/)[1];
 const liveKey=source.match(/const SUPABASE_KEY = "([^"]+)"/)[1];
 const base={appOrigin:"https://teamhub-staging.pages.dev",
   backendOrigin:"https://abcdefghijklmnopqrst.supabase.co",
+  verifiedStagingRef:"abcdefghijklmnopqrst",
   publishableKey:"sb_publishable_fixture_abcdefghijklmnopqrst"};
 test("requires explicit distinct preview and backend origins with a public key, never production",()=>{
-  assert.deepEqual(validateStagingConfig(base),base);
+  const {verifiedStagingRef,...runtime}=base;
+  assert.deepEqual(validateStagingConfig(base),runtime);
   for(const patch of [{appOrigin:undefined},{backendOrigin:undefined},{publishableKey:undefined},
-    {appOrigin:"https://teamhub-pro.pages.dev"},{backendOrigin:liveURL},{publishableKey:"sb_secret_abcdefghijklmnopqrstuvwxy"},
+    {appOrigin:"https://teamhub-pro.pages.dev"},{backendOrigin:liveURL,verifiedStagingRef:new URL(liveURL).hostname.split(".")[0]},
+    {verifiedStagingRef:undefined},{verifiedStagingRef:"bcdefghijklmnopqrstu"},{publishableKey:"sb_secret_abcdefghijklmnopqrstuvwxy"},
     {backendOrigin:base.backendOrigin+"/"},{backendOrigin:"https://other.example.test"},
     {backendOrigin:"https://user:pass@abcdefghijklmnopqrst.supabase.co"},
     {publishableKey:base.publishableKey+'"; alert(1)'},{appOrigin:"http://127.0.0.1:3100"},

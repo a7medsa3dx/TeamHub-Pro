@@ -32,12 +32,13 @@ const staticPreview=async(req,res)=>{
       if(html.split(marker).length!==2)throw new Error("Company bootstrap test anchor missing");
       // Enable only in this temporary, loopback-served browser fixture.
       file=html.replace(marker,
-        "window.TEAMHUB_COMPANY_OFFSITE_ATTENDANCE_ENABLED = true; window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; window.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED = true; window.TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED = true; window.TEAMHUB_PRIVATE_EMPLOYEE_RATINGS_ENABLED = true; "+(firstInviteFixture?"window.TEAMHUB_FIRST_COMPANY_INVITE_SIGNIN_ENABLED = true; ":"")+(inviteLinkFixture?"window.TEAMHUB_COMPANY_INVITE_LINKS_ENABLED = true; ":"")+(employeeSalesFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_MONTHLY_SALES_ENABLED = true; ":"")+(assignmentReplyFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_ASSIGNMENT_RESPONSE_ENABLED = true; ":"")+(directCustomerFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_DIRECT_CUSTOMER_ENABLED = true; ":"")+(editReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_SAME_DAY_EDIT_ENABLED = true; ":"")+(linkedReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_LINKED_REPORT_ENABLED = true; ":"")+(initialReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_INITIAL_REPORT_ENABLED = true; ":"")+(badgeFixture?"window.TEAMHUB_EMPLOYEE_RATING_BADGE_PUBLICATION_ENABLED = true; ":"")+(leaveRequestFixture?"window.TEAMHUB_EMPLOYEE_LEAVE_REQUESTS_ENABLED = true; ":"")+marker.replace("false","true"));
+        "window.TEAMHUB_COMPANY_OFFSITE_ATTENDANCE_ENABLED = true; window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; window.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED = true; window.TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED = true; window.TEAMHUB_PRIVATE_EMPLOYEE_RATINGS_ENABLED = true; "+(notebookFixture?"window.TEAMHUB_EMPLOYEE_COMPANY_NOTEBOOK_ENABLED = true; ":"")+(firstInviteFixture?"window.TEAMHUB_FIRST_COMPANY_INVITE_SIGNIN_ENABLED = true; ":"")+(inviteLinkFixture?"window.TEAMHUB_COMPANY_INVITE_LINKS_ENABLED = true; ":"")+(employeeSalesFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_MONTHLY_SALES_ENABLED = true; ":"")+(assignmentReplyFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_ASSIGNMENT_RESPONSE_ENABLED = true; ":"")+(directCustomerFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_DIRECT_CUSTOMER_ENABLED = true; ":"")+(editReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_SAME_DAY_EDIT_ENABLED = true; ":"")+(linkedReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_LINKED_REPORT_ENABLED = true; ":"")+(initialReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_INITIAL_REPORT_ENABLED = true; ":"")+(badgeFixture?"window.TEAMHUB_EMPLOYEE_RATING_BADGE_PUBLICATION_ENABLED = true; ":"")+(leaveRequestFixture?"window.TEAMHUB_EMPLOYEE_LEAVE_REQUESTS_ENABLED = true; ":"")+marker.replace("false","true"));
     }
     const mime={".mjs":"text/javascript",".html":"text/html; charset=utf-8",".png":"image/png",".ico":"image/x-icon"};
     res.writeHead(200,{"Content-Type":mime[extname(name)]??"application/octet-stream","Cache-Control":"no-store"}).end(file);
   }catch{res.writeHead(404).end();}
 };
+const notebookFixture=process.env.TEAMHUB_TEST_EMPLOYEE_NOTEBOOK==="1";
 const firstInviteFixture=process.env.TEAMHUB_TEST_EMPLOYEE_FIRST_INVITE==="1";
 const inviteLinkFixture=firstInviteFixture||process.env.TEAMHUB_TEST_EMPLOYEE_INVITE_LINK==="1";
 const employeeSalesFixture=process.env.TEAMHUB_TEST_EMPLOYEE_MONTHLY_SALES==="1";
@@ -95,7 +96,8 @@ const pendingFor=company=>{
   });
   return rows.map(row=>({...row,company_id:company.id,assigned_to:employee,phone:null,assigned_at:"2026-12-11T10:00:00Z"}));
 };
-const employeeSalesCalls=[];
+const employeeSalesCalls=[],notebookReads=[];
+let holdNote=false,releaseNote=()=>{},onNoteHeld=()=>{};
 let holdSales=false,releaseSales=()=>{},onSalesHeld=()=>{};
 let inviteScenario=false,inviteAccepted=false;
 const fixtureInvite="bb".repeat(32),expiredInvite="cc".repeat(32),inviteRequests=[];
@@ -387,6 +389,21 @@ try{
         return rows([{company_id:scope,employee_id:employee,report_date:day.slice(3),campaign_title_snapshot:company.name,
           total_messages:6,interested:3,no_reply:2,not_interested:1,with_them:0,notes:note}]);
       }
+      if(table==="employee_daily_notes"){
+        if(!notebookFixture)return rows([]);
+        const kind=q.get("kind")?.slice(3),member=q.get("employee_id");
+        notebookReads.push({method,scope,kind,member});
+        if(method!=="GET"||auth!=="Bearer "+token||!company||member!=="eq."+employee||!["note","task"].includes(kind))
+          return reply(403,{message:"Fixture notebook scope mismatch"});
+        let title=company.name+" "+kind;
+        if(holdNote&&kind==="note"&&scope===companies[0].id){
+          holdNote=false;title="Old North notebook response";
+          await new Promise(resolve=>{releaseNote=resolve;onNoteHeld();});
+        }
+        return rows([{id:company.id,company_id:scope,employee_id:employee,kind,title,body:"Synthetic "+kind,
+          created_at:"2026-12-11T12:00:00Z",updated_at:null,
+          ...(kind==="note"?{share_all:true,share_scope:"all",is_shared:false}:{due_at:null,is_completed:false})}]);
+      }
       if(table==="employee_customers"||table==="customer_assignments"){
         customerCalls.push({table,method,scope,employee:q.get("employee_id")});
         if(table!=="employee_customers"||!company||q.get("employee_id")!=="eq."+employee||
@@ -626,6 +643,32 @@ try{
     await customerSelector.getByRole("button",{name:companies[0].name,exact:true}).click();
     await customers.getByText(/Fixture North customer/).waitFor();
     assert.equal((await salesPanel.locator("dl").textContent()).trim(),"");
+  }
+  const notebook=page.locator("[data-employee-company-notebook]");
+  if(!notebookFixture)assert.equal(await notebook.count(),0);
+  if(notebookFixture){
+    const today=page.locator('[data-etab="today"]');
+    await today.click();assert.deepEqual(notebookReads,[]);
+    holdNote=true;const held=new Promise(resolve=>{onNoteHeld=resolve;});
+    await notebook.locator("summary").click();
+    await Promise.race([held,new Promise((_,reject)=>setTimeout(()=>reject(new Error("Notebook fixture not held")),5000))]);
+    await notebook.getByText("Fixture North task",{exact:true}).waitFor();
+    await page.locator('[data-etab="customers"]').click();
+    await customerSelector.getByRole("button",{name:companies[1].name,exact:true}).click();
+    await customers.getByText(/Fixture South customer/).waitFor();
+    await today.click();await notebook.locator("summary").click();
+    await notebook.getByText("Fixture South note",{exact:true}).waitFor();
+    await notebook.getByText("Fixture South task",{exact:true}).waitFor();
+    await notebook.getByText("Visible within this company",{exact:true}).waitFor();
+    const old=page.waitForResponse(r=>r.url().includes("employee_daily_notes")&&new URL(r.url()).searchParams.get("company_id")==="eq."+companies[0].id&&
+      new URL(r.url()).searchParams.get("kind")==="eq.note");
+    releaseNote();await old;
+    assert.doesNotMatch(await notebook.textContent(),/Old North notebook response|Fixture North/);
+    assert.ok(notebookReads.every(r=>r.method==="GET"&&r.member==="eq."+employee));
+    await page.locator('[data-etab="customers"]').click();
+    await customerSelector.getByRole("button",{name:companies[0].name,exact:true}).click();
+    await customers.getByText(/Fixture North customer/).waitFor();
+    assert.ok(!(await notebook.textContent()).includes("Fixture South"));
   }
   const accountNav=page.locator('[data-etab="account"]');
   const customersNav=page.locator('[data-etab="customers"]');
@@ -970,9 +1013,9 @@ try{
     assert.equal(await dashboard.isHidden(),true);
     await first.getByText("You can now sign in normally.",{exact:true}).waitFor();
   }
-  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503, and a scoped offsite shift from start to checkout"+(editReportFixture?", plus revision-conflict refresh and same-day edit":linkedReportFixture?", plus scoped linked report and refresh after unconfirmed":initialReportFixture?", plus a confirmed first daily report":"")+(directCustomerFixture?", plus direct registration, exact retry, conflict review and stale catalog isolation":"")+(assignmentReplyFixture?", plus assignment response, conflict refresh and stale company response isolation":"")+(employeeSalesFixture?", plus scoped employee sales, separate zero/missing/disabled states and old month isolation":"")+(inviteLinkFixture?", plus invite URL scrubbing, explicit acceptance, refreshed membership and expiry":"")+(firstInviteFixture?", plus isolated first-company Auth, MFA denial and no persisted session":"")+". All Auth/API responses are synthetic.");
+  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503, and a scoped offsite shift from start to checkout"+(editReportFixture?", plus revision-conflict refresh and same-day edit":linkedReportFixture?", plus scoped linked report and refresh after unconfirmed":initialReportFixture?", plus a confirmed first daily report":"")+(directCustomerFixture?", plus direct registration, exact retry, conflict review and stale catalog isolation":"")+(assignmentReplyFixture?", plus assignment response, conflict refresh and stale company response isolation":"")+(employeeSalesFixture?", plus scoped employee sales, separate zero/missing/disabled states and old month isolation":"")+(inviteLinkFixture?", plus invite URL scrubbing, explicit acceptance, refreshed membership and expiry":"")+(firstInviteFixture?", plus isolated first-company Auth, MFA denial and no persisted session":"")+(notebookFixture?", plus read-only notebook scope and late-company response isolation":"")+". All Auth/API responses are synthetic.");
 }finally{
-  releaseNorth();releaseAttendance();releaseLeave();releaseDirect();releaseAssignmentReply();releaseSales();
+  releaseNorth();releaseAttendance();releaseLeave();releaseDirect();releaseAssignmentReply();releaseSales();releaseNote();
   await browser?.close();
   await Promise.all(servers.map(server=>new Promise(resolve=>server.close(resolve))));
   await rm(root,{force:true,recursive:true});

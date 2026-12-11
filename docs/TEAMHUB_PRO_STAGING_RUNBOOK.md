@@ -128,6 +128,24 @@ The UI is default off behind `TEAMHUB_COMPANY_INVITE_LINKS_ENABLED`, separate
 from `TENANT_INVITATIONS_ENABLED`. Before rollout, verify the rewrite,
 referrer and no-store headers, and acceptance on isolated hosting.
 
+### Reviewed employee notebook, sale history, and post photos
+
+- The notebook's read-only Today card is gated by
+  `TEAMHUB_EMPLOYEE_COMPANY_NOTEBOOK_ENABLED`. It reads the current worker's
+  exact company only, never falls back to shared/legacy records, and closes
+  on workspace, screen or session changes. Verify the existing notes
+  `company_id` backfill and per-company RLS before turning it on.
+- Sale request history is separate from totals. It lists the signed-in
+  employee's pending, recorded and rejected statuses only.
+  `TEAMHUB_EMPLOYEE_SALE_REQUEST_HISTORY_ENABLED` stays off; no API execute
+  grant is included in the SQL draft.
+- Photo upload plus display in the editor is off by default. Retest
+  approved private image download and the denied viewer with a real staging
+  bucket; the loopback Edge test uses a synthetic Storage substitute.
+  A preview Pages origin requires an explicitly matching, nonproduction
+  runtime backend. A malformed PNG needs a replacement file, while an
+  unconfirmed response can be retried with its original request ID.
+
 ## 3. Baseline and recovery checkpoint
 
 Record before each migration batch:
