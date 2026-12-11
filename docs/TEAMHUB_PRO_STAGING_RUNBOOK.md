@@ -665,3 +665,12 @@ missing receipt reuses the identical request key. The loopback browser
 fixture tests disabled and enabled modes, an ambiguous first receipt,
 a single pending entry, and clearing the old workspace on switch/sign-out.
 The approved leave calendar is unchanged by a pending submission.
+
+The follow-on review draft adds the same-company owner/admin pending queue
+and an exact-request rejection with reviewer and timestamp retained inside
+the private queue. It does not expose notes in the queue or modify
+approved leave. Approval is not a change of request status alone: before
+exposing it, reconcile the existing administrative day-off writer with one
+transaction that enforces approved-day uniqueness, the current employee
+allowance and consecutive-days rule in the same company. Do not enable
+overlapping writers that can bypass or race the allowance check.

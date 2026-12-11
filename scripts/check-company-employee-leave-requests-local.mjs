@@ -121,5 +121,55 @@ try{
   assert.equal(northHistory.requests.length,20);
   assert.ok(northHistory.requests.every(r=>!("note" in r)&&!("employee_id" in r)));
   assert.deepEqual((await (await call({action:"list",company_id:south,page:0})).json()).requests,[]);
+  const reviewer=id(81),southAdmin=id(82),leader=id(83),platformAdmin=id(84);
+  for(const person of [reviewer,southAdmin,leader,platformAdmin])
+    await query("insert into public.profiles values ($1,true,'active')",[person]);
+  await query("insert into public.company_memberships values ($1,$2,'admin','active'),($3,$4,'admin','active'),($1,$5,'team_leader','active')",
+    [north,reviewer,south,southAdmin,leader]);
+  const reviewDraft=await draft("20261211_company_employee_leave_request_review");
+  await db.exec(reviewDraft);await db.exec(reviewDraft);
+  const queueSql="select * from public.list_pending_company_leave_request_review($1,$2,$3)";
+  const declineSql="select * from public.reject_company_employee_leave_request($1,$2,$3,$4,$5,$6)";
+  const queue=(actor=owner,company=north,page=0)=>as("service_role",queueSql,[actor,company,page]);
+  const decline=({actor=owner,company=north,key=receipt,who=employee,date=today,type="annual_leave"}={})=>
+    as("service_role",declineSql,[actor,company,key,who,date,type]);
+  await assert.rejects(as("authenticated",queueSql,[owner,north,0]),{code:"42501"});
+  await assert.rejects(as("authenticated",declineSql,[owner,north,receipt,employee,today,"annual_leave"]),{code:"42501"});
+  await assert.rejects(queue(owner,north,50),{code:"22023"});
+  for(const actor of [employee,peer,leader,platformAdmin,southAdmin]){
+    await assert.rejects(queue(actor),{code:"42501"});
+    await assert.rejects(decline({actor}),{code:"42501"});
+  }
+  assert.deepEqual(await queue(southAdmin,south),[]);
+  await assert.rejects(decline({actor:southAdmin,company:south}),{code:"42501"});
+  const pending=await queue();
+  assert.equal(pending.length,20);
+  assert.deepEqual(Object.keys(pending[0]),["request_id","employee_id","leave_date","leave_type","created_at"]);
+  assert.equal(pending[0].request_id,receipt);
+  assert.equal(pending[0].employee_id,employee);
+  assert.equal((await queue(reviewer)).length,20);
+
+  await assert.rejects(decline({who:peer}),{code:"PT409"});
+  await assert.rejects(decline({date:tomorrow}),{code:"PT409"});
+  await assert.rejects(decline({type:"weekly_day_off"}),{code:"PT409"});
+  await query("update public.company_memberships set status='suspended' where company_id=$1 and user_id=$2",[north,employee]);
+  assert.deepEqual(await queue(),[]);
+  await assert.rejects(decline(),{code:"42501"});
+  await query("update public.company_memberships set status='active' where company_id=$1 and user_id=$2",[north,employee]);
+  await query("update public.profiles set active=false where id=$1",[reviewer]);
+  await assert.rejects(queue(reviewer),{code:"42501"});
+  await assert.rejects(decline({actor:reviewer}),{code:"42501"});
+  await query("update public.profiles set active=true where id=$1",[reviewer]);
+
+  const rejected=[{request_id:receipt,status:"rejected"}];
+  assert.deepEqual(await decline({actor:reviewer}),rejected);
+  assert.deepEqual(await decline({actor:reviewer}),rejected);
+  await assert.rejects(decline(),{code:"PT409"});
+  assert.ok(!(await queue()).some(row=>row.request_id===receipt));
+  assert.deepEqual((await list()).find(row=>row.request_id===receipt),{...initial[0],status:"rejected"});
+  assert.deepEqual(await submit(),[{...initial[0],status:"rejected"}]);
+  assert.equal((await query("select reviewed_by from private.company_employee_leave_requests where id=$1",[receipt]))[0].reviewed_by,reviewer);
+  assert.equal((await query("select count(*)::int as count from public.employee_days_off"))[0].count,2);
+  console.log("Leave review: company owner/admin only, pending projection, exact reject and immutable reviewer audit, no approved leave writes.");
   console.log("Employee leave request queue: authentic scope, effective setting, pending-only dates, exact retry, duplicate/pending caps and minimal histories.");
 }finally{await db.close();}
