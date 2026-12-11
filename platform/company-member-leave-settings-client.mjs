@@ -109,15 +109,56 @@ export async function loadCompanyMemberLeaveBalance(options) {
   return loadCompanyMemberLeaveRecords(options);
 }
 
-export async function loadCompanyLeaveList({ supabase, contextProvider }) {
+export function captureCompanyLeaveScope(contextProvider) {
   const initial = requireCompanyAdminSnapshot(contextProvider);
-  const isCurrent = () => isSameCompanyAdmin(contextProvider, initial);
+  return Object.freeze({
+    companyId: initial.gate.companyId,
+    isCurrent: () => isSameCompanyAdmin(contextProvider, initial)
+  });
+}
+
+export async function loadCompanyLeaveList({ supabase, contextProvider }) {
+  const scope = captureCompanyLeaveScope(contextProvider);
+  const { isCurrent } = scope;
   const { data, error } = await supabase.from("employee_days_off")
     .select("id,employee_id,leave_date,leave_type,reason")
-    .eq("company_id", initial.gate.companyId)
+    .eq("company_id", scope.companyId)
     .order("leave_date", { ascending: false });
   if (!isCurrent()) return null;
   if (error) throw error;
   if (!Array.isArray(data)) throw new Error("Invalid company leave list response.");
-  return { rows: data, isCurrent };
+  return { rows: data, ...scope };
+}
+
+async function mutateCompanyLeave({ supabase, scope, contextProvider, body, verify }) {
+  const current = requireCompanyAdminSnapshot(contextProvider);
+  if (!scope?.isCurrent?.() || current.gate.companyId !== scope.companyId) {
+    throw new Error("The active company changed. Refresh before changing leave records.");
+  }
+  if (!supabase?.functions?.invoke) throw new Error("Supabase Functions client is required.");
+  const { data, error } = await supabase.functions.invoke("company-member-leave-settings", {
+    body: { ...body, company_id: scope.companyId }
+  });
+  if (error || data?.success !== true || data.company_id !== scope.companyId || !verify(data)) {
+    throw new Error(data?.error || error?.message || "Unable to change the company leave record.");
+  }
+  return scope.isCurrent();
+}
+
+export async function approveCompanyLeaveDays({ supabase, contextProvider, scope, employeeId, days }) {
+  if (!UUID.test(String(employeeId ?? "")) || !Array.isArray(days) || days.length < 1 || days.length > 31) {
+    throw new Error("Choose an employee and between 1 and 31 dates.");
+  }
+  return mutateCompanyLeave({ supabase, contextProvider, scope,
+    body: { action: "approve_days", employee_id: employeeId, days: days.map(({ date, type }) => ({ date, type })) },
+    verify: data => data.employee_id === employeeId && data.approved_count === days.length
+  });
+}
+
+export async function cancelCompanyLeaveDay({ supabase, contextProvider, scope, leaveId }) {
+  if (!UUID.test(String(leaveId ?? ""))) throw new Error("Choose a valid leave record.");
+  return mutateCompanyLeave({ supabase, contextProvider, scope,
+    body: { action: "cancel_day", leave_id: leaveId },
+    verify: data => data.leave_id === leaveId
+  });
 }

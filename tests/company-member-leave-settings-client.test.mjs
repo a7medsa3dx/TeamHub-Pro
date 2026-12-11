@@ -5,6 +5,9 @@ import {
   loadCompanyMemberLeaveHistory,
   loadCompanyMemberLeaveBalance,
   loadCompanyLeaveList,
+  approveCompanyLeaveDays,
+  cancelCompanyLeaveDay,
+  captureCompanyLeaveScope,
   saveCompanyMemberLeaveSettings
 } from "../platform/company-member-leave-settings-client.mjs";
 
@@ -173,4 +176,27 @@ test("company leave list scopes every row and rejects non-admin contexts before 
     ["from", "employee_days_off"], ["select", "id,employee_id,leave_date,leave_type,reason"],
     ["eq", "company_id", companyId], ["order", "leave_date", { ascending: false }]
   ]);
+});
+
+test("approve sends selected company and employee, and verifies the entire batch count", async () => {
+  const ctx = provider(), scope = captureCompanyLeaveScope(ctx);
+  const days = [{date: "2026-12-12", type: "annual_leave"}];
+  const supabase = mockSupabase({ approved_count: 1 });
+  assert.equal(await approveCompanyLeaveDays({ supabase, contextProvider: ctx, scope, employeeId, days }), true);
+  assert.deepEqual(supabase.calls[0].options.body, { action: "approve_days", company_id: companyId, employee_id: employeeId, days });
+  await assert.rejects(approveCompanyLeaveDays({supabase: mockSupabase({ approved_count: 0 }), contextProvider: ctx, scope, employeeId, days}), /Unable to change/);
+});
+
+test("cancel rejects a stale company before sending and verifies the returned record", async () => {
+  let company = companyId;
+  const ctx = { enabled: true, getSnapshot: () => provider({ companyId: company }).getSnapshot() };
+  const scope = captureCompanyLeaveScope(ctx);
+  const leaveId = "33333333-3333-4333-8333-333333333333";
+  const supabase = mockSupabase({ leave_id: leaveId });
+  assert.equal(await cancelCompanyLeaveDay({ supabase, contextProvider: ctx, scope, leaveId }), true);
+  assert.deepEqual(supabase.calls[0].options.body, { action: "cancel_day", company_id: companyId, leave_id: leaveId });
+  await assert.rejects(cancelCompanyLeaveDay({ supabase: mockSupabase({leave_id: employeeId}), contextProvider: ctx, scope, leaveId }), /Unable to change/);
+  company = "44444444-4444-4444-8444-444444444444";
+  await assert.rejects(cancelCompanyLeaveDay({ supabase, contextProvider: ctx, scope, leaveId }), /active company changed/);
+  assert.equal(supabase.calls.length, 1);
 });

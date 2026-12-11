@@ -11025,10 +11025,26 @@ function escapeDayOffText(value) {
 }
 
 // تحميل الموظفين في قائمة الاختيار
+let dayOffEmployeeRosterScope = null;
+let dayOffEmployeesLoadId = 0;
 async function loadDayOffEmployees() {
+  const loadId = ++dayOffEmployeesLoadId;
   const select = $("dayOffEmployee");
-
+  if (!select) return;
+  dayOffEmployeeRosterScope = null;
+  const companyContextProvider = window.teamHubCompanyContextProviderReady
+    ? await window.teamHubCompanyContextProviderReady
+    : window.teamHubCompanyContextProvider;
+  let scope = null;
+  if (companyContextProvider?.enabled === true) {
+    const { captureCompanyLeaveScope } = await import("./platform/company-member-leave-settings-client.mjs");
+    if (loadId !== dayOffEmployeesLoadId) return;
+    scope = captureCompanyLeaveScope(companyContextProvider);
+    select.innerHTML = '<option value="">اختر الموظف</option>';
+  }
   const data = await loadCompanyAdminEmployeeChoices({ activeOnly: true });
+  if (loadId !== dayOffEmployeesLoadId || (scope && !scope.isCurrent())) return;
+  if (scope) dayOffEmployeeRosterScope = { scope, ids: new Set((data || []).map(employee => employee.id)) };
 
   select.innerHTML = '<option value="">اختر الموظف</option>';
 
@@ -11275,9 +11291,11 @@ $("dayOffEmployee")?.addEventListener("change", async () => {
 
 // تحميل الإجازات المسجلة
 let dayOffRecordsLoadId = 0;
+let dayOffRecordsMutationScope = null;
 async function loadDayOffRecords() {
   const loadId = ++dayOffRecordsLoadId;
   const body = $("dayOffTableBody");
+  dayOffRecordsMutationScope = null;
   if (!body) return;
   body.innerHTML = '<tr><td colspan="4">جارٍ تحميل الإجازات...</td></tr>';
   const companyContextProvider = window.teamHubCompanyContextProviderReady
@@ -11315,6 +11333,7 @@ async function loadDayOffRecords() {
     return;
   }
 
+  if (tenantList) dayOffRecordsMutationScope = { scope: tenantList, ids: new Set(daysOff.map(record => String(record.id))) };
   body.innerHTML = daysOff.map(dayOff => {
     const employee = employeesMap.get(dayOff.employee_id);
     const english = getAppLocale() === "en";
@@ -11360,6 +11379,7 @@ $("addDayOffDateButton")?.addEventListener("click", () => {
 $("addDayOffButton").addEventListener("click", async () => {
   const button = $("addDayOffButton");
   const employeeId = $("dayOffEmployee").value;
+  const roster = dayOffEmployeeRosterScope;
   const selectedDays = [...document.querySelectorAll(".day-off-date-row")].map(row => ({
     date: row.querySelector(".day-off-date-input")?.value || "",
     type: row.querySelector(".day-off-type-select")?.value || "weekly_day_off"
@@ -11373,20 +11393,32 @@ $("addDayOffButton").addEventListener("click", async () => {
   button.disabled = true; status.textContent = "جارٍ اعتماد الإجازات...";
   let savedCount = 0;
   try {
-    const { data: userData, error: userError } = await db.auth.getUser();
-    if (userError) throw userError;
-    for (const selectedDay of selectedDays) {
-      const leaveDate = selectedDay.date;
-      const leaveType = selectedDay.type;
-      const { error } = await db.from("employee_days_off").insert({
-        employee_id: employeeId, leave_date: leaveDate, leave_type: leaveType,
-        reason: leaveType, created_by: userData.user.id
-      });
-      if (error) {
-        if (error.code === "23505") throw new Error("يوجد تاريخ مسجل بالفعل لهذا الموظف. تم اعتماد " + savedCount + " يوم قبل اكتشاف التاريخ المكرر.");
-        throw new Error(error.message + (savedCount ? " — تم اعتماد " + savedCount + " يوم قبل هذا التاريخ." : ""));
+    const provider = window.teamHubCompanyContextProviderReady
+      ? await window.teamHubCompanyContextProviderReady : window.teamHubCompanyContextProvider;
+    if (provider?.enabled === true || roster) {
+      if (!roster || roster !== dayOffEmployeeRosterScope || !roster.scope.isCurrent() || !roster.ids.has(employeeId)) {
+        throw new Error(getAppLocale() === "en" ? "Refresh the employee list for the active company." : "حدّث قائمة الموظفين للشركة الحالية.");
       }
-      savedCount++;
+      const { approveCompanyLeaveDays } = await import("./platform/company-member-leave-settings-client.mjs");
+      if (roster !== dayOffEmployeeRosterScope || $("dayOffEmployee").value !== employeeId) return;
+      const stillCurrent = await approveCompanyLeaveDays({ supabase: db, contextProvider: provider, scope: roster.scope, employeeId, days: selectedDays });
+      if (!stillCurrent || roster !== dayOffEmployeeRosterScope || $("dayOffEmployee").value !== employeeId) return;
+    } else {
+      const { data: userData, error: userError } = await db.auth.getUser();
+      if (userError) throw userError;
+      for (const selectedDay of selectedDays) {
+        const leaveDate = selectedDay.date;
+        const leaveType = selectedDay.type;
+        const { error } = await db.from("employee_days_off").insert({
+          employee_id: employeeId, leave_date: leaveDate, leave_type: leaveType,
+          reason: leaveType, created_by: userData.user.id
+        });
+        if (error) {
+          if (error.code === "23505") throw new Error("يوجد تاريخ مسجل بالفعل لهذا الموظف. تم اعتماد " + savedCount + " يوم قبل اكتشاف التاريخ المكرر.");
+          throw new Error(error.message + (savedCount ? " — تم اعتماد " + savedCount + " يوم قبل هذا التاريخ." : ""));
+        }
+        savedCount++;
+      }
     }
     $("dayOffDatesContainer").innerHTML = `<div class="day-off-date-row" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><input type="date" id="dayOffDate" class="day-off-date-input" style="padding:12px;border-radius:8px"><select class="day-off-type-select" style="padding:12px;border-radius:8px">${getAppLocale()==="en" ? '<option value="weekly_day_off">Weekly Day Off</option><option value="annual_leave">Annual Leave</option><option value="public_holiday">Public Holiday</option>' : '<option value="weekly_day_off">الإجازة الأسبوعية</option><option value="annual_leave">الإجازة السنوية</option><option value="public_holiday">الإجازة الرسمية</option>'}</select></div>`;
     $("dayOffDate").min = cairoToday; $("dayOffDate").value = cairoToday;
@@ -11397,6 +11429,7 @@ $("addDayOffButton").addEventListener("click", async () => {
     await loadDayOffBalance(employeeId);
   } catch (error) {
     console.error(error);
+    if (roster && !roster.scope.isCurrent()) return;
     if (savedCount > 0) {
       await loadDayOffRecords();
       await renderDayOffHistory();
@@ -11414,6 +11447,7 @@ $("dayOffTableBody").addEventListener("click", async event => {
   if (!button) return;
 
   const dayOffId = button.dataset.dayOffId;
+  const records = dayOffRecordsMutationScope;
 
   if (!confirm(getAppLocale()==="en" ? "Are you sure you want to cancel this leave?" : "هل أنت متأكد من إلغاء هذه الإجازة؟")) {
     return;
@@ -11422,12 +11456,20 @@ $("dayOffTableBody").addEventListener("click", async event => {
   button.disabled = true;
 
   try {
-    const { error } = await db
-      .from("employee_days_off")
-      .delete()
-      .eq("id", dayOffId);
-
-    if (error) throw error;
+    const provider = window.teamHubCompanyContextProviderReady
+      ? await window.teamHubCompanyContextProviderReady : window.teamHubCompanyContextProvider;
+    if (provider?.enabled === true || records) {
+      if (!records || records !== dayOffRecordsMutationScope || !records.scope.isCurrent() || !records.ids.has(dayOffId)) {
+        throw new Error(getAppLocale() === "en" ? "Refresh the leave list for the active company." : "حدّث قائمة الإجازات للشركة الحالية.");
+      }
+      const { cancelCompanyLeaveDay } = await import("./platform/company-member-leave-settings-client.mjs");
+      if (records !== dayOffRecordsMutationScope) return;
+      const stillCurrent = await cancelCompanyLeaveDay({ supabase: db, contextProvider: provider, scope: records.scope, leaveId: dayOffId });
+      if (!stillCurrent || records !== dayOffRecordsMutationScope) return;
+    } else {
+      const { error } = await db.from("employee_days_off").delete().eq("id", dayOffId);
+      if (error) throw error;
+    }
 
     showMessage("تم إلغاء الإجازة بنجاح.");
     await loadDayOffRecords();
@@ -11437,8 +11479,9 @@ $("dayOffTableBody").addEventListener("click", async event => {
 
   } catch (error) {
     console.error(error);
-    showMessage("تعذر إلغاء الإجازة: " + error.message);
-    button.disabled = false;
+    if (!records || records.scope.isCurrent()) showMessage("تعذر إلغاء الإجازة: " + error.message);
+  } finally {
+    if (button.isConnected) button.disabled = false;
   }
 });
 

@@ -61,3 +61,13 @@ test("leave history ignores stale employee or company results without falling ba
   assert.ok(enabled.includes("!result.isCurrent() || !selectionIsCurrent()"));
   assert.ok(!enabled.includes(".from("));
 });
+
+test("leave approval and cancellation require the rendered company context with no legacy fallback", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const approval = html.split('$("addDayOffButton").addEventListener')[1].split('// إلغاء إجازة')[0];
+  const cancel = html.split('// إلغاء إجازة\n$("dayOffTableBody")')[1].split('// تحميل بيانات قسم الإجازات')[0];
+  assert.match(approval, /if \(provider\?\.enabled === true \|\| roster\)[\s\S]*roster\.ids\.has\(employeeId\)[\s\S]*approveCompanyLeaveDays/);
+  assert.match(cancel, /if \(provider\?\.enabled === true \|\| records\)[\s\S]*records\.ids\.has\(dayOffId\)[\s\S]*cancelCompanyLeaveDay/);
+  assert.ok(approval.indexOf('} else {') < approval.indexOf('.from("employee_days_off")'));
+  assert.ok(cancel.indexOf('} else {') < cancel.indexOf('.from("employee_days_off")'));
+});
