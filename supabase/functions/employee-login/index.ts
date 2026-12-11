@@ -1,14 +1,21 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { allowStagingPreviewOrigin } from "../_shared/staging-preview-origin.mjs";
 import { resolveTenantActor } from "../_shared/tenant-auth.ts";
 import { readLimitedRequestBody } from "../_shared/read-limited-request-body.mjs";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "https://teamhub-pro.pages.dev",
+const baseCorsHeaders = {
+  "Vary": "Origin",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-supabase-api-version",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
 Deno.serve(async (req) => {
+  const origin = req.headers.get("Origin");
+  const corsHeaders: Record<string, string> = { ...baseCorsHeaders };
+  if (origin && (origin === "https://teamhub-pro.pages.dev" ||
+      origin === allowStagingPreviewOrigin(name => Deno.env.get(name)))) {
+    corsHeaders["Access-Control-Allow-Origin"] = origin;
+  }
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const respond = (data: unknown, status = 200) =>
     new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });

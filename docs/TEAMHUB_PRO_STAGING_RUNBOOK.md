@@ -731,3 +731,19 @@ Manager/team-leader shell routes are not yet enabled. A workspace role
 change closes the previous UI; a same-role switch updates the scoped
 employee code. This is a fail-closed development step, not final feature
 cutover or proof of hosted authorization.
+
+### Employee login and staff Edge browser origins
+
+On an **isolated hosted staging project only**, the staff and leave entrypoints
+accept the one configured Pages staging origin when the explicitly expected
+`TEAMHUB_STAGING_SUPABASE_ORIGIN` exactly matches that deployment's
+`SUPABASE_URL`. Set `TEAMHUB_STAGING_PREVIEW_ORIGIN` to the exact Pages origin
+used by the builder; do not include a path, trailing slash, or wildcard.
+A missing/mismatched backend or the production backend never enables the
+additional origin. Existing production site origins are unchanged, and adding
+CORS configuration does not enable any employee feature gates.
+
+Before a rollout, verify an OPTIONS response for the exact preview origin,
+absence of an allow-origin header for an unrelated origin, and a synthetic
+login followed by company selection on isolated staging. The local tests are
+not evidence that hosted secrets, Auth, or data policies are configured.

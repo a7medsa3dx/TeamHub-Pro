@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { allowStagingPreviewOrigin } from "../_shared/staging-preview-origin.mjs";
 import { resolveTenantActor } from "../_shared/tenant-auth.ts";
 
 const ALLOWED_ORIGINS = new Set([
@@ -41,7 +42,7 @@ function corsHeaders(req: Request) {
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Vary": "Origin",
   };
-  if (ALLOWED_ORIGINS.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
+  if (ALLOWED_ORIGINS.has(origin) || origin === allowStagingPreviewOrigin(name => Deno.env.get(name))) headers["Access-Control-Allow-Origin"] = origin;
   return headers;
 }
 
