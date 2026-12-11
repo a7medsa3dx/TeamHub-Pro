@@ -16849,8 +16849,86 @@ function paintFollow() {
 // =====================================================================
 // الحملات - الأرشفة والاستعادة دون حذف البيانات
 // =====================================================================
+let companyCampaignView = 0;
+const companyCampaignMode = () =>
+  window.teamHubCompanyContextBootstrapEnabled === true || window.teamHubCompanyContextProvider?.enabled === true;
+window.addEventListener('teamhub:company-context-change', event => {
+  if (event.detail?.enabled !== true) return;
+  ++companyCampaignView;
+  const section = $('campaignsSection');
+  if (section) section.replaceChildren();
+  if (A.activeNav === 'campaigns' && event.detail.gate?.decision === 'open_dashboard' &&
+      ['owner','admin'].includes(event.detail.gate.role)) void Owner.renderCampaigns();
+});
+
+async function renderCompanyCampaigns(section, version) {
+  const tr = (ar,en) => getAppLocale() === 'en' ? en : ar;
+  const currentView = () => version === companyCampaignView && section.isConnected &&
+    A.activeNav === 'campaigns' && companyCampaignMode();
+  section.innerHTML = pageHead(lab('nav.campaigns'),
+    tr('حملات الشركة المختارة. العرض فقط حاليًا.','Campaigns for the selected company. Read only.')) +
+    '<section class="card"><div class="row"><label for="companyCampaignCategory">' + tr('حالة الحملة','Campaign status') +
+    '</label><select id="companyCampaignCategory"><option value="open">' + tr('مفتوحة','Open') +
+    '</option><option value="closed">' + tr('مغلقة','Closed') +
+    '</option><option value="archived">' + tr('مؤرشفة','Archived') +
+    '</option></select></div><div id="companyCampaignResult" aria-live="polite"></div></section>';
+  const filter = $('companyCampaignCategory'), result = $('companyCampaignResult');
+  let request = 0;
+  const make = (tag,text,cls) => {
+    const node=document.createElement(tag); node.textContent=text;
+    if (cls) node.className=cls;
+    return node;
+  };
+  const load = async (page=0) => {
+    if (!currentView() || !filter.isConnected) return;
+    const token = ++request, category = filter.value;
+    const current = () => currentView() && filter.isConnected && request===token && filter.value===category;
+    result.textContent=tr('جارٍ تحميل الحملات…','Loading campaigns…');
+    try {
+      const provider = window.teamHubCompanyContextProviderReady
+        ? await window.teamHubCompanyContextProviderReady : window.teamHubCompanyContextProvider;
+      if (!current()) return;
+      const {loadCompanyCampaigns} = await import("./platform/company-campaigns-client.mjs");
+      if (!current()) return;
+      const data = await loadCompanyCampaigns({supabase:db,contextProvider:provider,category,page});
+      if (!current() || !data?.isCurrent()) return;
+      result.replaceChildren();
+      for (const c of data.campaigns) {
+        const card=make('article','','alert-item'), detail=make('div','','sp');
+        detail.append(make('b',c.title),make('p',tr('البداية: ','Starts: ')+fmtDate(c.starts_on),'muted'));
+        if (c.ends_on) detail.append(make('p',tr('النهاية: ','Ends: ')+fmtDate(c.ends_on),'muted'));
+        if (c.archived_at) detail.append(make('p',tr('الأرشفة: ','Archived: ')+fmtDT(c.archived_at),'muted'));
+        card.append(detail);result.append(card);
+      }
+      if (!data.campaigns.length) result.append(make('p',tr('مفيش حملات في الصفحة دي.','No campaigns on this page.'),'empty'));
+      if (page > 0 || data.hasNext) {
+        const nav=make('div','','monthly-report-actions');
+        const button=(title,target,disabled)=>{
+          const b=make('button',title,'btn sec');b.type='button';b.disabled=disabled;
+          b.onclick=()=>{ if (!b.disabled && current() && data.isCurrent()) void load(target); };return b;
+        };
+        nav.append(button(tr('السابق','Previous'),page-1,page===0),
+          make('span',tr('صفحة ','Page ')+num(page+1)),
+          button(tr('التالي','Next'),page+1,!data.hasNext));
+        result.append(nav);
+      }
+    } catch (error) {
+      if (!current()) return;
+      console.warn('[TEAMHUB] Company campaigns failed:',error);
+      result.textContent=tr('تعذر تحميل الحملات.','Campaigns could not load.');
+      const retry=make('button',tr('حاول تاني','Retry'),'btn sec');retry.type='button';
+      retry.onclick=()=>{if(current()) void load(page);};result.append(retry);
+    }
+  };
+  filter.onchange=()=>void load(0);
+  await load();
+}
+
 Owner.renderCampaigns = async function () {
   const sec = $('campaignsSection');
+  if (!sec) return;
+  const version = ++companyCampaignView;
+  if (companyCampaignMode()) return renderCompanyCampaigns(sec, version);
 
   const r = await safe(
     db.from('campaign_summary')
@@ -16858,12 +16936,14 @@ Owner.renderCampaigns = async function () {
       .order('starts_on', { ascending: false })
   );
 
+  if (version !== companyCampaignView || companyCampaignMode()) return;
   if (r.error) {
     sec.innerHTML = pageHead(lab('nav.campaigns')) + sqlWarn;
     return;
   }
 
   const list = await campaignStatsWithoutExcludedEmployee(r.data || []);
+  if (version !== companyCampaignView || companyCampaignMode()) return;
 
   // فصل الحملات المفتوحة والعادية والمؤرشفة
   const open = list.find(c => c.status === 'open' && !c.archived_at);
@@ -16982,6 +17062,7 @@ Owner.renderCampaigns = async function () {
 
       if (!t) throw new Error('اكتب اسم الحملة.');
 
+      if (companyCampaignMode() || version !== companyCampaignView) return;
       const result = await db.from('ad_campaigns').insert({
         title: t,
         starts_on: $('cpStart').value || cairoToday()
@@ -17007,6 +17088,7 @@ Owner.renderCampaigns = async function () {
         throw new Error('اسم الحملة لا يمكن أن يكون فارغاً.');
       }
 
+      if (companyCampaignMode() || version !== companyCampaignView) return;
       const u = await db.from('ad_campaigns')
         .update({ title: title.trim() })
         .eq('id', open.campaign_id);
@@ -17027,6 +17109,7 @@ Owner.renderCampaigns = async function () {
       if (!confirm('إغلاق الحملة؟ لن يستطيع الموظفون إرسال تقارير جديدة.')) return;
 
       guard(e.currentTarget, async () => {
+        if (companyCampaignMode() || version !== companyCampaignView) return;
         const result = await db.from('ad_campaigns')
           .update({ status: 'closed' })
           .eq('id', open.campaign_id);
@@ -17051,6 +17134,7 @@ Owner.renderCampaigns = async function () {
         'يمكنك استعادة الحملة لاحقاً.'
       )) return;
 
+      if (companyCampaignMode() || version !== companyCampaignView) return;
       const result = await db.from('ad_campaigns')
         .update({ archived_at: new Date().toISOString() })
         .eq('id', campaignId)
@@ -17071,6 +17155,7 @@ Owner.renderCampaigns = async function () {
 
       if (!confirm('استعادة الحملة إلى سجل الحملات السابقة؟')) return;
 
+      if (companyCampaignMode() || version !== companyCampaignView) return;
       const result = await db.from('ad_campaigns')
         .update({ archived_at: null })
         .eq('id', campaignId)
@@ -17085,7 +17170,11 @@ Owner.renderCampaigns = async function () {
   });
 };
 
-async function loadSettingsCampaign() { const c = await safe(db.from('ad_campaigns').select('*').eq('status', 'open').maybeSingle()); A.campaign = c.data || null; }
+async function loadSettingsCampaign() {
+  if (companyCampaignMode()) return;
+  const c = await safe(db.from('ad_campaigns').select('*').eq('status', 'open').maybeSingle());
+  if (!companyCampaignMode()) A.campaign = c.data || null;
+}
 
 // =====================================================================
 // أنواع الأبلكيشن
