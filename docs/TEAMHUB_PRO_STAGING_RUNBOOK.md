@@ -692,3 +692,11 @@ the cancellation audit. The draft denies direct browser calendar writes
 while retaining read policies. Verify both RPCs with the matching new
 tenant function in isolated staging before enabling any write flag.
 Request approval remains ungranted until its separately gated review service.
+
+The separate `company-leave-request-review` function is default off
+(`TENANT_LEAVE_REQUEST_REVIEW_ENABLED`). Approval also needs the separate
+`TENANT_LEAVE_REQUEST_APPROVAL_ENABLED` flag, the follow-on staged grant
+draft, and the matching unified manual calendar writers deployed to that
+isolated project. Exercise two synthetic companies, the exact reviewed
+employee/date/type, an allowance conflict, and same-request retries.
+The endpoint itself does not expose private notes or add a manager UI.

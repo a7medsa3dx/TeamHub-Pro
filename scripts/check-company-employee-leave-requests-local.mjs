@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {pathToFileURL} from "node:url";
+import {buildCompanyLeaveReviewHandler} from "../supabase/functions/company-leave-request-review/handler.mjs";
 import {buildCompanyEmployeeLeaveRequestsHandler} from "../supabase/functions/company-employee-leave-requests/handler.mjs";
 const {PGlite}=await import(process.env.TEAMHUB_PGLITE_MODULE?
   pathToFileURL(process.env.TEAMHUB_PGLITE_MODULE).href:"@electric-sql/pglite");
@@ -233,6 +234,9 @@ try{
   const manualDraft=await draft("20261211_company_leave_calendar_mutations");
   await db.exec("grant select,insert,update,delete on public.employee_days_off to authenticated; "+
     "create policy fixture_old_writer on public.employee_days_off for all to authenticated using(true) with check(true)");
+  const reviewGrants=await draft("20261211_company_leave_request_review_edge_grants");
+  await assert.rejects(db.exec(reviewGrants),/Unified tenant calendar policy/);
+  await db.exec("rollback");
   await db.exec(manualDraft);await db.exec(manualDraft);
   const batchSql="select public.record_company_manual_leave_days($1,$2,$3,$4::jsonb) as saved";
   const cancelSql="select public.cancel_company_approved_leave_day($1,$2,$3) as cancelled";
@@ -265,5 +269,38 @@ try{
   assert.equal((await list(peer)).find(row=>row.request_id===weekly).status,"withdrawn");
   await assert.rejects(approval({key:weekly,date:weeklyDate,type:weeklyType}),{code:"PT409"});
   console.log("Calendar cutover: service-only atomic manual batch, direct client writes denied, and cancellation reconciled with the linked request.");
+  await db.exec(reviewGrants);
+  await assert.rejects(as("authenticated",approveSql,[owner,north,target,peer,approveDate,annualType]),{code:"42501"});
+  const dayForEdge=await day(77);
+  const edgeReceipt=(await submit({actor:peer,key:id(190),date:dayForEdge,type:annualType}))[0].request_id;
+  const declineDay=await day(79);
+  const edgeDecline=(await submit({actor:peer,key:id(191),date:declineDay,type:annualType}))[0].request_id;
+  const reviewHandler=buildCompanyLeaveReviewHandler({enabled:()=>true,approvalEnabled:()=>true,
+    getUserClient:()=>({auth:{async getUser(token){
+      return {data:{user:{id:token==="owner-fixture"?owner:southAdmin}}};
+    }}}),
+    getServiceClient:()=>({async rpc(name,args){
+      try{
+        const list=name==="list_pending_company_leave_request_review";
+        const rows=list?await as("service_role",queueSql,[args.p_actor,args.p_company,args.p_page]):
+          await as("service_role",name==="approve_company_employee_leave_request"?approveSql:declineSql,
+            [args.p_actor,args.p_company,args.p_receipt,args.p_expected_employee,args.p_expected_date,args.p_expected_type]);
+        return {data:JSON.parse(JSON.stringify(rows.map(row=>row.leave_date instanceof Date?
+          {...row,leave_date:row.leave_date.toISOString().slice(0,10)}:row)))};
+      }catch(error){return {error:{code:error.code}};}
+    }}),
+  });
+  const managerCall=(body,key="owner-fixture")=>reviewHandler(new Request("https://fixture.invalid",{
+    method:"POST",headers:{authorization:"Bearer "+key},body:JSON.stringify({company_id:north,...body}),
+  }));
+  const reviewBody={action:"approve",request_id:edgeReceipt,employee_id:peer,leave_date:dayForEdge,leave_type:annualType};
+  assert.equal((await managerCall(reviewBody,"south-fixture")).status,403);
+  const edgeList=await (await managerCall({action:"list",page:0})).json();
+  assert.ok(edgeList.requests.some(row=>row.request_id===edgeReceipt));
+  assert.ok(edgeList.requests.every(row=>!("note" in row)));
+  assert.deepEqual(await (await managerCall(reviewBody)).json(),{success:true,company_id:north,request_id:edgeReceipt,status:"approved"});
+  assert.deepEqual(await (await managerCall({...reviewBody,action:"reject",request_id:edgeDecline,leave_date:declineDay})).json(),
+    {success:true,company_id:north,request_id:edgeDecline,status:"rejected"});
+  console.log("Review service: exact approvals and rejections through actual handler and SQL, staged grant guard and cross-company denial.");
   console.log("Employee leave request queue: authentic scope, effective setting, pending-only dates, exact retry, duplicate/pending caps and minimal histories.");
 }finally{await db.close();}

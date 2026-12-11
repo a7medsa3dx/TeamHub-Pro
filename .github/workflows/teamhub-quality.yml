@@ -301,6 +301,8 @@ jobs:
         run: deno check supabase/functions/company-employee-ratings/index.ts
       - name: Type-check employee leave request Edge Function
         run: deno check supabase/functions/company-employee-leave-requests/index.ts
+      - name: Type-check company leave review Edge Function
+        run: deno check supabase/functions/company-leave-request-review/index.ts
       - name: Type-check employee-login Edge Function
         run: deno check supabase/functions/employee-login/index.ts
       - name: Type-check admin-create-employee Edge Function
