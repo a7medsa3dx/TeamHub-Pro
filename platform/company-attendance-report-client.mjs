@@ -42,7 +42,7 @@ export async function loadCompanyAttendanceReport({supabase, contextProvider, da
   if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Invalid attendance report date.");
   const scope = captureScope(contextProvider);
   const [records, daysOff, employees] = await Promise.all([
-    readPages(supabase, scope, "attendance", "employee_id,check_in,check_out,late_minutes,break_start,break_end", "work_date", date),
+    readPages(supabase, scope, "attendance", "employee_id,check_in,check_out,late_minutes,break_start,break_end,attendance_type", "work_date", date),
     readPages(supabase, scope, "employee_days_off", "employee_id", "leave_date", date),
     loadEmployeeChoices({activeOnly: true})
   ]);

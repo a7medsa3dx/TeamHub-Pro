@@ -15292,10 +15292,87 @@ EL.appEditor = appEditor; EL.empOptions = empOptions; EL.field = field; EL.parse
 // =====================================================================
 // الرئيسية
 // =====================================================================
+function ownerHomeHeader() {
+  const homeDateLabel = (() => { try { return new Date().toLocaleDateString(document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn'), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' }); } catch (dateError) { console.warn('[TEAMHUB] dashboard date formatting fallback:', dateError); return new Date().toISOString().slice(0, 10); } })();
+  return '<div class="page-head home-page-head"><div class="sp"><h2>مركز العمليات</h2><p>' + homeDateLabel + '</p></div></div>';
+}
+
+function ownerHomeAttendanceBoard(today, E, records, daysOff) {
+  const rec = new Map((records || []).map(r => [r.employee_id, r]));
+  const dayOffRows = daysOff || [];
+  const dayOffByEmployee = new Map(dayOffRows.map(x => [x.employee_id, x]));
+  const onLeave = E.filter(e => dayOffByEmployee.has(e.id)).length;
+  let present = 0, onBreak = 0;
+  E.forEach(e => { const r = rec.get(e.id); if (r && r.check_in && !r.check_out) { if (r.break_start && !r.break_end) onBreak++; else present++; } });
+  const here = present + onBreak;
+  const timeOnly = value => value ? new Date(value).toLocaleTimeString((document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' }) : '—';
+  const dashboardIsEnglish = document.documentElement.lang === 'en';
+  const attendanceRows = E.slice().sort((a, b) => String(a.employee_code || '').localeCompare(String(b.employee_code || ''), 'en', { numeric: true })).map(emp => {
+    const r = rec.get(emp.id);
+    const leave = dayOffByEmployee.get(emp.id);
+    let state = dashboardIsEnglish ? 'Not Checked In' : 'لم يسجل الحضور', tone = 'p-gray';
+    if (leave) { state = dashboardIsEnglish ? 'On Leave' : 'إجازة'; tone = 'p-blue'; }
+    else if (r?.check_out) { state = dashboardIsEnglish ? 'Checked Out' : 'انصرف'; tone = 'p-gray'; }
+    else if (r?.break_start && !r?.break_end) { state = dashboardIsEnglish ? 'On Break' : 'في الاستراحة'; tone = 'p-amber'; }
+    else if (r?.break_end) { state = dashboardIsEnglish ? 'Returned from Break' : 'عاد من الاستراحة'; tone = 'p-blue'; }
+    else if (r?.check_in && r?.attendance_type === 'offsite') { state = dashboardIsEnglish ? 'Offsite Mission' : 'في مأمورية خارج المكتب'; tone = 'p-blue'; }
+    else if (r?.check_in) { state = dashboardIsEnglish ? 'Present' : 'حاضر'; tone = 'p-green'; }
+    return '<tr><td><b>' + esc(emp.full_name) + '</b></td><td>' + timeOnly(r?.check_in) + '</td><td>' + timeOnly(r?.break_start) + '</td><td>' + timeOnly(r?.break_end) + '</td><td>' + timeOnly(r?.check_out) + '</td><td><span class="pill ' + tone + '">' + state + '</span></td></tr>';
+  }).join('');
+  return '<section class="card home-attendance-board" style="margin:6px 0 12px;padding:10px 12px;border:1px solid #dce8ee;border-top:3px solid #168a75;border-radius:16px;box-shadow:0 5px 16px rgba(16,43,63,.05);box-sizing:border-box;min-width:0">' +
+    '<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:7px;min-width:0"><div style="min-width:0"><h3 style="margin:0;color:var(--text,#173b55);font-size:14px;line-height:1.25">🕘 ' + (dashboardIsEnglish ? "Today's Attendance Overview" : 'متابعة الحضور والانصراف اليوم') + '</h3><p class="muted small" style="margin:3px 0 0;font-size:10px;line-height:1.25">' + today + (dashboardIsEnglish ? ' · Actual recorded times for each employee' : ' · يتم عرض التوقيت الفعلي المسجل لكل موظف') + '</p></div>' +
+    '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0"><span class="pill p-green" style="display:inline-flex;align-items:center;white-space:nowrap;flex:0 0 auto;padding:4px 8px;font-size:11px;line-height:1.3">' + here + (dashboardIsEnglish ? ' Present Now' : ' حاضر الآن') + '</span><span class="pill p-amber" style="display:inline-flex;align-items:center;white-space:nowrap;flex:0 0 auto;padding:4px 8px;font-size:11px;line-height:1.3">' + onBreak + (dashboardIsEnglish ? ' On Break' : ' في الاستراحة') + '</span><span class="pill p-blue" style="display:inline-flex;align-items:center;white-space:nowrap;flex:0 0 auto;padding:4px 8px;font-size:11px;line-height:1.3">' + onLeave + (dashboardIsEnglish ? ' On Leave' : ' في إجازة') + '</span></div></div>' +
+    '<div class="home-attendance-table-wrap"><table class="home-attendance-table"><thead><tr><th>الموظف</th><th>الحضور</th><th>بداية الاستراحة</th><th>نهاية الاستراحة</th><th>الانصراف</th><th>الحالة الحالية</th></tr></thead><tbody>' + (attendanceRows || '<tr><td colspan="6">لا يوجد موظفون مسجلون.</td></tr>') + '</tbody></table></div></section>';
+
+}
+
+// Clear old tenant output synchronously when the workspace context changes.
+let ownerHomeLoadId = 0;
+window.addEventListener('teamhub:company-context-change', event => {
+  if (event.detail?.enabled !== true || !ownerHomeLoadId) return;
+  ++ownerHomeLoadId;
+  const box = $('homeWidgets');
+  if (box) box.replaceChildren();
+  if (A.activeNav === 'home' && event.detail.gate?.decision === 'open_dashboard' &&
+      ['owner', 'admin'].includes(event.detail.gate.role)) {
+    void Owner.renderHome();
+  }
+});
+
 Owner.renderHome = async function () {
   const box = $('homeWidgets'); if (!box) return;
+  const loadId = ++ownerHomeLoadId;
   box.innerHTML = '<div class="empty">جارٍ تحميل الملخص...</div>';
   const today = cairoToday(), ms = today.slice(0, 7) + '-01';
+  const provider = window.teamHubCompanyContextProviderReady
+    ? await window.teamHubCompanyContextProviderReady : window.teamHubCompanyContextProvider;
+  if (loadId !== ownerHomeLoadId) return;
+  if (provider?.enabled === true || window.teamHubCompanyContextBootstrapEnabled === true) {
+    const snapshot = provider?.getSnapshot?.();
+    const current = () => loadId === ownerHomeLoadId && cairoToday() === today &&
+      provider?.getSnapshot?.()?.company?.active === snapshot?.company?.active;
+    try {
+      const { loadCompanyAttendanceReport } = await import("./platform/company-attendance-report-client.mjs");
+      if (!current()) return;
+      const result = await loadCompanyAttendanceReport({
+        supabase: db, contextProvider: provider, date: today,
+        loadEmployeeChoices: loadCompanyAdminEmployeeChoices
+      });
+      if (!current() || !result?.isCurrent()) return;
+      box.innerHTML = ownerHomeHeader() + ownerHomeAttendanceBoard(today, result.employees, result.records, result.daysOff) +
+        '<div class="card"><p class="muted">' + esc(getAppLocale() === 'en'
+          ? 'Sales, campaigns, and daily reports are not available in this company view yet.'
+          : 'المبيعات والحملات والتقارير اليومية لسه مش متاحة في لوحة الشركة.') + '</p></div>';
+    } catch (error) {
+      if (!current()) return;
+      console.warn('[TEAMHUB] Company home attendance failed:', error);
+      box.innerHTML = ownerHomeHeader() + '<div class="card"><p>' +
+        esc(getAppLocale() === 'en' ? 'Company attendance could not load. Check your company selection and try again.' : 'تعذر تحميل حضور الشركة. تأكد من اختيار الشركة وحاول مرة تانية.') +
+        '</p><button class="btn sec" type="button" id="homeCompanyRetry">إعادة المحاولة</button></div>';
+      const retry = $('homeCompanyRetry'); if (retry) retry.onclick = () => Owner.renderHome();
+    }
+    return;
+  }
   const homeResults = await Promise.all([
     safe(db.from('profiles').select('id,full_name,job_title,employee_code').eq('role', 'employee').eq('active', true).order('employee_code'), 'تحميل قائمة الموظفين'),
     safe(db.from('attendance').select('employee_id,check_in,check_out,break_start,break_end,attendance_type').eq('work_date', today), 'تحميل الحضور والانصراف'),
@@ -15311,13 +15388,7 @@ Owner.renderHome = async function () {
   const homeErrors = homeResults
     .map((r, i) => r && r.error ? ['الموظفون','الحضور والانصراف','إجازات اليوم','مبيعات الشركة','تقارير اليوم','الحملة الحالية','التنبيهات','التنبيهات غير المقروءة','مبيعات الموظفين'][i] + ': ' + (r.error.message || 'تعذر التحميل') : null)
     .filter(Boolean);
-  const E = sortStaff(emps.data || []), reportEmployees = filterReportEmployees(E), rec = new Map((att.data || []).map(r => [r.employee_id, r]));
-  const dayOffRows = dayOffResult.data || [];
-  const dayOffByEmployee = new Map(dayOffRows.map(x => [x.employee_id, x]));
-  const onLeave = E.filter(e => dayOffByEmployee.has(e.id)).length;
-  let present = 0, onBreak = 0;
-  E.forEach(e => { const r = rec.get(e.id); if (r && r.check_in && !r.check_out) { if (r.break_start && !r.break_end) onBreak++; else present++; } });
-  const here = present + onBreak;
+  const E = sortStaff(emps.data || []), reportEmployees = filterReportEmployees(E);
   const eligibleIds = new Set(reportEmployees.map(e => e.id));
   const repSet = new Set((reps.data || []).map(r => r.employee_id).filter(id => eligibleIds.has(id)));
   const notSent = A.campaign ? reportEmployees.filter(e => !repSet.has(e.id)) : [];
@@ -15337,29 +15408,11 @@ Owner.renderHome = async function () {
   const plus = sales.reduce((s, r) => s + Number(r.plus_sales || 0), 0), triple = sales.reduce((s, r) => s + Number(r.triple_zero_sales || 0), 0);
   const pct = Number(c.achievement_percentage || 0);
 
-  const homeDateLabel = (() => { try { return new Date().toLocaleDateString(document.documentElement.lang === 'en' ? 'en-US' : (document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn'), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' }); } catch (dateError) { console.warn('[TEAMHUB] dashboard date formatting fallback:', dateError); return new Date().toISOString().slice(0, 10); } })();
-  let html = '<div class="page-head home-page-head"><div class="sp"><h2>مركز العمليات</h2><p>' + homeDateLabel + '</p></div></div>';
+  let html = ownerHomeHeader();
   if (homeErrors.length) {
     html += '<div class="card" style="margin:12px 0;border:1px solid #f0c36d;background:#fff9e9;color:#76520a"><b>بعض بيانات لوحة التحكم لم تُحمّل</b><ul style="margin:8px 0 0;padding-right:20px">' + homeErrors.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul><p class="small" style="margin:8px 0 0">باقي اللوحة سيظل متاحًا. افحص اتصال الإنترنت أو صلاحيات الجدول المذكور ثم اضغط تحديث.</p></div>';
   }
-  const timeOnly = value => value ? new Date(value).toLocaleTimeString((document.documentElement.lang === 'en' ? 'en-US' : 'ar-EG-u-nu-latn'), { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' }) : '—';
-  const dashboardIsEnglish = document.documentElement.lang === 'en';
-  const attendanceRows = E.slice().sort((a, b) => String(a.employee_code || '').localeCompare(String(b.employee_code || ''), 'en', { numeric: true })).map(emp => {
-    const r = rec.get(emp.id);
-    const leave = dayOffByEmployee.get(emp.id);
-    let state = dashboardIsEnglish ? 'Not Checked In' : 'لم يسجل الحضور', tone = 'p-gray';
-    if (leave) { state = dashboardIsEnglish ? 'On Leave' : 'إجازة'; tone = 'p-blue'; }
-    else if (r?.check_out) { state = dashboardIsEnglish ? 'Checked Out' : 'انصرف'; tone = 'p-gray'; }
-    else if (r?.break_start && !r?.break_end) { state = dashboardIsEnglish ? 'On Break' : 'في الاستراحة'; tone = 'p-amber'; }
-    else if (r?.break_end) { state = dashboardIsEnglish ? 'Returned from Break' : 'عاد من الاستراحة'; tone = 'p-blue'; }
-    else if (r?.check_in && r?.attendance_type === 'offsite') { state = dashboardIsEnglish ? 'Offsite Mission' : 'في مأمورية خارج المكتب'; tone = 'p-blue'; }
-    else if (r?.check_in) { state = dashboardIsEnglish ? 'Present' : 'حاضر'; tone = 'p-green'; }
-    return '<tr><td><b>' + esc(emp.full_name) + '</b></td><td>' + timeOnly(r?.check_in) + '</td><td>' + timeOnly(r?.break_start) + '</td><td>' + timeOnly(r?.break_end) + '</td><td>' + timeOnly(r?.check_out) + '</td><td><span class="pill ' + tone + '">' + state + '</span></td></tr>';
-  }).join('');
-  html += '<section class="card home-attendance-board" style="margin:6px 0 12px;padding:10px 12px;border:1px solid #dce8ee;border-top:3px solid #168a75;border-radius:16px;box-shadow:0 5px 16px rgba(16,43,63,.05);box-sizing:border-box;min-width:0">' +
-    '<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:7px;min-width:0"><div style="min-width:0"><h3 style="margin:0;color:var(--text,#173b55);font-size:14px;line-height:1.25">🕘 ' + (dashboardIsEnglish ? "Today's Attendance Overview" : 'متابعة الحضور والانصراف اليوم') + '</h3><p class="muted small" style="margin:3px 0 0;font-size:10px;line-height:1.25">' + today + (dashboardIsEnglish ? ' · Actual recorded times for each employee' : ' · يتم عرض التوقيت الفعلي المسجل لكل موظف') + '</p></div>' +
-    '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0"><span class="pill p-green" style="display:inline-flex;align-items:center;white-space:nowrap;flex:0 0 auto;padding:4px 8px;font-size:11px;line-height:1.3">' + here + (dashboardIsEnglish ? ' Present Now' : ' حاضر الآن') + '</span><span class="pill p-amber" style="display:inline-flex;align-items:center;white-space:nowrap;flex:0 0 auto;padding:4px 8px;font-size:11px;line-height:1.3">' + onBreak + (dashboardIsEnglish ? ' On Break' : ' في الاستراحة') + '</span><span class="pill p-blue" style="display:inline-flex;align-items:center;white-space:nowrap;flex:0 0 auto;padding:4px 8px;font-size:11px;line-height:1.3">' + onLeave + (dashboardIsEnglish ? ' On Leave' : ' في إجازة') + '</span></div></div>' +
-    '<div class="home-attendance-table-wrap"><table class="home-attendance-table"><thead><tr><th>الموظف</th><th>الحضور</th><th>بداية الاستراحة</th><th>نهاية الاستراحة</th><th>الانصراف</th><th>الحالة الحالية</th></tr></thead><tbody>' + (attendanceRows || '<tr><td colspan="6">لا يوجد موظفون مسجلون.</td></tr>') + '</tbody></table></div></section>';
+  html += ownerHomeAttendanceBoard(today, E, att.data, dayOffResult.data);
 
   html += '<div class="grid g-auto">' +
     kpi('c-blue', 'trend', 'مبيعات الشهر', num(c.total_sales || 0) + ' <small>جنيه</small>', num(pct.toFixed(1)) + '% من هدف الشركة') + '</div>'; 
@@ -15410,6 +15463,7 @@ Owner.renderHome = async function () {
     html += '<h3 style="margin-top:18px">إداراتي المخصصة</h3><div class="tile-grid">' + cust.map(s => '<button type="button" class="tile ' + (s.tile_size || 'md') + ' c-' + esc(s.color) + '" data-cs="' + s.id + '"><div class="cico">' + icon(s.icon, 22) + '</div><b>' + esc(s.title) + '</b>' + (s.description ? '<span class="muted small">' + esc(s.description) + '</span>' : '') + '</button>').join('') + '</div>';
   }
   html += '</div></div>';
+  if (loadId !== ownerHomeLoadId) return;
   box.innerHTML = html;
   const oc = $('homeOpenCamp'); if (oc) oc.onclick = () => (BUILTIN.find(b => b.key === 'campaigns')).go();
   qa('[data-cs]', box).forEach(b => b.onclick = () => { const it = navItems().find(x => x.key === 'cs:' + b.dataset.cs); if (it) it.go(); });
@@ -15420,11 +15474,14 @@ Owner.renderHome = async function () {
 const _renderHome = Owner.renderHome;
 Owner.renderHome = async function () {
   const box = $('homeWidgets');
-  try { return await _renderHome(); }
+  const render = _renderHome();
+  const loadId = ownerHomeLoadId;
+  try { return await render; }
   catch (error) {
+    if (loadId !== ownerHomeLoadId) return;
     console.error('[TEAMHUB] dashboard render failed:', error);
     if (box) box.innerHTML = '<div class="card" style="border:1px solid #e5a1a1;background:#fff5f5;color:#8b2525;padding:18px"><h3 style="margin-top:0">تعذر فتح الصفحة الرئيسية</h3><p>حدث خطأ أثناء تجهيز لوحة التحكم.</p><pre style="white-space:pre-wrap;direction:ltr;text-align:left;font-size:12px"></pre><button type="button" class="btn sec" id="homeRetryRender">إعادة المحاولة</button></div>';
-    const pre = box && box.querySelector('pre'); if (pre) pre.textContent = error && (error.stack || error.message) || String(error);
+    const pre = box && box.querySelector('pre'); if (pre && window.teamHubCompanyContextBootstrapEnabled !== true && window.teamHubCompanyContextProvider?.enabled !== true) pre.textContent = error && (error.stack || error.message) || String(error);
     const retry = $('homeRetryRender'); if (retry) retry.onclick = () => Owner.renderHome();
   }
 };
@@ -20569,7 +20626,7 @@ function initEmployee(){if(!owner()&&document.body.dataset.preview!=='1'){render
 const oldOnShow=window.Emp?.onShow;if(oldOnShow)window.Emp.onShow=function(){oldOnShow.apply(this,arguments);initEmployee();};
  // Also initialize when a restored employee session is already active at script startup.
  if(uid()&&!owner()&&document.body.dataset.preview!=='1')initEmployee();
-const oldOwnerRender=window.Owner?.renderHome;if(oldOwnerRender)window.Owner.renderHome=async function(){const r=await oldOwnerRender.apply(this,arguments);if(owner()){refreshManager();setupRealtime();}return r;};
+const oldOwnerRender=window.Owner?.renderHome;if(oldOwnerRender)window.Owner.renderHome=async function(){const r=await oldOwnerRender.apply(this,arguments);if(owner() && window.teamHubCompanyContextBootstrapEnabled !== true && window.teamHubCompanyContextProvider?.enabled !== true){refreshManager();setupRealtime();}return r;};
 // Owner cold-start: start after auth AND owner profile hydration; retry if the profile arrives after DOMContentLoaded.
 let __elOwnerBootAttempts=0,__elOwnerBootTimer=null,__elOwnerBootDone=false;
 function __elBootOwnerNotebook(){
