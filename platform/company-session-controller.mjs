@@ -57,6 +57,17 @@ export function createCompanySessionController({ invoke, onChange = () => {} } =
       if (disposed || requestRevision !== revision) return snapshot(state);
 
       if (result.ok) {
+        // A valid membership in another workspace is not confirmation of the
+        // company the user selected. Never open that workspace as a fallback.
+        if (companyId !== null && result.actor.company_id !== companyId) {
+          return setState({
+            status: "error",
+            active: null,
+            companies: freeze([]),
+            reason: "company_context_mismatch",
+            error: null
+          });
+        }
         return setState({
           status: "ready",
           active: result,

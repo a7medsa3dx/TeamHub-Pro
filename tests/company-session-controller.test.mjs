@@ -284,3 +284,25 @@ test("revalidation rejects a successful response for a different workspace", asy
   assert.equal(current.reason, "company_context_mismatch");
   assert.equal(current.active, null);
 });
+
+test("selecting a workspace rejects a mismatched successful response before opening a dashboard",async()=>{
+  const changes=[];
+  let replyWithWrongCompany=true;
+  const controller=createCompanySessionController({
+    onChange:s=>changes.push(s),
+    invoke:async(_name,{body})=>({data:body.company_id
+      ? selected(companies[replyWithWrongCompany?0:1])
+      : {code:"COMPANY_SELECTION_REQUIRED",requires_company_selection:true,companies},error:null}),
+  });
+  await controller.load();
+  const rejected=await controller.selectCompany("co-b");
+  assert.equal(rejected.status,"error");
+  assert.equal(rejected.reason,"company_context_mismatch");
+  assert.equal(rejected.active,null);
+  assert.deepEqual(rejected.companies,[]);
+  assert.ok(changes.every(s=>s.active===null));
+  replyWithWrongCompany=false;
+  await controller.load();
+  const recovered=await controller.selectCompany("co-b");
+  assert.equal(recovered.active.company.id,"co-b");
+});

@@ -56,7 +56,45 @@ try {
       : mode==="new sign-out" ? {text:"unauthenticated",calls:0,status:"unauthenticated"}
         : {text:"error",calls:0,status:"error"});
   }
-  console.log("Chromium company session: newest sign-in and sign-out win, unconfirmed storage error stays closed.");
+  await page.goto(origin);
+  const selection=await page.evaluate(async()=>{
+    const {bootLegacyCompanySession}=await import("/platform/legacy-app-company-session.mjs");
+    const {buildCompanySelectionViewModel}=await import("/platform/company-selection-view-model.mjs");
+    const companies=[{id:"fixture-north",name:"North Fixture",role:"owner"},
+      {id:"fixture-south",name:"South Fixture",role:"member"}];
+    let wrong=true;
+    const published=[];
+    const bridge=bootLegacyCompanySession({enabled:true,supabase:{
+      auth:{async getSession(){return {data:{session:{user:{id:"fixture-user"}}}};},
+        onAuthStateChange(){return {data:{subscription:{unsubscribe(){}}}};}},
+      functions:{async invoke(_name,{body}){
+        if(!body.company_id)return {data:{code:"COMPANY_SELECTION_REQUIRED",requires_company_selection:true,companies}};
+        const company=companies[wrong?0:1];
+        return {data:{success:true,actor:{user_id:"fixture-user",company_id:company.id,role:company.role},
+          company,available_companies:companies}};
+      }},
+    }});
+    window.addEventListener("teamhub:company-session-change",({detail})=>{
+      const state=buildCompanySelectionViewModel(detail,"en");
+      const panel=document.querySelector("output");
+      if(detail.company.active) {
+        published.push(detail.company.active.company.name);
+        panel.textContent=detail.company.active.company.name;
+      } else panel.textContent=state.text?.message??state.status;
+    });
+    await bridge.start();
+    const mismatch=await bridge.selectCompany("fixture-south");
+    const message=document.querySelector("output").textContent;
+    wrong=false;
+    await bridge.reloadCompanyChoices();
+    const recovered=await bridge.selectCompany("fixture-south");
+    bridge.stop();
+    return {rejected:mismatch.reason,message,opened:recovered.active?.company?.name,published};
+  });
+  assert.deepEqual(selection,{rejected:"company_context_mismatch",
+    message:"Could not load your available companies. Please try again.",
+    opened:"South Fixture",published:["South Fixture"]});
+  console.log("Chromium company session: auth events, closed fallback, mismatched company rejected, retry opens the selected company only.");
 } finally {
   await browser.close();
 }
