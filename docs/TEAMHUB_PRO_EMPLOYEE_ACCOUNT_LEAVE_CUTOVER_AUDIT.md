@@ -226,3 +226,37 @@ customer is searched or changed. The private receipt contains only a
 digest and scoped identifiers; service and browser execution grants remain
 revoked. Select the approved company catalog and verify live column types
 and triggers on isolated staging before enabling the separate service/UI.
+
+### Recheck before asking for release approval
+
+1. **Branch parity and local regression.** Record the exact development SHA
+   and GitHub workflow result. Run `node scripts/check-staff-rollout-local.mjs`
+   with the four absolute local paths above. Its Chromium runs never use live
+   employee data. It now also covers report CSV, customer execution filters,
+   manager sale-request refresh, the employee account and agreement summary,
+   and assigned projects. Local success does not enable any flag.
+2. **Repeat actual Auth, PostgREST and Storage tests on that same SHA.** The
+   Windows disposable-stack report on Codex's
+   [verification branch](https://github.com/a7medsa3dx/TeamHub-Pro/commit/f4fe07aa8ca142fa72659828a5cfa8d4a6b396c8)
+   documents an older revision (`a32f65d` plus its fixture kit). Reproduce on the
+   release candidate with two synthetic workspaces and exact scoped actors.
+   Verify current/denied login and workspace switching, retained and cleared
+   sessions, wrong-company rows and writes rejected, private media retry
+   without duplicate objects, authorized download and denied direct access.
+   Do not substitute the production backend or reuse fixture-only grants.
+3. **Verify each enabled workflow and leave unchecked gates off.** Validate
+   employee attendance and leave limits, manager approvals, first/same-day
+   report submission and replay, existing and first-company invites, and the
+   social consent/privacy/blocked-account boundaries actually enabled. Check
+   signup and project-read prerequisites separately. Public previews must use
+   explicitly isolated server configuration; never open the raw development
+   page as a live integration test.
+4. **Keep sale mutations out of cutover until the schema is known.** The
+   read-only [Codex preflight](https://github.com/a7medsa3dx/TeamHub-Pro/commit/21b653357c04b813769e5d58ca585f7038dc723b)
+   is evidence of a check, not implementation of approval or commission.
+   Missing routines and write-hook prerequisites are detailed in
+   [the sale request checklist](TEAMHUB_SALE_REQUEST_WRITE_STAGING.md).
+   Do not infer atomicity from UI behavior or existing calculated totals.
+5. **Approval is a separate step.** Record remaining blockers, flag state
+   and rollback for the reviewed branch; do not merge, deploy, or touch the
+   live employee project without explicit approval.
