@@ -242,6 +242,49 @@ try{
   assert.ok(kept.removed_at);
   console.log("Own comment removal SQL: exact author and parent, persists with hidden parent, excludes soft-removed text.");
 
+  await db.exec(await draft("20261207_global_connections"));
+  await db.exec(await draft("20261211_profile_post_selected_connections"));
+  const selectedTable="private.profile_post_selected_connections";
+  const selectedSignature="private.is_selected_profile_post_connection(uuid,uuid)";
+  const rows=async(sql,args=[])=>(await db.query(sql,args)).rows;
+  const permitted=async(viewer,post)=>(await rows("select private.is_selected_profile_post_connection($1,$2) as ok",[viewer,post]))[0].ok;
+  for(const role of ["anon","authenticated","service_role"]){
+    assert.deepEqual(await rows("select has_function_privilege($1,$2,'EXECUTE') as ok",[role,selectedSignature]),[{ok:false}]);
+    assert.deepEqual(await rows("select has_table_privilege($1,$2,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') as ok",[role,selectedTable]),[{ok:false}]);
+  }
+  const [selected,otherSelected]=await rows("insert into public.profile_text_posts(author_id,body) values ($1,'Only selected connection'),($1,'Another private post') returning id",[author]);
+  const agreed="2026-12-01T10:00:00Z", renewed="2026-12-02T12:00:00Z";
+  await rows("update public.profiles set active=true,account_status='active',profile_visibility='connections',discoverable=false where id=$1",[author]);
+  const [relationship]=await rows("insert into public.user_connections(requester_id,recipient_id,status,responded_at) values ($2,$1,'accepted',$3) returning id",[author,reader,agreed]);
+  const [different]=await rows("insert into public.user_connections(requester_id,recipient_id,status,responded_at) values ($1,$2,'accepted',$3) returning id",[author,unlisted,agreed]);
+  await rows("insert into "+selectedTable+" values ($1,$2,$3,$4),($5,$2,$6,$4)",[selected.id,reader,relationship.id,agreed,otherSelected.id,different.id]);
+  assert.equal(await permitted(reader,selected.id),true); // Author-discoverability stays off.
+  assert.equal(await permitted(reader,otherSelected.id),false); // Wrong accepted pair, same author.
+  assert.equal(await permitted(unlisted,selected.id),false); // Accepted, but not explicitly selected.
+  assert.equal(await permitted(author,selected.id),false); // Ordinary owner view remains separate.
+  assert.equal(await permitted(null,selected.id),false);
+  assert.deepEqual(await as(reader,"select id from public.profile_text_posts where id=$1",[selected.id]),[]); // No active read path changed.
+  for(const [blockerId,blockedId] of [[author,reader],[reader,author]]){
+    await rows("insert into public.user_blocks(blocker_id,blocked_id) values ($1,$2)",[blockerId,blockedId]);
+    assert.equal(await permitted(reader,selected.id),false);
+    await rows("delete from public.user_blocks where blocker_id=$1 and blocked_id=$2",[blockerId,blockedId]);
+  }
+  await rows("update public.profiles set account_status='suspended' where id=$1",[reader]);
+  assert.equal(await permitted(reader,selected.id),false);
+  await rows("update public.profiles set account_status='active' where id=$1",[reader]);
+  await rows("update public.profiles set profile_visibility='private' where id=$1",[author]);
+  assert.equal(await permitted(reader,selected.id),false);
+  await rows("update public.profiles set profile_visibility='connections' where id=$1",[author]);
+  await rows("update public.user_connections set status='pending',responded_at=null where id=$1",[relationship.id]);
+  assert.equal(await permitted(reader,selected.id),false);
+  await rows("update public.user_connections set status='accepted',responded_at=$2 where id=$1",[relationship.id,renewed]);
+  assert.equal(await permitted(reader,selected.id),false); // No automatic revival of old selection.
+  await rows("update "+selectedTable+" set connection_accepted_at=$2 where post_id=$1",[selected.id,renewed]);
+  assert.equal(await permitted(reader,selected.id),true);
+  await rows("update public.profile_text_posts set removed_at=now() where id=$1",[selected.id]);
+  assert.equal(await permitted(reader,selected.id),false);
+  console.log("Selected audience: explicit post choice, accepted pair, newer acceptance needs reselection, blocks and removals deny, no active grants.");
+
   console.log("Public comments SQL: minimal fields, reader/author/block checks, no direct grants, write burst limit.");
   console.log("Profile text post SQL: private default, block rules, service-only creation and owner-only explicit transitions.");
 }finally{await db.close();}
