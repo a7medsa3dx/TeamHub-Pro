@@ -13,7 +13,7 @@ if (process.argv.length !== 2) {
 
 const scripts = new URL("./", import.meta.url);
 const fixtures = readdirSync(scripts)
-  .filter(name => /^check-(?:workspace-drafts|profile-text-posts|company-[a-z0-9-]+)-local\.mjs$/.test(name))
+  .filter(name => /^check-(?:workspace-drafts|profile-text-posts|profile-post-images|company-[a-z0-9-]+)-local\.mjs$/.test(name))
   .sort();
 if (!fixtures.length || !fixtures.includes("check-workspace-drafts-local.mjs")) {
   console.error("No workspace SQL fixture found; run from a complete checkout.");

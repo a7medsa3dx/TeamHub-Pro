@@ -566,3 +566,23 @@ request or show scores in search results. Confirm a score-only badge for an
 eligible profile and no badge for unavailable, private, blocked or revoked
 profiles. Close or switch the profile, or sign out, while a lookup is
 pending, and confirm no late badge appears. Test before enabling any flag.
+
+### Profile post image foundation (no upload or public URL yet)
+
+Only in an isolated staging project, provision a private
+`teamhub-profile-post-images` bucket through the Storage API or dashboard
+with JPEG, PNG and WebP enabled and a 5 MiB per-object limit. Do not expose
+the bucket publicly or issue signed URLs; the SQL draft checks configuration
+and blocks direct browser access, even alongside older broad policies. It
+does not apply changes itself. Four ordered image slots per existing private
+post are available to the future trusted service. Custom and company-only
+audiences are not implemented by this draft.
+
+Before enabling an upload service, validate dimensions and decode/re-encode
+allowed image bytes without original metadata, write a new UUID path without
+upsert, and remove orphaned objects through the Storage API after failed
+finalization. Recheck current audience for each authenticated binary download;
+do not send storage paths or signable URLs to clients. In addition to SQL
+fixtures, verify actual staging uploads, downloads, cleanup, and access
+revocation. This draft does not add an image-only composer or enable any live
+feature.
