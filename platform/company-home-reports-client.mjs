@@ -3,7 +3,7 @@ import {captureCompanyAdminScope} from "./company-attendance-report-client.mjs";
 const PAGE = 500;
 const REPORT_KEYS = ["daily_reports_required", "reports_visible_to_manager"];
 
-async function readAll(scope, queryPage) {
+export async function readCompanyReportPages(scope, queryPage) {
   const rows = [];
   for (let offset = 0; scope.isCurrent(); offset += PAGE) {
     const {data, error} = await queryPage().range(offset, offset + PAGE - 1);
@@ -31,13 +31,13 @@ export async function loadCompanyHomeReports({supabase, contextProvider, workDat
     return {campaign:null, sent:[], pending:[], isCurrent:scope.isCurrent};
   }
   const [settings, exemptions, reports] = await Promise.all([
-    readAll(scope, () => read("employee_task_settings", "employee_id,setting_key,setting_value")
+    readCompanyReportPages(scope, () => read("employee_task_settings", "employee_id,setting_key,setting_value")
       .in("setting_key", REPORT_KEYS).lte("effective_from", workDate)
       .order("employee_id").order("setting_key").order("effective_from", {ascending:false})
       .order("updated_at", {ascending:false})),
-    readAll(scope, () => read("daily_report_exemptions", "employee_id")
+    readCompanyReportPages(scope, () => read("daily_report_exemptions", "employee_id")
       .eq("report_date", workDate).order("employee_id")),
-    readAll(scope, () => read("daily_reports", "employee_id")
+    readCompanyReportPages(scope, () => read("daily_reports", "employee_id")
       .eq("campaign_id", campaign.campaign_id).eq("report_date", workDate).order("employee_id").order("id"))
   ]);
   if (!scope.isCurrent() || !settings || !exemptions || !reports) return null;

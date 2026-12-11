@@ -15657,8 +15657,81 @@ Owner.renderAlerts = async function () {
 // =====================================================================
 // التقارير اليومية
 // =====================================================================
+let ownerReportsLoadId = 0;
+window.addEventListener('teamhub:company-context-change', event => {
+  if (event.detail?.enabled !== true || !ownerReportsLoadId) return;
+  ++ownerReportsLoadId;
+  const sec = $('reportsSection');
+  if (sec) sec.replaceChildren();
+  if (A.activeNav === 'reports' && event.detail.gate?.decision === 'open_dashboard' &&
+      ['owner', 'admin'].includes(event.detail.gate.role)) void Owner.renderReports();
+});
+
+function ownerCompanyReportRows(rows, en) {
+  const labels = en ? ['Employee','Campaign','Total','Interested','No reply','Not interested','With them'] :
+    ['الموظف','الحملة','الإجمالي','مهتم','لم يرد','غير مهتم','معاهم'];
+  if (!rows.length) return '<div class="empty">' + (en ? 'No visible reports for this date.' : 'لا توجد تقارير ظاهرة في التاريخ ده.') + '</div>';
+  const metrics = ['total_messages','interested','no_reply','not_interested','with_them'];
+  return '<div class="home-attendance-table-wrap"><table class="home-attendance-table"><thead><tr>' +
+    labels.map(label => '<th>' + label + '</th>').join('') + '</tr></thead><tbody>' + rows.map(row =>
+      '<tr><td><b>' + esc(row.employeeName || '—') + '</b></td><td>' + esc(row.campaign_title_snapshot || '—') + '</td>' +
+      metrics.map(key => '<td>' + num(row[key] ?? 0) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+}
+
+async function renderOwnerCompanyReports(sec, provider, viewId) {
+  const en = getAppLocale() === 'en';
+  const today = cairoToday();
+  sec.innerHTML = pageHead(en ? 'Daily reports' : 'التقارير اليومية',
+    en ? 'Read-only daily summary for the selected company.' : 'ملخص يومي للعرض فقط للشركة المختارة.') +
+    '<div class="card"><label for="rpCompanyDate">' + (en ? 'Report date' : 'تاريخ التقرير') +
+    '</label><input type="date" id="rpCompanyDate" value="' + today + '" max="' + today + '"></div>' +
+    '<div id="rpCompanyResults" class="card" aria-live="polite"></div>';
+  const input = $('rpCompanyDate'), box = $('rpCompanyResults');
+  let requestId = 0;
+  const load = async () => {
+    const id = ++requestId, date = input.value;
+    const active = provider?.getSnapshot?.()?.company?.active;
+    const current = () => ownerReportsLoadId === viewId && input.isConnected && requestId === id &&
+      input.value === date && provider?.getSnapshot?.()?.company?.active === active;
+    if (!date) {
+      box.textContent = en ? 'Choose a report date.' : 'اختار تاريخ التقرير.';
+      return;
+    }
+    box.textContent = en ? 'Loading reports…' : 'جارٍ تحميل التقارير…';
+    try {
+      const { loadCompanyManagerReports } = await import("./platform/company-manager-reports-client.mjs");
+      if (!current()) return;
+      const result = await loadCompanyManagerReports({
+        supabase:db, contextProvider:provider, date, policyDate:cairoToday(),
+        loadEmployeeChoices:loadCompanyAdminEmployeeChoices
+      });
+      if (current() && result?.isCurrent()) box.innerHTML = ownerCompanyReportRows(result.rows,en);
+    } catch (error) {
+      if (!current()) return;
+      console.warn('[TEAMHUB] Company daily reports failed:', error);
+      box.textContent = en ? 'Company reports could not load.' : 'تعذر تحميل تقارير الشركة.';
+    }
+  };
+  input.onchange = load;
+  await load();
+}
+
 Owner.renderReports = async function (focusReportId) {
   const sec = $('reportsSection');
+  if (!sec) return;
+  const viewId = ++ownerReportsLoadId;
+  let provider;
+  try {
+    provider = window.teamHubCompanyContextProviderReady
+      ? await window.teamHubCompanyContextProviderReady : window.teamHubCompanyContextProvider;
+  } catch (error) {
+    if (viewId === ownerReportsLoadId) sec.textContent = 'تعذر تحميل بيانات الشركة.';
+    return;
+  }
+  if (viewId !== ownerReportsLoadId) return;
+  if (provider?.enabled === true || window.teamHubCompanyContextBootstrapEnabled === true) {
+    return renderOwnerCompanyReports(sec,provider,viewId);
+  }
   const camps = await safe(db.from('ad_campaigns').select('id,title,status,starts_on,ends_on').order('created_at', { ascending: false }));
   if (camps.error) { sec.innerHTML = pageHead(lab('nav.reports')) + sqlWarn; return; }
   await loadEmployees();
