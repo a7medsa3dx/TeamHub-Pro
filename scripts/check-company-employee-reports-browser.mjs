@@ -31,7 +31,7 @@ const staticPreview=async(req,res)=>{
       if(html.split(marker).length!==2)throw new Error("Company bootstrap test anchor missing");
       // Enable only in this temporary, loopback-served browser fixture.
       file=html.replace(marker,
-        "window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; window.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED = true; window.TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED = true; window.TEAMHUB_PRIVATE_EMPLOYEE_RATINGS_ENABLED = true; "+(badgeFixture?"window.TEAMHUB_EMPLOYEE_RATING_BADGE_PUBLICATION_ENABLED = true; ":"")+(leaveRequestFixture?"window.TEAMHUB_EMPLOYEE_LEAVE_REQUESTS_ENABLED = true; ":"")+marker.replace("false","true"));
+        "window.TEAMHUB_COMPANY_OFFSITE_ATTENDANCE_ENABLED = true; window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; window.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED = true; window.TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED = true; window.TEAMHUB_PRIVATE_EMPLOYEE_RATINGS_ENABLED = true; "+(badgeFixture?"window.TEAMHUB_EMPLOYEE_RATING_BADGE_PUBLICATION_ENABLED = true; ":"")+(leaveRequestFixture?"window.TEAMHUB_EMPLOYEE_LEAVE_REQUESTS_ENABLED = true; ":"")+marker.replace("false","true"));
     }
     const mime={".mjs":"text/javascript",".html":"text/html; charset=utf-8",".png":"image/png",".ico":"image/x-icon"};
     res.writeHead(200,{"Content-Type":mime[extname(name)]??"application/octet-stream","Cache-Control":"no-store"}).end(file);
@@ -52,6 +52,8 @@ const b64=value=>Buffer.from(JSON.stringify(value)).toString("base64url");
 const now=Math.floor(Date.now()/1000),parts=b64({alg:"HS256",typ:"JWT"})+"."+b64({sub:employee,
   aud:"authenticated",role:"authenticated",iat:now,exp:now+3600});
 const token=parts+"."+createHmac("sha256","local-fixture-signature-only").update(parts).digest("base64url");
+let offsiteFixture=false;
+const offsiteRecords=new Map();
 let attendanceMode="normal",releaseAttendance=()=>{},onAttendanceHeld=()=>{};
 const attendanceWrites=[],attendanceReads=[],leaveCalls=[],submitLeaveCalls=[],recordedLeave=new Map();
 let holdLeave=false,releaseLeave=()=>{},onLeaveHeld=()=>{};
@@ -120,8 +122,18 @@ try{
     if(url.pathname==="/functions/v1/employee-attendance"){
       const chunks=[];for await(const chunk of req)chunks.push(chunk);
       const body=JSON.parse(Buffer.concat(chunks).toString()),company=companies.find(row=>row.id===body.company_id);
-      if(body.action==="status")return reply(200,{success:true,company_id:body.company_id,checkout_reminder_due:false,work_date:"2026-12-11"});
+      if(body.action==="status")return reply(200,{success:true,company_id:body.company_id,checkout_reminder_due:false,work_date:cairoDay,
+        offsite_check_in_available:offsiteFixture&&company?.id===companies[1].id&&!offsiteRecords.has(company.id)});
       attendanceWrites.push({body,auth});
+      if(offsiteFixture&&method==="POST"&&auth==="Bearer "+token&&company?.id===companies[1].id){
+        const existing=offsiteRecords.get(company.id),time=cairoDay+"T10:00:00Z";
+        if(body.latitude!==null||body.longitude!==null||body.accuracy!==null||
+          (body.action==="offsite_check_in"?!!existing:!existing))return reply(403,{error:"Offsite scope mismatch"});
+        if(body.action==="offsite_check_in")offsiteRecords.set(company.id,{attendance_type:"offsite",check_in:time});
+        else if(["break_start","break_end","check_out"].includes(body.action))existing[body.action]=time;
+        else return reply(403,{error:"Unexpected test action"});
+        return reply(200,{success:true,company_id:company.id,attendance_type:"offsite",message:"Recorded "+body.action});
+      }
       if(method!=="POST"||auth!=="Bearer "+token||!company||body.action!=="check_in")
         return reply(403,{error:"Attendance scope was not verified"});
       const currentMode=attendanceMode;
@@ -163,7 +175,7 @@ try{
         attendanceReads.push({scope,employee:q.get("employee_id"),workDate:q.get("work_date"),method,auth});
         if(!company||auth!=="Bearer "+token||q.get("employee_id")!=="eq."+employee||method!=="GET")
           return reply(403,{message:"Attendance preflight scope mismatch"});
-        return rows([]);
+        return rows(offsiteRecords.has(company.id)?[offsiteRecords.get(company.id)]:[]);
       }
       if(table==="employee_days_off"){
         const employeeFilter=q.get("employee_id"),date=q.get("leave_date");
@@ -421,6 +433,34 @@ try{
     await requestPanel.getByText("No requests on this page.").waitFor();
     assert.doesNotMatch(await requestPanel.textContent(),/Fixture South|Fixture employee note|Pending review/);
   }else assert.equal(await requestPanel.count(),0);
+  // Switch a fixture in which only South may start an offsite shift.
+  offsiteFixture=true;
+  await reportsNav.click();
+  if(await page.evaluate(()=>window.teamHubCompanyContextProvider.getSnapshot().gate.companyId)!==companies[0].id)
+    await choose(companies[0].name);
+  await box.getByText("Fixture North report",{exact:true}).waitFor();
+  await attendanceNav.click();
+  const offsite=page.locator("#offsiteCheckInButton");
+  await offsite.waitFor({state:"hidden"});
+  await reportsNav.click();await choose(companies[1].name);
+  await box.getByText("Fixture South report",{exact:true}).waitFor();
+  await attendanceNav.click();
+  const shiftStart=attendanceWrites.length;
+  await offsite.click();
+  await attStatus.getByText("Recorded offsite_check_in",{exact:false}).waitFor();
+  await offsite.waitFor({state:"hidden"});
+  for(const [id,action] of [["#breakStartButton","break_start"],["#breakEndButton","break_end"],["#checkOutButton","check_out"]]){
+    await page.locator(id).click();
+    await attStatus.getByText("Recorded "+action,{exact:false}).waitFor();
+  }
+  assert.deepEqual(attendanceWrites.slice(shiftStart).map(x=>x.body.action),["offsite_check_in","break_start","break_end","check_out"]);
+  assert.ok(attendanceWrites.slice(shiftStart).every(({body,auth})=>auth==="Bearer "+token&&body.company_id===companies[1].id&&
+    body.latitude===null&&body.longitude===null&&body.accuracy===null));
+  assert.equal(offsiteRecords.has(companies[0].id),false);
+  offsiteFixture=false;
+  // Move back before checking that THIS workspace's role change closes its shell.
+  await reportsNav.click();await choose(companies[0].name);
+  await box.getByText("Fixture North report",{exact:true}).waitFor();
   // If the selected tenant role changes, the prior role's shell and data
   // must close, even when this identity is a legacy global owner.
   northRole="admin";
@@ -466,7 +506,7 @@ try{
   assert.equal((await leaves.textContent())?.trim(),"");
   if(leaveRequestFixture)await requestPanel.waitFor({state:"hidden"});
   assert.ok(intercepted.every(url=>!url.includes(".supabase.co")));
-  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503. All Auth/API responses are synthetic.");
+  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503, and a scoped offsite shift from start to checkout. All Auth/API responses are synthetic.");
 }finally{
   releaseNorth();releaseAttendance();releaseLeave();
   await browser?.close();

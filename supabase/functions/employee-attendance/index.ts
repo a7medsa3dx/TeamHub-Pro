@@ -475,6 +475,8 @@ Deno.serve(async (req) => {
         success: true,
         company_id: actor.companyId,
         work_date: date,
+        offsite_check_in_available: Boolean(offsiteAllowed && taskEnabled("attendance_enabled", true) &&
+          !dayOff && !record?.check_in && Number.isFinite(endMinutes) && minutes <= endMinutes),
         checkout_reminder_due: Boolean(record?.check_in && !record?.check_out &&
           Number.isFinite(endMinutes) && minutes >= endMinutes),
       });

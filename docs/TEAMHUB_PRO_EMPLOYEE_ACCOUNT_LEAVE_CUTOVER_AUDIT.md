@@ -79,3 +79,14 @@ separately by the existing roster endpoint.
 
 Keep the frontend flag and the existing member-management service flag off in
 production. The local browser fixture is not evidence for hosted staging.
+
+### Offsite check-in button
+
+The tenant-only button is off by default
+(`TEAMHUB_COMPANY_OFFSITE_ATTENDANCE_ENABLED`). When enabled for an isolated
+test build, the read-only attendance status endpoint supplies permission for
+the authenticated employee, selected company and current Cairo work date. The
+button is hidden on context change until the new status is confirmed; the
+actual offsite write independently rechecks the same server rules. The
+two-company synthetic browser fixture covers the whole offsite shift
+(check-in, break start/end, checkout) without location coordinates.
