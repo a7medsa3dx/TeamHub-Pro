@@ -178,11 +178,24 @@ async function checkEmployee({employee, outsider}) {
     if(ownHistory.status!==404||(await ownHistory.clone().json()).code!=="PGRST202")break;
     if(attempt<19)await new Promise(resolve=>setTimeout(resolve,500));
   }
-  assert.deepEqual((await json(ownHistory,"own request history"))
-    .map(row=>[row.request_id,row.status]),[["111","pending"]]);
-  assert.equal((await history(employee,south)).status,403);
-  assert.deepEqual((await json(await history(outsider,south),"other employee's own history"))
-    .map(row=>row.request_id),["222"]);
+  assert.equal(ownHistory.status,403,"The checked-in draft must remain disabled");
+  assert.match((await ownHistory.json()).message,/permission denied for function/);
+
+  const signature="public.get_company_employee_sale_request_history(uuid, integer)";
+  // Exercise the planned grant only in this disposable test database.
+  await sql("grant execute on function "+signature+" to authenticated;");
+  try {
+    assert.deepEqual((await json(await history(employee,north),"own request history"))
+      .map(row=>[row.request_id,row.status]),[["111","pending"]]);
+    const foreign=await history(employee,south);
+    assert.equal(foreign.status,403);
+    assert.equal((await foreign.json()).message,"Sale request history is not available in this workspace");
+    assert.deepEqual((await json(await history(outsider,south),"other employee's own history"))
+      .map(row=>row.request_id),["222"]);
+    assert.equal((await history({},north)).status,401);
+  } finally {
+    await sql("revoke execute on function "+signature+" from authenticated;");
+  }
   console.log("PASS employee sales and requests | real local Auth + PostgREST/RLS | Storage not used");
 }
 async function checkManager({employee, manager, admin}) {
