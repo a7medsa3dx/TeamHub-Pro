@@ -648,3 +648,11 @@ same request key and exact date/type/note. Only a receipt and minimal own
 history are returned. Pending requests neither create approved days off nor
 consume balances. A later review workflow must enforce the company's
 approval roles, remaining allowances, and date conflicts in a transaction.
+
+The draft `company-employee-leave-requests` Edge endpoint accepts only
+the signed-in employee's submit and own list actions. The independent
+`TENANT_EMPLOYEE_LEAVE_REQUESTS_ENABLED` server flag is off by default.
+For isolated tests, exercise two companies with different employee
+settings, a disabled account, an exact duplicate, and a conflict.
+No approval action, note in the history response, or UI is exposed
+by this service.

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {pathToFileURL} from "node:url";
+import {buildCompanyEmployeeLeaveRequestsHandler} from "../supabase/functions/company-employee-leave-requests/handler.mjs";
 const {PGlite}=await import(process.env.TEAMHUB_PGLITE_MODULE?
   pathToFileURL(process.env.TEAMHUB_PGLITE_MODULE).href:"@electric-sql/pglite");
 const db=new PGlite(),id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
@@ -94,5 +95,31 @@ try{
   await assert.rejects(submit({key:id(150),date:await day(21)}),{code:"PT429"});
   assert.deepEqual(await list(employee,north,1),[]);
   assert.deepEqual(await submit(),initial);
+  // Exercise the actual Edge request adapter against the real draft in
+  // memory. This substitutes only Auth and PostgREST transport.
+  const handler=buildCompanyEmployeeLeaveRequestsHandler({enabled:()=>true,
+    getUserClient:()=>({auth:{async getUser(){return {data:{user:{id:employee}}};}}}),
+    getServiceClient:()=>({async rpc(name,args){
+      const writing=name==="submit_company_employee_leave_request";
+      try{
+        const rows=writing?await as("service_role",submitSql,[args.p_actor,args.p_company,args.p_request,args.p_day,args.p_type,args.p_note]):
+          await as("service_role","select request_id,leave_date::text,leave_type,status,created_at from public.list_company_employee_leave_requests($1,$2,$3)",
+            [args.p_actor,args.p_company,args.p_page]);
+        return {data:JSON.parse(JSON.stringify(rows))};
+      }catch(error){return {error:{code:error.code}};}
+    }}),
+  });
+  const call=body=>handler(new Request("https://fixture.invalid",{
+    method:"POST",headers:{authorization:"Bearer synthetic-leave-fixture"},body:JSON.stringify(body),
+  }));
+  assert.deepEqual(await (await call({action:"submit",company_id:north,request_id:request,
+    leave_date:today,leave_type:"annual_leave",note:"private note"})).json(),
+    {success:true,company_id:north,request:initial[0]});
+  assert.equal((await call({action:"submit",company_id:north,request_id:request,
+    leave_date:today,leave_type:"annual_leave",note:"different"})).status,409);
+  const northHistory=await (await call({action:"list",company_id:north,page:0})).json();
+  assert.equal(northHistory.requests.length,20);
+  assert.ok(northHistory.requests.every(r=>!("note" in r)&&!("employee_id" in r)));
+  assert.deepEqual((await (await call({action:"list",company_id:south,page:0})).json()).requests,[]);
   console.log("Employee leave request queue: authentic scope, effective setting, pending-only dates, exact retry, duplicate/pending caps and minimal histories.");
 }finally{await db.close();}
