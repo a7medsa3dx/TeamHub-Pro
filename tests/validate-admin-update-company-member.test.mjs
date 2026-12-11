@@ -17,7 +17,7 @@ test("company member update is scoped to a member in the actor's company", () =>
 });
 
 test("company membership suspension does not mutate global identity state", () => {
-  assert.match(source, /from\("profiles"\)[\s\S]*select\("account_status"\)/);
+  assert.match(source, /from\("profiles"\)[\s\S]*select\("id, account_status, active"\)/);
   assert.match(source, /targetProfile\.account_status !== "active"/);
   assert.match(source, /from\("company_memberships"\)[\s\S]*update\(\{[\s\S]*status: active \? "active" : "suspended"/);
   const profileLookup = source.match(/from\("profiles"\)[\s\S]*?\.maybeSingle\(\)/)?.[0] ?? "";
@@ -57,4 +57,13 @@ test("employee profile update does not accept or mutate company role fields", ()
   assert.doesNotMatch(source, /\brole\s*:/);
   assert.doesNotMatch(source, /\.update\(\{[^}]*\brole\s*:/);
   assert.match(source, /target\.role !== "member"/);
+});
+
+test("member writes bind explicit workspace, recheck actor and condition on exact target role and revision", () => {
+  assert.match(source, /typeof company_id !== "string" \|\|/);
+  const recheck = source.indexOf("const currentActor = await resolveTenantActor");
+  const write = source.indexOf("const { data: updated, error: updateError }");
+  assert.ok(recheck > 0 && write > recheck);
+  assert.match(source.slice(recheck, write), /requireTenantRole\(currentActor.actor, \["owner", "admin"\]\)/);
+  assert.match(source.slice(write), /\.eq\("role", "member"\)[\s\S]*?\.eq\("updated_at", target.updated_at\)/);
 });

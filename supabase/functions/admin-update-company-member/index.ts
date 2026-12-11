@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import { requireTenantRole, resolveTenantActor } from "../_shared/tenant-auth.ts";
 import { readLimitedRequestBody } from "../_shared/read-limited-request-body.mjs";
 
@@ -68,9 +68,8 @@ Deno.serve(async (req) => {
     }
     const { company_id, employee_id, display_name, job_title, active } = body;
     if (
-      (company_id !== undefined && company_id !== null &&
-        (typeof company_id !== "string" ||
-          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(company_id))) ||
+      typeof company_id !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(company_id) ||
       typeof employee_id !== "string" ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(employee_id) ||
       typeof display_name !== "string" ||
@@ -89,7 +88,7 @@ Deno.serve(async (req) => {
     const resolution = await resolveTenantActor(
       admin,
       authData.user.id,
-      typeof company_id === "string" ? company_id : null,
+      company_id,
     );
     if (!resolution.ok) {
       const status = resolution.code === "COMPANY_SELECTION_REQUIRED" ? 409 : 403;
@@ -97,12 +96,12 @@ Deno.serve(async (req) => {
     }
 
     const actor = resolution.actor;
-    if (!requireTenantRole(actor, ["owner", "admin"]) || actor.userId === employee_id) {
+    if (actor.companyId !== company_id || !requireTenantRole(actor, ["owner", "admin"]) || actor.userId === employee_id) {
       return respond({ error: "Only a company owner/admin can manage another employee." }, 403);
     }
 
     const { data: target, error: targetError } = await admin.from("company_memberships")
-      .select("company_id, user_id, role, status")
+      .select("company_id, user_id, role, status, updated_at")
       .eq("company_id", actor.companyId)
       .eq("user_id", employee_id)
       .maybeSingle();
@@ -110,21 +109,32 @@ Deno.serve(async (req) => {
       console.error("admin-update-company-member target lookup failed", targetError);
       return respond({ error: "Unable to verify employee membership." }, 500);
     }
-    if (!target || target.role !== "member" || !["active", "suspended"].includes(target.status)) {
+    if (!target || target.company_id !== actor.companyId || target.user_id !== employee_id ||
+        target.role !== "member" || !["active", "suspended"].includes(target.status) ||
+        typeof target.updated_at !== "string") {
       return respond({ error: "Employee is not an active or suspended member of this company." }, 404);
     }
 
     const { data: targetProfile, error: targetProfileError } = await admin.from("profiles")
-      .select("account_status")
+      .select("id, account_status, active")
       .eq("id", employee_id)
       .maybeSingle();
     if (targetProfileError) {
       console.error("admin-update-company-member account lookup failed", targetProfileError);
       return respond({ error: "Unable to verify employee account status." }, 500);
     }
-    if (!targetProfile) return respond({ error: "Employee account was not found." }, 404);
-    if (active && targetProfile.account_status !== "active") {
+    if (!targetProfile || targetProfile.id !== employee_id) return respond({ error: "Employee account was not found." }, 404);
+    if (active && (targetProfile.account_status !== "active" || targetProfile.active !== true)) {
       return respond({ code: "ACCOUNT_INACTIVE", error: "A globally suspended account cannot be activated through a company membership." }, 409);
+    }
+
+    // Recheck the actor before committing a stale request. The conditional
+    // write below also refuses a changed target; isolated staging is still
+    // required before this default-off workflow can be enabled.
+    const currentActor = await resolveTenantActor(admin, authData.user.id, company_id);
+    if (!currentActor.ok || currentActor.actor.companyId !== actor.companyId ||
+        !requireTenantRole(currentActor.actor, ["owner", "admin"])) {
+      return respond({ code: "COMPANY_ACCESS_DENIED", error: "Company permissions changed. Reload and try again." }, 403);
     }
 
     const { data: updated, error: updateError } = await admin.from("company_memberships")
@@ -137,6 +147,8 @@ Deno.serve(async (req) => {
       .eq("company_id", actor.companyId)
       .eq("user_id", employee_id)
       .eq("status", target.status)
+      .eq("role", "member")
+      .eq("updated_at", target.updated_at)
       .select("user_id, company_id, display_name, job_title, status")
       .maybeSingle();
 

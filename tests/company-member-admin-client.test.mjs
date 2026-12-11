@@ -4,9 +4,11 @@ import { updateCompanyMemberProfile } from "../platform/company-member-admin-cli
 
 const companyId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const employeeId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const userId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const readyProvider = (role = "owner") => ({
   enabled: true,
   getSnapshot: () => ({
+    authStatus: "authenticated", userId,
     gate: { decision: "open_dashboard", allowed: true, companyId, role }
   })
 });
@@ -15,7 +17,7 @@ test("company member updates use only the server-resolved active company context
   let invocation;
   const supabase = { functions: { invoke: async (...args) => {
     invocation = args;
-    return { data: { success: true, employee: { user_id: employeeId, company_id: companyId } }, error: null };
+    return { data: { success: true, employee: { user_id: employeeId, company_id: companyId, display_name: "Ahmed", job_title: "Sales", status: "active" } }, error: null };
   } } };
   const result = await updateCompanyMemberProfile({
     supabase, contextProvider: readyProvider(), employeeId,
@@ -68,4 +70,24 @@ test("invalid member payloads and server errors are surfaced without legacy fall
     displayName: "Ahmed", active: true
   }), error => error.code === "MEMBER_MANAGEMENT_NOT_ENABLED");
   assert.equal(calls, 1);
+});
+
+test("member update rejects mismatched receipts and late responses after switching", async () => {
+  const initial = readyProvider().getSnapshot();
+  const expected = { user_id: employeeId, company_id: companyId, display_name: "Fixture", job_title: null, status: "suspended" };
+  for (const change of [{ company_id: userId }, { user_id: userId }, { status: "active" }, { display_name: "Wrong" }]) {
+    const supabase = { functions: { invoke: async () => ({ data: { success: true, employee: { ...expected, ...change } } }) } };
+    await assert.rejects(updateCompanyMemberProfile({
+      supabase, contextProvider: readyProvider(), employeeId, displayName: "Fixture", active: false
+    }), { code: "COMPANY_MEMBER_CONFIRMATION_MISMATCH" });
+  }
+  let snapshot = initial;
+  const contextProvider = { enabled: true, getSnapshot: () => snapshot };
+  const supabase = { functions: { invoke: async () => {
+    snapshot = { ...initial, gate: { ...initial.gate, companyId: userId } };
+    return { data: { success: true, employee: expected } };
+  }}};
+  await assert.rejects(updateCompanyMemberProfile({
+    supabase, contextProvider, employeeId, displayName: "Fixture", active: false
+  }), { code: "COMPANY_MEMBER_CONTEXT_CHANGED" });
 });
