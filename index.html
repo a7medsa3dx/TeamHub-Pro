@@ -7934,7 +7934,7 @@ async function loadEmployeeEmploymentTerms(profile) {
       }
       showSection("loginSection");
       document.body.classList.add("el-app-ready");
-      showMessage(message);
+      if (message) showMessage(message);
       if (signOut && expectedUser) setTimeout(() => {
         void db.auth.getSession().then(({data}) => {
           if (data.session?.user?.id === expectedUser) return db.auth.signOut({scope:"local"});
@@ -9202,6 +9202,7 @@ $("checkOutButton").addEventListener("click", () => {
   performAttendanceAction("check_out", "checkOutButton");
 });
 
+let companyEmployeeLogoutRunning = false;
 $("employeeLogoutButton").addEventListener("click", async () => {
 
   if (employeePreviewMode) {
@@ -9209,12 +9210,33 @@ $("employeeLogoutButton").addEventListener("click", async () => {
     return;
   }
 
+  const tenant = tenantShellEnabled();
+  const profile = window.APP?.profile;
+  const expectedEmployee = profile?.id;
+  const button = $("employeeLogoutButton");
+  const currentProfile = () => window.APP?.profile?.id ?? null;
+  const provider = window.teamHubCompanyContextProvider;
+  const ownsScreen = () => {
+    const snap = provider?.getSnapshot?.();
+    return Boolean(expectedEmployee && !employeePreviewMode && currentProfile() === expectedEmployee &&
+      provider?.enabled === true && snap?.userId === expectedEmployee && snap.authStatus === "authenticated" &&
+      snap.gate?.allowed === true && snap.gate.role === "member");
+  };
+  if (tenant && (companyEmployeeLogoutRunning || !ownsScreen())) return;
+  if (tenant) { companyEmployeeLogoutRunning = true; button.disabled = true; }
   try {
 
-    // إنهاء جلسة الموظف
-    const { error } = await db.auth.signOut();
-
-    if (error) throw error;
+    if (tenant) {
+      const {signOutCurrentCompanyEmployee} = await import("./platform/company-employee-local-logout.mjs");
+      const closed = await signOutCurrentCompanyEmployee({auth:db.auth,employeeId:expectedEmployee,ownsScreen});
+      if (!closed || (currentProfile() && currentProfile() !== expectedEmployee) ||
+          (provider.getSnapshot()?.userId && provider.getSnapshot().userId !== expectedEmployee)) return;
+      closeTenantDashboardAccess(null, false, expectedEmployee);
+    } else {
+      // Keep existing behavior for the legacy single-company screen.
+      const {error} = await db.auth.signOut();
+      if (error) throw error;
+    }
 
     // إيقاف مراقبة التارجت إذا كانت الدالة موجودة
     if (typeof stopEmployeeTargetMonitor === "function") {
@@ -9242,14 +9264,17 @@ $("employeeLogoutButton").addEventListener("click", async () => {
     // إظهار شاشة تسجيل الدخول فورًا
     showSection("loginSection");
 
-    showMessage("تم تسجيل الخروج بنجاح.");
+    showMessage(tenant && getAppLocale() === "en" ? "Signed out on this device." : "تم تسجيل الخروج بنجاح.");
 
   } catch (error) {
 
     console.error("Employee logout error:", error);
 
-    showMessage(error.message || "تعذر تسجيل الخروج.");
-
+    if (!tenant) showMessage(error.message || "تعذر تسجيل الخروج.");
+    else if (ownsScreen()) showMessage(getAppLocale() === "en" ?
+      "Could not sign out on this device. Try again." : "تعذّر تسجيل الخروج من الجهاز. حاول تاني.");
+  } finally {
+    if (tenant) { companyEmployeeLogoutRunning = false; button.disabled = false; }
   }
 
 });
