@@ -105,7 +105,9 @@ Auth, constrains both sales and the employee target to the exact company
 and selected month, and returns decimal text and counts, not transaction
 rows. It does not return commission, other employees or company targets.
 Disabled or absent employee targets are not replaced with a global value.
-No draft execute grant or employee UI is enabled by this read-path change.
+The Today panel is gated by the default-off
+`TEAMHUB_COMPANY_EMPLOYEE_MONTHLY_SALES_ENABLED` browser flag. The local
+rollout fixture tests this flag without enabling the draft execute grants.
 Before activation, verify the date and numeric column types, the tenant
 keys, privileges, and the two-company Auth checks on isolated staging.
 

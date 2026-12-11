@@ -31,12 +31,13 @@ const staticPreview=async(req,res)=>{
       if(html.split(marker).length!==2)throw new Error("Company bootstrap test anchor missing");
       // Enable only in this temporary, loopback-served browser fixture.
       file=html.replace(marker,
-        "window.TEAMHUB_COMPANY_OFFSITE_ATTENDANCE_ENABLED = true; window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; window.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED = true; window.TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED = true; window.TEAMHUB_PRIVATE_EMPLOYEE_RATINGS_ENABLED = true; "+(assignmentReplyFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_ASSIGNMENT_RESPONSE_ENABLED = true; ":"")+(directCustomerFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_DIRECT_CUSTOMER_ENABLED = true; ":"")+(editReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_SAME_DAY_EDIT_ENABLED = true; ":"")+(linkedReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_LINKED_REPORT_ENABLED = true; ":"")+(initialReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_INITIAL_REPORT_ENABLED = true; ":"")+(badgeFixture?"window.TEAMHUB_EMPLOYEE_RATING_BADGE_PUBLICATION_ENABLED = true; ":"")+(leaveRequestFixture?"window.TEAMHUB_EMPLOYEE_LEAVE_REQUESTS_ENABLED = true; ":"")+marker.replace("false","true"));
+        "window.TEAMHUB_COMPANY_OFFSITE_ATTENDANCE_ENABLED = true; window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; window.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED = true; window.TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED = true; window.TEAMHUB_PRIVATE_EMPLOYEE_RATINGS_ENABLED = true; "+(employeeSalesFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_MONTHLY_SALES_ENABLED = true; ":"")+(assignmentReplyFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_ASSIGNMENT_RESPONSE_ENABLED = true; ":"")+(directCustomerFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_DIRECT_CUSTOMER_ENABLED = true; ":"")+(editReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_SAME_DAY_EDIT_ENABLED = true; ":"")+(linkedReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_LINKED_REPORT_ENABLED = true; ":"")+(initialReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_INITIAL_REPORT_ENABLED = true; ":"")+(badgeFixture?"window.TEAMHUB_EMPLOYEE_RATING_BADGE_PUBLICATION_ENABLED = true; ":"")+(leaveRequestFixture?"window.TEAMHUB_EMPLOYEE_LEAVE_REQUESTS_ENABLED = true; ":"")+marker.replace("false","true"));
     }
     const mime={".mjs":"text/javascript",".html":"text/html; charset=utf-8",".png":"image/png",".ico":"image/x-icon"};
     res.writeHead(200,{"Content-Type":mime[extname(name)]??"application/octet-stream","Cache-Control":"no-store"}).end(file);
   }catch{res.writeHead(404).end();}
 };
+const employeeSalesFixture=process.env.TEAMHUB_TEST_EMPLOYEE_MONTHLY_SALES==="1";
 const assignmentReplyFixture=process.env.TEAMHUB_TEST_EMPLOYEE_ASSIGNMENT_RESPONSE==="1";
 const directCustomerFixture=process.env.TEAMHUB_TEST_EMPLOYEE_DIRECT_CUSTOMER==="1";
 const leaveRequestFixture=process.env.TEAMHUB_TEST_EMPLOYEE_LEAVE_REQUESTS==="1";
@@ -83,6 +84,8 @@ const pendingFor=company=>{
   });
   return rows.map(row=>({...row,company_id:company.id,assigned_to:employee,phone:null,assigned_at:"2026-12-11T10:00:00Z"}));
 };
+const employeeSalesCalls=[];
+let holdSales=false,releaseSales=()=>{},onSalesHeld=()=>{};
 const intercepted=[],contextCalls=[],reportCalls=[],customerCalls=[],assignmentCalls=[],ratingCalls=[];
 try{
   const appOrigin=await start(staticPreview);
@@ -263,6 +266,23 @@ try{
         holdAssignmentReply=false;await new Promise(resolve=>{releaseAssignmentReply=resolve;onAssignmentReplyHeld();});
       }
       return reply(200,{success:true,company_id:body.company_id,assignment_id:body.assignment_id,result:body.result});
+    }
+    if(url.pathname==="/rest/v1/rpc/get_company_employee_monthly_sales"){
+      const parts=[];for await(const chunk of req)parts.push(chunk);
+      const body=JSON.parse(Buffer.concat(parts).toString());
+      employeeSalesCalls.push(body);
+      const company=companies.find(row=>row.id===body.p_company_id),month=body.p_month_start;
+      if(!employeeSalesFixture||method!=="POST"||auth!=="Bearer "+token||!company||
+        Object.keys(body).length!==2||!/^202[67]-(?:0[1-9]|1[0-2])-01$/.test(month))
+        return reply(403,{message:"Fixture sales scope mismatch"});
+      const prev=holdSales;
+      if(prev){holdSales=false;await new Promise(resolve=>{releaseSales=resolve;onSalesHeld();});}
+      const north=company===companies[0],zero=month==="2027-01-01";
+      const plus=zero?"0":prev?"12345678":north?"112.50":"285.20";
+      return reply(200,[{company_id:company.id,employee_id:employee,month_start:month,
+        plus_sales:plus,triple_zero_sales:"0",total_sales:plus,plus_count:zero?"0":"1",triple_zero_count:"0",
+        target_enabled:north,target_amount:north&&month!=="2027-02-01"?"500":null,
+        achievement_percentage:north&&month!=="2027-02-01"?(zero?"0.00":"22.50"):null}]);
     }
     if(url.pathname==="/rest/v1/rpc/list_company_employee_pending_assignments"){
       const parts=[];for await(const chunk of req)parts.push(chunk);
@@ -520,6 +540,46 @@ try{
     await customerSelector.getByRole("button",{name:companies[0].name,exact:true}).click();
     await customers.getByText(/Fixture North customer/).waitFor();
     assert.equal(await directPanel.getByRole("button",{name:"Retry the same request"}).isVisible(),false);
+  }
+  const salesPanel=page.locator("[data-employee-monthly-sales]");
+  if(!employeeSalesFixture)assert.equal(await salesPanel.count(),0);
+  if(employeeSalesFixture){
+    const todayTab=page.locator('[data-etab="today"]');
+    const openSales=()=>salesPanel.locator("summary").click();
+    const month=salesPanel.getByLabel("Sales month");
+    const metric=key=>salesPanel.locator(`[data-employee-sales-metric="${key}"]`);
+    await todayTab.click();assert.deepEqual(employeeSalesCalls,[]);
+    await openSales();
+    const initialMonth=cairoDay.slice(0,7);
+    if(!/^202[67]-/.test(initialMonth))await month.selectOption("2026-12");
+    await metric("total").getByText("112.50 EGP",{exact:true}).waitFor();
+    if(/^202[67]-/.test(initialMonth))assert.equal(employeeSalesCalls[0].p_month_start,initialMonth+"-01");
+    assert.equal(await month.locator("option").count(),25);
+    await month.selectOption("2027-01");
+    await salesPanel.getByText("No recorded sales this month.",{exact:true}).waitFor();
+    assert.equal(await metric("total").textContent(),"0 EGP");
+    assert.equal(await metric("achievement").textContent(),"0.00%");
+    await month.selectOption("2027-02");
+    await metric("target").getByText("No target set",{exact:true}).waitFor();
+    holdSales=true;
+    const held=new Promise(resolve=>{onSalesHeld=resolve;});
+    await month.selectOption("2027-03");
+    await Promise.race([held,new Promise((_,reject)=>setTimeout(()=>reject(new Error("Monthly sales response was not held")),5000))]);
+    await page.locator('[data-etab="customers"]').click();
+    await customerSelector.getByRole("button",{name:companies[1].name,exact:true}).click();
+    await customers.getByText(/Fixture South customer/).waitFor();
+    await todayTab.click();await openSales();
+    if(!/^202[67]-/.test(initialMonth))await month.selectOption("2026-12");
+    await metric("total").getByText("285.20 EGP",{exact:true}).waitFor();
+    assert.equal(await metric("target").textContent(),"Target disabled");
+    const old=page.waitForResponse(r=>r.url().endsWith("/get_company_employee_monthly_sales")&&r.request().postDataJSON()?.p_month_start==="2027-03-01");
+    releaseSales();await old;
+    assert.doesNotMatch(await salesPanel.textContent(),/12345678|112\.50/);
+    assert.equal(await page.locator('[data-etab="chat"],[data-etab="sales"]').count(),0);
+    await page.locator('[data-etab="customers"]').click();
+    await customerSelector.getByRole("button",{name:companies[0].name,exact:true}).click();
+    await customers.getByText(/Fixture North customer/).waitFor();
+    assert.equal((await salesPanel.locator("dl").textContent()).trim(),"");
   }
   const accountNav=page.locator('[data-etab="account"]');
   const customersNav=page.locator('[data-etab="customers"]');
@@ -801,9 +861,9 @@ try{
   assert.equal((await leaves.textContent())?.trim(),"");
   if(leaveRequestFixture)await requestPanel.waitFor({state:"hidden"});
   assert.ok(intercepted.every(url=>!url.includes(".supabase.co")));
-  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503, and a scoped offsite shift from start to checkout"+(editReportFixture?", plus revision-conflict refresh and same-day edit":linkedReportFixture?", plus scoped linked report and refresh after unconfirmed":initialReportFixture?", plus a confirmed first daily report":"")+(directCustomerFixture?", plus direct registration, exact retry, conflict review and stale catalog isolation":"")+(assignmentReplyFixture?", plus assignment response, conflict refresh and stale company response isolation":"")+". All Auth/API responses are synthetic.");
+  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503, and a scoped offsite shift from start to checkout"+(editReportFixture?", plus revision-conflict refresh and same-day edit":linkedReportFixture?", plus scoped linked report and refresh after unconfirmed":initialReportFixture?", plus a confirmed first daily report":"")+(directCustomerFixture?", plus direct registration, exact retry, conflict review and stale catalog isolation":"")+(assignmentReplyFixture?", plus assignment response, conflict refresh and stale company response isolation":"")+(employeeSalesFixture?", plus scoped employee sales, separate zero/missing/disabled states and old month isolation":"")+". All Auth/API responses are synthetic.");
 }finally{
-  releaseNorth();releaseAttendance();releaseLeave();releaseDirect();releaseAssignmentReply();
+  releaseNorth();releaseAttendance();releaseLeave();releaseDirect();releaseAssignmentReply();releaseSales();
   await browser?.close();
   await Promise.all(servers.map(server=>new Promise(resolve=>server.close(resolve))));
   await rm(root,{force:true,recursive:true});
