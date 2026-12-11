@@ -211,10 +211,37 @@ try{
   for(let i=0;i<5;i++)await comment(reader,commentPost,"Extra fixture "+i);
   await assert.rejects(comment(reader,commentPost,"Rate limit fixture"),{code:"PT429"});
   assert.equal((await comments(privateProfile,commentPost)).length,6);
+  await db.exec(await draft("20261211_remove_own_profile_text_post_comment"));
+  const ownCommentsSql="select * from public.list_own_profile_text_post_comments($1,$2)";
+  const removeCommentSql="select public.remove_own_profile_text_post_comment($1,$2,$3) as id";
+  const ownComments=(actor,page=0)=>as(null,ownCommentsSql,[actor,page],"service_role");
+  const removeComment=(actor,post,comment)=>as(null,removeCommentSql,[actor,post,comment],"service_role");
+  await assert.rejects(as(reader,ownCommentsSql,[reader,0]),{code:"42501"});
+  await assert.rejects(as(reader,removeCommentSql,[reader,commentPost,first.id]),{code:"42501"});
+  await assert.rejects(removeComment(author,commentPost,first.id),{code:"42501"});
+  await assert.rejects(removeComment(reader,visibleId,first.id),{code:"42501"});
+  await assert.rejects(removeComment(suspended,commentPost,first.id),{code:"42501"});
+  const otherComment=(await ownComments(reader)).find(row=>row.id!==first.id);
+  assert.deepEqual(await removeComment(reader,commentPost,otherComment.id),[{id:otherComment.id}]);
+  assert.equal((await comments(privateProfile,commentPost)).length,5);
+  assert.equal((await ownComments(reader)).length,5);
+  await assert.rejects(comment(reader,commentPost,"Removal must not reset rate limit"),{code:"PT429"});
   const parentState=await beginEdit(commentPost);
   await remove(author,parentState);
   await assert.rejects(comments(privateProfile,commentPost),{code:"42501"});
   await assert.rejects(comment(privateProfile,commentPost,"Parent removed"),{code:"42501"});
+  await db.query("update profiles set profile_visibility='private',discoverable=false where id=$1",[reader]);
+  const [ownPrior]=(await ownComments(reader)).filter(row=>row.id===first.id);
+  assert.deepEqual(Object.keys(ownPrior).sort(),["body","created_at","id","post_id"]);
+  assert.equal(ownPrior.body,first.body);
+  assert.deepEqual(await removeComment(reader,commentPost,first.id),[{id:first.id}]);
+  await assert.rejects(removeComment(reader,commentPost,first.id),{code:"42501"});
+  assert.ok(!(await ownComments(reader)).some(row=>row.id===first.id));
+  const [kept]=(await db.query("select body,removed_at from private.profile_text_post_comments where id=$1",[first.id])).rows;
+  assert.equal(kept.body,first.body);
+  assert.ok(kept.removed_at);
+  console.log("Own comment removal SQL: exact author and parent, persists with hidden parent, excludes soft-removed text.");
+
   console.log("Public comments SQL: minimal fields, reader/author/block checks, no direct grants, write burst limit.");
   console.log("Profile text post SQL: private default, block rules, service-only creation and owner-only explicit transitions.");
 }finally{await db.close();}

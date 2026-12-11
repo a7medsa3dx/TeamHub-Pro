@@ -462,6 +462,15 @@ literal text, and requires refresh after an uncertain save. There is no
 direct database grant to the browser. Test effective privacy, rate limiting, and
 moderation separately before release.
 
+After refreshing the comment foundation with its removed-row filter,
+`20261211_remove_own_profile_text_post_comment.sql.draft` adds service-only
+own comment history and soft removal. Both routes require a verified active
+actor and `TENANT_PROFILE_TEXT_POST_COMMENT_REMOVAL_ENABLED` but do not
+depend on continuing eligibility of the public thread. Own history does not
+return any parent post content or other accounts' comments. The exact
+comment and post pair is required for removal. Post ownership alone does
+not grant moderation. No management UI is included in this batch.
+
 Before activation, verify actual signed-in profile visibility, feature gate
 behavior, write validation and moderation in isolated Staging. Do not import
 employee notes, customer records, or other internal operational data as

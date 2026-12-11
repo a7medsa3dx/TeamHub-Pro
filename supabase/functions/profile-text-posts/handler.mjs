@@ -33,7 +33,7 @@ function cors(req){
   return headers;
 }
 
-export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>false,publicReadingEnabled=()=>false,reactionsEnabled=()=>false,editingEnabled=()=>false,removalEnabled=()=>false,commentsEnabled=()=>false,getUserClient,getServiceClient}) {
+export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>false,publicReadingEnabled=()=>false,reactionsEnabled=()=>false,editingEnabled=()=>false,removalEnabled=()=>false,commentsEnabled=()=>false,commentRemovalEnabled=()=>false,getUserClient,getServiceClient}) {
   return async req=>{
     const headers={...cors(req),"Cache-Control":"no-store"};
     if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
@@ -62,6 +62,9 @@ export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>fal
         keys.every(key=>["action","post_id","page"].includes(key));
       const writingComment=input.action==="create_comment" && keys.length===3 && keys.includes("post_id") && keys.includes("body");
       const commentRequest=readingComments||writingComment;
+      const listingOwnComments=input.action==="list_own_comments" && keys.every(key=>key==="action"||key==="page");
+      const removingComment=input.action==="remove_own_comment" && keys.length===3 &&
+        keys.includes("post_id") && keys.includes("comment_id");
       const readingRemoval=input.action==="get_removal_state" && keys.length===2 && keys.includes("post_id");
       const removing=input.action==="remove_post" && keys.length===4 &&
         ["post_id","expected_revision","expected_visibility"].every(key=>keys.includes(key));
@@ -73,9 +76,10 @@ export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>fal
         keys.includes("post_id") && keys.includes("visibility");
       const page=Object.hasOwn(input,"page")?input.page:0;
       const body=(creating||editing||writingComment) && typeof input.body==="string" ? input.body.trim():"";
-      if((!listing&&!readingPublic&&!creating&&!changing&&!reacting&&!readingEdit&&!editing&&!readingRemoval&&!removing&&!commentRequest) || ((listing||readingPublic||readingComments)&&(!Number.isInteger(page)||page<0||page>MAX_PAGE)) ||
+      if((!listing&&!readingPublic&&!creating&&!changing&&!reacting&&!readingEdit&&!editing&&!readingRemoval&&!removing&&!commentRequest&&!listingOwnComments&&!removingComment) || ((listing||readingPublic||readingComments||listingOwnComments)&&(!Number.isInteger(page)||page<0||page>MAX_PAGE)) ||
         (readingPublic&&(typeof input.profile_id!=="string"||!POST_ID.test(input.profile_id))) ||
-        ((reacting||readingEdit||editing||readingRemoval||removing||commentRequest)&&(typeof input.post_id!=="string"||!POST_ID.test(input.post_id))) ||
+        ((reacting||readingEdit||editing||readingRemoval||removing||commentRequest||removingComment)&&(typeof input.post_id!=="string"||!POST_ID.test(input.post_id))) ||
+        (removingComment&&(typeof input.comment_id!=="string"||!POST_ID.test(input.comment_id))) ||
         (writingComment&&(!body||[...body].length>1000||body.includes("\u0000"))) ||
         (changingReaction&&input.reaction!==null&&!REACTIONS.includes(input.reaction)) ||
         ((creating||editing)&&(!body||[...body].length>3000||body.includes("\u0000"))) ||
@@ -85,6 +89,8 @@ export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>fal
           !["private","public"].includes(input.visibility))))return send({error:"Invalid post or page."},400);
 
       if(readingPublic&&!publicReadingEnabled())return send({error:"Public posts are not enabled."},403);
+
+      if((listingOwnComments||removingComment)&&!commentRemovalEnabled())return send({error:"Comment management is not enabled."},403);
 
       if(commentRequest&&(!publicReadingEnabled()||!commentsEnabled()))return send({error:"Public comments are not enabled."},403);
 
@@ -139,6 +145,29 @@ export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>fal
         }
         const counts=Object.fromEntries(REACTIONS.map(kind=>[kind,data.counts[kind]]));
         return send({success:true,post_id,counts,my_reaction:data.my_reaction});
+      }
+
+      if(listingOwnComments){
+        const {data,error}=await getServiceClient().rpc("list_own_profile_text_post_comments",{p_actor_id:actor,p_page:page});
+        if(error?.code==="42501")return send({error:"Comments unavailable."},404);
+        if(error||!Array.isArray(data)||data.length>PAGE_SIZE+1)return send({error:"Could not load your comments."},500);
+        const rows=data.map(row=>typeof row?.post_id==="string"&&POST_ID.test(row.post_id)?
+          normalizeComment({...row,author_username:null},row.post_id):null);
+        if(rows.some(row=>!row)||new Set(rows.map(row=>row.id)).size!==rows.length){
+          return send({error:"Could not load your comments."},500);
+        }
+        return send({success:true,page,has_next:rows.length>PAGE_SIZE&&page<MAX_PAGE,
+          comments:rows.slice(0,PAGE_SIZE).map(({id,post_id,body,created_at})=>({id,post_id,body,created_at}))});
+      }
+
+      if(removingComment){
+        const post_id=input.post_id.toLowerCase(),comment_id=input.comment_id.toLowerCase();
+        const {data,error}=await getServiceClient().rpc("remove_own_profile_text_post_comment",{
+          p_actor_id:actor,p_post_id:post_id,p_comment_id:comment_id,
+        });
+        if(error?.code==="42501")return send({error:"Comment unavailable."},404);
+        if(error||data!==comment_id)return send({error:"Could not confirm comment removal."},500);
+        return send({success:true,post_id,comment_id,removed:true});
       }
 
       if(commentRequest){

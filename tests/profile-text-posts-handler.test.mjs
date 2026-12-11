@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {buildProfileTextPostsHandler} from "../supabase/functions/profile-text-posts/handler.mjs";
 const post={id:"fixture-post",body:"First post",visibility:"private",created_at:"2026-12-11T09:00:00Z"};
-function fixture({enabled=true,canPublish=false,canReadPublic=false,canReact=false,canEdit=false,canRemove=false,canComment=false,commentData,removedId,editData,reactionData,reactionError,actor="fixture-user",rows=[post],createError}={}){
+function fixture({enabled=true,canPublish=false,canReadPublic=false,canReact=false,canEdit=false,canRemove=false,canComment=false,canRemoveComment=false,ownCommentData,removedCommentId,commentData,removedId,editData,reactionData,reactionError,actor="fixture-user",rows=[post],createError}={}){
   const calls=[];
-  const handler=buildProfileTextPostsHandler({enabled:()=>enabled,publicationEnabled:()=>canPublish,publicReadingEnabled:()=>canReadPublic,reactionsEnabled:()=>canReact,editingEnabled:()=>canEdit,removalEnabled:()=>canRemove,commentsEnabled:()=>canComment,getUserClient:authorization=>{
+  const handler=buildProfileTextPostsHandler({enabled:()=>enabled,publicationEnabled:()=>canPublish,publicReadingEnabled:()=>canReadPublic,reactionsEnabled:()=>canReact,editingEnabled:()=>canEdit,removalEnabled:()=>canRemove,commentsEnabled:()=>canComment,commentRemovalEnabled:()=>canRemoveComment,getUserClient:authorization=>{
     calls.push(["viewer header",authorization]);
     return {auth:{async getUser(token){calls.push(["validate token",token]);return {data:{user:actor?{id:actor}:null}};}},
       from(table){calls.push(["from",table]);const q={};
@@ -16,6 +16,8 @@ function fixture({enabled=true,canPublish=false,canReadPublic=false,canReact=fal
         calls.push(["rpc",name,args]);
         if(name==="create_profile_text_post_comment")return {async single(){return createError?{error:{code:createError}}:{data:commentData};}};
         if(name==="list_profile_text_post_comments")return Promise.resolve(createError?{error:{code:createError}}:{data:commentData});
+        if(name==="list_own_profile_text_post_comments")return Promise.resolve(createError?{error:{code:createError}}:{data:ownCommentData});
+        if(name==="remove_own_profile_text_post_comment")return Promise.resolve(createError?{error:{code:createError}}:{data:removedCommentId});
         if(name==="remove_profile_text_post")return Promise.resolve(createError?{error:{code:createError}}:{data:removedId});
         if(name==="edit_profile_text_post")return {async single(){return createError?{error:{code:createError}}:{data:editData};}};
         if(name==="profile_text_post_reaction")return Promise.resolve({data:reactionData,error:reactionError});
@@ -233,4 +235,27 @@ test("posting comments trims text and does not accept browser-selected author or
   assert.equal((await h.send({...payload,body:"م".repeat(1001)})).status,400);
   assert.equal((await h.send({...payload,author_username:"not-me"})).status,400);
   assert.equal((await fixture({canReadPublic:true,canComment:true,createError:"PT429"}).send(payload)).status,429);
+});
+
+test("private comment management works separately from public comments and exposes no parent data",async()=>{
+  const payload={action:"list_own_comments",page:1};
+  const row={id:revision,post_id:publicRow.id,body:"My previous comment",created_at:publicRow.created_at};
+  assert.equal((await fixture({canComment:true}).send(payload)).status,403);
+  const h=fixture({canRemoveComment:true,ownCommentData:[{...row,parent_body:"Secret",author_id:profile_id}]});
+  const result=await h.send(payload);
+  assert.equal(result.status,200);
+  assert.deepEqual((await result.json()).comments,[row]);
+  assert.deepEqual(h.calls.at(-1),["rpc","list_own_profile_text_post_comments",{p_actor_id:"fixture-user",p_page:1}]);
+  assert.equal((await h.send({...payload,page:100})).status,400);
+});
+test("comment removal requires the exact pair and authenticated actor, with no public-read gate dependency",async()=>{
+  const payload={action:"remove_own_comment",post_id:publicRow.id,comment_id:revision};
+  const h=fixture({canRemoveComment:true,removedCommentId:revision});
+  const result=await h.send(payload);
+  assert.equal(result.status,200);
+  assert.deepEqual(await result.json(),{success:true,post_id:publicRow.id,comment_id:revision,removed:true});
+  assert.deepEqual(h.calls.at(-1),["rpc","remove_own_profile_text_post_comment",{
+    p_actor_id:"fixture-user",p_post_id:publicRow.id,p_comment_id:revision}]);
+  assert.equal((await h.send({...payload,actor_id:profile_id})).status,400);
+  assert.equal((await fixture({canRemoveComment:true,createError:"42501"}).send(payload)).status,404);
 });

@@ -15,6 +15,7 @@ Deno.serve(buildProfileTextPostsHandler({
   editingEnabled:()=>Deno.env.get("TENANT_PROFILE_TEXT_POST_EDITING_ENABLED")==="true",
   removalEnabled:()=>Deno.env.get("TENANT_PROFILE_TEXT_POST_REMOVAL_ENABLED")==="true",
   commentsEnabled:()=>Deno.env.get("TENANT_PROFILE_TEXT_POST_COMMENTS_ENABLED")==="true",
+  commentRemovalEnabled:()=>Deno.env.get("TENANT_PROFILE_TEXT_POST_COMMENT_REMOVAL_ENABLED")==="true",
   getUserClient:(authorization:string)=>createClient(
     required("SUPABASE_URL"),required("SUPABASE_ANON_KEY"),
     {auth,global:{headers:{Authorization:authorization}}}

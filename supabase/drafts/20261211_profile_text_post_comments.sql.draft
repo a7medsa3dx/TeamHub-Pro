@@ -9,6 +9,7 @@ create table if not exists private.profile_text_post_comments (
   body text not null check (char_length(body) between 1 and 1000 and body ~ '[^[:space:]]'),
   created_at timestamptz not null default now()
 );
+alter table private.profile_text_post_comments add column if not exists removed_at timestamptz;
 create index if not exists profile_text_comments_post_created_idx
   on private.profile_text_post_comments(post_id,created_at desc,id desc);
 create index if not exists profile_text_comments_author_created_idx
@@ -53,7 +54,7 @@ begin
   return query
     select c.id,c.post_id,c.body,c.created_at,p.username::text
     from private.profile_text_post_comments c join public.profiles p on p.id=c.author_id
-    where c.post_id=p_post_id and p.active is true and p.account_status='active'
+    where c.post_id=p_post_id and c.removed_at is null and p.active is true and p.account_status='active'
       and p.discoverable is true and p.profile_visibility='public'
       and not exists (
         select 1 from public.user_blocks b
