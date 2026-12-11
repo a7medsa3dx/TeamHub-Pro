@@ -9,7 +9,7 @@ begin;
 create or replace function private.write_initial_company_employee_report(
   p_actor uuid,p_company_id uuid,p_expected_day date,p_expected_campaign_id uuid,
   p_total integer,p_interested integer,p_no_reply integer,p_not_interested integer,
-  p_with_them integer,p_notes text
+  p_with_them integer,p_notes text,p_allow_linked boolean
 )
 returns uuid
 language plpgsql security invoker
@@ -51,7 +51,7 @@ begin
   ) is distinct from 'true'::jsonb then
     raise exception using errcode='42501',message='Company report submission not allowed';
   end if;
-  if p_with_them<>0 then
+  if p_with_them<>0 and p_allow_linked is distinct from true then
     raise exception using errcode='PT409',message='This report requires linked customer submission';
   end if;
 
@@ -84,7 +84,7 @@ begin
 end;
 $fn$;
 
-revoke all on function private.write_initial_company_employee_report(uuid,uuid,date,uuid,integer,integer,integer,integer,integer,text)
+revoke all on function private.write_initial_company_employee_report(uuid,uuid,date,uuid,integer,integer,integer,integer,integer,text,boolean)
   from public, anon, authenticated, service_role;
 
 create or replace function private.submit_initial_company_employee_report(
@@ -96,7 +96,7 @@ language sql security definer
 set search_path = ''
 as $fn$
   select private.write_initial_company_employee_report((select auth.uid()),p_company_id,p_expected_day,
-    p_expected_campaign_id,p_total,p_interested,p_no_reply,p_not_interested,p_with_them,p_notes)
+    p_expected_campaign_id,p_total,p_interested,p_no_reply,p_not_interested,p_with_them,p_notes,false)
 $fn$;
 
 -- Adapter prepared for the trusted Edge service only; all execution remains
@@ -110,7 +110,7 @@ language sql security definer
 set search_path = ''
 as $fn$
   select private.write_initial_company_employee_report(p_actor,p_company_id,p_expected_day,p_expected_campaign_id,
-    p_total,p_interested,p_no_reply,p_not_interested,p_with_them,p_notes),p_company_id,p_expected_day,p_expected_campaign_id
+    p_total,p_interested,p_no_reply,p_not_interested,p_with_them,p_notes,false),p_company_id,p_expected_day,p_expected_campaign_id
 $fn$;
 revoke all on function public.submit_employee_daily_report_initial(uuid,uuid,date,uuid,integer,integer,integer,integer,integer,text)
   from public, anon, authenticated, service_role;

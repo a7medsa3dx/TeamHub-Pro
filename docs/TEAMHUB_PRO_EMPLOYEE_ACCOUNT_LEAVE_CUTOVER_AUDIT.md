@@ -157,3 +157,16 @@ three supported categories, and confirms exact scope before sending. It only
 offers a new report when no report is recorded for that day. A doubtful or
 conflicting receipt clears the form until the employee refreshes. Later
 edits and reports with linked customers remain disabled in this form.
+
+### Initial reports with linked customers (SQL draft)
+
+The linked-customer transaction records the initial report, its exact
+customer rows and those customers' application amounts together. One customer
+entry is required for each counted customer, and an invalid entry rolls back
+the entire report. A catalog row is never treated as tenant-authorized just
+because it exists: a private company/application allowlist and an active
+catalog entry are both required. The draft provides no execution or table
+grants. Do not fill the allowlist from live data or automatically authorize
+the global catalog. Confirm current customer/application column types,
+constraints and triggers on isolated staging before adding the separate
+Edge/browser path. No customer linking by name, date alone, or global lookup.
