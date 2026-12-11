@@ -1,6 +1,6 @@
 import {createProfileTextPostsClient} from "./profile-text-posts-client.mjs";
 
-export function mountProfileTextPostsView({root,supabase,sessionUserId,documentRef=globalThis.document,locale="ar"}={}) {
+export function mountProfileTextPostsView({root,supabase,sessionUserId,documentRef=globalThis.document,locale="ar",publicationEnabled=false}={}) {
   const client=createProfileTextPostsClient({supabase,sessionUserId});
   const tr=(ar,en)=>locale==="en"?en:ar;
   const element=(tag,text)=>{
@@ -13,16 +13,29 @@ export function mountProfileTextPostsView({root,supabase,sessionUserId,documentR
   const label=element("label",tr("مسودة نصية خاصة","Private text draft")),save=element("button",tr("حفظ كمسودة خاصة","Save private draft"));
   const back=element("button",tr("السابق","Previous")),next=element("button",tr("التالي","Next"));
   const refresh=element("button",tr("تحديث القائمة","Refresh list"));
+  const confirmation=element("div"),consent=element("p");
+  const confirm=element("button"),cancel=element("button",tr("إلغاء","Cancel"));
+  confirmation.setAttribute("aria-live","polite");confirmation.hidden=true;
+  confirm.type=cancel.type="button";confirmation.append(consent,confirm,cancel);
   status.setAttribute("role","status");
   input.rows=4;input.maxLength=6000;input.required=true;
   label.append(input);form.append(label,save);form.hidden=true;
   save.type="submit";back.type=next.type=refresh.type="button";back.hidden=next.hidden=true;
   details.append(summary,status,form,items,back,next,refresh);root.replaceChildren(details);
   let started=false,ready=false,busy=false,destroyed=false,currentPage=0;
-  function setBusy(value){
-    busy=value;input.disabled=save.disabled=refresh.disabled=back.disabled=next.disabled=value;
+  let currentData=null,pending=null,rowButtons=[];
+  function dismiss(){
+    pending=null;confirmation.hidden=true;consent.textContent="";confirm.textContent="";
   }
-  function render({posts,page,hasNext}){
+  function setBusy(value){
+    busy=value;input.disabled=save.disabled=refresh.disabled=back.disabled=next.disabled=
+      confirm.disabled=cancel.disabled=value;
+    for(const button of rowButtons)button.disabled=value;
+  }
+  function render(data){
+    dismiss();
+    const {posts,page,hasNext}=data;
+    currentData=data;rowButtons=[];
     currentPage=page;back.hidden=page===0;next.hidden=!hasNext;
     items.replaceChildren();
     if(!posts.length)items.append(element("p",tr("مفيش منشورات في الصفحة دي.","No posts on this page.")));
@@ -31,11 +44,28 @@ export function mountProfileTextPostsView({root,supabase,sessionUserId,documentR
       body.setAttribute("dir","auto");body.style.whiteSpace="pre-wrap";
       const state=post.visibility==="private"?tr("خاص","Private"):tr("عام","Public");
       card.append(element("small",state),body);items.append(card);
+      const target=post.visibility==="public"?"private":"public";
+      if(target==="public"&&publicationEnabled!==true)continue;
+      const button=element("button",target==="public"?tr("نشر…","Publish…"):tr("خليه خاص…","Make private…"));
+      button.type="button";button.disabled=busy;
+      const rowConfirmation=element("div");card.append(button,rowConfirmation);
+      rowButtons.push(button);
+      button.addEventListener("click",()=>{
+        if(destroyed||busy||!details.open||currentData!==data)return;
+        pending={data,post,target};
+        rowConfirmation.replaceChildren(confirmation);
+        consent.textContent=target==="public"?
+          tr("لما تنشر، مستخدمو المنصة اللي مسجلين دخول ويقدروا يشوفوا بروفايلك العام هيقدروا يشوفوا المنشور.",
+            "Signed-in platform members who can see your public profile will be able to see this post.") :
+          tr("المنشور هيظهر ليك إنت بس.","Only you will be able to see this post.");
+        confirm.textContent=target==="public"?tr("أكد النشر","Confirm publish"):tr("أكد إنه خاص","Confirm make private");
+        confirmation.hidden=false;confirm.focus?.();
+      });
     }
   }
   async function load(page=0,announce=""){
     if(destroyed||busy||(!details.open&&!announce))return;
-    started=true;setBusy(true);status.textContent=tr("جارٍ تحميل منشوراتك…","Loading your posts…");
+    dismiss();currentData=null;items.replaceChildren();rowButtons=[];started=true;setBusy(true);status.textContent=tr("جارٍ تحميل منشوراتك…","Loading your posts…");
     try{
       const data=await client.list(page);
       if(destroyed)return;
@@ -46,13 +76,34 @@ export function mountProfileTextPostsView({root,supabase,sessionUserId,documentR
         tr("منشوراتك مش متاحة دلوقتي. جرّب تحديث القائمة.","Your posts are unavailable right now. Try refreshing.");
     }finally{if(!destroyed)setBusy(false);}
   }
-  details.addEventListener("toggle",()=>{if(!started&&details.open)return load();});
+  cancel.addEventListener("click",dismiss);
+  confirm.addEventListener("click",async()=>{
+    const choice=pending;
+    if(destroyed||busy||!details.open||!choice||choice.data!==currentData)return;
+    dismiss();setBusy(true);
+    try{
+      const post=await client.setVisibility(choice.post.id,choice.target);
+      if(destroyed)return;
+      render({...choice.data,posts:choice.data.posts.map(row=>row===choice.post?post:row)});
+      status.textContent=choice.target==="public"?tr("المنشور بقى عام.","Post published."):tr("المنشور بقى خاص.","Post is now private.");
+    }catch{
+      if(destroyed)return;
+      currentData=null;items.replaceChildren();rowButtons=[];
+      status.textContent=tr("ما قدرتش أتأكد إن الخصوصية اتغيرت. حدّث القائمة قبل ما تحاول تاني.",
+        "Could not confirm the visibility change. Refresh the list before trying again.");
+    }finally{if(!destroyed)setBusy(false);}
+  });
+  details.addEventListener("toggle",()=>{
+    if(!details.open)dismiss();
+    else if(!started)return load();
+  });
   back.addEventListener("click",()=>load(currentPage-1));
   next.addEventListener("click",()=>load(currentPage+1));
   refresh.addEventListener("click",()=>load(currentPage));
   form.addEventListener("submit",async event=>{
     event.preventDefault();
     if(!ready||busy||destroyed||!details.open)return;
+    dismiss();
     const text=input.value.trim();
     if(!text||[...text].length>3000){
       status.textContent=tr("اكتب نص لحد ٣٠٠٠ حرف.","Write a draft of up to 3,000 characters.");return;
@@ -70,5 +121,5 @@ export function mountProfileTextPostsView({root,supabase,sessionUserId,documentR
     }finally{if(!destroyed)setBusy(false);}
     if(!destroyed)await load(0,tr("اتحفظت المسودة الخاصة.","Private draft saved."));
   });
-  return Object.freeze({destroy(){destroyed=true;input.value="";root.replaceChildren();}});
+  return Object.freeze({destroy(){destroyed=true;dismiss();currentData=null;rowButtons=[];input.value="";root.replaceChildren();}});
 }

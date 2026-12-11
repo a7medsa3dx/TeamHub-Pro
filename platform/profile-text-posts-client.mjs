@@ -40,6 +40,15 @@ export function createProfileTextPostsClient({supabase,sessionUserId}={}) {
       if(new Set(posts.map(v=>v.id)).size!==posts.length)throw new Error("Invalid profile posts page");
       return Object.freeze({posts,page,hasNext:data.has_next});
     },
+    async setVisibility(postId,visibility) {
+      if(typeof postId!=="string"||!ID.test(postId)||!["private","public"].includes(visibility)){
+        throw new Error("Invalid post visibility change");
+      }
+      const data=await invoke({action:"set_visibility",post_id:postId,visibility});
+      const post=normalizePost(data.post);
+      if(post.id!==postId||post.visibility!==visibility)throw new Error("Unexpected post visibility result");
+      return post;
+    },
     async createPrivate(rawBody) {
       const body=typeof rawBody==="string"?rawBody.trim():"";
       if(!body||[...body].length>3000||body.includes("\u0000"))throw new Error("Invalid post body");

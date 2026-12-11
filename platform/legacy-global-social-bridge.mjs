@@ -15,6 +15,7 @@ export function installLegacyGlobalSocialBridge({
   windowRef = globalThis.window,
   enabled = windowRef?.TEAMHUB_GLOBAL_SOCIAL_ENABLED === true,
   textPostsEnabled = windowRef?.TEAMHUB_PROFILE_TEXT_POSTS_ENABLED === true,
+  textPostPublicationEnabled = windowRef?.TEAMHUB_PROFILE_TEXT_POST_PUBLICATION_ENABLED === true,
   privacyEnabled = windowRef?.TEAMHUB_PROFILE_PRIVACY_ENABLED === true,
   messagingEnabled = windowRef?.TEAMHUB_CONNECTION_MESSAGING_ENABLED === true,
 } = {}) {
@@ -111,7 +112,8 @@ export function installLegacyGlobalSocialBridge({
     if (textPostsEnabled === true) {
       const postsRoot = documentRef.createElement("div");
       shell.append(postsRoot);
-      textPostsView = mountProfileTextPostsView({root:postsRoot,supabase:db,sessionUserId,documentRef,locale:locale()});
+      textPostsView = mountProfileTextPostsView({root:postsRoot,supabase:db,sessionUserId,documentRef,locale:locale(),
+        publicationEnabled:textPostPublicationEnabled === true});
     }
 
     runtime = mountGlobalSocialRuntime({

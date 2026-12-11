@@ -41,5 +41,8 @@ test("own profile text posts stay separately off and clear with the main social 
   assert.match(bridge, /TEAMHUB_PROFILE_TEXT_POSTS_ENABLED === true/);
   assert.match(bridge, /textPostsView\?\.destroy\(\)/);
   assert.match(bridge, /mountProfileTextPostsView\(\{root:postsRoot,supabase:db,sessionUserId/);
+  assert.match(bridge, /TEAMHUB_PROFILE_TEXT_POST_PUBLICATION_ENABLED === true/);
+  assert.match(bridge, /publicationEnabled:textPostPublicationEnabled === true/);
+  assert.doesNotMatch(html, /TEAMHUB_PROFILE_TEXT_POST_PUBLICATION_ENABLED\s*=\s*true/);
   assert.doesNotMatch(html, /TEAMHUB_PROFILE_TEXT_POSTS_ENABLED\s*=\s*true/);
 });

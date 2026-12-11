@@ -316,8 +316,12 @@ The drafts are unapplied. The actual social shell contains a separate
 signed-in own-posts panel for reading and explicitly saving private drafts.
 It remains off unless both global social and `TEAMHUB_PROFILE_TEXT_POSTS_ENABLED`
 are enabled, and the service retains its default-off server gate
-`TENANT_PROFILE_TEXT_POSTS_ENABLED`. There are no public publishing controls in the UI,
-media, custom audiences, or reactions.
+`TENANT_PROFILE_TEXT_POSTS_ENABLED`. The own-posts panel only offers publishing
+if the separate default-off browser flag `TEAMHUB_PROFILE_TEXT_POST_PUBLICATION_ENABLED`
+is enabled; publishing requires an explicit row-level confirmation explaining
+the audience. Already-public posts can be made private in the base panel even
+with that browser flag off. The public profile preview does not display posts yet;
+media, custom audiences, and reactions are not part of this panel.
 The disabled-by-default `profile-text-posts` Edge Function can list the
 signed-in person's own posts under RLS and call the service-only
 `20261211_create_private_profile_text_post.sql.draft` function to create a
