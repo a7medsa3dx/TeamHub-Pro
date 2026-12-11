@@ -1,0 +1,66 @@
+import {readLimitedRequestBody} from "../_shared/read-limited-request-body.mjs";
+
+const PAGE_SIZE=20;
+const MAX_PAGE=99;
+const PROJECTION="id,body,visibility,created_at";
+const ORIGINS=new Set(["https://teamhub-pro.pages.dev","https://el-lithy-group.pages.dev"]);
+
+function cors(req){
+  const origin=req.headers.get("origin")??"";
+  const headers={
+    "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info, x-supabase-api-version",
+    "Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin",
+  };
+  if(ORIGINS.has(origin))headers["Access-Control-Allow-Origin"]=origin;
+  return headers;
+}
+
+export function buildProfileTextPostsHandler({enabled,getUserClient,getServiceClient}) {
+  return async req=>{
+    const headers={...cors(req),"Cache-Control":"no-store"};
+    if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
+    const send=(body,status=200)=>new Response(JSON.stringify(body),{status,
+      headers:{...headers,"Content-Type":"application/json"}});
+    try {
+      if(req.method!=="POST")return send({error:"Method not allowed."},405);
+      if(!enabled())return send({error:"Profile posts are not enabled."},403);
+      const authorization=req.headers.get("authorization")??"";
+      if(!authorization.startsWith("Bearer ") || !authorization.slice(7).trim())return send({error:"Sign in required."},401);
+      let input;
+      try {
+        const raw=await readLimitedRequestBody(req,40960);
+        if(raw===null)return send({error:"Request is too large."},413);
+        input=JSON.parse(raw);
+        if(!input || typeof input!=="object" || Array.isArray(input))throw new Error("Invalid input");
+      }catch{return send({error:"Invalid request."},400);}
+      const keys=Object.keys(input);
+      const listing=input.action==="list" && keys.every(key=>key==="action" || key==="page");
+      const creating=input.action==="create_private" && keys.length===2 && keys.includes("body");
+      const page=Object.hasOwn(input,"page")?input.page:0;
+      const body=creating && typeof input.body==="string" ? input.body.trim():"";
+      if((!listing&&!creating) || (listing&&(!Number.isInteger(page)||page<0||page>MAX_PAGE)) ||
+        (creating&&(!body||[...body].length>3000||body.includes("\u0000"))))return send({error:"Invalid post or page."},400);
+
+      const viewer=getUserClient(authorization);
+      const {data:auth,error:authError}=await viewer.auth.getUser(authorization.slice(7));
+      const actor=auth?.user?.id;
+      if(authError||!actor)return send({error:"Sign in required."},401);
+      if(listing){
+        const start=page*PAGE_SIZE;
+        const {data,error}=await viewer.from("profile_text_posts").select(PROJECTION)
+          .eq("author_id",actor).order("created_at",{ascending:false}).order("id",{ascending:false})
+          .range(start,start+PAGE_SIZE);
+        if(error||!Array.isArray(data))return send({error:"Could not load your posts."},500);
+        return send({success:true,posts:data.slice(0,PAGE_SIZE),page,has_next:data.length>PAGE_SIZE&&page<MAX_PAGE});
+      }
+
+      const {data,error}=await getServiceClient().rpc("create_private_profile_text_post",{p_actor_id:actor,p_body:body}).single();
+      if(error?.code==="42501")return send({error:"An active profile is required."},403);
+      if(error?.code==="22023")return send({error:"Invalid post."},400);
+      if(error||!data||data.visibility!=="private")return send({error:"Could not save your post."},500);
+      return send({success:true,post:data},201);
+    }catch{
+      return send({error:"Profile posts unavailable."},500);
+    }
+  };
+}

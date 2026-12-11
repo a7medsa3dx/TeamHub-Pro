@@ -312,7 +312,12 @@ drafts. Posts default to private and are visible to their active author.
 A post marked public is visible to other signed-in active users only while
 the author is active, discoverable, has a public profile, and neither side
 has blocked the other. There is no anonymous read or direct client write.
-The draft is unapplied with no UI, media, custom audiences, or reactions.
+The drafts are unapplied with no UI, media, custom audiences, or reactions.
+The disabled-by-default `profile-text-posts` Edge Function can list the
+signed-in person's own posts under RLS and call the service-only
+`20261211_create_private_profile_text_post.sql.draft` function to create a
+private text post. It does not accept an author, audience or publish action.
+The database rechecks active account state in the write transaction.
 
 Before activation, verify actual signed-in profile visibility, feature gate
 behavior, write validation and moderation in isolated Staging. Do not import

@@ -11,7 +11,7 @@ const [author,reader,blocked,blocker,suspended,unlisted,privateProfile]=Array.fr
 const db=new PGlite();
 try{
   await db.exec(`
-    create role anon; create role authenticated;
+    create role anon; create role authenticated; create role service_role;
     create schema auth; create schema private;
     grant usage on schema auth,private to authenticated;
     create function auth.uid() returns uuid language sql stable as
@@ -59,5 +59,14 @@ try{
   assert.equal((await list(author)).length,2);
   await db.query("update profiles set active=false where id=$1",[author]);
   assert.deepEqual(await list(author),[]);
-  console.log("Profile text post SQL: default private, author only, public opt-in, blocks, active accounts, and no browser writes.");
+  await db.exec(await draft("20261211_create_private_profile_text_post"));
+  const createSql="select body,visibility from public.create_private_profile_text_post($1,$2)";
+  await assert.rejects(as(author,createSql,[author,"Synthetic private post"]),{code:"42501"});
+  assert.deepEqual(await as(null,createSql,[reader,"  Synthetic private post  "],"service_role"),
+    [{body:"Synthetic private post",visibility:"private"}]);
+  assert.deepEqual(await list(reader),[{body:"Synthetic private post",visibility:"private"}]);
+  assert.deepEqual(await list(author),[]);
+  await assert.rejects(as(null,createSql,[suspended,"Synthetic suspended post"],"service_role"),{code:"42501"});
+  await assert.rejects(as(null,createSql,[reader," "],"service_role"),{code:"22023"});
+  console.log("Profile text post SQL: default private, author only, public opt-in, blocks, active accounts, and service-only creation.");
 }finally{await db.close();}
