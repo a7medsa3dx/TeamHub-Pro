@@ -10,6 +10,14 @@ function normalizePost(value) {
   return Object.freeze({id:value.id,body:value.body,visibility:value.visibility,created_at:value.created_at});
 }
 
+function normalizeEditPost(value,postId){
+  const post=normalizePost(value);
+  if(post.id!==postId||typeof value.content_revision!=="string"||!ID.test(value.content_revision)){
+    throw new Error("Invalid profile post edit state");
+  }
+  return Object.freeze({...post,revision:value.content_revision});
+}
+
 export function createProfileTextPostsClient({supabase,sessionUserId}={}) {
   if (typeof supabase?.functions?.invoke!=="function" || typeof supabase?.auth?.getSession!=="function" ||
       typeof sessionUserId!=="string" || !sessionUserId) throw new TypeError("A signed-in post session is required");
@@ -72,6 +80,26 @@ export function createProfileTextPostsClient({supabase,sessionUserId}={}) {
         throw new Error("Invalid public posts");
       }
       return Object.freeze({posts,page,hasNext:data.has_next});
+    },
+    async getEditState(postId){
+      if(typeof postId!=="string"||!ID.test(postId))throw new Error("Invalid profile post");
+      const post_id=postId.toLowerCase();
+      const data=await invoke({action:"get_edit_state",post_id});
+      return normalizeEditPost(data.post,post_id);
+    },
+    async editBody(previous,rawBody){
+      const body=typeof rawBody==="string"?rawBody.trim():"";
+      if(typeof previous?.id!=="string"||!ID.test(previous.id)||typeof previous.revision!=="string"||
+        !ID.test(previous.revision)||!["private","public"].includes(previous.visibility)||
+        !body||[...body].length>3000||body.includes("\u0000"))throw new Error("Invalid profile post edit");
+      const post_id=previous.id.toLowerCase();
+      const data=await invoke({action:"edit_body",post_id,expected_revision:previous.revision,
+        expected_visibility:previous.visibility,body});
+      const post=normalizeEditPost(data.post,post_id);
+      if(post.revision===previous.revision||post.visibility!==previous.visibility||post.body!==body){
+        throw new Error("Unexpected post edit result");
+      }
+      return post;
     },
     async setVisibility(postId,visibility) {
       if(typeof postId!=="string"||!ID.test(postId)||!["private","public"].includes(visibility)){

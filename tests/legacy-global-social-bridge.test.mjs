@@ -59,3 +59,9 @@ test("post reaction controls require a separate browser opt-in", () => {
   assert.match(bridge, /reactionsEnabled:publicTextPostReactionsEnabled === true/);
   assert.doesNotMatch(html, /TEAMHUB_PROFILE_TEXT_POST_REACTIONS_ENABLED\s*=\s*true/);
 });
+
+test("own post editing is disabled without its separate browser flag", () => {
+  assert.match(bridge, /TEAMHUB_PROFILE_TEXT_POST_EDITING_ENABLED === true/);
+  assert.match(bridge, /editingEnabled:textPostEditingEnabled === true/);
+  assert.doesNotMatch(html, /TEAMHUB_PROFILE_TEXT_POST_EDITING_ENABLED\s*=\s*true/);
+});

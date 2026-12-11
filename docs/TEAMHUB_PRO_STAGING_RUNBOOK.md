@@ -428,8 +428,11 @@ The unapplied `20261211_edit_profile_text_post.sql.draft` and the independent
 edit state and text save. An edit checks the prior body revision and audience
 and never changes that audience. Editing already-public text also requires
 publication to be enabled and the author's public, discoverable profile to
-remain eligible. Ordinary post reads do not depend on this draft. There is
-no editor UI in this batch.
+remain eligible. Ordinary post reads do not depend on this draft. My Posts
+has an inline editor under the separate default-off browser flag
+`TEAMHUB_PROFILE_TEXT_POST_EDITING_ENABLED`. It retrieves the current
+revision only on edit click, retains input on failed save, and requires
+explicit review/reload before a retry. Close and sign-out clear the editor.
 
 Before activation, verify actual signed-in profile visibility, feature gate
 behavior, write validation and moderation in isolated Staging. Do not import

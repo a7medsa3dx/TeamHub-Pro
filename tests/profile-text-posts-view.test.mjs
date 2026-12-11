@@ -20,7 +20,7 @@ class Node {
   fire(event){return this.handlers[event]?.({preventDefault(){}});}
 }
 const documentRef={createElement:tag=>new Node(tag)};
-function fixture(p,{publicationEnabled,posts=[fixturePost]}={}){
+function fixture(p,{publicationEnabled,editingEnabled,posts=[fixturePost]}={}){
   const calls=[],state={user},root=new Node("root");
   const supabase={auth:{async getSession(){return {data:{session:{user:{id:state.user},access_token:"fixture-token"}}};}},
     functions:{async invoke(name,options){
@@ -30,7 +30,7 @@ function fixture(p,{publicationEnabled,posts=[fixturePost]}={}){
         {posts,page:options.body.page,has_next:false}:{post:{...fixturePost,body:options.body.body}})}};
     }},
   };
-  const view=mountProfileTextPostsView({root,documentRef,locale:"en",supabase,sessionUserId:user,publicationEnabled});
+  const view=mountProfileTextPostsView({root,documentRef,locale:"en",supabase,sessionUserId:user,publicationEnabled,editingEnabled});
   const details=root.children[0],[,status,form,items]=details.children,input=form.children[0].children[0];
   return {view,root,details,status,form,items,input,calls,state,supabase};
 }
@@ -159,4 +159,98 @@ test("duplicate confirmation is ignored and a late response cannot restore a des
   resolve({data:{success:true,post:{...fixturePost,visibility:"public"}}});
   await pending;
   assert.deepEqual(h.root.children,[]);
+});
+
+const editRevision="33333333-3333-4333-8333-333333333333",updatedRevision="44444444-4444-4444-8444-444444444444";
+const editReply=(post=fixturePost,revision=editRevision)=>({data:{success:true,post:{...post,content_revision:revision}}});
+test("edits private text only after explicit open and save, without altering its audience",async()=>{
+  const h=fixture(body=>{
+    if(body.action==="list")return listResponse(body,[fixturePost]);
+    if(body.action==="get_edit_state")return editReply();
+    return editReply({...fixturePost,body:body.body},updatedRevision);
+  },{editingEnabled:true});
+  h.details.open=true;await h.details.fire("toggle");
+  assert.equal(h.calls.length,1);
+  const [,,edit,slot]=h.items.children[0].children;
+  await edit.fire("click");
+  const editor=slot.children[0],[audience,,label,,save]=editor.children;
+  assert.equal(audience.textContent,"This post will stay private.");
+  assert.equal(save.disabled,false);
+  assert.equal(label.children[0].value,fixturePost.body);
+  label.children[0].value="   النص الجديد  ";
+  await editor.fire("submit");
+  assert.deepEqual(h.calls.map(call=>call[1].body),[{action:"list",page:0},
+    {action:"get_edit_state",post_id:fixturePost.id},
+    {action:"edit_body",post_id:fixturePost.id,expected_revision:editRevision,expected_visibility:"private",body:"النص الجديد"}]);
+  assert.equal(h.items.children[0].children[0].textContent,"Private");
+  assert.equal(h.items.children[0].children[1].textContent,"النص الجديد");
+  assert.equal(label.children[0].value,"");
+});
+test("a failed save keeps the draft, requires review, and will not silently overwrite after a privacy change",async()=>{
+  let fetches=0;
+  const h=fixture(body=>{
+    if(body.action==="list")return listResponse(body,[fixturePost]);
+    if(body.action==="get_edit_state")return ++fetches===1?editReply():editReply({...fixturePost,visibility:"public",body:"Other device"},updatedRevision);
+    return {error:new Error("conflict")};
+  },{editingEnabled:true});
+  h.details.open=true;await h.details.fire("toggle");
+  const [,,edit,slot]=h.items.children[0].children;
+  await edit.fire("click");
+  const editor=slot.children[0],[,status,label,,save,reload]=editor.children;
+  label.children[0].value="My unsaved text";
+  await editor.fire("submit");
+  assert.equal(label.children[0].value,"My unsaved text");
+  await editor.fire("submit");
+  assert.equal(h.calls.length,3);
+  assert.equal(reload.hidden,false);
+  await reload.fire("click");
+  assert.match(status.textContent,/audience changed/);
+  assert.equal(save.disabled,true);
+  assert.equal(label.children[0].value,"My unsaved text");
+});
+test("public edits require the publication flag; collapsing clears a pending editor",async()=>{
+  const publicPost={...fixturePost,visibility:"public"};
+  const closed=fixture(undefined,{editingEnabled:true,posts:[publicPost]});
+  closed.details.open=true;await closed.details.fire("toggle");
+  assert.equal(closed.items.children[0].children[2].textContent,"Make private…");
+  let release,entered;
+  const started=new Promise(resolve=>{entered=resolve;});
+  const h=fixture(body=>body.action==="list"?listResponse(body,[publicPost]):new Promise(resolve=>{release=resolve;entered();}),
+    {editingEnabled:true,publicationEnabled:true});
+  h.details.open=true;await h.details.fire("toggle");
+  const [,,edit,slot]=h.items.children[0].children;
+  const pending=edit.fire("click");
+  await started;
+  const [audience,,label,,save]=slot.children[0].children;
+  assert.match(audience.textContent,/public post/);
+  assert.equal(save.textContent,"Save public post edit");
+  h.details.open=false;h.details.fire("toggle");
+  release(editReply(publicPost));await pending;
+  assert.equal(label.children[0].value,"");
+  assert.deepEqual(slot.children,[]);
+});
+
+test("review loads the newer revision but retains unsaved edits until a second explicit save",async()=>{
+  let fetches=0,saves=0;
+  const finalRevision="55555555-5555-4555-8555-555555555555";
+  const h=fixture(body=>{
+    if(body.action==="list")return listResponse(body,[fixturePost]);
+    if(body.action==="get_edit_state")return ++fetches===1?editReply():editReply({...fixturePost,body:"Current on server"},updatedRevision);
+    return ++saves===1?{error:new Error("conflict")}:editReply({...fixturePost,body:body.body},finalRevision);
+  },{editingEnabled:true});
+  h.details.open=true;await h.details.fire("toggle");
+  const [,,edit,slot]=h.items.children[0].children;
+  await edit.fire("click");
+  const editor=slot.children[0],[,,label,latest,save,reload]=editor.children;
+  label.children[0].value="Keep my text";
+  await editor.fire("submit");
+  await reload.fire("click");
+  assert.equal(saves,1);
+  assert.equal(save.disabled,false);
+  assert.match(latest.textContent,/Current on server/);
+  assert.equal(label.children[0].value,"Keep my text");
+  await editor.fire("submit");
+  assert.equal(saves,2);
+  assert.equal(h.calls.at(-1)[1].body.expected_revision,updatedRevision);
+  assert.equal(h.items.children[0].children[1].textContent,"Keep my text");
 });
