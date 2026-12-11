@@ -161,7 +161,11 @@ projects only company lifecycle metadata. The existing Edge endpoint
 rechecks the active account and platform registry grant before returning
 a page; it does not expose employee or tenant records. Verify suspended
 platform grants, ordinary company owners and credential/session changes
-with synthetic users on the isolated backend before any route is opened.
+with synthetic users on the isolated backend. The explicit
+`/platform-registry` route defaults off behind
+`TEAMHUB_PLATFORM_REGISTRY_ENABLED`, uses its own in-memory Auth session,
+and has no tenant dashboard, membership requirement or company write
+controls. Password sign-in does not bypass an enrolled second factor.
 
 ## 3. Baseline and recovery checkpoint
 

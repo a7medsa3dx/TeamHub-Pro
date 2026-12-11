@@ -22,6 +22,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="/teamhub-og.png">
   <script>
+    if (location.pathname === "/platform-registry") document.documentElement.dataset.platformRegistryRoute = "";
     (function(){try{var t=localStorage.getItem("el_lithy_theme_last");if(t==="dark"||t==="light")document.documentElement.dataset.elTheme=t;else if(t==="system")document.documentElement.dataset.elTheme=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";var l=localStorage.getItem("el_lithy_locale_last")||localStorage.getItem("el_lithy_locale_guest")||localStorage.getItem("el_lithy_locale");if(l==="en"||l==="ar"){document.documentElement.lang=l;document.documentElement.dir=l==="en"?"ltr":"rtl";}}catch(_){}})();
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -35,6 +36,9 @@
   <title>TEAMHUB | Your Work. One Place.</title>
   <style>
     * { box-sizing: border-box; }
+    html[data-platform-registry-route] body > main.container > :not([data-platform-registry]),
+    html[data-platform-registry-route] #mgrSidebar,
+    html[data-platform-registry-route] #mgrScrim { display: none !important; }
     /* Keep a branded startup screen visible until the saved account locale/theme are applied. */
     #elStartupSplash{display:flex;position:fixed;inset:0;z-index:99999;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#102b3f;color:#fff}
     body.el-app-ready #elStartupSplash{display:none!important}
@@ -5154,11 +5158,17 @@ html[data-el-theme="dark"] #employeeNotebookCard .el-nb-daily-status.is-active{b
     const SUPABASE_URL = "https://xksqddhhnrpmutkxjjaj.supabase.co";
     const SUPABASE_KEY = "sb_publishable_kd5hsMt6TkRExJ-P9Cud6Q_5BCzWopz";
 
+const isolatedPlatformRegistryRoute = location.pathname === "/platform-registry";
 const db = window.db = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_KEY,
   {
-    auth: {
+    auth: isolatedPlatformRegistryRoute ? {
+      storageKey: "teamhub-platform-legacy-inert",
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false
+    } : {
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true
@@ -12016,6 +12026,7 @@ $("dayOffDate").value = cairoToday;
 
 
 async function initializeApp() {
+  if (isolatedPlatformRegistryRoute) return;
   const hashParams = new URLSearchParams(
     window.location.hash.substring(1)
   );
@@ -23000,8 +23011,20 @@ button:disabled{opacity:.56;cursor:not-allowed;}
        Do not enable until schema, RLS, Edge Functions and resource cutover pass staging. -->
   <script>
     const teamHubCompanyContextEnabled = false;
-    window.teamHubCompanyContextBootstrapEnabled = teamHubCompanyContextEnabled;
-    window.teamHubCompanyContextProviderReady = import("./platform/legacy-company-context-bootstrap.mjs")
+    window.teamHubCompanyContextBootstrapEnabled = !isolatedPlatformRegistryRoute && teamHubCompanyContextEnabled;
+    if (isolatedPlatformRegistryRoute) {
+      import("./platform/platform-company-registry-view.mjs")
+        .then(({mountPlatformCompanyRegistry}) => mountPlatformCompanyRegistry({
+          windowRef: window, createClient: window.supabase.createClient, backendUrl: SUPABASE_URL, publishableKey: SUPABASE_KEY
+        }))
+        .catch(() => {
+          const main = document.querySelector("main.container"), unavailable = document.createElement("p");
+          unavailable.dataset.platformRegistry = "";
+          unavailable.textContent = "Platform registry unavailable.";
+          main?.append(unavailable);
+          document.body.classList.add("el-app-ready");
+        });
+    } else window.teamHubCompanyContextProviderReady = import("./platform/legacy-company-context-bootstrap.mjs")
       .then(({ bootLegacyCompanyContext }) => bootLegacyCompanyContext({
         windowRef: window,
         supabase: window.db,

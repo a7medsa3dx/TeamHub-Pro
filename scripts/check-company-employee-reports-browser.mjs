@@ -22,7 +22,7 @@ const start=async handler=>{
 };
 const staticPreview=async(req,res)=>{
   const pathname=new URL(req.url,"http://127.0.0.1").pathname;
-  const name=pathname==="/invite"?"index.html":pathname.slice(1)||"index.html";
+  const name=["/invite","/platform-registry"].includes(pathname)?"index.html":pathname.slice(1)||"index.html";
   if(!/^(?:platform\/)?[a-zA-Z0-9_.-]+$/.test(name)){res.writeHead(404).end();return;}
   try{
     let file=await readFile(join(artifact,name));
@@ -32,12 +32,13 @@ const staticPreview=async(req,res)=>{
       if(html.split(marker).length!==2)throw new Error("Company bootstrap test anchor missing");
       // Enable only in this temporary, loopback-served browser fixture.
       file=html.replace(marker,
-        "window.TEAMHUB_COMPANY_OFFSITE_ATTENDANCE_ENABLED = true; window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; window.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED = true; window.TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED = true; window.TEAMHUB_PRIVATE_EMPLOYEE_RATINGS_ENABLED = true; "+(leadDashboardFixture?"window.TEAMHUB_COMPANY_TEAM_LEADER_DASHBOARD_ENABLED = true; ":"")+(notebookFixture?"window.TEAMHUB_EMPLOYEE_COMPANY_NOTEBOOK_ENABLED = true; ":"")+(firstInviteFixture?"window.TEAMHUB_FIRST_COMPANY_INVITE_SIGNIN_ENABLED = true; ":"")+(inviteLinkFixture?"window.TEAMHUB_COMPANY_INVITE_LINKS_ENABLED = true; ":"")+(employeeSalesFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_MONTHLY_SALES_ENABLED = true; ":"")+(assignmentReplyFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_ASSIGNMENT_RESPONSE_ENABLED = true; ":"")+(directCustomerFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_DIRECT_CUSTOMER_ENABLED = true; ":"")+(editReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_SAME_DAY_EDIT_ENABLED = true; ":"")+(linkedReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_LINKED_REPORT_ENABLED = true; ":"")+(initialReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_INITIAL_REPORT_ENABLED = true; ":"")+(badgeFixture?"window.TEAMHUB_EMPLOYEE_RATING_BADGE_PUBLICATION_ENABLED = true; ":"")+(leaveRequestFixture?"window.TEAMHUB_EMPLOYEE_LEAVE_REQUESTS_ENABLED = true; ":"")+marker.replace("false","true"));
+        "window.TEAMHUB_COMPANY_OFFSITE_ATTENDANCE_ENABLED = true; window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; window.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED = true; window.TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED = true; window.TEAMHUB_PRIVATE_EMPLOYEE_RATINGS_ENABLED = true; "+(platformRegistryFixture?"window.TEAMHUB_PLATFORM_REGISTRY_ENABLED = true; ":"")+(leadDashboardFixture?"window.TEAMHUB_COMPANY_TEAM_LEADER_DASHBOARD_ENABLED = true; ":"")+(notebookFixture?"window.TEAMHUB_EMPLOYEE_COMPANY_NOTEBOOK_ENABLED = true; ":"")+(firstInviteFixture?"window.TEAMHUB_FIRST_COMPANY_INVITE_SIGNIN_ENABLED = true; ":"")+(inviteLinkFixture?"window.TEAMHUB_COMPANY_INVITE_LINKS_ENABLED = true; ":"")+(employeeSalesFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_MONTHLY_SALES_ENABLED = true; ":"")+(assignmentReplyFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_ASSIGNMENT_RESPONSE_ENABLED = true; ":"")+(directCustomerFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_DIRECT_CUSTOMER_ENABLED = true; ":"")+(editReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_SAME_DAY_EDIT_ENABLED = true; ":"")+(linkedReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_LINKED_REPORT_ENABLED = true; ":"")+(initialReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_INITIAL_REPORT_ENABLED = true; ":"")+(badgeFixture?"window.TEAMHUB_EMPLOYEE_RATING_BADGE_PUBLICATION_ENABLED = true; ":"")+(leaveRequestFixture?"window.TEAMHUB_EMPLOYEE_LEAVE_REQUESTS_ENABLED = true; ":"")+marker.replace("false","true"));
     }
     const mime={".mjs":"text/javascript",".html":"text/html; charset=utf-8",".png":"image/png",".ico":"image/x-icon"};
     res.writeHead(200,{"Content-Type":mime[extname(name)]??"application/octet-stream","Cache-Control":"no-store"}).end(file);
   }catch{res.writeHead(404).end();}
 };
+const platformRegistryFixture=process.env.TEAMHUB_TEST_PLATFORM_REGISTRY==="1";
 const leadDashboardFixture=process.env.TEAMHUB_TEST_TEAM_LEADER_DASHBOARD==="1";
 const notebookFixture=process.env.TEAMHUB_TEST_EMPLOYEE_NOTEBOOK==="1";
 const firstInviteFixture=process.env.TEAMHUB_TEST_EMPLOYEE_FIRST_INVITE==="1";
@@ -73,6 +74,16 @@ const firstParts=b64({alg:"HS256",typ:"JWT"})+"."+b64({sub:employee,aud:"authent
 const temporaryToken=firstParts+"."+createHmac("sha256","fixture-temporary-only").update(firstParts).digest("base64url");
 const firstInviteToken="dd".repeat(32);
 let tempLoginCount=0,tempLogoutCount=0,tempNeedsMfa=false;
+const portalAccounts=["owner","member","platform"].map((kind,i)=>{
+  const portalUser={...user,id:"00000000-0000-4000-8000-00000000007"+i,email:`${kind}@registry.example.invalid`,
+    email_confirmed_at:"2026-01-01T00:00:00Z",user_metadata:{platformRole:"super_admin"}};
+  const material=b64({alg:"HS256",typ:"JWT"})+"."+b64({sub:portalUser.id,aud:"authenticated",role:"authenticated",
+    aal:"aal1",iat:now,exp:now+3600,amr:[{method:"password",timestamp:now}]});
+  return {kind,user:portalUser,token:material+"."+createHmac("sha256","synthetic-registry-session").update(material).digest("base64url")};
+});
+const portalByToken=token=>portalAccounts.find(account=>"Bearer "+account.token===token);
+const portalCalls=[];
+let portalRevoked=false,portalMfa=false;
 const firstRequests=[];
 
 let offsiteFixture=false;
@@ -124,7 +135,12 @@ try{
     }
     if(url.pathname==="/auth/v1/token"&&method==="POST"&&url.searchParams.get("grant_type")==="password"){
       const pieces=[];for await(const chunk of req)pieces.push(chunk);
-      const body=JSON.parse(Buffer.concat(pieces).toString());tempLoginCount++;
+      const body=JSON.parse(Buffer.concat(pieces).toString());
+      const portal=portalAccounts.find(account=>account.user.email===body.email);
+      if(portal&&platformRegistryFixture&&body.password==="FixtureRegistryOnly123")
+        return reply(200,{access_token:portal.token,refresh_token:"fixture-registry-ephemeral",expires_in:3600,
+          token_type:"bearer",user:portal.user});
+      tempLoginCount++;
       if(!firstInviteFixture||body.email!==firstUser.email||body.password!=="InviteFixtureOnly123")
         return reply(400,{message:"Fixture credentials denied"});
       return reply(200,{access_token:temporaryToken,refresh_token:"fixture-temporary-refresh",expires_in:3600,
@@ -135,8 +151,19 @@ try{
       res.writeHead(204,headers).end();return;
     }
     if(url.pathname==="/auth/v1/user"){
+      const portal=portalByToken(auth);
+      if(portal)return reply(200,{...portal.user,factors:portalMfa?[{id:employee,status:"verified",factor_type:"totp"}]:[]});
       if(auth==="Bearer "+temporaryToken)return reply(200,{...firstUser,factors:tempNeedsMfa?[{id:employee,status:"verified",factor_type:"totp"}]:[]});
       return auth==="Bearer "+token?reply(200,user):reply(401,{message:"Fixture session missing"});
+    }
+    if(url.pathname==="/functions/v1/platform-oversight"){
+      const chunks=[];for await(const chunk of req)chunks.push(chunk);
+      const payload=JSON.parse(Buffer.concat(chunks).toString()),portal=portalByToken(auth);
+      portalCalls.push({kind:portal?.kind,payload});
+      if(!platformRegistryFixture||portal?.kind!=="platform"||portalRevoked||portalMfa)return reply(403,{code:"PLATFORM_ACCESS_DENIED"});
+      if(method!=="POST"||Object.keys(payload).length!==0)return reply(400,{code:"INVALID_BODY"});
+      return reply(200,{success:true,companies:companies.map(({id,name},i)=>({company:{id,name,slug:i===0?"north":"south",
+        status:i===0?"active":"suspended",created_at:"2026-12-11T00:00:00Z"},aggregates:{active_member_count:77}})),next_cursor:null});
     }
     if(url.pathname==="/functions/v1/company-first-invitation"){
       const pieces=[];for await(const chunk of req)pieces.push(chunk);
@@ -1067,7 +1094,46 @@ try{
     assert.equal(await dashboard.isHidden(),true);
     assert.equal(await page.locator("#dashboardSection").isHidden(),true);
   }
-  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503, and a scoped offsite shift from start to checkout"+(editReportFixture?", plus revision-conflict refresh and same-day edit":linkedReportFixture?", plus scoped linked report and refresh after unconfirmed":initialReportFixture?", plus a confirmed first daily report":"")+(directCustomerFixture?", plus direct registration, exact retry, conflict review and stale catalog isolation":"")+(assignmentReplyFixture?", plus assignment response, conflict refresh and stale company response isolation":"")+(employeeSalesFixture?", plus scoped employee sales, separate zero/missing/disabled states and old month isolation":"")+(inviteLinkFixture?", plus invite URL scrubbing, explicit acceptance, refreshed membership and expiry":"")+(firstInviteFixture?", plus isolated first-company Auth, MFA denial and no persisted session":"")+(notebookFixture?", plus read-only notebook scope and late-company response isolation":"")+(leadDashboardFixture?", plus isolated lead shell with two teams, company switch and role revocation":", plus team leader shell off by default")+". All Auth/API responses are synthetic.");
+  await page.goto(appOrigin+"/platform-registry",{waitUntil:"domcontentloaded"});
+  const registry=page.locator("[data-platform-registry]");
+  const contextCountBefore=contextCalls.length;
+  if(!platformRegistryFixture){
+    await registry.getByText(/registry is not enabled/).waitFor();
+    assert.equal(await registry.locator("form").count(),0);
+  }else{
+    const go=async kind=>{
+      await registry.getByLabel("Verified email").fill(`${kind}@registry.example.invalid`);
+      await registry.getByLabel("Password",{exact:true}).fill("FixtureRegistryOnly123");
+      await registry.getByRole("button",{name:"Verify and open registry"}).click();
+    };
+    for(const kind of ["owner","member"]){
+      await go(kind);
+      await registry.getByText("This account cannot access the platform registry.",{exact:true}).waitFor();
+      assert.doesNotMatch(await registry.textContent(),/Fixture North|Fixture South/);
+    }
+    portalMfa=true;await go("platform");
+    await registry.getByText("This account requires additional verification.",{exact:true}).waitFor();
+    assert.equal(portalCalls.length,2);
+    portalMfa=false;await go("platform");
+    await registry.getByText("Fixture North",{exact:true}).waitFor();
+    await registry.getByText("Fixture South",{exact:true}).waitFor();
+    assert.match(await registry.textContent(),/Suspended/);
+    assert.doesNotMatch(await registry.textContent(),/77/);
+    assert.equal(await page.locator("#employeeDashboardSection").isHidden(),true);
+    assert.equal(await page.locator("#dashboardSection").isHidden(),true);
+    assert.deepEqual(await page.evaluate(async()=>({
+      primary:(await window.db.auth.getSession()).data.session,
+      provider:typeof window.teamHubCompanyContextProvider,
+      saved:[localStorage,sessionStorage].some(storage=>Object.keys(storage).some(key=>key.includes("teamhub-platform"))),
+    })),{primary:null,provider:"undefined",saved:false});
+    portalRevoked=true;
+    await registry.getByRole("button",{name:"Refresh",exact:true}).click();
+    await registry.getByText("This account cannot access the platform registry.",{exact:true}).waitFor();
+    assert.doesNotMatch(await registry.textContent(),/Fixture North|Fixture South/);
+    assert.equal(portalCalls.every(row=>Object.keys(row.payload).length===0),true);
+  }
+  assert.equal(contextCalls.length,contextCountBefore);
+  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503, and a scoped offsite shift from start to checkout"+(editReportFixture?", plus revision-conflict refresh and same-day edit":linkedReportFixture?", plus scoped linked report and refresh after unconfirmed":initialReportFixture?", plus a confirmed first daily report":"")+(directCustomerFixture?", plus direct registration, exact retry, conflict review and stale catalog isolation":"")+(assignmentReplyFixture?", plus assignment response, conflict refresh and stale company response isolation":"")+(employeeSalesFixture?", plus scoped employee sales, separate zero/missing/disabled states and old month isolation":"")+(inviteLinkFixture?", plus invite URL scrubbing, explicit acceptance, refreshed membership and expiry":"")+(firstInviteFixture?", plus isolated first-company Auth, MFA denial and no persisted session":"")+(notebookFixture?", plus read-only notebook scope and late-company response isolation":"")+(leadDashboardFixture?", plus isolated lead shell with two teams, company switch and role revocation":", plus team leader shell off by default")+(platformRegistryFixture?", plus separate platform registry authorization, MFA and revocation":", plus platform registry off by default")+". All Auth/API responses are synthetic.");
 }finally{
   releaseNorth();releaseAttendance();releaseLeave();releaseDirect();releaseAssignmentReply();releaseSales();releaseNote();releaseLead();
   await browser?.close();

@@ -66,6 +66,12 @@ Deno.serve(async (req) => {
       return respond({ code: "AUTH_REQUIRED", error: "Session is invalid." }, 401);
     }
 
+    if (authData.user.factors?.some(factor => factor.status === "verified")) {
+      const assurance = await authClient.auth.getClaims(authorization[1]);
+      if (assurance.error || assurance.data?.claims?.sub !== authData.user.id || assurance.data.claims.aal !== "aal2")
+        return respond({code:"PLATFORM_ACCESS_DENIED"},403);
+    }
+
     const admin = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
