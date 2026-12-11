@@ -217,7 +217,7 @@ try{
     publishableKey:"sb_publishable_local_employee_fixture_abcdefghijklmnopqrstuvwxyz"});
   browser=await chromium.launch({headless:true,executablePath:process.env.TEAMHUB_CHROMIUM??"/usr/bin/chromium",
     args:["--no-sandbox","--disable-background-networking"]});
-  const context=await browser.newContext({geolocation:{latitude:31.2,longitude:29.9,accuracy:7},permissions:["geolocation"]});
+  const context=await browser.newContext({serviceWorkers:"block",geolocation:{latitude:31.2,longitude:29.9,accuracy:7},permissions:["geolocation"]});
   await context.route("**/*",async route=>{
     const url=route.request().url();
     if(url==="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2")return route.fulfill({body:sdk,contentType:"text/javascript"});
@@ -466,7 +466,7 @@ try{
   assert.equal((await leaves.textContent())?.trim(),"");
   if(leaveRequestFixture)await requestPanel.waitFor({state:"hidden"});
   assert.ok(intercepted.every(url=>!url.includes(".supabase.co")));
-  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503. All Auth/API responses are synthetic.");
+  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company"+(leaveRequestFixture?", idempotent leave submission":"")+", rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503. All Auth/API responses are synthetic.");
 }finally{
   releaseNorth();releaseAttendance();releaseLeave();
   await browser?.close();

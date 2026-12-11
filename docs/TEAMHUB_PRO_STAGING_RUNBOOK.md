@@ -30,11 +30,14 @@ Before the first database migration:
 
 Use a dedicated staging Pages origin (for example, `teamhub-staging.pages.dev`)
 and the browser publishable key for the separately verified staging project.
-Set the three environment variables below; do not paste any service-role or
+Set the variables below, using the project ref independently verified in the
+Supabase dashboard. The builder requires the verified ref to match the origin
+and rejects production even when both values name it. Do not paste any service-role or
 server secret. The output directory must be new and outside the checkout.
 
 ```sh
 export TEAMHUB_PREVIEW_ORIGIN="https://teamhub-staging.pages.dev"
+export TEAMHUB_VERIFIED_STAGING_SUPABASE_REF="<verified-staging-ref>"
 export TEAMHUB_STAGING_SUPABASE_ORIGIN="https://<verified-staging-ref>.supabase.co"
 export TEAMHUB_STAGING_SUPABASE_PUBLISHABLE_KEY="<staging-browser-publishable-key>"
 node scripts/build-staging-preview.mjs /tmp/teamhub-preview-artifact
@@ -46,6 +49,15 @@ to the configured backend, and no manifest or service worker. Use an unused
 origin/browser profile; a previously installed service worker is not a
 safe staging test surface. Keep Auth redirects restricted to the dedicated
 preview, and never use employee credentials or production data here.
+
+Run the combined local gate from the checkout with
+`node scripts/check-staging-local.mjs`. It runs the build guard, the Chromium
+isolation check and the full-app Chromium fixture for two synthetic companies
+(Fixture North and Fixture South). The last check enables the synthetic leave
+request flow and exercises denied credentials, verified workspace selection,
+attendance, approved and requested leave, and scoped reports. Each check
+reports a failure independently. The runner forwards browser tool paths only,
+along with PATH, and uses loopback fixtures without staging credentials.
 
 For local browser verification, set `TEAMHUB_PLAYWRIGHT_MODULE` to a local
 `playwright-core/index.mjs`, `TEAMHUB_BROWSER_SUPABASE_SDK` to the installed

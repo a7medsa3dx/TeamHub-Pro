@@ -26,13 +26,14 @@ function requireOrigin(value,kind){
   }
   return value;
 }
-export function validateStagingConfig({appOrigin,backendOrigin,publishableKey}={}){
+export function validateStagingConfig({appOrigin,backendOrigin,publishableKey,verifiedStagingRef}={}){
   appOrigin=requireOrigin(appOrigin,"preview");
   backendOrigin=requireOrigin(backendOrigin,"backend");
   const local=LOOPBACK.test(appOrigin)&&LOOPBACK.test(backendOrigin);
-  const hosted=STAGING_APP.test(appOrigin)&&HOSTED_BACKEND.test(backendOrigin);
+  const hostedRef=HOSTED_BACKEND.exec(backendOrigin)?.[1];
+  const hosted=STAGING_APP.test(appOrigin)&&hostedRef&&hostedRef===verifiedStagingRef;
   if((!local&&!hosted)||appOrigin===backendOrigin||backendOrigin.includes(LIVE_REF)){
-    throw new Error("Use separate loopback fixture origins, or a named preview Pages app and a nonproduction Supabase ref");
+    throw new Error("Use separate loopback fixture origins, or a named preview Pages app and an explicitly verified nonproduction Supabase ref");
   }
   if(typeof publishableKey!=="string"||!/^sb_publishable_[A-Za-z0-9_-]{20,100}$/.test(publishableKey)){
     throw new Error("An explicit staging browser publishable key is required");
@@ -122,7 +123,8 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   try{
     if(process.argv.length!==3)throw new Error("Usage: node scripts/build-staging-preview.mjs <new-output-directory>");
     const result=await buildStagingPreview({outDir:process.argv[2],appOrigin:process.env.TEAMHUB_PREVIEW_ORIGIN,
-      backendOrigin:process.env.TEAMHUB_STAGING_SUPABASE_ORIGIN,publishableKey:process.env.TEAMHUB_STAGING_SUPABASE_PUBLISHABLE_KEY});
+      backendOrigin:process.env.TEAMHUB_STAGING_SUPABASE_ORIGIN,publishableKey:process.env.TEAMHUB_STAGING_SUPABASE_PUBLISHABLE_KEY,
+      verifiedStagingRef:process.env.TEAMHUB_VERIFIED_STAGING_SUPABASE_REF});
     console.log("Isolated preview artifact: "+result);
   }catch(error){
     console.error("Preview build failed: "+error.message);

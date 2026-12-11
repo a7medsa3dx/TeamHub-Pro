@@ -42,7 +42,7 @@ try{
   await buildStagingPreview({outDir:artifact,appOrigin,backendOrigin,publishableKey});
   browser=await chromium.launch({headless:true,executablePath:process.env.TEAMHUB_CHROMIUM??"/usr/bin/chromium",
     args:["--no-sandbox","--disable-background-networking"]});
-  const context=await browser.newContext();
+  const context=await browser.newContext({serviceWorkers:"block"});
   await context.route("**/*",async route=>{
     const url=route.request().url();
     if(url==="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"){
@@ -66,10 +66,20 @@ try{
   assert.deepEqual(fixtureRequests,[{method:"POST",url:"/auth/v1/token?grant_type=password",key:publishableKey}]);
   assert.equal(await page.evaluate(async()=>(await navigator.serviceWorker.getRegistrations()).length),0);
   const reached=[];
+  const workspaceSource=await readFile(new URL("../index.html",import.meta.url),"utf8");
+  const productionOrigin=workspaceSource.match(/const SUPABASE_URL = "([^"]+)"/)?.[1];
+  assert.ok(productionOrigin);
+  // This route is a second barrier if CSP breaks. It never sends the probe.
+  await context.route(productionOrigin+"/**",route=>{
+    reached.push(route.request().url());
+    return route.abort();
+  });
   await context.route("https://unapproved.example.invalid/**",route=>{reached.push(route.request().url());return route.abort();});
-  assert.equal(await page.evaluate(async()=>{
-    try{await fetch("https://unapproved.example.invalid/check");return false;}catch{return true;}
-  }),true);
+  for(const origin of [productionOrigin,"https://unapproved.example.invalid"]){
+    assert.equal(await page.evaluate(async origin=>{
+      try{await fetch(origin+"/health");return false;}catch{return true;}
+    },origin),true);
+  }
   assert.deepEqual(reached,[]); // The document policy rejected it before routing.
   console.log("Chromium preview isolation passed: fixture-only SDK auth destination, wrong origin denied, CSP enforced, no worker.");
 }finally{
