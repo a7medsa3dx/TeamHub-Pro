@@ -65,11 +65,12 @@ export function installCompanyDashboardEntry({windowRef=globalThis.window,provid
     if(entered){
       const route=resolveTenantDashboardRoute(snapshot,entered.userId);
       const roleChanged=snapshot.gate?.decision==="open_dashboard"&&route?.role!==entered.role;
-      if(roleChanged||snapshot.userId!==entered.userId||["blocked","login","select_company"].includes(snapshot.gate?.decision)){
+      const employeeChanged=route&&route.companyId===entered.companyId&&route.employeeCode!==entered.employeeCode;
+      if(roleChanged||employeeChanged||snapshot.userId!==entered.userId||["blocked","login","select_company"].includes(snapshot.gate?.decision)){
         const previous=entered.userId;entered=null;
         onAccessRevoked(roleChanged?
           tr("اتغيّر دورك في الشركة. سجّل الدخول من جديد.","Your workspace role changed. Sign in again."):message(reason),
-          snapshot.userId===previous&&(roleChanged||REVOKED.has(reason)),previous);
+          snapshot.userId===previous&&(roleChanged||employeeChanged||REVOKED.has(reason)),previous);
       }else if(route&&route.companyId!==entered.companyId){
         entered={...route,userId:entered.userId};
         onWorkspaceChanged(route);

@@ -129,6 +129,11 @@ export function createAuthenticatedCompanySession({ supabase, onChange = () => {
       return getSnapshot();
     },
 
+    revalidate(options) {
+      if (stopped || state.authStatus !== "authenticated") return Promise.resolve(getSnapshot().company);
+      return companyController.revalidate(options);
+    },
+
     selectCompany(companyId) {
       if (stopped) return Promise.reject(new Error("Company session runtime has been stopped"));
       if (state.authStatus !== "authenticated") {

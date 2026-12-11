@@ -213,3 +213,74 @@ test("rejected company selection invalidates an older pending valid selection", 
   assert.equal(controller.getSnapshot().reason, "company_not_available");
   assert.equal(controller.getSnapshot().active, null);
 });
+
+test("revalidation coalesces focus and visibility, leaves the open context intact and throttles repeats", async () => {
+  let finish, calls = 0;
+  const published = [];
+  const controller = createCompanySessionController({
+    invoke: (_name, { body }) => {
+      calls++;
+      if (calls === 1) return Promise.resolve({ data: selected(companies[0]) });
+      assert.deepEqual(body, { company_id: "co-a" });
+      return new Promise(resolve => { finish = resolve; });
+    },
+    onChange: state => published.push(state.status)
+  });
+  const initial = await controller.load();
+  const first = controller.revalidate();
+  assert.equal(controller.revalidate(), first);
+  await Promise.resolve();
+  assert.equal(controller.getSnapshot().active, initial.active);
+  finish({ data: selected(companies[0]) });
+  assert.equal((await first).active, initial.active);
+  await controller.revalidate();
+  assert.equal(calls, 2);
+  assert.deepEqual(published, ["loading", "ready"]);
+});
+
+test("revalidation preserves the open context on a disconnected request but closes on explicit denial", async () => {
+  let calls = 0;
+  const controller = createCompanySessionController({ invoke: async () => {
+    if (++calls === 1) return { data: selected(companies[0]) };
+    if (calls === 2) throw new Error("offline");
+    return { data: { code: "COMPANY_ACCESS_DENIED" } };
+  }});
+  const initial = await controller.load();
+  assert.equal((await controller.revalidate()).active, initial.active);
+  const blocked = await controller.revalidate({ force: true });
+  assert.equal(blocked.active, null);
+  assert.equal(blocked.reason, "company_access_denied");
+});
+
+test("a pending refresh cannot overwrite a workspace switch or sign out", async () => {
+  let finish, hold = false;
+  const controller = createCompanySessionController({ invoke: (_name, { body }) => {
+    if (hold) return new Promise(resolve => { finish = resolve; });
+    return Promise.resolve({ data: selected(body.company_id === "co-b" ? companies[1] : companies[0]) });
+  }});
+  await controller.load();
+  hold = true;
+  const first = controller.revalidate();
+  await Promise.resolve();
+  hold = false;
+  await controller.selectCompany("co-b");
+  finish({ data: { code: "ACCOUNT_INACTIVE" } });
+  assert.equal((await first).active.company.id, "co-b");
+  hold = true;
+  const second = controller.revalidate();
+  await Promise.resolve();
+  controller.reset();
+  finish({ data: selected(companies[1]) });
+  assert.equal((await second).status, "idle");
+});
+
+test("revalidation rejects a successful response for a different workspace", async () => {
+  let calls = 0;
+  const controller = createCompanySessionController({ invoke: async () => ({
+    data: selected(companies[calls++])
+  })});
+  await controller.load();
+  const current = await controller.revalidate();
+  assert.equal(current.reason, "company_context_mismatch");
+  assert.equal(current.active, null);
+});

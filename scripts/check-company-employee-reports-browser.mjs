@@ -58,7 +58,7 @@ let holdLeave=false,releaseLeave=()=>{},onLeaveHeld=()=>{};
 const cairoDay=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const later=days=>new Date(Date.parse(cairoDay+"T12:00:00Z")+days*86400000).toISOString().slice(0,10);
 const northLeave=later(1),southLeave=later(2),lateLeave=later(3);
-let loginBlocked=false,contextDenied=false,northRole="member";
+let loginBlocked=false,contextDenied=false,contextUnavailable=false,northRole="member";
 const unscopedStartup=[];
 let browser,holdNorth=false,releaseNorth=()=>{},onNorthHeld=()=>{};
 const intercepted=[],contextCalls=[],reportCalls=[],customerCalls=[],assignmentCalls=[],ratingCalls=[];
@@ -136,6 +136,7 @@ try{
       const choice=JSON.parse(Buffer.concat(parts).toString()).company_id??null;
       contextCalls.push(choice);
       if(auth!=="Bearer "+token)return reply(401,{code:"AUTH_REQUIRED"});
+      if(contextUnavailable)return reply(503,{error:"Fixture temporarily unavailable"});
       if(contextDenied)return reply(403,{code:"ACCOUNT_INACTIVE",error:"Fixture account revoked"});
       if(choice===null)return reply(409,{code:"COMPANY_SELECTION_REQUIRED",requires_company_selection:true,companies});
       const company=companies.find(row=>row.id===choice);
@@ -423,7 +424,7 @@ try{
   // If the selected tenant role changes, the prior role's shell and data
   // must close, even when this identity is a legacy global owner.
   northRole="admin";
-  await page.evaluate(company=>window.teamHubCompanyContextProvider.selectCompany(company),companies[0].id);
+  await page.evaluate(()=>window.teamHubCompanyContextProvider.revalidate());
   await login.waitFor();
   await page.waitForFunction(async()=>!(await window.db.auth.getSession()).data.session);
   assert.equal(await dashboard.isHidden(),true);
@@ -434,9 +435,24 @@ try{
   await entry.getByRole("button",{name:companies[0].name,exact:true}).click();
   await dashboard.waitFor();
   assert.deepEqual(unscopedStartup,[]);
+  await page.clock.install();
+  contextUnavailable=true;
+  const beforeOutage=contextCalls.length;
+  await page.evaluate(()=>window.teamHubCompanyContextProvider.revalidate());
+  assert.deepEqual(contextCalls.slice(beforeOutage),[companies[0].id]);
+  assert.equal(await dashboard.isVisible(),true);
+  assert.equal(await page.evaluate(()=>window.teamHubCompanyContextProvider.getSnapshot().gate.companyId),companies[0].id);
+  contextUnavailable=false;
   contextDenied=true;
-  const activeCompany=await page.evaluate(()=>window.teamHubCompanyContextProvider.getSnapshot().gate.companyId);
-  await page.evaluate(company=>window.teamHubCompanyContextProvider.selectCompany(company),activeCompany);
+  // Advance beyond the debounce without slowing down the full-browser suite.
+  await page.clock.fastForward(5001);
+  const beforeFocus=contextCalls.length;
+  await page.evaluate(()=>{
+    window.dispatchEvent(new Event("focus"));
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await login.waitFor();
+  assert.deepEqual(contextCalls.slice(beforeFocus),[companies[0].id]);
   await login.waitFor();
   await page.waitForFunction(async()=>!(await window.db.auth.getSession()).data.session);
   await page.waitForFunction(()=>window.APP?.profile===null);
@@ -450,7 +466,7 @@ try{
   assert.equal((await leaves.textContent())?.trim(),"");
   if(leaveRequestFixture)await requestPanel.waitFor({state:"hidden"});
   assert.ok(intercepted.every(url=>!url.includes(".supabase.co")));
-  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and authoritative revocation. All Auth/API responses are synthetic.");
+  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503. All Auth/API responses are synthetic.");
 }finally{
   releaseNorth();releaseAttendance();releaseLeave();
   await browser?.close();

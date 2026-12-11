@@ -73,7 +73,7 @@ test("preserves server authorization failures without inventing a session", () =
   assert.equal(normalizeCompanyContextResponse({
     code: "NO_ACTIVE_MEMBERSHIP",
     error: "No active membership"
-  }).reason, "NO_ACTIVE_MEMBERSHIP");
+  }).reason, "no_active_membership");
 });
 
 test("requests the default company context without a client-selected company", async () => {

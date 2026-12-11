@@ -54,7 +54,7 @@ export function normalizeCompanyContextResponse(data) {
       typeof data.actor.role !== "string") {
     return freeze({
       ok: false,
-      reason: typeof data.code === "string" ? data.code : "invalid_response"
+      reason: typeof data.code === "string" ? normalizeFailureCode(data.code) : "invalid_response"
     });
   }
 

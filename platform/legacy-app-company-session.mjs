@@ -19,6 +19,7 @@ export function bootLegacyCompanySession({
       enabled: false,
       getSnapshot: () => Object.freeze({ authStatus: "disabled", userId: null, company: null }),
       start: async () => Object.freeze({ authStatus: "disabled", userId: null, company: null }),
+      revalidate: async () => null,
       selectCompany: () => Promise.reject(new Error("Company context is not enabled")),
       stop: () => {}
     });
@@ -46,14 +47,23 @@ export function bootLegacyCompanySession({
   };
 
   const runtime = createAuthenticatedCompanySession({ supabase, onChange: publish });
+  const refreshIfVisible = () => {
+    if (windowRef.document?.visibilityState === "hidden") return;
+    void runtime.revalidate().catch(() => {});
+  };
+  windowRef.addEventListener?.("focus", refreshIfVisible);
+  windowRef.document?.addEventListener?.("visibilitychange", refreshIfVisible);
   const api = Object.freeze({
     enabled: true,
     getSnapshot: runtime.getSnapshot,
     start: () => runtime.start(),
+    revalidate: options => runtime.revalidate(options),
     selectCompany: companyId => runtime.selectCompany(companyId),
     stop: () => {
       if (stopped) return;
       stopped = true;
+      windowRef.removeEventListener?.("focus", refreshIfVisible);
+      windowRef.document?.removeEventListener?.("visibilitychange", refreshIfVisible);
       runtime.stop();
       if (windowRef.TEAMHUB_COMPANY_SESSION === api) {
         delete windowRef.TEAMHUB_COMPANY_SESSION;

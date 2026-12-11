@@ -25,6 +25,9 @@ export function createCompanySessionController({ invoke, onChange = () => {} } =
 
   let revision = 0;
   let disposed = false;
+  let refresh = null;
+  let lastRefreshRevision = -1;
+  let lastRefreshAt = -Infinity;
   let state = {
     status: "idle",
     active: null,
@@ -92,7 +95,52 @@ export function createCompanySessionController({ invoke, onChange = () => {} } =
     }
   }
 
+  function revalidate({ force = false } = {}) {
+    const previous = state.active;
+    if (disposed || state.status !== "ready" || !previous) return Promise.resolve(snapshot(state));
+    const currentRevision = revision;
+    if (refresh?.revision === currentRevision) return refresh.promise;
+    const now = Date.now();
+    if (!force && lastRefreshRevision === currentRevision && now - lastRefreshAt < 5000) {
+      return Promise.resolve(snapshot(state));
+    }
+    lastRefreshAt = now;
+    lastRefreshRevision = currentRevision;
+    const request = { revision: currentRevision, promise: null };
+    refresh = request;
+    const isCurrent = () => !disposed && revision === currentRevision && state.active === previous;
+    request.promise = Promise.resolve().then(async () => {
+      if (!isCurrent()) return snapshot(state);
+      // A transport outage does not invent a suspension. All writes still
+      // require current authorization on the server.
+      let result;
+      try {
+        result = await requestCompanyContext(invoke, previous.actor.company_id);
+      } catch (_) {
+        return snapshot(state);
+      }
+      if (!isCurrent()) return snapshot(state);
+      if (!result.ok && result.reason === "company_context_request_failed") return snapshot(state);
+      if (result.ok && result.actor.company_id === previous.actor.company_id &&
+          result.actor.user_id === previous.actor.user_id) {
+        if (JSON.stringify(result) === JSON.stringify(previous)) return snapshot(state);
+        return setState({ active: result, companies: result.available_companies });
+      }
+      return setState({
+        status: "error",
+        active: null,
+        companies: freeze([]),
+        reason: result.ok ? "company_context_mismatch" : result.reason,
+        error: result.error || null
+      });
+    }).finally(() => {
+      if (refresh === request) refresh = null;
+    });
+    return request.promise;
+  }
+
   return Object.freeze({
+    revalidate,
     getSnapshot: () => snapshot(state),
     load: () => resolve(null),
     selectCompany: companyId => {
