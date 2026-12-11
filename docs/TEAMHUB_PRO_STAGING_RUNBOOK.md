@@ -586,3 +586,14 @@ do not send storage paths or signable URLs to clients. In addition to SQL
 fixtures, verify actual staging uploads, downloads, cleanup, and access
 revocation. This draft does not add an image-only composer or enable any live
 feature.
+
+The read-only `profile-post-images` Edge function remains off unless
+`TENANT_PROFILE_POST_IMAGE_READ_ENABLED` is explicitly configured in
+isolated staging. Verify authenticated list and download against the
+previous Storage/SQL setup; verify direct object access stays denied.
+Only the selected post/image may be resolved. Changing visibility,
+blocking the viewer or removing the post before delivery must deny it.
+The Edge function streams with an exact byte cap, checks the type
+signature, rechecks access before returning bytes and does not cache
+or return storage links. Upload validation and object cleanup must be
+verified separately before release.
