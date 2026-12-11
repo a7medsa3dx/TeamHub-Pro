@@ -50,3 +50,13 @@ test("attendance rejects oversized and non-object JSON bodies before tenant reso
   assert.doesNotMatch(source, /await req\.json\(\)/);
   assert.ok(source.indexOf("readLimitedRequestBody(req, 4096)") < source.indexOf("resolveTenantActor("));
 });
+
+test("attendance status returns only reminder fields after company shift and company attendance reads", () => {
+  const boundary = source.indexOf('    if (action === "status") {');
+  const mutation = source.indexOf('    if (action === "check_in") {', boundary);
+  const handler = source.slice(boundary, mutation);
+  assert.ok(boundary > source.indexOf('const workEnd =') && mutation > boundary);
+  assert.match(source.slice(0, boundary), /\.from\("attendance"\)[\s\S]*?\.eq\("company_id", actor\.companyId\)[\s\S]*?\.eq\("employee_id", profile\.id\)/);
+  assert.match(handler, /work_date: date[\s\S]*checkout_reminder_due: Boolean\(record\?\.check_in && !record\?\.check_out[\s\S]*minutes >= endMinutes/);
+  assert.doesNotMatch(handler, /latitude:|longitude:|\.insert\(|\.update\(/);
+});

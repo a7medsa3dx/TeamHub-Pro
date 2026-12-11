@@ -17135,8 +17135,38 @@ Emp.init = async function () {
 };
 
 Emp.checkForgottenCheckout = async function(){
-  if(!me()||isPreview())return;
-  const today=cairoToday(); const [r,sch]=await Promise.all([safe(db.from('attendance').select('id,check_in,check_out').eq('employee_id',me()).eq('work_date',today).maybeSingle()),safe(db.from('employee_work_schedules').select('work_end,active').eq('employee_id',me()).eq('active',true).maybeSingle())]);
+  const employeeId = me();
+  if (!employeeId || isPreview()) return;
+  const today = cairoToday();
+  try {
+    const companyProvider = window.teamHubCompanyContextProviderReady
+      ? await window.teamHubCompanyContextProviderReady : window.teamHubCompanyContextProvider;
+    if (companyProvider?.enabled === true) {
+      const active = companyProvider.getSnapshot()?.company?.active;
+      const { captureCompanyAttendanceScope, loadCompanyCheckoutReminder } = await import("./platform/company-attendance-client.mjs");
+      if (isPreview() || me() !== employeeId || companyProvider.getSnapshot()?.company?.active !== active) return;
+      const scope = captureCompanyAttendanceScope(companyProvider, employeeId);
+      const due = await loadCompanyCheckoutReminder({ supabase: db, scope, workDate: today });
+      if (due !== true || !scope.isCurrent() || me() !== employeeId || isPreview() || cairoToday() !== today) return;
+      const reminderKey = scope.companyId + ":" + employeeId + ":" + today;
+      if (!Emp.companyCheckoutReminderKeys || Emp.companyCheckoutReminderDay !== today) {
+        Emp.companyCheckoutReminderDay = today;
+        Emp.companyCheckoutReminderKeys = new Set();
+      }
+      if (Emp.companyCheckoutReminderKeys.has(reminderKey)) return;
+      Emp.companyCheckoutReminderKeys.add(reminderKey);
+      toast(getAppLocale() === "en"
+        ? "You haven't checked out today. If your shift ended, use Check out in Attendance."
+        : "تنبيه: لم يتم تسجيل الانصراف اليوم. لو انتهى دوامك، سجّل الانصراف من قسم الحضور والانصراف.", "warn");
+      // Sending manager reminders independently needs a reviewed company-scoped server path.
+      return;
+    }
+  } catch (error) {
+    console.warn("Unable to check company checkout reminder", error);
+    return;
+  }
+  if (me() !== employeeId || isPreview()) return;
+  const [r,sch]=await Promise.all([safe(db.from('attendance').select('id,check_in,check_out').eq('employee_id',me()).eq('work_date',today).maybeSingle()),safe(db.from('employee_work_schedules').select('work_end,active').eq('employee_id',me()).eq('active',true).maybeSingle())]);
   if(r.error||sch.error||!r.data||!r.data.check_in||r.data.check_out||!sch.data||!sch.data.work_end)return;
   const end=String(sch.data.work_end).slice(0,5);const now=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());if(now<end)return;
   if(Emp.checkoutReminderShownFor===today)return; Emp.checkoutReminderShownFor=today;

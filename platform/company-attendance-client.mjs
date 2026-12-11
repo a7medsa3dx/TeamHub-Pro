@@ -57,3 +57,19 @@ export async function performCompanyAttendanceAction({ supabase, scope, action, 
   }
   return { current: true, data };
 }
+
+export async function loadCompanyCheckoutReminder({ supabase, scope, workDate }) {
+  if (!scope.isCurrent()) return null;
+  if (typeof workDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(workDate)) throw new Error("Invalid attendance date.");
+  const { data, error } = await supabase.functions.invoke("employee-attendance", {
+    body: { action: "status", company_id: scope.companyId }
+  });
+  if (!scope.isCurrent()) return null;
+  if (error) throw error;
+  if (data?.success !== true || data.company_id !== scope.companyId ||
+      typeof data.checkout_reminder_due !== "boolean") {
+    throw new Error(data?.error || "Unable to confirm the checkout reminder for this company.");
+  }
+  if (data.work_date !== workDate) return null;
+  return data.checkout_reminder_due;
+}

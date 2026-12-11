@@ -222,6 +222,9 @@ Deno.serve(async (req) => {
     }
     const { action: rawAction, latitude, longitude, accuracy, company_id } = body;
     const action = typeof rawAction === "string" ? rawAction : "";
+    if (action === "status" && typeof company_id !== "string") {
+      return respond({ error: "اختيار الشركة مطلوب لعرض حالة الحضور" }, 400);
+    }
     if (
       company_id !== undefined &&
       company_id !== null &&
@@ -268,6 +271,7 @@ Deno.serve(async (req) => {
     }
 
     const allowedActions = [
+      "status",
       "check_in",
       "offsite_check_in",
       "check_out",
@@ -463,6 +467,17 @@ Deno.serve(async (req) => {
       return respond({
         error: "تعذر التحقق من سجل الحضور"
       }, 500);
+    }
+
+    if (action === "status") {
+      const endMinutes = timeMinutes(workEnd);
+      return respond({
+        success: true,
+        company_id: actor.companyId,
+        work_date: date,
+        checkout_reminder_due: Boolean(record?.check_in && !record?.check_out &&
+          Number.isFinite(endMinutes) && minutes >= endMinutes),
+      });
     }
 
     const now = new Date().toISOString();
