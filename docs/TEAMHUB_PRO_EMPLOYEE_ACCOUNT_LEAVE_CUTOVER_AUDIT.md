@@ -186,3 +186,15 @@ catalog are erased on company change or closing the form. The count in
 counts, not contact details. A missing catalog never falls back to the
 global catalog. The synthetic staff rollout fixture exercises both company
 catalogs and the refresh step after an unconfirmed attempt.
+
+### Same-day report edit (SQL draft)
+
+The draft updates only counts outside the linked-customer group and the
+report notes. It verifies the original company, campaign, report, employee
+and current Cairo date. It rejects an expired explicit deadline, exemption
+or unresolved legacy-only deferral, and does not enable edits of prior
+days. The revision changes on every accepted UPDATE, including changes
+outside the new path; a no-op does not fire normal update triggers. The
+draft checks the exact customer links without modifying them and exposes
+no browser or service grant. An isolated implementation must verify
+deployed deadline rules and ordinary update triggers before expansion.
