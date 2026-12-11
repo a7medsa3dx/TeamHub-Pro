@@ -366,6 +366,23 @@ left join public.company_memberships cm
   on cm.company_id = ec.company_id and cm.user_id = ec.employee_id and cm.status = 'active'
 where private.has_company_role(ec.company_id, array['owner','admin']::text[]);
 
+-- Manager history is a narrow, read-only projection of known sale types.
+-- Do not expose customer contact information through this view.
+create or replace view public.company_sales_history
+with (security_invoker = true)
+as
+select st.id, st.company_id, st.employee_id, st.sale_date, st.sale_type, st.amount
+from public.sales_transactions st
+join public.company_memberships cm
+  on cm.company_id = st.company_id and cm.user_id = st.employee_id
+  and cm.status = 'active' and cm.role = 'member'
+join public.profiles p on p.id = cm.user_id and p.account_status = 'active'
+where private.has_company_role(st.company_id, array['owner','admin']::text[])
+  and st.sale_type in ('plus','triple_zero');
+
+revoke all on public.company_sales_history from public, anon, authenticated;
+grant select on public.company_sales_history to authenticated;
+
 -- No anonymous reporting or customer-directory access. All six views remain
 -- security_invoker=true, so base-table RLS applies to the invoking user.
 revoke all on public.monthly_employee_sales_performance,

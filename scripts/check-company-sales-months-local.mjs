@@ -89,6 +89,11 @@ try {
     before=await columnInfo();
   }
   await db.exec(definitions(sql));
+  await db.exec("alter table sales_transactions add column id bigint generated always as identity, add column customer_phone text;");
+  const ledgerStart=sql.indexOf("create or replace view public.company_sales_history");
+  const ledgerEnd=sql.indexOf("-- No anonymous reporting",ledgerStart);
+  assert.ok(ledgerStart>=0 && ledgerEnd>ledgerStart);
+  await db.exec(sql.slice(ledgerStart,ledgerEnd));
   if(before) assert.deepEqual(await columnInfo(),before);
   await db.exec("grant select on monthly_employee_sales_performance, monthly_company_sales_performance to authenticated;");
   const as=async id=>db.exec(`reset role; set fixture.actor = ${c(id)}; set role authenticated`);
@@ -96,7 +101,22 @@ try {
       company_target::float8 as target,total_sales::float8 as sales,transaction_count::int as count,
       achievement_percentage::float8 as ratio,remaining_target::float8 as remaining
       from monthly_company_sales_performance order by month`)).rows;
+  const history=async()=> (await db.query(`select company_id,sale_date::text as date,sale_type,amount::float8 as amount
+    from company_sales_history where employee_id=$1 and sale_date>='2026-12-01' and sale_date<'2027-01-01'
+    order by sale_date desc,id desc`,[shared])).rows;
   await as(northOwner);
+  assert.deepEqual(await history(),[
+    {company_id:north,date:"2026-12-31",sale_type:"triple_zero",amount:60},
+    {company_id:north,date:"2026-12-01",sale_type:"plus",amount:100}
+  ]);
+  const cols=(await db.query(`select column_name from information_schema.columns
+    where table_name='company_sales_history' order by ordinal_position`)).rows.map(x=>x.column_name);
+  assert.deepEqual(cols,["id","company_id","employee_id","sale_date","sale_type","amount"]);
+  assert.equal((await db.query(`select count(*)::int as n from company_sales_history where employee_id=$1`,[offStaff])).rows[0].n,0);
+  const [{anonymous,writable}]=(await db.query(`select has_table_privilege('anon','company_sales_history','select') as anonymous,
+     has_table_privilege('authenticated','company_sales_history','update') as writable`)).rows;
+  assert.equal(anonymous,false);
+  assert.equal(writable,false);
   assert.deepEqual(await months(),[
     {company_id:north,month:"2026-12-01",target:null,sales:160,count:2,ratio:null,remaining:null},
     {company_id:north,month:"2027-01-01",target:null,sales:0,count:0,ratio:null,remaining:null},
@@ -112,12 +132,14 @@ try {
   assert.deepEqual(await emp("2027-03-01",north),[{employee_id:shared,sales:90,target:null,ratio:null,commission:0}]);
   assert.deepEqual(await emp("2027-04-01",north),[]);
   await as(southOwner);
+  assert.deepEqual(await history(),[{company_id:south,date:"2026-12-31",sale_type:"triple_zero",amount:9999}]);
   assert.deepEqual(await months(),[{company_id:south,month:"2026-12-01",target:50000,sales:9999,count:1,ratio:20,remaining:40001}]);
   assert.deepEqual(await emp("2026-12-01",north),[]);
   assert.deepEqual(await emp("2026-12-01",south),[{employee_id:shared,sales:9999,target:10000,ratio:99.99,commission:199.98}]);
   await as(shared);
+  assert.deepEqual(await history(),[]);
   assert.deepEqual(await months(),[]);
-  console.log("Verified sales-only, employee-target-only, existing company-target and independent two-company reporting fixtures.");
+  console.log("Verified sales-only, employee-target-only, existing company-target and independent two-company reporting and read-only sales history fixtures.");
 } finally {
   await db.close();
 }

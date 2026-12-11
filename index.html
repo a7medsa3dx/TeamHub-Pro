@@ -9172,11 +9172,14 @@ async function mountCompanySalesPerformance() {
     if (!currentView()) return;
     if (provider?.enabled !== true) throw new Error("Company context unavailable.");
     panel.innerHTML = "<h2>" + tr("المبيعات والأهداف","Sales &amp; Targets") + "</h2><p>" +
-      tr("عرض أداء الشركة المختارة. تعديل الأهداف وسجل العمليات غير متاحين هنا حاليًا.",
-      "Performance for the selected company. Target edits and the transaction ledger are not available here yet.") +
+      tr("عرض للشركة المختارة. تعديل الأهداف والعمليات غير متاح هنا حاليًا.",
+      "Read-only for the selected company. Targets and transactions cannot be edited here yet.") +
       '</p><form id="companySalesMonthForm" class="card monthly-report-controls"><label for="companySalesMonth">' +
       tr("الشهر","Month") + '</label><select id="companySalesMonth"></select><button class="btn" type="submit">' +
-      tr("عرض","Apply") + '</button></form><div id="companySalesResult" aria-live="polite"></div>';
+      tr("عرض","Apply") + '</button></form><div id="companySalesResult" aria-live="polite"></div>' +
+      '<section id="companySalesLedger" class="card hide-me"><h3>' + tr("سجل مبيعات الموظف","Employee sales history") +
+      '</h3><label for="companySalesLedgerEmployee">' + tr("الموظف","Employee") +
+      '</label><select id="companySalesLedgerEmployee" disabled></select><div id="companySalesLedgerResult" aria-live="polite"></div></section>';
     const picker = $("companySalesMonth"), result = $("companySalesResult");
     const locale = en ? "en-US" : "ar-EG-u-nu-latn";
     const label = m => new Intl.DateTimeFormat(locale,{year:"numeric",month:"long",timeZone:"UTC"}).format(new Date(m+"-01T00:00:00Z"));
@@ -9196,6 +9199,11 @@ async function mountCompanySalesPerformance() {
       if (!currentView() || !picker.isConnected) return;
       const id=++request, selectedMonth=month;
       const current = () => currentView() && picker.isConnected && id===request;
+      const oldLedger=$("companySalesLedger");
+      oldLedger.classList.add("hide-me");
+      $("companySalesLedgerEmployee").onchange=null;
+      $("companySalesLedgerEmployee").replaceChildren();
+      $("companySalesLedgerResult").replaceChildren();
       result.textContent=tr("جارٍ تحميل أداء الشهر…","Loading monthly performance…");
       try {
         const data=await loadCompanySalesPerformance({supabase:db,contextProvider:provider,month:selectedMonth});
@@ -9214,6 +9222,71 @@ async function mountCompanySalesPerformance() {
           card.append(el("p",name+": "+value));
         }
         result.replaceChildren(card);
+        const ledger = $("companySalesLedger");
+        const drawLedger = () => {
+          ledger.classList.remove("hide-me");
+          const staff=$("companySalesLedgerEmployee"), history=$("companySalesLedgerResult");
+          const option=(value,title)=>{const o=el("option",title);o.value=value;return o;};
+          staff.replaceChildren(option("",tr("اختار موظف","Choose an employee")));
+          for (const person of employees) {
+            staff.append(option(person.employee_id,person.full_name||"—"));
+          }
+          const companyId=provider.getSnapshot()?.gate?.companyId;
+          let ledgerRequest=0;
+          const read = async page => {
+            const requestId=++ledgerRequest, employeeId=staff.value;
+            const stillCurrent=()=>current() && data.isCurrent() && requestId===ledgerRequest && staff.value===employeeId;
+            if (!stillCurrent()) return;
+            history.textContent=tr("اختار موظف لعرض مبيعات الشهر.","Choose an employee to see this month's sales.");
+            if (!employees.some(p=>p.employee_id===employeeId)) return;
+            history.textContent=tr("جارٍ تحميل سجل المبيعات…","Loading sales history…");
+            try {
+              const {loadCompanySalesHistory}=await import("./platform/company-sales-history-client.mjs");
+              if (!stillCurrent()) return;
+              const record=await loadCompanySalesHistory({supabase:db,contextProvider:provider,companyId,employeeId,month:selectedMonth,page});
+              if (!stillCurrent() || !record?.isCurrent()) return;
+              history.replaceChildren();
+              if (record.rows.length) {
+                const wrap=el("div",""), table=el("table","");
+                wrap.className="home-attendance-table-wrap"; table.className="home-attendance-table";
+                const head=table.createTHead().insertRow();
+                for (const title of en ? ["Sale date","Offer","Amount"] : ["تاريخ البيع","العرض","المبلغ"]) {
+                  const th=el("th",title);th.scope="col";head.append(th);
+                }
+                const body=table.createTBody();
+                for (const sale of record.rows) {
+                  const row=body.insertRow();
+                  for (const value of [sale.sale_date,sale.sale_type==="plus"?"Plus":"Triple Zero",money(sale.amount)]) {
+                    row.insertCell().textContent=value;
+                  }
+                }
+                wrap.append(table);history.append(wrap);
+              } else {
+                history.append(el("p",tr("مفيش مبيعات للموظف في الصفحة دي.","No sales for this employee on this page.")));
+              }
+              const nav=el("div","");nav.className="monthly-report-actions";
+              const button=(title,disabled,next)=>{
+                const b=el("button",title); b.type="button"; b.className="btn sec"; b.disabled=disabled;
+                b.onclick=()=>{ if (!b.disabled && stillCurrent()) void read(next); }; return b;
+              };
+              nav.append(button(tr("السابق","Previous"),page===0,page-1),
+                el("span",tr("صفحة ","Page ")+number(page+1)),
+                button(tr("التالي","Next"),!record.hasNext,page+1));
+              history.append(nav);
+            } catch (error) {
+              if (!stillCurrent()) return;
+              console.warn("[TEAMHUB] Company sales history failed:",error);
+              history.textContent=tr("تعذر تحميل سجل المبيعات.","Sales history could not load.");
+              const retry=el("button",tr("حاول تاني","Retry"));retry.type="button";retry.className="btn sec";
+              retry.onclick=()=>{if(stillCurrent())void read(page);};history.append(retry);
+            }
+          };
+          staff.disabled=!employees.length;
+          staff.onchange=()=>void read(0);
+          history.textContent=employees.length ? tr("اختار موظف لعرض مبيعات الشهر.","Choose an employee to see this month's sales.") :
+            tr("مفيش موظفين عندهم بيانات في الشهر ده.","No employees have data for this month.");
+        };
+        drawLedger();
         if (!employees.length) {
           result.append(el("p",tr("لا توجد بيانات أداء للموظفين في الشهر ده.","No employee performance data for this month.")));
           return;

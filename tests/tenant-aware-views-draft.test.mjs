@@ -55,3 +55,14 @@ test("recorded sales and personal targets keep months visible without inventing 
   assert.match(sql, /nullif\(ct\.target_amount, 0::numeric\)/);
   assert.match(sql, /ct\.target_amount - coalesce\(t\.eligible_total_sales, 0::numeric\) as remaining_target/);
 });
+
+test("sales ledger grants only read access to a narrow manager projection over matching active membership", () => {
+  const view=sql.split("create or replace view public.company_sales_history")[1]?.split("grant select on public.company_sales_history")[0];
+  assert.match(view,/with \(security_invoker = true\)/);
+  assert.match(view,/select st\.id, st\.company_id, st\.employee_id, st\.sale_date, st\.sale_type, st\.amount\s*from/);
+  assert.match(view,/cm\.company_id = st\.company_id and cm\.user_id = st\.employee_id/);
+  assert.match(view,/cm\.status = 'active' and cm\.role = 'member'/);
+  assert.match(view,/private\.has_company_role\(st\.company_id, array\['owner','admin'\]::text\[\]\)/);
+  assert.doesNotMatch(view,/customer_phone/);
+  assert.match(sql,/revoke all on public\.company_sales_history from public, anon, authenticated;\s*grant select on public\.company_sales_history to authenticated;/);
+});
