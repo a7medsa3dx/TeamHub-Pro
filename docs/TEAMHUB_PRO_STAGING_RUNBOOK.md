@@ -59,10 +59,13 @@ With the same local browser dependencies, run
 `node scripts/check-company-employee-reports-browser.mjs` to exercise the
 actual employee login form, Supabase SDK, company context provider and
 report tab against synthetic Auth/Edge/Data API responses. The harness
-enables company mode in served loopback HTML only and calls the application's
-selection API to choose each company. It checks the real HTTP 409 selection
-response, exact company and employee filters, and that a late previous
-company response cannot replace the report after a switch. This test
+enables company mode and the separate
+`TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED` browser flag in served
+loopback HTML only. It chooses each company through the real report-tab
+buttons and checks HTTP 409 selection, exact company and employee filters,
+and that a late response cannot replace the report after a switch. Sign-out
+removes the chooser and clears the report. This selector affects only the
+employee report tab; other legacy sections must be reviewed separately. This test
 does not enable the product's company mode or validate hosted Auth/RLS.
 
 

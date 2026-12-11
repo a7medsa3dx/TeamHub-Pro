@@ -5,6 +5,7 @@
  * and resource cutover are verified in staging. This adapter only exposes an
  * event-driven seam and never rewrites the legacy profile or data access.
  */
+import { installEmployeeReportCompanySelector } from "./employee-report-company-selector.mjs";
 import { createCompanyContextProvider } from "./company-context-provider.mjs";
 
 export function bootLegacyCompanyContext({
@@ -43,6 +44,7 @@ export function bootLegacyCompanyContext({
     onChange: emit
   });
   windowRef.teamHubCompanyContextProvider = provider;
+  installEmployeeReportCompanySelector({windowRef,provider});
 
   Promise.resolve()
     .then(() => provider.start())

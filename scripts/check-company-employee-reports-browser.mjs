@@ -30,7 +30,8 @@ const staticPreview=async(req,res)=>{
       const html=file.toString("utf8");
       if(html.split(marker).length!==2)throw new Error("Company bootstrap test anchor missing");
       // Enable only in this temporary, loopback-served browser fixture.
-      file=html.replace(marker,"const teamHubCompanyContextEnabled = true;");
+      file=html.replace(marker,
+        "window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; "+marker.replace("false","true"));
     }
     const mime={".mjs":"text/javascript",".html":"text/html; charset=utf-8",".png":"image/png",".ico":"image/x-icon"};
     res.writeHead(200,{"Content-Type":mime[extname(name)]??"application/octet-stream","Cache-Control":"no-store"}).end(file);
@@ -66,6 +67,7 @@ try{
       if(payload.username!=="fixture"||payload.password!=="FixtureOnly123")return reply(401,{error:"Fixture login denied"});
       return reply(200,{success:true,session:{access_token:token,refresh_token:"fixture-refresh"}});
     }
+    if(url.pathname==="/auth/v1/logout"){res.writeHead(204,headers).end();return;}
     if(url.pathname==="/auth/v1/user")return auth==="Bearer "+token?reply(200,user):reply(401,{message:"Fixture session missing"});
     if(url.pathname==="/functions/v1/company-context"){
       const parts=[];for await(const chunk of req)parts.push(chunk);
@@ -129,16 +131,19 @@ try{
   await page.waitForFunction(()=>window.APP?.profile?.username==="fixture");
   await page.locator('[data-etab="report"]').click();
   assert.equal(reportCalls.filter(row=>row.table==="daily_reports").length,0);
-  const choose=id=>page.evaluate(id=>window.teamHubCompanyContextProvider.selectCompany(id),id);
+  const selector=page.locator("[data-employee-report-company-selector]");
+  const choose=name=>selector.getByRole("button",{name,exact:true}).click();
   const box=page.locator("#empReportBox");
-  await choose(companies[0].id);
+  assert.equal(await box.isHidden(),true);
+  await choose(companies[0].name);
   await box.getByText("Fixture North report",{exact:true}).waitFor();
+  assert.equal(await selector.getByRole("button",{name:companies[0].name}).getAttribute("aria-pressed"),"true");
   holdNorth=true;
   const northHeld=new Promise(resolve=>{onNorthHeld=resolve;});
   // Trigger the same report renderer while the first company is active.
   const oldRender=page.evaluate(()=>window.Emp.renderReport());
   await Promise.race([northHeld,new Promise((_,reject)=>setTimeout(()=>reject(new Error("North fixture not held")),5000))]);
-  await choose(companies[1].id);
+  await choose(companies[1].name);
   await box.getByText("Fixture South report",{exact:true}).waitFor();
   assert.doesNotMatch(await box.textContent(),/North/);
   releaseNorth();await oldRender;
@@ -149,8 +154,12 @@ try{
   assert.ok(daily.length>=6);
   assert.deepEqual(new Set(daily.map(row=>row.scope)),new Set(companies.map(c=>c.id)));
   assert.ok(daily.every(row=>row.method==="GET"&&row.employee==="eq."+employee&&row.auth==="Bearer "+token));
+  await page.evaluate(async()=>{await window.db.auth.signOut({scope:"local"});});
+  await selector.waitFor({state:"hidden"});
+  assert.equal(await box.isHidden(),true);
+  assert.equal((await box.textContent())?.trim(),"");
   assert.ok(intercepted.every(url=>!url.includes(".supabase.co")));
-  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 selection, two company reads, late North response dropped. All Auth/API responses are synthetic.");
+  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two company reads/sign-out, late North response dropped. All Auth/API responses are synthetic.");
 }finally{
   releaseNorth();
   await browser?.close();
