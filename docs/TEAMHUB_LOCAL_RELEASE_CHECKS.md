@@ -109,9 +109,10 @@ node --test tests/company-sales-history-client.test.mjs \
 | --- | --- | --- |
 | `363e87b` | Employee sales and request isolation, manager workspace isolation, and authorized/denied private image downloads passed | Windows Docker run reported by the operator. Actual local Supabase Auth, PostgREST and Storage. The fixture seeded the image through Storage and the older attachment RPC. |
 | `a32f65d` | GitHub quality workflow, 941 Node tests, staff rollout 7/7 (including 17/17 SQL fixture suites), and separate Chromium checks for images, employee sale history and assigned projects | Latest development commit reviewed for this update. The Chromium image smoke used the real editor and Edge entry point with synthetic Auth, RPC and Storage responses on loopback. |
-| `a32f65d` plus this verification branch | Extended disposable-stack test for the employee's sale-history RPC and Edge upload, retry and download | Pending with actual local Supabase services. The Codex Docker filesystem had insufficient space for the PostgreSQL image. |
+| `a32f65d` plus this verification branch | Windows acceptance passed for employee sales and sale-request history, manager workspace isolation, and private Edge upload, exact retry and download | Actual local Supabase Auth, PostgREST, and Storage with two synthetic companies. Manager and image checks passed on the initial run. The employee check passed on the same preserved stack using test commit `17cb170`. |
 
-The previous Windows run used the original test kit on `363e87b`. Its
-results establish the three scenarios above for that revision. Run the
-updated kit against a fresh disposable stack for the integrated revision
-before relying on the new Edge upload and employee-history coverage.
+The sale-history draft intentionally denies execution by default. The employee
+recheck confirmed that default, temporarily granted execution in the disposable
+database to verify own-company access and foreign-company denial, and revoked
+the test grant on exit. No staging grant was applied. The Windows results cover
+`a32f65d`; newer development commits require their own verification.
