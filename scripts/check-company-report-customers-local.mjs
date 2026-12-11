@@ -243,6 +243,36 @@ try {
       report_date:today,notes:"تجربة",total_messages:6,fixture_insert_trigger:true});
   }
   console.log("Employee report initial submission: tenant, campaign, current Cairo day, counts and no overwrites.");
+  const assignmentNorth="00000000-0000-4000-8000-000000000051",assignmentSouth="00000000-0000-4000-8000-000000000052";
+  await db.exec(`
+    create table public.customer_assignments(id uuid primary key,company_id uuid,assigned_to uuid,
+      phone text,whatsapp_username text,assigned_at timestamptz,result text,manager_note text);
+    alter table public.customer_assignments enable row level security;
+    insert into public.customer_assignments values
+      ('${assignmentNorth}','${company}','${writer}',null,'north-fixture',now(),null,'not projected'),
+      ('${assignmentSouth}','${otherCompany}','${writer}',null,'south-fixture',now(),null,'not projected'),
+      ('00000000-0000-4000-8000-000000000053','${company}','${writer}',null,'resolved-fixture',now(),'complete','not projected'),
+      ('00000000-0000-4000-8000-000000000054','${company}','${employee}',null,'another-employee',now(),null,'not projected');
+    insert into public.employee_task_settings(company_id,employee_id,setting_key,setting_value,effective_from,updated_at)
+      values ('${otherCompany}','${writer}','customer_assignment_enabled','false','${today}',now());
+  `);
+  await db.exec(await draft("20261211_company_employee_pending_assignments"));
+  const listPending=async (actor,workspace,page=0,role="authenticated")=>{
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[actor??""]);
+    await db.exec("set role "+role);
+    try{return (await db.query("select id,company_id,assigned_to,whatsapp_username from public.list_company_employee_pending_assignments($1,$2)",[workspace,page])).rows;}
+    finally{await db.exec("reset role");}
+  };
+  assert.deepEqual(await listPending(writer,company),[{id:assignmentNorth,company_id:company,assigned_to:writer,whatsapp_username:"north-fixture"}]);
+  assert.deepEqual(await listPending(writer,otherCompany),[]);
+  await db.query("update public.employee_task_settings set setting_value='true' where company_id=$1 and employee_id=$2 and setting_key='customer_assignment_enabled'",[otherCompany,writer]);
+  assert.deepEqual(await listPending(writer,otherCompany),[{id:assignmentSouth,company_id:otherCompany,assigned_to:writer,whatsapp_username:"south-fixture"}]);
+  await assert.rejects(listPending(otherEmployee,company),{code:"42501"});
+  await assert.rejects(listPending(owner,company),{code:"42501"});
+  await assert.rejects(listPending(null,company,0,"anon"),{code:"42501"});
+  await assert.rejects(listPending(writer,company,100),{code:"22023"});
+  assert.deepEqual(await listPending(writer,company,1),[]);
+  console.log("Pending assignments SQL: active member only, exact company/employee, trusted task setting, no resolved rows.");
   console.log("Report context, customer links, alerts and campaign stats SQL smoke passed (two synthetic companies).");
 } finally {
   await db.close();

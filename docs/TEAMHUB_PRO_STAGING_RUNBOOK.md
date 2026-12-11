@@ -69,8 +69,14 @@ removes the chooser and clears the report. The same smoke also enables
 then switches companies in the real customer tab and confirms the list is
 read-only and restricted to the signed-in employee and selected workspace.
 In enabled company context, this tab never falls back to legacy unscoped
-customer or assignment entry points. Linked app details, customer writes
-and assignment responses are intentionally not enabled. Other legacy
+customer or assignment entry points. With
+`TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED`, opening the assignment
+section uses the read-only `20261211_company_employee_pending_assignments.sql.draft`
+RPC. It checks the active authenticated employee and workspace, today's task
+setting and pending state. It returns only the current employee's minimal
+contact fields, does not show an assignment badge, and has no response or
+mutation route. Linked app details, customer writes and assignment responses
+are intentionally not enabled. Other legacy
 sections remain subject to separate review. This test
 does not enable the product's company mode or validate hosted Auth/RLS.
 

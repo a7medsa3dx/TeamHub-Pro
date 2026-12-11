@@ -1,10 +1,12 @@
 import {loadCompanyEmployeeCustomers} from "./company-employee-customers-client.mjs";
+import {mountEmployeePendingAssignments} from "./company-employee-pending-assignments.mjs";
 import {installEmployeeReportCompanySelector} from "./employee-report-company-selector.mjs";
 
 const EVENT="teamhub:company-context-change";
 export function installEmployeeCompanyCustomers({
   windowRef=globalThis.window,provider,supabase,
   enabled=windowRef?.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED===true,
+  assignmentsEnabled=windowRef?.TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED===true,
 }={}){
   if(provider?.enabled!==true)return null;
   const doc=windowRef?.document,emp=windowRef?.Emp,host=doc?.getElementById("empCustomersBox");
@@ -46,8 +48,8 @@ export function installEmployeeCompanyCustomers({
       if(!current()||!result?.isCurrent())return;
       page=target;host.replaceChildren();
       add(host,"h3",text("العملاء اللي سجلتهم","Customers you registered"));
-      add(host,"p",text("عرض فقط. التسجيل والتعديل والتكليفات مش متاحة هنا لسه.",
-        "Read only. Registration, editing and assignments are not available here yet."));
+      add(host,"p",text("عرض فقط. تسجيل العملاء وتعديلهم مش متاحين هنا لسه.",
+        "Read only. Customer registration and editing are not available here yet."));
       if(!result.items.length)add(host,"p",text("مفيش عملاء في الصفحة دي.","No customers on this page."));
       const list=add(host,"ul");
       for(const row of result.items){
@@ -63,6 +65,9 @@ export function installEmployeeCompanyCustomers({
       if(page>0)button(text("السابق","Previous"),page-1);
       if(result.hasNext)button(text("التالي","Next"),page+1);
       button(text("تحديث","Refresh"),page);
+      if(assignmentsEnabled===true)mountEmployeePendingAssignments({
+        root:host,add,text,provider,supabase,employeeId,isCurrent:()=>current()&&result.isCurrent(),
+      });
     }catch{
       if(current())status.textContent=text("تعذر عرض عملاء الشركة.","Company customers could not load.");
     }

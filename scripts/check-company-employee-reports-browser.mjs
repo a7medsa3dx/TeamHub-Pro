@@ -31,7 +31,7 @@ const staticPreview=async(req,res)=>{
       if(html.split(marker).length!==2)throw new Error("Company bootstrap test anchor missing");
       // Enable only in this temporary, loopback-served browser fixture.
       file=html.replace(marker,
-        "window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; window.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED = true; "+marker.replace("false","true"));
+        "window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; window.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED = true; window.TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED = true; "+marker.replace("false","true"));
     }
     const mime={".mjs":"text/javascript",".html":"text/html; charset=utf-8",".png":"image/png",".ico":"image/x-icon"};
     res.writeHead(200,{"Content-Type":mime[extname(name)]??"application/octet-stream","Cache-Control":"no-store"}).end(file);
@@ -51,7 +51,7 @@ const now=Math.floor(Date.now()/1000),parts=b64({alg:"HS256",typ:"JWT"})+"."+b64
   aud:"authenticated",role:"authenticated",iat:now,exp:now+3600});
 const token=parts+"."+createHmac("sha256","local-fixture-signature-only").update(parts).digest("base64url");
 let browser,holdNorth=false,releaseNorth=()=>{},onNorthHeld=()=>{};
-const intercepted=[],contextCalls=[],reportCalls=[],customerCalls=[];
+const intercepted=[],contextCalls=[],reportCalls=[],customerCalls=[],assignmentCalls=[];
 try{
   const appOrigin=await start(staticPreview);
   const backendOrigin=await start(async(req,res)=>{
@@ -79,6 +79,15 @@ try{
       if(!company)return reply(403,{code:"COMPANY_ACCESS_DENIED"});
       return reply(200,{success:true,actor:{user_id:employee,company_id:company.id,role:"member",employee_code:"TEST001"},
         company,company_settings:{},available_companies:companies});
+    }
+    if(url.pathname==="/rest/v1/rpc/list_company_employee_pending_assignments"){
+      const parts=[];for await(const chunk of req)parts.push(chunk);
+      const body=JSON.parse(Buffer.concat(parts).toString());
+      const company=companies.find(row=>row.id===body.p_company_id);
+      assignmentCalls.push(body);
+      if(!company||auth!=="Bearer "+token||method!=="POST"||body.p_page!==0)return reply(403,{message:"Fixture assignment scope mismatch"});
+      return reply(200,[{id:company.id,company_id:company.id,assigned_to:employee,phone:null,
+        whatsapp_username:company.name+" assignment",assigned_at:"2026-12-11T10:00:00Z"}]);
     }
     if(url.pathname.startsWith("/rest/v1/")){
       const table=url.pathname.slice("/rest/v1/".length),q=url.searchParams;
@@ -166,9 +175,18 @@ try{
   const customerSelector=page.locator("[data-employee-customers-company-selector]");
   await customers.getByText(/Fixture South customer/).waitFor();
   assert.doesNotMatch(await customers.textContent(),/Fixture North customer/);
+  const assignmentPanel=customers.locator("details");
+  assert.deepEqual(assignmentCalls,[]);
+  await assignmentPanel.locator("summary").click();
+  await assignmentPanel.getByText("Fixture South assignment",{exact:true}).waitFor();
   await customerSelector.getByRole("button",{name:companies[0].name,exact:true}).click();
   await customers.getByText(/Fixture North customer/).waitFor();
-  assert.doesNotMatch(await customers.textContent(),/Fixture South customer/);
+  assert.doesNotMatch(await customers.textContent(),/Fixture South customer|Fixture South assignment/);
+  await assignmentPanel.locator("summary").click();
+  await assignmentPanel.getByText("Fixture North assignment",{exact:true}).waitFor();
+  assert.deepEqual(assignmentCalls,[
+    {p_company_id:companies[1].id,p_page:0},{p_company_id:companies[0].id,p_page:0},
+  ]);
   assert.ok(customerCalls.length>=2);
   assert.deepEqual(new Set(customerCalls.map(row=>row.scope)),new Set(companies.map(company=>company.id)));
   assert.ok(customerCalls.every(row=>row.table==="employee_customers"&&row.method==="GET"&&row.employee==="eq."+employee));
