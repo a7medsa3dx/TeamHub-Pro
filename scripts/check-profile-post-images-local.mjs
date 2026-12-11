@@ -174,6 +174,49 @@ try{
   await assert.rejects(finalize(),{code:"42501"});
   assert.deepEqual(await listing(author,uploadPost),[]);
   assert.equal((await query("select metadata from storage.objects where bucket_id=$1 and name=$2",[bucket,reservedObject])).length,1);
+  await db.exec(`
+    create function auth.jwt() returns jsonb language sql stable as
+      $$ select nullif(current_setting('fixture.jwt',true),'')::jsonb $$;
+  `);
+  await db.exec(await draft("20261211_profile_post_reports"));
+  const reportTarget=nextPost, reportSignature="public.report_visible_profile_post(uuid,text)";
+  const reportSql="select public.report_visible_profile_post($1,$2)";
+  async function report(who,target=reportTarget,reason="spam",claims={}){
+    await query("select set_config('fixture.actor',$1,false),set_config('fixture.jwt',$2,false)",
+      [who??"",JSON.stringify(claims)]);
+    try{return await query(reportSql,[target,reason]);}
+    finally{await db.exec("reset fixture.actor; reset fixture.jwt");}
+  }
+  for(const role of ["anon","authenticated","service_role"]){
+    assert.deepEqual(await query("select has_function_privilege($1,$2,'EXECUTE') as allowed",[role,reportSignature]),[{allowed:false}]);
+    assert.deepEqual(await query("select has_table_privilege($1,'private.profile_post_reports','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') as allowed",[role]),[{allowed:false}]);
+  }
+  const history=()=>query("select post_id,reporter_id,reason from private.profile_post_reports");
+  await assert.rejects(report(reader),{code:"42501"}); // Own-only post.
+  await query("update profile_text_posts set visibility='public' where id=$1",[reportTarget]);
+  await assert.rejects(report(reader),{code:"42501"}); // Author hides global profile.
+  await query("update profiles set discoverable=true,profile_visibility='public' where id=$1",[author]);
+  await assert.rejects(report(author),{code:"42501"});
+  await assert.rejects(report(blocked),{code:"42501"});
+  await assert.rejects(report(outsider),{code:"42501"});
+  await assert.rejects(report(suspended),{code:"42501"});
+  await assert.rejects(report(null),{code:"42501"});
+  await assert.rejects(report(reader,reportTarget,"spam",{is_anonymous:true}),{code:"42501"});
+  await assert.rejects(report(reader,reportTarget,"arbitrary text"),{code:"22023"});
+  await assert.rejects(report(reader,id(99)),{code:"42501"});
+  assert.deepEqual(await history(),[]);
+  await report(reader);
+  await report(reader,reportTarget,"other");
+  assert.deepEqual(await history(),[{post_id:reportTarget,reporter_id:reader,reason:"spam"}]);
+  await query("update profile_text_posts set visibility='private' where id=$1",[reportTarget]);
+  await assert.rejects(report(reader),{code:"42501"}); // Retry does not reveal a now-private post.
+  await query("update profile_text_posts set visibility='public',removed_at=now() where id=$1",[reportTarget]);
+  await assert.rejects(report(other),{code:"42501"});
+  await query("update profile_text_posts set removed_at=null where id=$1",[reportTarget]);
+  await query("update profiles set account_status='suspended' where id=$1",[author]);
+  await assert.rejects(report(other),{code:"42501"});
+  assert.deepEqual(await history(),[{post_id:reportTarget,reporter_id:reader,reason:"spam"}]);
+  console.log("Profile post reporting: current shared audience, both block directions, removal and suspension, deduplicated minimal report, no API privileges.");
   console.log("Image reservations: exact signed-in owner scope, immutable retry, slot/rate locks, digest-gated attach, no cleanup on ambiguity.");
   console.log("Profile post image fixtures: immutable private metadata, restrictive bucket access, bounded type/size, and matching parent audience.");
 }finally{await db.close();}
