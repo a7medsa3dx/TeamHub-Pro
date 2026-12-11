@@ -146,6 +146,13 @@ referrer and no-store headers, and acceptance on isolated hosting.
   runtime backend. A malformed PNG needs a replacement file, while an
   unconfirmed response can be retried with its original request ID.
 
+The separate leader roster draft authorizes exactly an active
+`team_leader` with an explicit active lead assignment in that company.
+It provides assigned team names/counts and minimal member names for the
+chosen team, without HR fields, sales, messages or cross-team visibility.
+No execution grant or dashboard route is included. Verify the real team
+membership and role lifecycle in isolated staging before exposing it.
+
 ## 3. Baseline and recovery checkpoint
 
 Record before each migration batch:
