@@ -15649,6 +15649,26 @@ async function loadOwnerCompanyHomeReports({provider, workDate, employees, curre
   }
 }
 
+async function loadOwnerCompanyTeamNotes({provider, current, save}) {
+  const en = getAppLocale() === 'en';
+  const tr = (ar, english) => en ? english : ar;
+  try {
+    const { loadCompanyTeamNotes } = await import("./platform/company-team-notes-client.mjs");
+    if (!current()) return;
+    const result = await loadCompanyTeamNotes({supabase:db, contextProvider:provider});
+    if (!current() || !result?.isCurrent()) return;
+    save(result.rows.length ? result.rows.map(note =>
+      '<details class="el-nb-item el-nb-detail"><summary><h4>' + esc(note.title || tr('ملاحظة', 'Note')) +
+      '</h4><div class="el-nb-meta"><span>' + esc(note.employee_name || tr('موظف', 'Employee')) +
+      '</span><span>' + esc(fmtDate(note.updated_at.slice(0, 10))) +
+      '</span></div></summary><div class="el-nb-detail-content"><div class="el-nb-body">' +
+      esc(note.body) + '</div></div></details>').join('') :
+      '<div class="empty">' + tr('لا توجد ملاحظات مشتركة حاليًا.', 'No shared notes yet.') + '</div>');
+  } catch {
+    if (current()) save('<div class="empty">' + tr('تعذر تحميل ملاحظات الشركة.', 'Company notes could not load.') + '</div>');
+  }
+}
+
 // Clear old tenant output synchronously when the workspace context changes.
 let ownerHomeLoadId = 0;
 window.addEventListener('teamhub:company-context-change', event => {
@@ -15688,6 +15708,9 @@ Owner.renderHome = async function () {
         '</h3><div id="homeCompanySales" aria-live="polite">' + (english ? 'Loading sales…' : 'جارٍ تحميل المبيعات…') +
         '</div></section><section class="card"><h3>' + (english ? 'Campaign and daily reports' : 'الحملة والتقارير اليومية') +
         '</h3><div id="homeCompanyReports" aria-live="polite">' + (english ? 'Loading reports…' : 'جارٍ تحميل حالة التقارير…') +
+        '</div></section><section class="card"><h3>' + (english ? 'Team Notes' : 'ملاحظات الفريق') +
+        '</h3><p class="muted">' + (english ? 'Latest 20 notes shared with this company' : 'آخر ٢٠ ملاحظة تمت مشاركتها مع الشركة دي') +
+        '</p><div id="homeCompanyTeamNotes" aria-live="polite">' + (english ? 'Loading notes…' : 'جارٍ تحميل الملاحظات…') +
         '</div></section>';
       const canRender = () => current() && result.isCurrent();
       await Promise.all([
@@ -15698,6 +15721,10 @@ Owner.renderHome = async function () {
         loadOwnerCompanyHomeReports({
           provider, workDate:today, employees:result.employees, current:canRender,
           save:html => { const panel = $('homeCompanyReports'); if (panel) panel.innerHTML = html; }
+        }),
+        loadOwnerCompanyTeamNotes({
+          provider, current:canRender,
+          save:html => { const panel = $('homeCompanyTeamNotes'); if (panel) panel.innerHTML = html; }
         })
       ]);
     } catch (error) {

@@ -132,5 +132,37 @@ try {
   const queueFields=(await db.query(`select column_name from information_schema.columns where
     table_name='company_sale_request_queue' order by ordinal_position`)).rows.map(x=>x.column_name);
   assert.deepEqual(queueFields,["company_id","id","sale_date","sale_type","amount","status","employee_name"]);
-  console.log("Verified catalog, completed customer sales and sales review queue across two synthetic companies.");
+  const guards=await readDraft("20261206_operational_tenant_rls_guards");
+  const notesGuard=guards.match(/create policy tenant_guard_employee_daily_notes\b[\s\S]*?;/)?.[0];
+  assert.ok(notesGuard);
+  await db.exec(`
+    update company_memberships set status='active' where company_id='${b}' and user_id='${member}';
+    create table employee_daily_notes (company_id uuid,id int primary key,employee_id uuid,
+      kind text,title text,body text,updated_at timestamptz,share_all boolean,share_scope text,is_shared boolean);
+    insert into employee_daily_notes values
+      ('${a}',1,'${member}','note','North','North public',now(),true,'all',false),
+      ('${b}',2,'${member}','note','South','South public',now(),true,'all',false),
+      ('${a}',3,'${member}','note',null,'Fixture private',now(),false,'none',false),
+      ('${a}',4,'${member}','note',null,'Fixture selected',now(),false,'selected',false),
+      ('${a}',5,'${member}','note',null,'Fixture owner shared',now(),false,'none',true),
+      ('${a}',6,'${member}','task',null,'Fixture task',now(),false,'none',false);
+    grant select on employee_daily_notes to authenticated;
+    alter table employee_daily_notes enable row level security;
+    create policy fixture_legacy_notes on employee_daily_notes for select to authenticated
+      using (employee_id=auth.uid() or share_all or share_scope='selected' or is_shared);
+    ${notesGuard}
+  `);
+  await db.exec(await readDraft("20261211_company_team_notes"));
+  async function companyNotes(actor,role="authenticated") {
+    await db.exec(`set role ${role}`);
+    try {
+      await db.query("select set_config('fixture.actor',$1,false)",[actor??""]);
+      return (await db.query("select id,body,employee_name from company_team_notes order by id")).rows;
+    } finally { await db.exec("reset role; reset fixture.actor"); }
+  }
+  assert.deepEqual(await companyNotes(aOwner),[{id:1,body:"North public",employee_name:"North rep"}]);
+  assert.deepEqual(await companyNotes(bAdmin),[{id:2,body:"South public",employee_name:"South rep"}]);
+  assert.deepEqual(await companyNotes(member),[]);
+  await assert.rejects(companyNotes(null,"anon"),{code:"42501"});
+  console.log("Verified catalog, completed customer sales, sales review queue and shared notes across two synthetic companies.");
 } finally { await db.close(); }
