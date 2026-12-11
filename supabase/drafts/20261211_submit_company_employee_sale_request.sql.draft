@@ -1,0 +1,109 @@
+-- DRAFT ONLY — NOT APPLIED. Apply after the tenant backfill and pending catalog.
+begin;
+
+create table if not exists private.company_sale_submission_receipts (
+  company_id uuid not null,
+  employee_id uuid not null,
+  submission_id uuid not null,
+  payload_digest bytea not null,
+  request_id uuid not null unique references public.employee_sale_requests(id) on delete restrict,
+  primary key (company_id,employee_id,submission_id)
+);
+alter table private.company_sale_submission_receipts enable row level security;
+revoke all on private.company_sale_submission_receipts from public,anon,authenticated,service_role;
+
+create or replace function public.submit_company_employee_sale_request(
+  p_company_id uuid,p_submission_id uuid,p_application_id uuid,p_sale_date date,
+  p_sale_type text,p_amount numeric,p_phone text,p_whatsapp text,p_customer_name text,p_note text
+)
+returns jsonb
+language plpgsql security definer
+set search_path = ''
+set row_security = off
+as $function$
+declare
+  v_actor uuid := (select auth.uid());
+  v_phone text;
+  v_whatsapp text;
+  v_name text;
+  v_note text;
+  v_application text;
+  v_digest bytea;
+  v_receipt private.company_sale_submission_receipts%rowtype;
+  v_request uuid;
+begin
+  if v_actor is null or p_company_id is null or (select auth.jwt()->>'is_anonymous')='true' then
+    raise exception using errcode='42501',message='Sale requests are unavailable';
+  end if;
+  perform 1 from public.company_memberships m
+    join public.companies c on c.id=m.company_id
+    join public.profiles p on p.id=m.user_id
+    where m.company_id=p_company_id and m.user_id=v_actor
+      and m.role='member' and m.status='active'
+      and c.status='active' and p.active is true and p.account_status='active'
+    for share of m,c,p;
+  if not found then
+    raise exception using errcode='42501',message='Sale requests are unavailable';
+  end if;
+
+  if p_submission_id is null or p_application_id is null or p_sale_date is null
+    or not pg_catalog.isfinite(p_sale_date)
+    or p_sale_type is null or p_sale_type not in ('plus','triple_zero')
+    or p_amount is null or not (p_amount between 0.01 and 999999999999.99)
+    or p_amount <> pg_catalog.round(p_amount,2)
+    or pg_catalog.char_length(coalesce(p_phone,''))>128
+    or pg_catalog.char_length(coalesce(p_whatsapp,''))>128
+    or pg_catalog.char_length(coalesce(p_customer_name,''))>200
+    or pg_catalog.char_length(coalesce(p_note,''))>2000 then
+    raise exception using errcode='22023',message='Invalid sale request fields';
+  end if;
+  v_phone := nullif(public.normalize_phone_input(p_phone),'');
+  v_whatsapp := nullif(pg_catalog.btrim(p_whatsapp),'');
+  v_name := nullif(pg_catalog.btrim(p_customer_name),'');
+  v_note := coalesce(pg_catalog.btrim(p_note),'');
+  if (v_phone is null and v_whatsapp is null) or
+    (v_phone is not null and v_phone !~ '^[+]?[0-9]{7,15}$') or
+    (v_whatsapp is not null and pg_catalog.btrim(pg_catalog.regexp_replace(v_whatsapp,'[[:space:]]','','g'),'@')='') then
+    raise exception using errcode='22023',message='Invalid sale contact';
+  end if;
+
+  v_digest := pg_catalog.sha256(pg_catalog.convert_to(pg_catalog.jsonb_build_array(
+    p_application_id,p_sale_date,p_sale_type,pg_catalog.round(p_amount,2),v_phone,v_whatsapp,v_name,v_note
+  )::text,'UTF8'));
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
+    'teamhub-sale-submission:'||p_company_id::text||':'||v_actor::text||':'||p_submission_id::text,0));
+  select * into v_receipt from private.company_sale_submission_receipts
+    where company_id=p_company_id and employee_id=v_actor and submission_id=p_submission_id;
+  if found then
+    if v_receipt.payload_digest <> v_digest then
+      raise exception using errcode='PT409',message='Sale submission differs from the original';
+    end if;
+    return pg_catalog.jsonb_build_object('request_id',v_receipt.request_id);
+  end if;
+
+  select pg_catalog.btrim(a.request_label) into v_application
+    from private.company_sale_pending_application_allowlist a
+    join public.application_types t on t.id=p_application_id and t.id::text=a.application_type_key
+      and t.active is true and pg_catalog.lower(pg_catalog.btrim(t.name))=pg_catalog.lower(pg_catalog.btrim(a.request_label))
+    where a.company_id=p_company_id for share of a,t;
+  if not found then
+    raise exception using errcode='42501',message='Sale application is unavailable';
+  end if;
+
+  insert into public.employee_sale_requests(
+    company_id,employee_id,customer_phone,whatsapp_username,customer_name,
+    application,amount,note,status,sale_date,sale_type
+  ) values(
+    p_company_id,v_actor,v_phone,v_whatsapp,v_name,v_application,p_amount,v_note,'pending',p_sale_date,p_sale_type
+  ) returning id into v_request;
+  insert into private.company_sale_submission_receipts
+    (company_id,employee_id,submission_id,payload_digest,request_id)
+    values(p_company_id,v_actor,p_submission_id,v_digest,v_request);
+  return pg_catalog.jsonb_build_object('request_id',v_request);
+end;
+$function$;
+
+revoke all on function public.submit_company_employee_sale_request(uuid,uuid,uuid,date,text,numeric,text,text,text,text)
+  from public,anon,authenticated,service_role;
+
+commit;

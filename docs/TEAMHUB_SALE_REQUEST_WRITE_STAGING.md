@@ -59,3 +59,20 @@ company-specific application mapping. Then verify tenant-keyed customer
 matching, duplicate approval, missing-sale retries and foreign-company refusal
 in an isolated database. Preserve the legacy company commission policy
 separately. A test of the rejection draft does not activate it.
+
+## Pending submission draft
+
+The supplied column/default definitions and phone normalizer support
+`20261211_submit_company_employee_sale_request.sql.draft`. It resolves an
+active employee and an application mapped explicitly to that company,
+creates only a pending request, and returns a minimal request receipt.
+One submission UUID per employee and company can be retried with the same
+normalized fields. Changed fields conflict. The receipt prevents deleting a
+newly submitted request outright while the receipt exists. The draft is
+ungranted and has no caller. Staging still needs verified application
+mappings and a check of the deployed schema, rules and RLS.
+
+For approval, the supplied master customer schema references
+`public.normalize_whatsapp_username` in a generated column. Its definition
+and the customer identity uniqueness/index definitions are still needed to
+review the company-aware matching and collision rules.
