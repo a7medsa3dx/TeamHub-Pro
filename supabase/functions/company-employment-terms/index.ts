@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { allowStagingPreviewOrigin } from "../_shared/staging-preview-origin.mjs";
 import {
   resolveActiveCompanyTeamIds,
   resolveTenantActor,
@@ -11,6 +12,8 @@ const ALLOWED_ORIGINS = new Set([
   "https://teamhub-pro.pages.dev",
   "https://el-lithy-group.pages.dev",
 ]);
+const stagingOrigin = allowStagingPreviewOrigin(name => Deno.env.get(name));
+if (stagingOrigin) ALLOWED_ORIGINS.add(stagingOrigin);
 
 function corsHeaders(req: Request) {
   const origin = req.headers.get("Origin") ?? "";
