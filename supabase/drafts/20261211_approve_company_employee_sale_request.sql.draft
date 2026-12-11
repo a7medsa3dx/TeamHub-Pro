@@ -1,0 +1,126 @@
+-- DRAFT ONLY — NOT APPLIED. Requires tenant backfill, tenant identity indexes
+-- and company_sale_application_identity. Review any collisions before applying.
+begin;
+
+create or replace function private.company_sale_phone_key(p_phone text)
+returns text language sql immutable set search_path = ''
+as $fn$
+  select nullif(case
+    when left(digits,4)='0020' then '0'||substring(digits from 5)
+    when left(digits,2)='20' and length(digits)=12 then '0'||substring(digits from 3)
+    else digits end,'')
+  from (select regexp_replace(public.normalize_phone_input(p_phone),'[^0-9]','','g') as digits) n;
+$fn$;
+revoke all on function private.company_sale_phone_key(text) from public,anon,authenticated,service_role;
+
+-- Raw-phone uniqueness does not collapse +20/0020/local aliases.
+-- Building this index fails if the canonical keys collide inside a company.
+create unique index master_customers_company_sale_phone_key_uidx
+  on public.master_customers(company_id,private.company_sale_phone_key(phone))
+  where phone is not null;
+
+create or replace function public.approve_company_employee_sale_request(p_company_id uuid,p_request_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' set row_security = off
+as $fn$
+declare
+  v_actor uuid := (select auth.uid());
+  v_request public.employee_sale_requests%rowtype;
+  v_input jsonb;
+  v_phone text;
+  v_phone_key text;
+  v_whatsapp text;
+  v_phone_customer uuid;
+  v_whatsapp_customer uuid;
+  v_customer uuid;
+  v_sale uuid;
+  v_execution uuid;
+begin
+  if v_actor is null or p_company_id is null or p_request_id is null
+    or (select auth.jwt()->>'is_anonymous')='true' then
+    raise exception using errcode='42501',message='Sale request is unavailable';
+  end if;
+  perform 1 from public.company_memberships m
+    join public.companies c on c.id=m.company_id join public.profiles p on p.id=m.user_id
+    where m.company_id=p_company_id and m.user_id=v_actor and m.role in ('owner','admin')
+      and m.status='active' and c.status='active' and p.active is true and p.account_status='active'
+    for share of m,c,p;
+  if not found then
+    raise exception using errcode='42501',message='Sale request is unavailable';
+  end if;
+  v_input := private.lock_company_sale_approval_input(p_company_id,p_request_id);
+  if v_input->>'status'='already_recorded' then return v_input; end if;
+
+  -- These are the reviewed catalog names in the tenant uniqueness draft.
+  -- While global keys remain, a different company's identity can block writes.
+  if pg_catalog.to_regclass('public.master_customers_phone_uidx') is not null
+     or pg_catalog.to_regclass('public.master_customers_whatsapp_username_uidx') is not null
+     or not exists (select 1 from pg_catalog.pg_index where
+       indexrelid=pg_catalog.to_regclass('public.master_customers_company_whatsapp_uidx')
+       and indrelid='public.master_customers'::regclass and indisunique and indisvalid)
+     or not exists (select 1 from pg_catalog.pg_index where
+       indexrelid=pg_catalog.to_regclass('public.master_customers_company_sale_phone_key_uidx')
+       and indrelid='public.master_customers'::regclass and indisunique and indisvalid) then
+    raise exception using errcode='55000',message='Company customer identity indexes are not ready';
+  end if;
+
+  select * into strict v_request from public.employee_sale_requests
+    where company_id=p_company_id and id=p_request_id;
+  perform 1 from public.company_memberships m join public.profiles p on p.id=m.user_id
+    where m.company_id=p_company_id and m.user_id=v_request.employee_id and m.role='member'
+      and m.status='active' and p.active is true and p.account_status='active'
+    for share of m,p;
+  if not found then
+    raise exception using errcode='42501',message='Sale employee is unavailable';
+  end if;
+  v_phone := nullif(public.normalize_phone_input(v_request.customer_phone),'');
+  v_phone_key := private.company_sale_phone_key(v_phone);
+  v_whatsapp := public.normalize_whatsapp_username(v_request.whatsapp_username);
+  if (v_phone is null and v_whatsapp is null) or
+    (v_phone is not null and v_phone !~ '^[+]?[0-9]{7,15}$') then
+    raise exception using errcode='22023',message='Invalid sale contact';
+  end if;
+
+  -- Serialize identity resolution by company, including requests with two keys
+  -- that overlap different identities. Unique indexes also guard other writers.
+  perform pg_advisory_xact_lock(hashtextextended('teamhub-sale-customer:'||p_company_id::text,0));
+  if v_phone_key is not null then
+    select id into v_phone_customer from public.master_customers
+      where company_id=p_company_id and phone is not null
+        and private.company_sale_phone_key(phone)=v_phone_key for update;
+  end if;
+  if v_whatsapp is not null then
+    select id into v_whatsapp_customer from public.master_customers
+      where company_id=p_company_id and whatsapp_username_normalized=v_whatsapp for update;
+  end if;
+  if v_phone_customer is not null and v_whatsapp_customer is not null
+     and v_phone_customer<>v_whatsapp_customer then
+    raise exception using errcode='PT409',message='Sale contact matches different customers';
+  end if;
+  v_customer := coalesce(v_phone_customer,v_whatsapp_customer);
+  if v_customer is null then
+    insert into public.master_customers(company_id,phone,whatsapp_username,name,source_employee_id)
+      values(p_company_id,v_phone,v_whatsapp,v_request.customer_name,v_request.employee_id)
+      returning id into v_customer;
+  else
+    update public.master_customers
+      set phone=coalesce(phone,v_phone),whatsapp_username=coalesce(whatsapp_username,v_whatsapp),
+        name=coalesce(name,v_request.customer_name),source_employee_id=coalesce(source_employee_id,v_request.employee_id)
+      where company_id=p_company_id and id=v_customer;
+  end if;
+  insert into public.sales_transactions(company_id,employee_id,sale_date,customer_name,customer_phone,
+    sale_type,amount,created_by,sale_request_id)
+    values(p_company_id,v_request.employee_id,v_request.sale_date,v_request.customer_name,v_phone,
+      v_request.sale_type,v_request.amount,v_actor,p_request_id)
+    returning id into v_sale;
+  insert into public.customer_sale_executions(company_id,sale_request_id,sales_transaction_id,master_customer_id,
+    employee_id,customer_phone,whatsapp_username,customer_name,application,sale_type,amount,sale_date)
+    values(p_company_id,p_request_id,v_sale,v_customer,v_request.employee_id,v_phone,v_whatsapp,
+      v_request.customer_name,v_input->>'application',v_request.sale_type,v_request.amount,v_request.sale_date)
+    returning id into v_execution;
+  update public.employee_sale_requests set status='recorded',reviewed_by=v_actor,
+    reviewed_at=now(),updated_at=now() where company_id=p_company_id and id=p_request_id;
+  return jsonb_build_object('status','recorded','execution_id',v_execution,'sales_transaction_id',v_sale);
+end;
+$fn$;
+revoke all on function public.approve_company_employee_sale_request(uuid,uuid) from public,anon,authenticated,service_role;
+commit;

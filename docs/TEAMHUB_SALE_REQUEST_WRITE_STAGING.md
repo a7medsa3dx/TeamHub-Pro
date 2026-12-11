@@ -97,3 +97,29 @@ including the definition of `normalize_whatsapp_username` and the deployed
 unique indexes for phone and WhatsApp identity in `master_customers`. No
 component on this branch exposes the drafts to the UI, grants execution or
 extends the original company's commission policy to another company.
+
+## Company-scoped approval draft
+
+The supplied WhatsApp normalizer and index definitions verify that the old
+unique keys are global. Review the company-scoped identity indexes in
+`20261206_tenant_unique_constraints.sql.draft` before activation. The
+approval function refuses new writes while either named global unique
+index remains, or before the required company-scoped indexes are valid.
+The approval draft adds a separate company-scoped canonical phone index
+to cover Egyptian local, +20 and 0020 aliases. Resolve per-company canonical
+collisions before attempting to build that index in isolated staging.
+
+`20261211_approve_company_employee_sale_request.sql.draft` requires the
+tenant backfill and sale application identity draft. A same-company
+owner/admin can approve a pending employee request using its stored,
+currently allowed application UUID. Customer resolution, sale insertion,
+execution insertion and the recorded status are in one transaction.
+A repeat returns the previously linked receipt. Missing or inconsistent
+recorded links require reconciliation. There is no commission write,
+notification, caller, or execute grant in this draft.
+
+The SQL fixture proves sequential retry, cross-company denial, shared
+contact identities in two companies, conflicting contacts, rollback on
+execution failure and the deleted-sale case. A concurrent two-session run,
+review of other customer writers, and deployed index/constraint checks
+remain required in isolated staging before any grant is considered.
