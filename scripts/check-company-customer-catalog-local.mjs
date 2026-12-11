@@ -97,5 +97,40 @@ try {
   assert.deepEqual(await executed(aOwner,"2027-01-01"),[{app_name:"Offer Y",n:1,amount:125}]);
   assert.deepEqual(await executed(member,"2026-12-01"),[]);
   await assert.rejects(executed(null,"2026-12-01","anon"),{code:"42501"});
-  console.log("Verified catalog and completed customer sales across two synthetic companies, including exact parent links, privacy, and month boundaries.");
+  await db.exec(`
+    alter table public.profiles add column active boolean default true, add column full_name text;
+    alter table public.company_memberships add column display_name text;
+    alter table public.employee_sale_requests add column sale_date date, add column sale_type text,
+      add column amount numeric, add column customer_phone text, add column manager_comment text;
+    update public.profiles set full_name='Fallback rep' where id='${member}';
+    update public.company_memberships set display_name='North rep' where company_id='${a}' and user_id='${member}';
+    insert into public.company_memberships (company_id,user_id,status,role,display_name)
+      values ('${b}','${member}','suspended','member','South rep');
+    update public.employee_sale_requests set sale_date='2026-12-31',sale_type='plus',
+      amount=90,customer_phone='demo',manager_comment='fixture-only';
+    update public.employee_sale_requests set sale_date='2027-01-01' where id=4;
+    insert into public.employee_sale_requests (company_id,id,status,employee_id,sale_date,sale_type,amount)
+      values ('${a}',6,'pending','${bAdmin}','2026-12-31','plus',999);
+    grant select on public.profiles,public.company_memberships to authenticated;
+  `);
+  await db.exec(await readDraft("20261211_company_sale_request_queue"));
+  const queue=async (actor,status,role="authenticated")=>{
+    await db.exec(`set role ${role}`);
+    try{
+      await db.query("select set_config('fixture.actor',$1,false)",[actor??""]);
+      return (await db.query(`select id,employee_name,sale_date::text as date,sale_type,amount::float8 as amount
+        from company_sale_request_queue where status=$1 and sale_date>='2026-12-01' and sale_date<'2027-01-01'
+        order by sale_date desc,id desc`,[status])).rows;
+    }finally{await db.exec("reset role; reset fixture.actor");}
+  };
+  const entry=(id,name)=>({id,employee_name:name,date:"2026-12-31",sale_type:"plus",amount:90});
+  assert.deepEqual(await queue(aOwner,"pending"),[entry(3,"North rep")]);
+  assert.deepEqual(await queue(aOwner,"recorded"),[entry(2,"North rep"),entry(1,"North rep")]);
+  assert.deepEqual(await queue(bAdmin,"recorded"),[entry(5,"South rep")]);
+  assert.deepEqual(await queue(member,"recorded"),[]);
+  await assert.rejects(queue(null,"pending","anon"),{code:"42501"});
+  const queueFields=(await db.query(`select column_name from information_schema.columns where
+    table_name='company_sale_request_queue' order by ordinal_position`)).rows.map(x=>x.column_name);
+  assert.deepEqual(queueFields,["company_id","id","sale_date","sale_type","amount","status","employee_name"]);
+  console.log("Verified catalog, completed customer sales and sales review queue across two synthetic companies.");
 } finally { await db.close(); }

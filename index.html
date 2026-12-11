@@ -9179,7 +9179,13 @@ async function mountCompanySalesPerformance() {
       tr("عرض","Apply") + '</button></form><div id="companySalesResult" aria-live="polite"></div>' +
       '<section id="companySalesLedger" class="card hide-me"><h3>' + tr("سجل مبيعات الموظف","Employee sales history") +
       '</h3><label for="companySalesLedgerEmployee">' + tr("الموظف","Employee") +
-      '</label><select id="companySalesLedgerEmployee" disabled></select><div id="companySalesLedgerResult" aria-live="polite"></div></section>';
+      '</label><select id="companySalesLedgerEmployee" disabled></select><div id="companySalesLedgerResult" aria-live="polite"></div></section>' +
+      '<section class="card"><h3>'+tr("طلبات تسجيل البيع","Sale requests")+'</h3><p>'+
+      tr("عرض الحالة فقط؛ الاعتماد والرفض مش متاحين هنا.","View status only. Approving and rejecting are not available here.")+
+      '</p><label for="companySaleRequestStatus">'+tr("الحالة","Status")+
+      '</label><select id="companySaleRequestStatus"><option value="pending">'+tr("قيد المراجعة","Pending")+
+      '</option><option value="recorded">'+tr("تم التسجيل","Recorded")+'</option><option value="rejected">'+tr("مرفوضة","Rejected")+
+      '</option></select><div id="companySaleRequestResult" aria-live="polite"></div></section>';
     const picker = $("companySalesMonth"), result = $("companySalesResult");
     const locale = en ? "en-US" : "ar-EG-u-nu-latn";
     const label = m => new Intl.DateTimeFormat(locale,{year:"numeric",month:"long",timeZone:"UTC"}).format(new Date(m+"-01T00:00:00Z"));
@@ -9313,9 +9319,60 @@ async function mountCompanySalesPerformance() {
         result.textContent=tr("تعذر تحميل أداء الشهر.","Monthly performance could not load.");
       }
     };
-    $("companySalesMonthForm").onsubmit=event=>{ event.preventDefault(); month=picker.value; void load(); };
-    refreshCompanySalesPerformance=load;
-    await load();
+    const queueFilter=$("companySaleRequestStatus"), queueBox=$("companySaleRequestResult");
+    const statuses={pending:tr("قيد المراجعة","Pending"),recorded:tr("تم التسجيل","Recorded"),rejected:tr("مرفوضة","Rejected")};
+    let queueRequest=0;
+    const loadQueue=async(page=0)=>{
+      if (!currentView() || !queueBox.isConnected) return;
+      const id=++queueRequest, status=queueFilter.value, appliedMonth=month;
+      const current=()=>currentView()&&queueBox.isConnected&&id===queueRequest&&
+        status===queueFilter.value&&appliedMonth===month;
+      queueBox.textContent=tr("جارٍ تحميل طلبات البيع…","Loading sale requests…");
+      try {
+        const {loadCompanySaleRequestQueue}=await import("./platform/company-sale-request-queue-client.mjs");
+        if (!current()) return;
+        const data=await loadCompanySaleRequestQueue({supabase:db,contextProvider:provider,month:appliedMonth,status,page});
+        if (!current() || !data?.isCurrent()) return;
+        queueBox.replaceChildren(el("p",label(appliedMonth)));
+        if (data.rows.length) {
+          const wrap=el("div",""), table=el("table","");
+          wrap.className="home-attendance-table-wrap";table.className="home-attendance-table";
+          const header=table.createTHead().insertRow(), body=table.createTBody();
+          for (const title of en?["Employee","Sale date","Offer","Amount","Status"]:
+            ["الموظف","تاريخ البيع","العرض","المبلغ","الحالة"]) {
+            const th=el("th",title);th.scope="col";header.append(th);
+          }
+          for (const item of data.rows) {
+            const row=body.insertRow();
+            for (const value of [item.employee_name||"—",item.sale_date,
+                item.sale_type==="plus"?"Plus":"Triple Zero",money(item.amount),statuses[item.status]]) {
+              row.insertCell().textContent=value;
+            }
+          }
+          wrap.append(table);queueBox.append(wrap);
+        } else queueBox.append(el("p",tr("مفيش طلبات بالحالة دي في الصفحة دي.","No requests matching this status on this page.")));
+        if (page>0 || data.hasNext) {
+          const nav=el("div","");nav.className="monthly-report-actions";
+          const button=(title,next,disabled)=>{
+            const b=el("button",title);b.type="button";b.className="btn sec";b.disabled=disabled;
+            b.onclick=()=>{if(!b.disabled&&current()&&data.isCurrent())void loadQueue(next);};return b;
+          };
+          nav.append(button(tr("السابق","Previous"),page-1,page===0),el("span",tr("صفحة ","Page ")+number(page+1)),
+            button(tr("التالي","Next"),page+1,!data.hasNext));
+          queueBox.append(nav);
+        }
+      } catch (error) {
+        if (!current()) return;
+        console.warn("[TEAMHUB] Company sale requests failed:",error);
+        queueBox.textContent=tr("تعذر تحميل طلبات البيع.","Sale requests could not load.");
+      }
+    };
+    queueFilter.onchange=()=>void loadQueue();
+    refreshCompanySalesPerformance=()=>Promise.all([load(),loadQueue()]);
+    $("companySalesMonthForm").onsubmit=event=>{
+      event.preventDefault();month=picker.value;void refreshCompanySalesPerformance();
+    };
+    await refreshCompanySalesPerformance();
   } catch (error) {
     if (currentView()) panel.textContent=tr("تعذر تجهيز عرض مبيعات الشركة.","Company sales performance could not be opened.");
   }
@@ -21454,8 +21511,10 @@ const tr=(ar,eng)=>en()?eng:ar;
 const eyeIcon=visible=>visible?'<svg class="el-nb-eye-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>':'<svg class="el-nb-eye-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A11 11 0 0 1 12 5c6.4 0 10 7 10 7a14 14 0 0 1-3.2 3.9M6.6 6.6C3.7 8.5 2 12 2 12s3.6 7 10 7a10.5 10.5 0 0 0 4.1-.8"/></svg>';
 const uid=()=>window.EL?.A?.profile?.id||null;
 const owner=()=>window.EL?.A?.profile?.role==='owner';
+const companyNotebookMode=()=>window.teamHubCompanyContextBootstrapEnabled===true ||
+  window.teamHubCompanyContextProvider?.enabled===true;
 const fmt=v=>{try{return new Date(v).toLocaleString(en()?'en-US':'ar-EG',{timeZone:'Africa/Cairo',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});}catch(_){return '';}};
-let channel=null,refreshing=false,refreshAgain=false,editing=null,editingSale=null,editingSaleOriginal=null,nbEditScrollLock=null;
+let channel=null,managerNotebookChannel=false,refreshing=false,refreshAgain=false,editing=null,editingSale=null,editingSaleOriginal=null,nbEditScrollLock=null;
 const apps=['Valu','Souhoola','Tru','Contact','Halan','Forsa','Klivvr','Aman','Seven','Mylo','Mogo','Fawry'];
 function employeeHost(){
  // The notebook has a permanent HTML slot directly below attendance and above leaves.
@@ -21558,16 +21617,19 @@ async function renderEmployee(){
  (sr.data||[]).filter(x=>x.status==='pending'||x.status==='rejected').forEach(x=>{const e=host.querySelector('[data-sale-edit="'+x.id+'"],[data-inbox-sale-edit="'+x.id+'"]'),d=host.querySelector('[data-sale-delete="'+x.id+'"],[data-inbox-sale-delete="'+x.id+'"]');if(e)e.onclick=()=>editSaleRequest(x);if(d)d.onclick=()=>deleteSaleRequest(x.id);});
 }
 async function renderManager(){
- if(!owner())return;const host=$('homeWidgets');if(!host){console.warn('[EL Notebook] homeWidgets is not mounted yet');return;}
+ if(!owner()||companyNotebookMode())return;const host=$('homeWidgets');if(!host){console.warn('[EL Notebook] homeWidgets is not mounted yet');return;}
  let panel=$('elManagerNotebook');if(!panel){panel=document.createElement('section');panel.id='elManagerNotebook';panel.className='el-note-board';const attendance=host.querySelector('.home-attendance-board');if(attendance)attendance.insertAdjacentElement('afterend',panel);else host.prepend(panel);
  panel.innerHTML='<div class="el-nb-head"><div><div class="el-nb-title">▤ '+tr('ملاحظات الفريق','Team Notes')+'</div><div class="el-nb-sub">'+tr('الملاحظات التي اختار الموظفون مشاركتها مع الإدارة','Notes shared by employees with management')+'</div></div><span class="el-nb-tag">'+tr('مباشر','Live')+'</span></div><div id="elMgrNotes" class="el-nb-list"><div class="el-nb-empty">'+tr('جاري التحميل...','Loading...')+'</div></div><div class="el-nb-section"><h4>💰 '+tr('طلبات تسجيل البيع','Share a sales')+'</h4><div id="elMgrSales" class="el-nb-list"></div></div>';
  }
  const [nr,sr]=await Promise.all([db.from('employee_daily_notes').select('*') .eq('share_all',true).order('updated_at',{ascending:false}).limit(40),db.from('employee_sale_requests').select('*').eq('status','pending').order('created_at',{ascending:false}).limit(40)]);
+ if(companyNotebookMode()||!panel.isConnected)return;
  if(nr.error)$('elMgrNotes').innerHTML='<div class="el-nb-empty">'+tr('تعذر تحميل الملاحظات: ','Could not load notes: ')+esc(nr.error.message)+'</div>';
  else{
  const ids=[...(nr.data||[]).map(x=>x.employee_id),...(sr.data||[]).map(x=>x.employee_id)],unique=[...new Set(ids)];
  const [pr,reply]=await Promise.all([unique.length?db.from('profiles').select('id,full_name,employee_code').in('id',unique):Promise.resolve({data:[]}),nr.data?.length?db.from('employee_note_replies').select('*').in('note_id',nr.data.map(x=>x.id)).order('created_at',{ascending:false}):Promise.resolve({data:[]})]);
+ if(companyNotebookMode()||!panel.isConnected)return;
  peopleCache=new Map((pr.data||[]).map(x=>[x.id,{name:x.full_name,code:x.employee_code}]));const people=peopleCache,replies=reply.data||[];const {data:managerReactions}=nr.data?.length?await db.from('employee_note_reactions').select('note_id,reaction').in('note_id',nr.data.map(x=>x.id)).eq('user_id',uid()):{data:[]};
+ if(companyNotebookMode()||!panel.isConnected)return;
  $('elMgrNotes').innerHTML=(nr.data||[]).length?nr.data.map(n=>{const p=peopleForEmployee(n.employee_id),r=replies.filter(x=>x.note_id===n.id);return '<details class="el-nb-item el-nb-detail"><summary><h4>'+esc(n.title||tr('ملاحظة','Note'))+'</h4><div class="el-nb-preview">'+esc(n.body)+'</div><div class="el-nb-meta"><span>'+esc(p.name)+(p.code?' · '+esc(p.code):'')+'</span><span>'+fmt(n.updated_at)+'</span></div><span class="el-nb-open-hint">'+tr('اضغط لعرض التفاصيل والرد','Open to view details and reply')+'</span></summary><div class="el-nb-detail-content"><div class="el-nb-body">'+esc(n.body)+'</div><div class="el-nb-reactions"><button type="button" class="el-nb-reaction '+((managerReactions||[]).some(x=>x.note_id===n.id&&x.reaction==='like')?'is-on':'')+'" data-mgr-react="'+n.id+'" data-kind="like">👍</button><button type="button" class="el-nb-reaction '+((managerReactions||[]).some(x=>x.note_id===n.id&&x.reaction==='love')?'is-on':'')+'" data-mgr-react="'+n.id+'" data-kind="love">❤️</button></div>'+r.map(x=>'<div class="el-nb-reply"><div class="el-nb-tag">'+tr('رد الإدارة','Management reply')+'</div><div class="el-nb-body">'+esc(x.body)+'</div></div>').join('')+'<div class="el-nb-reply"><textarea id="elMgrReply_'+n.id+'" placeholder="'+tr('اكتب رسالة لطيفة للموظف...','Write a friendly message...')+'"></textarea><button class="el-nb-btn primary" data-reply="'+n.id+'" data-employee="'+n.employee_id+'">'+tr('إرسال الرد','Send reply')+'</button></div></div></details>';}).join(''):'<div class="el-nb-empty">'+tr('لا توجد ملاحظات مشتركة حاليًا.','No shared notes right now.')+'</div>';
  $('elMgrNotes').querySelectorAll('[data-mgr-react]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const noteId=b.dataset.mgrReact,kind=b.dataset.kind,{data:old,error:readError}=await db.from('employee_note_reactions').select('reaction').eq('note_id',noteId).eq('user_id',uid()).maybeSingle();if(readError)throw readError;if(old?.reaction===kind){const {error}=await db.from('employee_note_reactions').delete().eq('note_id',noteId).eq('user_id',uid());if(error)throw error;}else if(old){const {error}=await db.from('employee_note_reactions').update({reaction:kind}).eq('note_id',noteId).eq('user_id',uid());if(error)throw error;}else{const {error}=await db.from('employee_note_reactions').insert({note_id:noteId,user_id:uid(),reaction:kind});if(error)throw error;}await renderManager();}catch(err){alert(tr('تعذر تسجيل التفاعل: ','Could not save reaction: ')+(err.message||''));b.disabled=false;}});
  $('elMgrNotes').querySelectorAll('[data-reply]').forEach(b=>b.onclick=async()=>{const body=$('elMgrReply_'+b.dataset.reply).value.trim();if(!body)return;b.disabled=true;try{const noteId=b.dataset.reply,employeeId=b.dataset.employee;const {error:replyError}=await db.from('employee_note_replies').insert({note_id:noteId,employee_id:employeeId,owner_id:uid(),body});if(replyError)throw replyError;const {data:chat,error:chatError}=await db.from('employee_chat_messages').insert({employee_id:employeeId,sender_id:uid(),body,message_kind:'notice',source_kind:'team_note_reply',source_id:noteId}).select('id').single();if(chatError)throw chatError;if(chat?.id)db.functions.invoke('send-chat-push',{body:{message_id:chat.id}}).catch(e=>console.warn('Team note reply push deferred',e));await renderManager();}catch(e){alert(tr('تعذر إرسال الرد: ','Could not send reply: ')+(e.message||''));b.disabled=false;}});
@@ -21600,9 +21662,10 @@ async function renderManager(){
  $('elMgrSales').querySelectorAll('[data-sale-status="rejected"]').forEach(b=>b.onclick=()=>{const box=$('elMgrSaleReject_'+b.dataset.id);if(box)box.hidden=!box.hidden;});
  if(!document.__elMgrSaleDismissBound){document.__elMgrSaleDismissBound=true;document.addEventListener('click',ev=>{if(ev.target.closest('#elMgrSales .el-mgr-sale-reject')||ev.target.closest('#elMgrSales [data-sale-status="rejected"]'))return;document.querySelectorAll('#elMgrSales .el-mgr-sale-reject:not([hidden])').forEach(box=>box.hidden=true);});document.addEventListener('keydown',ev=>{if(ev.key==='Escape')document.querySelectorAll('#elMgrSales .el-mgr-sale-reject:not([hidden])').forEach(box=>box.hidden=true);});}
  $('elMgrSales').querySelectorAll('[data-reject-send]').forEach(b=>b.onclick=()=>reviewSale(b,'rejected',$('elMgrSaleComment_'+b.dataset.rejectSend)?.value.trim()||''));
- async function reviewSale(b,status,comment){b.disabled=true;try{
+ async function reviewSale(b,status,comment){if(companyNotebookMode())return;b.disabled=true;try{
  const requestId=b.dataset.id||b.dataset.rejectSend||b.dataset.rejectNoComment;
  const {data:req,error:readError}=await db.from('employee_sale_requests').select('id,employee_id,sale_date,sale_type,amount,status').eq('id',requestId).maybeSingle();
+ if(companyNotebookMode())return;
  if(readError)throw readError;if(!req||req.status!=='pending')throw new Error(tr('تمت مراجعة الطلب بالفعل.','This request has already been reviewed.'));
  if(status==='recorded'){const {data:approved,error:approveError}=await db.rpc('approve_employee_sale_request',{p_request_id:req.id});if(approveError)throw approveError;if(!approved||!['recorded','already_recorded'].includes(approved.status))throw new Error('تعذر تأكيد تنفيذ العملية.');}
  if(status==='rejected'){const {error}=await db.from('employee_sale_requests').update({status,manager_comment:comment,reviewed_by:uid(),reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',req.id).eq('status','pending');if(error)throw error;}
@@ -21621,7 +21684,7 @@ function peopleForEmployee(id){
 }
 function peopleForSale(x){return peopleForEmployee(x.employee_id);}
 async function refreshManager(){
- if(!owner())return;
+ if(!owner()||companyNotebookMode())return;
  if(refreshing){refreshAgain=true;return;}
  refreshing=true;
  try{
@@ -21630,7 +21693,8 @@ async function refreshManager(){
  finally{refreshing=false;}
 }
 function setupRealtime(){
- if(!uid()||channel)return;
+ if(!uid()||channel||(owner()&&companyNotebookMode()))return;
+ managerNotebookChannel=owner();
  channel=db.channel('el-notebook-'+uid()).on('postgres_changes',{event:'*',schema:'public',table:'employee_daily_notes'},p=>{if(owner())refreshManager();else if(p.new?.employee_id===uid()||p.old?.employee_id===uid())renderEmployee();}).on('postgres_changes',{event:'*',schema:'public',table:'employee_note_replies'},p=>{if(owner())refreshManager();else if(p.new?.employee_id===uid()||p.old?.employee_id===uid())renderEmployee();}).on('postgres_changes',{event:'*',schema:'public',table:'employee_sale_requests'},p=>{if(owner())refreshManager();else if(p.new?.employee_id===uid()||p.old?.employee_id===uid())renderEmployee();}).on('postgres_changes',{event:'*',schema:'public',table:'customer_sale_executions'},()=>{if(owner()&&Owner.cTab==='master'&&window.teamHubCompanyContextBootstrapEnabled!==true&&window.teamHubCompanyContextProvider?.enabled!==true)masterTab();}).subscribe();
 }
 function initEmployee(){if(!owner()&&document.body.dataset.preview!=='1'){renderEmployee().then(()=>{if(new URLSearchParams(location.search).get('open')==='notes'){const t=$('elNbNotesToggle');if(t&&!t.classList.contains('is-active'))t.click();}}).catch(e=>console.warn('[EL Notebook] employee load',e));setupRealtime();}}
@@ -21641,7 +21705,7 @@ const oldOwnerRender=window.Owner?.renderHome;if(oldOwnerRender)window.Owner.ren
 // Owner cold-start: start after auth AND owner profile hydration; retry if the profile arrives after DOMContentLoaded.
 let __elOwnerBootAttempts=0,__elOwnerBootTimer=null,__elOwnerBootDone=false;
 function __elBootOwnerNotebook(){
- if(__elOwnerBootDone||document.body.dataset.preview==='1')return;
+ if(__elOwnerBootDone||companyNotebookMode()||document.body.dataset.preview==='1')return;
  if(owner()&&uid()){
   __elOwnerBootDone=true;
   setupRealtime();
@@ -21654,8 +21718,16 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else setTimeout(__elBootOwnerNotebook,0);
 // Refresh after returning to the app and recover realtime after mobile Safari suspends it.
 let __elOwnerPoll=null;
+window.addEventListener('teamhub:company-context-change',event=>{
+ if(event.detail?.enabled!==true)return;
+ $('elManagerNotebook')?.remove();
+ peopleCache.clear();
+ if(managerNotebookChannel&&channel){db.removeChannel(channel);channel=null;managerNotebookChannel=false;}
+ if(__elOwnerPoll){clearInterval(__elOwnerPoll);__elOwnerPoll=null;}
+ if(__elOwnerBootTimer){clearTimeout(__elOwnerBootTimer);__elOwnerBootTimer=null;}
+});
 function __elEnsureOwnerLive(){
- if(!owner())return;
+ if(!owner()||companyNotebookMode())return;
  setupRealtime();refreshManager();
  if(!__elOwnerPoll)__elOwnerPoll=setInterval(()=>{if(owner())refreshManager();},12000);
 }
@@ -21665,7 +21737,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)__elEnsure
 let lastLocale=document.documentElement.lang;const localeObserver=new MutationObserver(()=>{const next=document.documentElement.lang;if(next===lastLocale)return;lastLocale=next;setTimeout(()=>{if(owner())refreshManager();else if(uid()){const h=$('employeeNotebookCard');if(h)delete h.dataset.ready;initEmployee();}},0);});localeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
 db.auth.onAuthStateChange((event,session)=>{
   if(!session){
-   if(channel){db.removeChannel(channel);channel=null;}
+   if(channel){db.removeChannel(channel);channel=null;managerNotebookChannel=false;}
    __elOwnerBootDone=false;__elOwnerBootAttempts=0;
    if(__elOwnerBootTimer)clearTimeout(__elOwnerBootTimer);
    return;
