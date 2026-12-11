@@ -107,5 +107,73 @@ try{
   await query("update public.profile_text_posts set removed_at=now() where id=$1",[post]);
   assert.deepEqual(await listing(author),[]);assert.deepEqual(await resolve(author),[]);
   await assert.rejects(attach(),{code:"42501"});
+  await db.exec(await draft("20261211_profile_post_image_upload_reservations"));
+  await db.exec(await draft("20261211_profile_post_image_upload_reservations"));
+  const uploadPost=id(48),nextPost=id(49),thirdPost=id(50),otherUploadPost=id(51),request=id(52);
+  for(const target of [uploadPost,nextPost,thirdPost,otherUploadPost]){
+    await query("insert into public.profile_text_posts(id,author_id,body) values ($1,$2,'Reservation fixture')",
+      [target,target===otherUploadPost?other:author]);
+  }
+  const digest="a".repeat(64),different="b".repeat(64);
+  const reserveSql="select * from public.reserve_private_profile_post_image($1,$2,$3,$4,$5,$6,$7)";
+  const finalizeSql="select public.finalize_private_profile_post_image($1,$2,$3,$4) as image_id";
+  const reserve=({who=author,target=uploadPost,req=request,ordinal=1,type=mime,bytes=size,sha=digest}={})=>
+    as("service_role",reserveSql,[who,target,req,ordinal,type,bytes,sha]);
+  const finalize=(who=author,target=uploadPost,req=request,sha=digest)=>
+    as("service_role",finalizeSql,[who,target,req,sha]);
+  await assert.rejects(as("authenticated",reserveSql,[author,uploadPost,request,1,mime,size,digest]),{code:"42501"});
+  await assert.rejects(as("authenticated",finalizeSql,[author,uploadPost,request,digest]),{code:"42501"});
+  await assert.rejects(as("service_role","select * from private.profile_post_image_uploads"),{code:"42501"});
+  await assert.rejects(as("authenticated","select * from private.profile_post_image_uploads"),{code:"42501"});
+  await assert.rejects(attach(author,uploadPost),{code:"42501"}); // No pre-reservation RPC fallback.
+  await assert.rejects(reserve({who:other}),{code:"42501"});
+  await assert.rejects(reserve({target:otherUploadPost}),{code:"42501"});
+  await assert.rejects(reserve({target:post}),{code:"42501"}); // Removed.
+  await assert.rejects(reserve({sha:"bad"}),{code:"22023"});
+  await assert.rejects(reserve({ordinal:5}),{code:"22023"});
+  await assert.rejects(reserve({type:"image/svg+xml"}),{code:"22023"});
+  await assert.rejects(reserve({bytes:5242881}),{code:"22023"});
+  const first=await reserve(),generated=first[0].image_id;
+  assert.match(generated,/^[0-9a-f-]{36}$/);
+  assert.notEqual(generated,request);
+  assert.deepEqual(first,[{image_id:generated,finalized:false}]);
+  assert.deepEqual(await reserve(),first);
+  for(const change of [{sha:different},{ordinal:2},{bytes:size+1},{type:"image/jpeg"},{req:id(55)}]){
+    await assert.rejects(reserve(change),{code:"PT409"});
+  }
+  assert.deepEqual(await listing(author,uploadPost),[]);
+  await assert.rejects(finalize(other),{code:"42501"});
+  await assert.rejects(finalize(author,otherUploadPost),{code:"42501"});
+  await assert.rejects(finalize(author,nextPost),{code:"42501"});
+  await assert.rejects(finalize(),{code:"PT409"}); // Canonical object has not been written.
+  const reservedObject=objectName(author,uploadPost,generated);
+  await add(reservedObject,mime,size+1);
+  await assert.rejects(finalize(),{code:"PT409"});
+  await query("update storage.objects set metadata=$3 where bucket_id=$1 and name=$2",[bucket,reservedObject,{mimetype:mime,size}]);
+  await assert.rejects(finalize(author,uploadPost,request,different),{code:"PT409"});
+  assert.deepEqual(await listing(author,uploadPost),[]);
+
+  await query("update profiles set account_status='suspended' where id=$1",[author]);
+  await assert.rejects(finalize(),{code:"42501"});
+  await query("update profiles set account_status='active' where id=$1",[author]);
+  await query("update profile_text_posts set visibility='public' where id=$1",[uploadPost]);
+  await assert.rejects(reserve(),{code:"42501"});
+  await assert.rejects(finalize(),{code:"42501"});
+  await query("update profile_text_posts set visibility='private' where id=$1",[uploadPost]);
+  assert.deepEqual(await finalize(),[{image_id:generated}]);
+  assert.deepEqual(await finalize(),[{image_id:generated}]);
+  assert.deepEqual(await reserve(),[{image_id:generated,finalized:true}]);
+  assert.deepEqual(await listing(author,uploadPost),[{image_id:generated,ordinal:1,mime_type:mime}]);
+  assert.deepEqual(await listing(reader,uploadPost),[]);
+
+  for(const ordinal of [2,3,4])await reserve({ordinal,req:id(60+ordinal)});
+  for(const ordinal of [1,2,3,4])await reserve({target:nextPost,ordinal,req:id(70+ordinal)});
+  await assert.rejects(reserve({target:thirdPost,req:id(80)}),{code:"PT429"});
+  assert.deepEqual(await reserve(),[{image_id:generated,finalized:true}]); // Exact retry uses no new allocation.
+  await query("update profile_text_posts set removed_at=now() where id=$1",[uploadPost]);
+  await assert.rejects(finalize(),{code:"42501"});
+  assert.deepEqual(await listing(author,uploadPost),[]);
+  assert.equal((await query("select metadata from storage.objects where bucket_id=$1 and name=$2",[bucket,reservedObject])).length,1);
+  console.log("Image reservations: exact signed-in owner scope, immutable retry, slot/rate locks, digest-gated attach, no cleanup on ambiguity.");
   console.log("Profile post image fixtures: immutable private metadata, restrictive bucket access, bounded type/size, and matching parent audience.");
 }finally{await db.close();}

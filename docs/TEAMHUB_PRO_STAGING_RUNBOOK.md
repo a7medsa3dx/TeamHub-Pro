@@ -606,3 +606,15 @@ encodings, checks the bounded compressed scanlines before decoding, and
 re-encodes from pixels, stripping original metadata and invisible RGB.
 JPEG/WebP normalization and the authenticated upload path are not yet
 enabled.
+
+The follow-on unapplied upload reservation draft revokes the older direct
+attach RPC. The trusted uploader must reserve the exact private post,
+slot, normalized byte length and SHA-256 first. Allocate no more than
+four slots per post and eight new reservations per minute per author.
+Use the reserved server image ID and write without overwrite. Always
+verify the actual stored bytes through a bounded read and re-hash them
+before finalization, including an already-existing object on an exact retry.
+No attachment is visible until finalization succeeds; exact retries reuse
+the same object. Never delete an object on an ambiguous or concurrent
+failure. Reclamation needs a separate protected workflow; it is not part
+of this draft.
