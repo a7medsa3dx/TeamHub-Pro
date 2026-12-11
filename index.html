@@ -4723,6 +4723,7 @@ html[data-el-theme="dark"] #employeeNotebookCard .el-nb-daily-status.is-active{b
 <section id="settingsSection" class="hidden"></section>
 <section id="customSectionView" class="hidden"></section>
 </div>
+<section id="teamLeaderDashboardSection" class="hidden card"></section>
 <section id="employeeDashboardSection" class="hidden">
 
     <!-- TEAMHUB Employee Smart Message -->
@@ -5580,6 +5581,7 @@ function showSection(section) {
     "employeesSection",
     "salesManagementSection",
     "employeeDashboardSection",
+    "teamLeaderDashboardSection",
     "passwordChangeSection",
     "employeeDaysOffSection",
     "accountSettingsSection",
@@ -7951,6 +7953,28 @@ async function loadEmployeeEmploymentTerms(profile) {
           closeTenantDashboardAccess(error.message || "Workspace access could not be verified.", true, userData.user.id);
           return;
         }
+      }
+
+      if (entry?.getRoute(userData.user.id)?.shell === "team_leader") {
+        const route = entry.enter(userData.user.id);
+        if (route?.shell !== "team_leader" || !window.teamHubTeamLeaderDashboard) {
+          closeTenantDashboardAccess("Workspace access could not be verified.", true, userData.user.id);
+          return;
+        }
+        if (window.EL?.A) {
+          window.EL.A.profile = null;
+          window.EL.A.authUser = null;
+          window.EL.A.isOwner = false;
+        }
+        const lang = userData.user.user_metadata?.el_lithy_locale;
+        if ((lang === "en" || lang === "ar") && typeof applyAppLocale === "function") applyAppLocale(lang, false);
+        showSection("teamLeaderDashboardSection");
+        if (!window.teamHubTeamLeaderDashboard.open(userData.user.id)) {
+          closeTenantDashboardAccess("Workspace access could not be verified.", true, userData.user.id);
+          return;
+        }
+        document.body.classList.add("el-app-ready");
+        return;
       }
 
       const { data: globalProfile, error } = await db
@@ -15314,10 +15338,14 @@ function paintActive() {
 // استبدال showSection القديمة بنسخة تدير الشكل الجديد
 const origShowSection = window.showSection;
 window.showSection = function (id) {
+  const tenantRole = window.teamHubCompanyContextProvider?.getSnapshot().gate?.role;
+  if (tenantShellEnabled() && id === "employeeDashboardSection" && tenantRole === "team_leader") return;
+  if (id === "teamLeaderDashboardSection" &&
+      (!tenantShellEnabled() || tenantRole !== "team_leader" || !window.teamHubTeamLeaderDashboard)) return;
   if (tenantShellEnabled() && MGR.includes(id) &&
       (!A.isOwner || !["dashboardSection","employeeDaysOffSection"].includes(id) ||
        !["owner","admin"].includes(window.teamHubCompanyContextProvider?.getSnapshot().gate?.role))) return;
-  ALL_SECTIONS.forEach(s => { const el = $(s); if (el) el.classList.add('hidden'); });
+  [...ALL_SECTIONS,"teamLeaderDashboardSection"].forEach(s => { const el = $(s); if (el) el.classList.add('hidden'); });
   const target = $(id); if (target) target.classList.remove('hidden');
   const mode = MGR.includes(id) ? 'manager' : id === 'employeeDashboardSection' ? 'employee' : 'auth';
   document.body.dataset.mode = mode;

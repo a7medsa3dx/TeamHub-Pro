@@ -20,3 +20,13 @@ test("rejects an injected role, actor or company mismatch",()=>{
   assert.equal(resolveTenantDashboardRoute({...s,authStatus:"unauthenticated"},"fixture-user"),null);
   assert.equal(resolveTenantDashboardRoute(s,"someone-else"),null);
 });
+
+
+test("optional team leader shell never routes a different role into the leader view",()=>{
+  const lead=snapshot("team_leader"),options={teamLeaderEnabled:true};
+  assert.equal(resolveTenantDashboardRoute(lead,"fixture-user"),null);
+  assert.equal(resolveTenantDashboardRoute(lead,"fixture-user",options)?.shell,"team_leader");
+  assert.equal(resolveTenantDashboardRoute(snapshot("manager"),"fixture-user",options),null);
+  assert.equal(resolveTenantDashboardRoute(snapshot("owner"),"fixture-user",options)?.shell,"manager");
+  assert.equal(resolveTenantDashboardRoute(lead,"different-user",options),null);
+});

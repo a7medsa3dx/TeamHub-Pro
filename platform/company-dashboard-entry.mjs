@@ -1,18 +1,20 @@
 /** Opt-in tenant entry guard. No legacy/profile data is fetched here. */
 const REVOKED=new Set(["account_inactive","no_active_membership","auth_required"]);
-export function resolveTenantDashboardRoute(snapshot,userId){
+export function resolveTenantDashboardRoute(snapshot,userId,{teamLeaderEnabled=false}={}){
   const gate=snapshot?.gate,active=snapshot?.company?.active;
   if(snapshot?.authStatus!=="authenticated"||!userId||snapshot.userId!==userId||gate?.allowed!==true||
     gate.decision!=="open_dashboard"||!gate.companyId||active?.actor?.user_id!==userId||
     active.actor.company_id!==gate.companyId||active.company?.id!==gate.companyId||active.actor.role!==gate.role)return null;
-  const shell=gate.role==="member"?"employee":["owner","admin"].includes(gate.role)?"manager":null;
+  const shell=gate.role==="member"?"employee":["owner","admin"].includes(gate.role)?"manager":gate.role==="team_leader"&&teamLeaderEnabled===true?"team_leader":null;
   return shell?Object.freeze({shell,role:gate.role,companyId:gate.companyId,
     employeeCode:typeof active.actor.employee_code==="string"?active.actor.employee_code:""}):null;
 }
-const isOpen=(snapshot,userId)=>!!resolveTenantDashboardRoute(snapshot,userId);
 
-export function installCompanyDashboardEntry({windowRef=globalThis.window,provider,onAccessRevoked=()=>{},onWorkspaceChanged=()=>{}}={}){
+export function installCompanyDashboardEntry({windowRef=globalThis.window,provider,onAccessRevoked=()=>{},onWorkspaceChanged=()=>{},
+  teamLeaderEnabled=windowRef?.TEAMHUB_COMPANY_TEAM_LEADER_DASHBOARD_ENABLED===true}={}){
   if(provider?.enabled!==true)return null;
+  const resolve=(snapshot,userId)=>resolveTenantDashboardRoute(snapshot,userId,{teamLeaderEnabled});
+  const isOpen=(snapshot,userId)=>!!resolve(snapshot,userId);
   const doc=windowRef.document,form=doc.getElementById("loginForm"),login=doc.getElementById("loginSection");
   if(!form||!login)throw new Error("Missing workspace login surface.");
   const box=doc.createElement("section");
@@ -63,7 +65,7 @@ export function installCompanyDashboardEntry({windowRef=globalThis.window,provid
   function sync(){
     const snapshot=provider.getSnapshot(),reason=snapshot.gate?.reason;
     if(entered){
-      const route=resolveTenantDashboardRoute(snapshot,entered.userId);
+      const route=resolve(snapshot,entered.userId);
       const roleChanged=snapshot.gate?.decision==="open_dashboard"&&route?.role!==entered.role;
       const employeeChanged=route&&route.companyId===entered.companyId&&route.employeeCode!==entered.employeeCode;
       if(roleChanged||employeeChanged||snapshot.userId!==entered.userId||["blocked","login","select_company"].includes(snapshot.gate?.decision)){
@@ -99,8 +101,9 @@ export function installCompanyDashboardEntry({windowRef=globalThis.window,provid
         sync();
       });
     },
+    getRoute(userId){return resolve(provider.getSnapshot(),userId);},
     enter(userId){
-      const route=resolveTenantDashboardRoute(provider.getSnapshot(),userId);
+      const route=resolve(provider.getSnapshot(),userId);
       if(!route)return null;
       entered={...route,userId};return route;
     },

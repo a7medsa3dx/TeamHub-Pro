@@ -150,7 +150,9 @@ The separate leader roster draft authorizes exactly an active
 `team_leader` with an explicit active lead assignment in that company.
 It provides assigned team names/counts and minimal member names for the
 chosen team, without HR fields, sales, messages or cross-team visibility.
-No execution grant or dashboard route is included. Verify the real team
+No execution grant is included. The isolated roster dashboard is off unless
+`TEAMHUB_COMPANY_TEAM_LEADER_DASHBOARD_ENABLED` is explicitly enabled.
+It does not mount the employee or administrator shell. Verify real team
 membership and role lifecycle in isolated staging before exposing it.
 
 ## 3. Baseline and recovery checkpoint

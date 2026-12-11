@@ -19,6 +19,7 @@ import { installCompanyLeaveReview } from "./company-leave-review-view.mjs";
 import { installCompanyStaffRoster } from "./company-staff-roster-view.mjs";
 import { installCompanyManagerAttendance } from "./company-manager-attendance-view.mjs";
 import { installCompanyOffsiteAttendance } from "./company-offsite-attendance-view.mjs";
+import { installTeamLeaderDashboard } from "./company-team-leader-dashboard.mjs";
 import { installCompanyDashboardEntry } from "./company-dashboard-entry.mjs";
 import { installCompanyPrivateRatingAuthor } from "./company-private-rating-author-view.mjs";
 import { installCompanyRatingBadgePermission } from "./company-rating-badge-permission-view.mjs";
@@ -64,7 +65,10 @@ export function bootLegacyCompanyContext({
     onChange: emit
   });
   windowRef.teamHubCompanyContextProvider = provider;
-  if (provider.enabled) windowRef.teamHubCompanyDashboardEntry = installCompanyDashboardEntry({windowRef,provider,onAccessRevoked,onWorkspaceChanged});
+  if (provider.enabled) {
+    windowRef.teamHubCompanyDashboardEntry=installCompanyDashboardEntry({windowRef,provider,onAccessRevoked,onWorkspaceChanged});
+    windowRef.teamHubTeamLeaderDashboard=installTeamLeaderDashboard({windowRef,provider,supabase});
+  }
   installCompanyInviteLink({windowRef,provider,supabase,invite,firstInviteClientConfig});
   installEmployeeReportCompanySelector({windowRef,provider});
   installCompanyEmployeeMonthlySales({windowRef,provider,supabase});
