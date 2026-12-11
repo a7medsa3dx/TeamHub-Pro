@@ -626,3 +626,11 @@ wrong workspace, clears a past success after switching, and drops a delayed
 result while keeping the new company's buttons usable. The fixture never
 writes to hosted Supabase. Still verify real Auth, location/shift policies,
 company switches and session invalidation in isolated staging.
+
+On the employee Today tab, upcoming leave in enabled company context reads
+only the signed-in employee's records in the selected company from the
+current Cairo day onward. The card shows dates and types, not free-text
+reasons, and clears on workspace change, tab exit, manager preview or sign-out.
+The loopback fixture verifies two companies and a delayed old response.
+This is a display of approved leave only, not an employee leave request
+or a manager approval write path; verify real authenticated RLS in staging.

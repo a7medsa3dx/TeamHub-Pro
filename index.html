@@ -10887,7 +10887,8 @@ const renderSaleCard = (sale, index) => {
 if (!history || history.length === 0) allSalesList.textContent = "لا توجد عمليات بيع مسجلة هذا الشهر.";
 else history.forEach((sale,index)=>allSalesList.appendChild(renderSaleCard(sale,index)));
 
-if (!options.historicalOnly) {
+if (!options.historicalOnly && window.teamHubCompanyContextBootstrapEnabled !== true &&
+    window.teamHubCompanyContextProvider?.enabled !== true) {
 // تحميل إجازات الموظف من جدول employee_days_off.
 // فشل تحميل الإجازات لا يجب أن يعطل ملخص المبيعات بالكامل.
 let leaves = [];

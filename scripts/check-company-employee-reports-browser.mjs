@@ -52,7 +52,11 @@ const now=Math.floor(Date.now()/1000),parts=b64({alg:"HS256",typ:"JWT"})+"."+b64
   aud:"authenticated",role:"authenticated",iat:now,exp:now+3600});
 const token=parts+"."+createHmac("sha256","local-fixture-signature-only").update(parts).digest("base64url");
 let attendanceMode="normal",releaseAttendance=()=>{},onAttendanceHeld=()=>{};
-const attendanceWrites=[],attendanceReads=[];
+const attendanceWrites=[],attendanceReads=[],leaveCalls=[];
+let holdLeave=false,releaseLeave=()=>{},onLeaveHeld=()=>{};
+const cairoDay=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+const later=days=>new Date(Date.parse(cairoDay+"T12:00:00Z")+days*86400000).toISOString().slice(0,10);
+const northLeave=later(1),southLeave=later(2),lateLeave=later(3);
 let browser,holdNorth=false,releaseNorth=()=>{},onNorthHeld=()=>{};
 const intercepted=[],contextCalls=[],reportCalls=[],customerCalls=[],assignmentCalls=[],ratingCalls=[];
 try{
@@ -132,6 +136,19 @@ try{
         if(!company||auth!=="Bearer "+token||q.get("employee_id")!=="eq."+employee||method!=="GET")
           return reply(403,{message:"Attendance preflight scope mismatch"});
         return rows([]);
+      }
+      if(table==="employee_days_off"){
+        const employeeFilter=q.get("employee_id"),date=q.get("leave_date");
+        leaveCalls.push({scope,employeeFilter,date,method,auth});
+        if(!company||method!=="GET"||auth!=="Bearer "+token||employeeFilter!=="eq."+employee||date!=="gte."+cairoDay)
+          return reply(403,{message:"Fixture upcoming leave scope mismatch"});
+        let leaveDate=company.id===companies[0].id?northLeave:southLeave;
+        if(holdLeave&&company.id===companies[0].id){
+          holdLeave=false;leaveDate=lateLeave;
+          await new Promise(resolve=>{releaseLeave=resolve;onLeaveHeld();});
+        }
+        return rows([{company_id:scope,employee_id:employee,leave_date:leaveDate,
+          leave_type:company.id===companies[0].id?"annual_leave":"weekly_day_off",reason:"Do not render this fixture"}]);
       }
       if(table==="profiles")return rows([profile]);
       if(["employee_task_settings","ad_campaigns","daily_reports"].includes(table)&&scope){
@@ -301,16 +318,42 @@ try{
     body.latitude===31.2&&body.longitude===29.9&&body.accuracy===7&&!("employee_id" in body)));
   assert.ok(attendanceReads.length>=3);
   assert.ok(attendanceReads.every(row=>row.method==="GET"&&row.employee==="eq."+employee&&row.auth==="Bearer "+token&&/^eq\.\d{4}-\d{2}-\d{2}$/.test(row.workDate)));
+  const leaves=page.locator("#employeeLeavesList");
+  await leaves.getByText(southLeave,{exact:false}).waitFor();
+  assert.doesNotMatch(await leaves.textContent(),/Do not render/);
+  await reportsNav.click();await choose(companies[0].name);
+  await box.getByText("Fixture North report",{exact:true}).waitFor();
+  await attendanceNav.click();
+  await leaves.getByText(northLeave,{exact:false}).waitFor();
+  assert.ok(!(await leaves.textContent()).includes(southLeave));
+
+  await reportsNav.click();
+  holdLeave=true;
+  const leaveHeld=new Promise(resolve=>{onLeaveHeld=resolve;});
+  await attendanceNav.click();
+  await Promise.race([leaveHeld,new Promise((_,reject)=>setTimeout(()=>reject(new Error("Leave fixture not held")),5000))]);
+  await reportsNav.click();await choose(companies[1].name);
+  await box.getByText("Fixture South report",{exact:true}).waitFor();
+  await attendanceNav.click();
+  await leaves.getByText(southLeave,{exact:false}).waitFor();
+  const delayedLeave=page.waitForResponse(r=>r.url().includes("/rest/v1/employee_days_off")&&
+    new URL(r.url()).searchParams.get("company_id")==="eq."+companies[0].id);
+  releaseLeave();await (await delayedLeave).finished();
+  assert.ok(!(await leaves.textContent()).includes(lateLeave));
+  assert.deepEqual(new Set(leaveCalls.map(row=>row.scope)),new Set(companies.map(company=>company.id)));
+  assert.ok(leaveCalls.every(row=>row.method==="GET"&&row.employeeFilter==="eq."+employee&&
+    row.date==="gte."+cairoDay&&row.auth==="Bearer "+token));
   await page.evaluate(async()=>{await window.db.auth.signOut({scope:"local"});});
   await selector.waitFor({state:"hidden"});
   assert.equal(await box.isHidden(),true);
   assert.equal((await box.textContent())?.trim(),"");
   assert.equal((await customers.textContent())?.trim(),"");
   assert.doesNotMatch(await ratings.textContent(),/private feedback/);
+  assert.equal((await leaves.textContent())?.trim(),"");
   assert.ok(intercepted.every(url=>!url.includes(".supabase.co")));
-  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, sign-out. All Auth/API responses are synthetic.");
+  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company and sign-out. All Auth/API responses are synthetic.");
 }finally{
-  releaseNorth();releaseAttendance();
+  releaseNorth();releaseAttendance();releaseLeave();
   await browser?.close();
   await Promise.all(servers.map(server=>new Promise(resolve=>server.close(resolve))));
   await rm(root,{force:true,recursive:true});
