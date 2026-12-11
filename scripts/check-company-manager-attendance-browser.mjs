@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import {createServer} from "node:http";
+import {readFile} from "node:fs/promises";
+import {pathToFileURL} from "node:url";
+const {chromium}=await import(pathToFileURL(process.env.TEAMHUB_PLAYWRIGHT_MODULE).href);
+const html=`<!DOCTYPE html><html lang="en"><body><section id="dashboardSection"></section><script type="module">
+import {installCompanyManagerAttendance} from "/platform/company-manager-attendance-view.mjs";
+const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0"),owner=id(1),north=id(10),south=id(20);
+let company=north,role="owner",active,authUser=owner;
+window.calls=[];window.hold=false;window.mismatch=false;
+const label=()=>company===north?"Fixture North":"Fixture South";
+const publish=()=>{active={actor:{role,user_id:authUser,company_id:company},company:{id:company,name:label()}};
+  window.dispatchEvent(new Event("teamhub:company-context-change"));};
+window.chooseSouth=()=>{company=south;publish();};
+window.employee=()=>{role="member";publish();};
+publish();
+const provider={enabled:true,getSnapshot:()=>({authStatus:authUser?"authenticated":"unauthenticated",userId:authUser,
+ company:{active},gate:{allowed:true,decision:"open_dashboard",role,companyId:company}})};
+const supabase={auth:{async getSession(){return {data:{session:authUser?{user:{id:authUser}}:null}};}},
+ functions:{async invoke(name,{body}){
+   if(name!=="company-member-admin-directory"||body.company_id!==company)throw Error("Unexpected roster");
+   return {data:{success:true,company_id:company,employees:[{id:company===north?id(11):id(21),full_name:label()+" Staff",active:true}]}};
+ }},
+ from(table){
+   if(!["attendance","employee_days_off"].includes(table))throw Error("Unexpected report table");
+   const where={};
+   const query={select:()=>query,eq:(key,value)=>(where[key]=value,query),order:()=>query,async range(){
+     const pinned=where.company_id,field=table==="attendance"?"work_date":"leave_date",day=where[field];
+     if(pinned!==company||!day)throw Error("Bad report filters");
+     window.calls.push({pinned,field,day});
+     if(table==="attendance"&&window.hold){window.hold=false;await new Promise(resolve=>{window.release=resolve;});}
+     const payload={company_id:window.mismatch?north:pinned,employee_id:pinned===north?id(11):id(21),[field]:day};
+     return {data:table==="attendance"?pinned===north?[{...payload,check_in:day+"T08:00:00Z",late_minutes:7}]:[]:
+        pinned===south?[payload]:[]};
+   }};
+   return query;
+ }};
+if(location.search!=="?off")window.TEAMHUB_COMPANY_MANAGER_ATTENDANCE_ENABLED=true;
+installCompanyManagerAttendance({provider,supabase});
+</script></body></html>`;
+const server=createServer(async(req,res)=>{
+  if(req.url==="/"||req.url==="/?off")return res.writeHead(200,{"Content-Type":"text/html"}).end(html);
+  if(!/^\/platform\/[a-z-]+\.mjs$/.test(req.url))return res.writeHead(404).end();
+  try{res.writeHead(200,{"Content-Type":"text/javascript"}).end(await readFile(new URL(".."+req.url,import.meta.url)));}
+  catch{res.end();}
+});
+await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+const origin="http://127.0.0.1:"+server.address().port;
+let browser;
+try{
+ browser=await chromium.launch({executablePath:process.env.TEAMHUB_CHROMIUM,args:["--no-sandbox","--disable-dev-shm-usage"]});
+ const p=await browser.newPage();p.setDefaultTimeout(8000);
+ await p.route("**/*",r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+ const panel=p.locator("[data-company-manager-attendance]"),open=()=>panel.locator("summary").click();
+ await p.goto(origin+"/?off");assert.equal(await panel.count(),0);
+ await p.goto(origin+"/");assert.equal(await p.evaluate(()=>window.calls.length),0);
+ await open();await panel.getByText(/Fixture North Staff · Present.*7 min late/).waitFor();
+ await panel.getByLabel("Attendance date").fill("2026-01-05");
+ assert.doesNotMatch(await panel.textContent(),/Fixture North Staff/);
+ await p.evaluate(()=>{window.hold=true;});
+ await panel.getByRole("button",{name:"Load report"}).click();
+ await p.waitForFunction(()=>typeof window.release==="function");
+ await p.evaluate(()=>{window.chooseSouth();window.release();});
+ await p.waitForFunction(()=>!document.querySelector("[data-company-manager-attendance]").open);
+ assert.doesNotMatch(await panel.textContent(),/Fixture North Staff/);
+ await open();await panel.getByText("Fixture South Staff · Approved leave",{exact:true}).waitFor();
+ await p.evaluate(()=>{window.mismatch=true;});
+ await panel.getByRole("button",{name:"Load report"}).click();
+ await panel.getByRole("status").getByText(/Could not load/).waitFor();
+ assert.doesNotMatch(await panel.textContent(),/Fixture South Staff/);
+ await p.evaluate(()=>window.employee());await panel.waitFor({state:"hidden"});
+ assert.ok(await p.evaluate(()=>calls.some(row=>row.day==="2026-01-05")));
+ console.log("Chromium manager attendance: default off, date filter, two companies, stale and mismatched rows rejected, role change closed.");
+}finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}

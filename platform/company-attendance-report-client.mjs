@@ -23,27 +23,28 @@ export function captureCompanyAdminScope(provider) {
   };
 }
 
-async function readPages(supabase, scope, table, projection, field, date) {
+async function readPages(supabase, scope, table, projection, field, date, verifyRowScope) {
   const rows = [];
   for (let start = 0; scope.isCurrent(); start += PAGE_SIZE) {
-    const { data, error } = await supabase.from(table).select(projection)
+    const fields = verifyRowScope ? `company_id,${field},${projection}` : projection;
+    const { data, error } = await supabase.from(table).select(fields)
       .eq("company_id", scope.companyId).eq(field, date)
       .order("employee_id").order("id").range(start, start + PAGE_SIZE - 1);
     if (!scope.isCurrent()) return null;
     if (error) throw error;
-    if (!Array.isArray(data)) throw new Error("Invalid company attendance report response.");
+    if (!Array.isArray(data) || (verifyRowScope && data.some(row => row?.company_id !== scope.companyId || row[field] !== date))) throw new Error("Invalid company attendance report response.");
     rows.push(...data);
     if (data.length < PAGE_SIZE) return rows;
   }
   return null;
 }
 
-export async function loadCompanyAttendanceReport({supabase, contextProvider, date, loadEmployeeChoices}) {
+export async function loadCompanyAttendanceReport({supabase, contextProvider, date, loadEmployeeChoices, verifyRowScope = false}) {
   if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Invalid attendance report date.");
   const scope = captureCompanyAdminScope(contextProvider);
   const [records, daysOff, employees] = await Promise.all([
-    readPages(supabase, scope, "attendance", "employee_id,check_in,check_out,late_minutes,break_start,break_end,attendance_type", "work_date", date),
-    readPages(supabase, scope, "employee_days_off", "employee_id", "leave_date", date),
+    readPages(supabase, scope, "attendance", "employee_id,check_in,check_out,late_minutes,break_start,break_end,attendance_type", "work_date", date, verifyRowScope),
+    readPages(supabase, scope, "employee_days_off", "employee_id", "leave_date", date, verifyRowScope),
     loadEmployeeChoices({activeOnly: true})
   ]);
   if (!scope.isCurrent() || !records || !daysOff || !Array.isArray(employees)) return null;

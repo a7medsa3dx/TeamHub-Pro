@@ -90,3 +90,13 @@ button is hidden on context change until the new status is confirmed; the
 actual offsite write independently rechecks the same server rules. The
 two-company synthetic browser fixture covers the whole offsite shift
 (check-in, break start/end, checkout) without location coordinates.
+
+### Manager daily attendance
+
+The tenant home has a separate read-only daily report controlled by
+`TEAMHUB_COMPANY_MANAGER_ATTENDANCE_ENABLED` (off by default).
+The report combines only the selected company's employee roster, attendance
+and approved leave rows for the selected day. It rejects mismatched row data
+and clears results when the date, company, role or account changes. "No
+record" does not classify an employee as absent. The report does not load
+location history or open the legacy global attendance panel.
