@@ -100,6 +100,15 @@ No real Auth, Edge invocation, current production history or SQL grant is
 verified by the browser fixture. See the direct customer function README for
 the staged Edge contract.
 
+The separate employee monthly sales read draft derives the employee from
+Auth, constrains both sales and the employee target to the exact company
+and selected month, and returns decimal text and counts, not transaction
+rows. It does not return commission, other employees or company targets.
+Disabled or absent employee targets are not replaced with a global value.
+No draft execute grant or employee UI is enabled by this read-path change.
+Before activation, verify the date and numeric column types, the tenant
+keys, privileges, and the two-company Auth checks on isolated staging.
+
 
 ## 3. Baseline and recovery checkpoint
 

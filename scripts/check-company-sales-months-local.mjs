@@ -139,6 +139,64 @@ try {
   await as(shared);
   assert.deepEqual(await history(),[]);
   assert.deepEqual(await months(),[]);
+  await db.exec(`
+    reset role;
+    create role service_role;
+    create schema auth;
+    create function auth.uid() returns uuid language sql stable as
+      $$ select nullif(current_setting('fixture.actor',true),'')::uuid $$;
+    create function auth.jwt() returns jsonb language sql stable as
+      $$ select jsonb_build_object('is_anonymous',coalesce(current_setting('fixture.anonymous',true),'false')='true') $$;
+    create table public.companies(id uuid primary key,status text);
+    insert into public.companies values (${c(north)},'active'),(${c(south)},'active');
+    alter table public.profiles add column active boolean not null default true;
+    insert into sales_transactions(company_id,employee_id,sale_date,sale_type,amount)
+      values (${c(north)},${c(northStaff)},'2026-12-15','plus',100000),(${c(north)},${c(shared)},'2026-12-16','other',999999),
+             (${c(north)},${c(shared)},'2027-05-12','plus',100);
+    insert into monthly_employee_targets values (${c(north)},${c(shared)},'2027-05-01',250);
+    insert into employee_task_settings(company_id,employee_id,setting_key,setting_value,effective_from) values
+      (${c(north)},${c(shared)},'sales_target_enabled','false','2027-05-14');
+  `);
+  const monthly=await readFile(new URL("../supabase/drafts/20261211_company_employee_monthly_sales.sql.draft",import.meta.url),"utf8");
+  await db.exec(monthly);await db.exec(monthly);
+  const sig="public.get_company_employee_monthly_sales(uuid,date)",core="private.read_company_employee_monthly_sales(uuid,date)";
+  for(const role of ["anon","authenticated","service_role"]){
+    const {rows:[row]}=await db.query("select has_function_privilege($1,$2,'execute') a,has_function_privilege($1,$3,'execute') b",
+      [role,sig,core]);
+    assert.deepEqual(row,{a:false,b:false});
+  }
+  await db.exec(`grant execute on function ${sig},${core} to authenticated`);
+  async function own(actor,company,month,anonymous=false){
+    await db.exec("reset role");
+    await db.query("select set_config('fixture.actor',$1,false),set_config('fixture.anonymous',$2,false)",[actor??"",String(anonymous)]);
+    await db.exec("set role authenticated");
+    try{return (await db.query("select to_jsonb(s) as summary from public.get_company_employee_monthly_sales($1,$2) s",[company,month])).rows[0]?.summary;}
+    finally{await db.exec("reset role");}
+  }
+  const expected=(company_id,employee_id,month_start,overrides={})=>({
+    company_id,employee_id,month_start,plus_sales:"0",triple_zero_sales:"0",plus_count:"0",triple_zero_count:"0",
+    total_sales:"0",target_enabled:true,target_amount:null,achievement_percentage:null,...overrides,
+  });
+  assert.deepEqual(await own(shared,north,"2026-12-01"),expected(north,shared,"2026-12-01",{
+    plus_sales:"100",triple_zero_sales:"60",plus_count:"1",triple_zero_count:"1",total_sales:"160",target_amount:"200",achievement_percentage:"80.00",
+  }));
+  assert.deepEqual(await own(shared,south,"2026-12-01"),expected(south,shared,"2026-12-01",{
+    triple_zero_sales:"9999",triple_zero_count:"1",total_sales:"9999",target_amount:"10000",achievement_percentage:"99.99",
+  }));
+  assert.deepEqual(await own(shared,north,"2027-03-01"),expected(north,shared,"2027-03-01",{plus_sales:"90",plus_count:"1",total_sales:"90"}));
+  assert.deepEqual(await own(shared,north,"2027-05-01"),expected(north,shared,"2027-05-01",
+    {plus_sales:"100",plus_count:"1",total_sales:"100",target_enabled:false}));
+  assert.deepEqual(await own(emptyStaff,north,"2026-12-01"),expected(north,emptyStaff,"2026-12-01"));
+  await db.query("insert into monthly_employee_targets values ($1,$2,'2027-03-01',500)",[north,emptyStaff]);
+  assert.deepEqual(await own(emptyStaff,north,"2027-03-01"),expected(north,emptyStaff,"2027-03-01",
+    {target_amount:"500",achievement_percentage:"0.00"}));
+  for(const actor of [offStaff,northOwner,southOwner,null])await assert.rejects(own(actor,north,"2026-12-01"),{code:"42501"});
+  await assert.rejects(own(northStaff,south,"2026-12-01"),{code:"42501"});
+  await assert.rejects(own(shared,north,"2026-12-01",true),{code:"42501"});
+  await assert.rejects(own(shared,north,"2026-12-02"),{code:"22023"});
+  await db.query("update companies set status='suspended' where id=$1",[north]);
+  await assert.rejects(own(shared,north,"2026-12-01"),{code:"42501"});
+  console.log("Employee month summary: only verified actor and requested company/month; zero-sale and disabled target cases; no commission or customer fields.");
   console.log("Verified sales-only, employee-target-only, existing company-target and independent two-company reporting and read-only sales history fixtures.");
 } finally {
   await db.close();
