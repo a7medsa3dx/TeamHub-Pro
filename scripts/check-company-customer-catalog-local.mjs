@@ -26,7 +26,27 @@ try {
       ('${a}','${member}','active','member');
     insert into master_customers values ('${a}',1,'demo0001','private'),('${a}',2,'demo0002','private'),
       ('${b}',3,'demo0003','private');
-    insert into application_types values (10,'Offer X'),(11,'Offer Y'),(12,'Unused');
+    insert into application_types values (10,'Offer X'),(11,'Offer Y'),(12,'Unused'),(13,' offer x ');
+    create table employee_sale_requests (company_id uuid,id int primary key,status text,employee_id uuid);
+    create table sales_transactions (company_id uuid,id int primary key,employee_id uuid);
+    create table customer_sale_executions (company_id uuid,master_customer_id int,sale_request_id int,
+      sales_transaction_id int,employee_id uuid,sale_date date,amount numeric,application text);
+    insert into employee_sale_requests values
+      ('${a}',1,'recorded','${member}'),('${a}',2,'recorded','${member}'),
+      ('${a}',3,'pending','${member}'),('${a}',4,'recorded','${member}'),
+      ('${b}',5,'recorded','${member}');
+    insert into sales_transactions values
+      ('${a}',1,'${member}'),('${a}',2,'${member}'),('${a}',3,'${member}'),
+      ('${a}',4,'${member}'),('${b}',5,'${member}');
+    insert into customer_sale_executions values
+      ('${a}',1,1,1,'${member}','2026-12-31',200,' offer x '),
+      ('${a}',2,2,2,'${member}','2026-12-01',150,'old unknown'),
+      ('${a}',1,3,3,'${member}','2026-12-02',999,'Offer X'),
+      ('${a}',1,4,4,'${member}','2027-01-01',125,'Offer Y'),
+      ('${b}',3,5,5,'${member}','2026-12-31',700,'Offer X'),
+      ('${a}',3,1,1,'${member}','2026-12-31',999,'Offer X'),
+      ('${a}',2,5,1,'${member}','2026-12-31',999,'Offer X'),
+      ('${a}',2,1,5,'${member}','2026-12-31',999,'Offer X');
     insert into master_customer_apps values
       ('${a}',1,10,100),('${a}',1,10,20),('${a}',2,10,80),('${a}',1,11,40),
       ('${b}',3,10,510),('${a}',3,10,4000),('${a}',77,10,8000),('${a}',1,77,8000);
@@ -36,8 +56,8 @@ try {
   const end=rls.indexOf("drop policy if exists companies_select_active_members",start);
   assert.ok(start>=0&&end>start);
   await db.exec(rls.slice(start,end));
-  await db.exec(`grant select on master_customers,master_customer_apps,application_types to authenticated;`);
-  for(const table of ["master_customers","master_customer_apps"]){
+  await db.exec(`grant select on master_customers,master_customer_apps,application_types,employee_sale_requests,sales_transactions,customer_sale_executions to authenticated;`);
+  for(const table of ["master_customers","master_customer_apps","employee_sale_requests","sales_transactions","customer_sale_executions"]){
     await db.exec(`alter table ${table} enable row level security;
       create policy fixture_read on ${table} for select to authenticated using (true);`);
     const guards=await readDraft("20261206_operational_tenant_rls_guards");
@@ -46,6 +66,7 @@ try {
     await db.exec(policy);
   }
   await db.exec(await readDraft("20261211_company_customer_catalog_metrics"));
+  await db.exec(await readDraft("20261211_company_customer_execution_metrics"));
   async function overview(actor,role="authenticated") {
     await db.exec(`set role ${role}`);
     try {
@@ -62,5 +83,19 @@ try {
   const fields=(await db.query(`select column_name from information_schema.columns where
     table_name='company_customer_catalog_metrics' order by ordinal_position`)).rows.map(x=>x.column_name);
   assert.deepEqual(fields,["company_id","application_type_id","app_name","customers_count","application_rows_count","registered_amount"]);
-  console.log("Verified actual customer catalog rollup for two synthetic companies, including parent linkage and read-only projections.");
+  async function executed(actor,month,role="authenticated") {
+    await db.exec(`set role ${role}`);
+    try {
+      await db.query("select set_config('fixture.actor',$1,false)",[actor??""]);
+      return (await db.query(`select app_name,execution_count::int as n,executed_amount::float8 as amount
+        from company_customer_execution_metrics where month_start=$1 order by app_name nulls last`,[month])).rows;
+    } finally { await db.exec("reset role; reset fixture.actor"); }
+  }
+  assert.deepEqual(await executed(aOwner,"2026-12-01"),[
+    {app_name:"Offer X",n:1,amount:200},{app_name:null,n:1,amount:150}]);
+  assert.deepEqual(await executed(bAdmin,"2026-12-01"),[{app_name:"Offer X",n:1,amount:700}]);
+  assert.deepEqual(await executed(aOwner,"2027-01-01"),[{app_name:"Offer Y",n:1,amount:125}]);
+  assert.deepEqual(await executed(member,"2026-12-01"),[]);
+  await assert.rejects(executed(null,"2026-12-01","anon"),{code:"42501"});
+  console.log("Verified catalog and completed customer sales across two synthetic companies, including exact parent links, privacy, and month boundaries.");
 } finally { await db.close(); }

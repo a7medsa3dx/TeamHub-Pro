@@ -62,3 +62,34 @@ test("view scope joins canonical catalog records to a same-company parent, witho
   assert.match(sql,/private\.has_company_role\(a\.company_id,array\['owner','admin'\]::text\[\]\)/);
   assert.doesNotMatch(sql,/phone|username|notes|employee_customers|customer_sale_executions/);
 });
+
+test("completed sales table reads only chosen company/month, never registered amounts, and validates returned rows",async()=>{
+  const {settings,options,log,state}=fixture();
+  const {loadCompanyCustomerExecutions}=await import("../platform/company-customer-catalog-client.mjs");
+  const row={company_id:companyId,month_start:"2026-12-01",app_name:null,execution_count:1,executed_amount:850};
+  settings.data=[row];
+  const params={...options,month:"2026-12"};
+  const data=await loadCompanyCustomerExecutions(params);
+  assert.deepEqual(data.items,[row]);
+  assert.deepEqual(log,["company_customer_execution_metrics",["select","company_id,month_start,app_name,execution_count,executed_amount"],
+    ["eq","company_id",companyId],["eq","month_start","2026-12-01"],["order","app_name",{nullsFirst:false}],["range",0,40]]);
+  for(const patch of [{company_id:userId},{month_start:"2027-01-01"},{execution_count:0},{executed_amount:-1}]) {
+    settings.data=[{...row,...patch}];
+    await assert.rejects(loadCompanyCustomerExecutions(params),/Invalid company customer execution response/);
+  }
+  await assert.rejects(loadCompanyCustomerExecutions({...params,month:"2028-01"}),/Invalid executions filter/);
+  const pending=loadCompanyCustomerExecutions(params);
+  state.company.active={id:"changed"};
+  assert.equal(await pending,null);
+});
+test("execution draft verifies all linked rows and exposes approved catalog labels only",()=>{
+  const sql=readFileSync(new URL("../supabase/drafts/20261211_company_customer_execution_metrics.sql.draft",import.meta.url),"utf8");
+  assert.match(sql,/with \(security_invoker = true\)/);
+  for(const [alias,key] of [["c","master_customer_id"],["r","sale_request_id"],["t","sales_transaction_id"]]) {
+    assert.ok(sql.includes(`${alias}.company_id = e.company_id and ${alias}.id = e.${key}`));
+  }
+  assert.match(sql,/r\.status = 'recorded' and r\.employee_id = e\.employee_id/);
+  assert.match(sql,/left join supported_apps a on a\.app_key = lower\(btrim\(e\.application\)\)/);
+  assert.match(sql,/sum\(e\.amount\) as executed_amount/);
+  assert.doesNotMatch(sql,/customer_phone|username|notes|registered_amount/);
+});

@@ -16413,7 +16413,12 @@ async function renderCompanyCustomerOverview(section,version) {
   section.innerHTML=pageHead(lab('nav.customers'),
     tr('ملخص لوحة العملاء للشركة المختارة. المبالغ المسجلة مش مبيعات منفذة.',
       'Customer board summary for the selected company. Registered amounts are not completed sales.')) +
-    '<section class="card"><div id="companyCustomerOverviewResult" aria-live="polite"></div></section>';
+    '<section class="card"><h3>'+tr('تسجيلات الأبلكيشنات','App registrations')+
+    '</h3><div id="companyCustomerOverviewResult" aria-live="polite"></div></section>'+
+    '<section class="card"><h3>'+tr('العمليات المنفذة المرتبطة بالعملاء','Completed sales linked to customers')+
+    '</h3><label for="companyCustomerExecutionMonth">'+tr('الشهر','Month')+
+    '</label><input type="month" id="companyCustomerExecutionMonth" min="2026-01" max="2027-12" required>'+
+    '<div id="companyCustomerExecutionResult" aria-live="polite"></div></section>';
   const result=$('companyCustomerOverviewResult');
   const make=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e;};
   let request=0;
@@ -16465,7 +16470,61 @@ async function renderCompanyCustomerOverview(section,version) {
       b.onclick=()=>{if(current())void load(page);};result.append(b);
     }
   };
-  await load();
+  const executionInput=$('companyCustomerExecutionMonth'), executions=$('companyCustomerExecutionResult');
+  let executionToken=0;
+  async function loadExecutions(page=0) {
+    if (!currentView() || !executionInput.isConnected) return;
+    const token=++executionToken, month=executionInput.value;
+    const current=()=>currentView()&&executionInput.isConnected&&token===executionToken&&executionInput.value===month;
+    if (!executionInput.validity.valid || !month) {
+      executions.textContent=tr('اختار شهر من ٢٠٢٦ أو ٢٠٢٧.','Choose a month in 2026 or 2027.');
+      return;
+    }
+    executions.textContent=tr('جارٍ تحميل العمليات المنفذة…','Loading completed sales…');
+    try {
+      const provider=window.teamHubCompanyContextProviderReady
+        ? await window.teamHubCompanyContextProviderReady : window.teamHubCompanyContextProvider;
+      if (!current()) return;
+      const {loadCompanyCustomerExecutions}=await import("./platform/company-customer-catalog-client.mjs");
+      if (!current()) return;
+      const data=await loadCompanyCustomerExecutions({supabase:db,contextProvider:provider,month,page});
+      if (!current() || !data?.isCurrent()) return;
+      executions.replaceChildren();
+      if (data.items.length) {
+        const wrap=make('div','','home-attendance-table-wrap'), table=make('table','','home-attendance-table');
+        const header=table.createTHead().insertRow(), tbody=table.createTBody();
+        for (const title of en ? ['App','Completed sales','Executed amount'] : ['الأبلكيشن','العمليات المنفذة','قيمة التنفيذ']) {
+          const cell=make('th',title);cell.scope='col';header.append(cell);
+        }
+        for (const row of data.items) {
+          const trRow=tbody.insertRow();
+          for (const v of [row.app_name||tr('غير مصنّف','Unclassified'),num(row.execution_count),money(row.executed_amount)]) {
+            trRow.insertCell().textContent=v;
+          }
+        }
+        wrap.append(table);executions.append(wrap);
+      } else executions.append(make('p',tr('مفيش عمليات مرتبطة بعملاء في الصفحة دي.','No customer-linked sales on this page.'),'empty'));
+      if (page>0 || data.hasNext) {
+        const nav=make('div','','monthly-report-actions');
+        const button=(title,next,disabled)=>{
+          const b=make('button',title,'btn sec');b.type='button';b.disabled=disabled;
+          b.onclick=()=>{if(!b.disabled&&current()&&data.isCurrent())void loadExecutions(next);};return b;
+        };
+        nav.append(button(tr('السابق','Previous'),page-1,page===0),make('span',tr('صفحة ','Page ')+num(page+1)),
+          button(tr('التالي','Next'),page+1,!data.hasNext));
+        executions.append(nav);
+      }
+    } catch (error) {
+      if (!current()) return;
+      console.warn('[TEAMHUB] Company customer executions failed:',error);
+      executions.textContent=tr('ملخص العمليات المنفذة مش متاح.','Completed sales summary unavailable.');
+    }
+  }
+  const currentMonth=cairoToday().slice(0,7);
+  executionInput.value=currentMonth>='2026-01'&&currentMonth<='2027-12' ? currentMonth :
+    (currentMonth<'2026-01'?'2026-01':'2027-12');
+  executionInput.onchange=()=>void loadExecutions();
+  await Promise.all([load(),loadExecutions()]);
 }
 
 Owner.renderCustomers = async function () {
