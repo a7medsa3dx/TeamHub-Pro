@@ -11,12 +11,17 @@ export async function loadCompanySaleRequestQueue({supabase,contextProvider,mont
   const scope=captureCompanyAdminScope(contextProvider), start=month+"-01", offset=page*SIZE;
   const [y,m]=month.split("-").map(Number);
   const end=m===12 ? (y+1)+"-01-01" : y+"-"+String(m+1).padStart(2,"0")+"-01";
-  const {data,error}=await supabase.from("company_sale_request_queue")
+  const {data,error,status:httpStatus}=await supabase.from("company_sale_request_queue")
     .select("company_id,id,sale_date,sale_type,amount,status,employee_name")
     .eq("company_id",scope.companyId).eq("status",status).gte("sale_date",start).lt("sale_date",end)
     .order("sale_date",{ascending:false}).order("id",{ascending:false}).range(offset,offset+SIZE);
   if (!scope.isCurrent()) return null;
-  if (error) throw error;
+  if (error) {
+    const failure=new Error("Company sale requests could not load.",{cause:error});
+    // Keep a previously authorized page only for transient transport/service errors.
+    failure.retryable=httpStatus===0||httpStatus===429||(httpStatus>=500&&httpStatus<=599);
+    throw failure;
+  }
   const ids=new Set();
   if (!Array.isArray(data) || data.length>SIZE+1 || data.some(row=>{
     if (row?.company_id!==scope.companyId || row.id==null || ids.has(String(row.id)) || row.status!==status ||

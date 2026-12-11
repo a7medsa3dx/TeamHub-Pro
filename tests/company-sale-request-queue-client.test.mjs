@@ -61,3 +61,12 @@ test("sale queue draft is read-only over exact company roster and avoids custome
   assert.doesNotMatch(sql,/customer_phone|customer_name|manager_comment|whatsapp/);
   assert.match(sql,/revoke all on public\.company_sale_request_queue from public, anon, authenticated;/);
 });
+
+test("only a transient backend failure qualifies for keeping the last authorized queue",async()=>{
+  const {params,settings}=fixture();
+  for(const [status,retryable] of [[503,true],[0,true],[429,true],[401,false],[403,false],[404,false],[undefined,false]]){
+    settings.status=status;
+    settings.error={message:"synthetic"};
+    await assert.rejects(loadCompanySaleRequestQueue(params),error=>error.retryable===retryable);
+  }
+});

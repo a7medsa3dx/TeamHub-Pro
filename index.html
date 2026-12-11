@@ -9333,7 +9333,9 @@ async function mountCompanySalesPerformance() {
       '</p><label for="companySaleRequestStatus">'+tr("الحالة","Status")+
       '</label><select id="companySaleRequestStatus"><option value="pending">'+tr("قيد المراجعة","Pending")+
       '</option><option value="recorded">'+tr("تم التسجيل","Recorded")+'</option><option value="rejected">'+tr("مرفوضة","Rejected")+
-      '</option></select><div id="companySaleRequestResult" aria-live="polite"></div></section>';
+      '</option></select><button type="button" id="companySaleRequestRefresh" class="btn sec">'+
+      tr("تحديث الطلبات","Refresh requests")+'</button><p role="status" id="companySaleRequestFeedback"></p>'+
+      '<div id="companySaleRequestResult" aria-live="polite"></div></section>';
     const picker = $("companySalesMonth"), result = $("companySalesResult");
     const locale = en ? "en-US" : "ar-EG-u-nu-latn";
     const label = m => new Intl.DateTimeFormat(locale,{year:"numeric",month:"long",timeZone:"UTC"}).format(new Date(m+"-01T00:00:00Z"));
@@ -9468,19 +9470,31 @@ async function mountCompanySalesPerformance() {
       }
     };
     const queueFilter=$("companySaleRequestStatus"), queueBox=$("companySaleRequestResult");
+    const queueRefresh=$("companySaleRequestRefresh"), queueFeedback=$("companySaleRequestFeedback");
     const statuses={pending:tr("قيد المراجعة","Pending"),recorded:tr("تم التسجيل","Recorded"),rejected:tr("مرفوضة","Rejected")};
-    let queueRequest=0;
-    const loadQueue=async(page=0)=>{
+    let queueRequest=0, lastQueue=null;
+    const loadQueue=async(page=0,{keepRows=false}={})=>{
       if (!currentView() || !queueBox.isConnected) return;
       const id=++queueRequest, status=queueFilter.value, appliedMonth=month;
       const current=()=>currentView()&&queueBox.isConnected&&id===queueRequest&&
         status===queueFilter.value&&appliedMonth===month;
-      queueBox.textContent=tr("جارٍ تحميل طلبات البيع…","Loading sale requests…");
+      const keep=keepRows&&lastQueue?.page===page&&lastQueue.status===status&&
+        lastQueue.month===appliedMonth&&lastQueue.isCurrent() ? lastQueue : null;
+      if (!keep) { lastQueue=null; queueBox.replaceChildren(); }
+      queueRefresh.disabled=true;
+      queueFeedback.textContent=keep?tr("جارٍ تحديث طلبات البيع…","Refreshing sale requests…"):
+        tr("جارٍ تحميل طلبات البيع…","Loading sale requests…");
       try {
         const {loadCompanySaleRequestQueue}=await import("./platform/company-sale-request-queue-client.mjs");
         if (!current()) return;
         const data=await loadCompanySaleRequestQueue({supabase:db,contextProvider:provider,month:appliedMonth,status,page});
-        if (!current() || !data?.isCurrent()) return;
+        if (!current()) return;
+        if (!data?.isCurrent()) {
+          lastQueue=null;queueBox.replaceChildren();queueFeedback.textContent='';
+          return;
+        }
+        queueFeedback.textContent='';
+        lastQueue={page,status,month:appliedMonth,isCurrent:data.isCurrent};
         queueBox.replaceChildren(el("p",label(appliedMonth)));
         if (data.rows.length) {
           const wrap=el("div",""), table=el("table","");
@@ -9503,7 +9517,8 @@ async function mountCompanySalesPerformance() {
           const nav=el("div","");nav.className="monthly-report-actions";
           const button=(title,next,disabled)=>{
             const b=el("button",title);b.type="button";b.className="btn sec";b.disabled=disabled;
-            b.onclick=()=>{if(!b.disabled&&current()&&data.isCurrent())void loadQueue(next);};return b;
+            b.onclick=()=>{if(!b.disabled&&!queueRefresh.disabled&&currentView()&&lastQueue?.page===page&&
+              lastQueue.month===month&&lastQueue.status===queueFilter.value&&lastQueue.isCurrent())void loadQueue(next);};return b;
           };
           nav.append(button(tr("السابق","Previous"),page-1,page===0),el("span",tr("صفحة ","Page ")+number(page+1)),
             button(tr("التالي","Next"),page+1,!data.hasNext));
@@ -9512,13 +9527,24 @@ async function mountCompanySalesPerformance() {
       } catch (error) {
         if (!current()) return;
         console.warn("[TEAMHUB] Company sale requests failed:",error);
-        queueBox.textContent=tr("تعذر تحميل طلبات البيع.","Sale requests could not load.");
+        if (keep?.isCurrent()&&error?.retryable===true) {
+          queueFeedback.textContent=tr("التحديث ما نجحش. دي آخر نتائج اتحمّلت.","Refresh failed. Showing the last loaded results.");
+        } else {
+          lastQueue=null;queueBox.replaceChildren();
+          queueFeedback.textContent=tr("تعذر تحميل طلبات البيع.","Sale requests could not load.");
+        }
+      } finally {
+        if(current())queueRefresh.disabled=false;
       }
     };
     queueFilter.onchange=()=>void loadQueue();
-    refreshCompanySalesPerformance=()=>Promise.all([load(),loadQueue()]);
+    const refreshQueue=()=>void loadQueue(lastQueue?.page??0,{keepRows:true});
+    queueRefresh.onclick=refreshQueue;
+    refreshCompanySalesPerformance=()=>Promise.all([load(),loadQueue(lastQueue?.page??0,{keepRows:true})]);
     $("companySalesMonthForm").onsubmit=event=>{
-      event.preventDefault();month=picker.value;void refreshCompanySalesPerformance();
+      event.preventDefault();
+      if(month!==picker.value){month=picker.value;lastQueue=null;}
+      void refreshCompanySalesPerformance();
     };
     await refreshCompanySalesPerformance();
   } catch (error) {
