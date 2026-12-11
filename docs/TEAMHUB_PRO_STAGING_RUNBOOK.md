@@ -221,7 +221,7 @@ The following artifacts are a dependency-ordered review set. None has been appli
 
 ### Current validation boundary
 
-CI validates JavaScript/domain contracts, migration-draft structure and Edge Function TypeScript. It does **not** execute these SQL drafts against PostgreSQL, prove RLS with real JWTs, validate the 90 composite FKs against live rows, or test Storage policies. Those require an isolated staging database and authenticated A/B fixtures. Production remains unchanged.
+CI validates JavaScript/domain contracts, migration-draft structure and Edge Function TypeScript. The separate **Synthetic SQL fixtures** job runs the SQL covered by the in-memory PostgreSQL suites below. It does **not** execute the complete migration chain, prove RLS with real JWTs, validate the 90 composite FKs against actual schema/data shapes, or exercise hosted Storage and Edge Functions. Those require an isolated staging database and authenticated A/B fixtures. Production remains unchanged.
 
 
 ## Deployed Edge Function source reconciliation
@@ -233,43 +233,37 @@ Before tenant cutover, the currently deployed source must be version-controlled 
 
 The branch now includes company-scoped versions of `employee-attendance`, `send-chat-push`, and `push-dispatch`, with CI source-contract tests and Deno type checks. They resolve trusted membership, validate recipient membership/global account state, and include company_id in operational reads/writes/notification routing. The legacy Friday attendance overrides are limited to the original workspace. These versions must remain undeployed until the membership foundation and company_id backfill have been applied and validated in isolated staging; the currently deployed functions are unchanged.
 
-### Local workspace SQL smoke (no hosted project)
+### Local SQL smoke (no hosted project)
 
-The following runs the workspace foundation and membership RLS drafts in an
-in-memory PostgreSQL instance. It uses two synthetic companies, a minimal
-legacy schema, and a stand-in for workspace settings. It checks preservation
-of existing profile IDs and account states, company-scoped employee codes,
-and workspace/membership/settings visibility for active owners and members,
-suspended users and memberships, and users with no membership.
-
-From the repository root:
+Run the same six synthetic suites used by the CI job from the repository root:
 
 ```sh
 deps="$(mktemp -d)"
-npm install --prefix "$deps" --no-audit --no-fund @electric-sql/pglite@0.3.15
+npm install --cache "$deps/npm-cache" --prefix "$deps" --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.15
 TEAMHUB_PGLITE_MODULE="$deps/node_modules/@electric-sql/pglite/dist/index.js" \
-  node scripts/check-workspace-drafts-local.mjs
+  node scripts/check-teamhub-sql-local.mjs
 ```
 
-It does not use Supabase credentials or a database URL. Passing does not
-validate the operational backfill, real Supabase Auth/API, Edge Functions,
-Storage, Realtime or any production-compatible staging configuration.
+Each suite gets its own in-memory PostgreSQL database. The runner reports each
+failure and returns nonzero if any suite fails. It accepts no database URL and
+passes no credentials to the child suites. Individual suites remain runnable
+with the same local module override:
 
-### Local report-control SQL smoke (no hosted project)
+| Suite in `scripts/` | Coverage with synthetic fixtures |
+| --- | --- |
+| `check-workspace-drafts-local.mjs` | Legacy profile backfill fixture; workspace/membership/settings visibility; team list and active assignment counts |
+| `check-company-customer-catalog-local.mjs` | Catalog and completed sales aggregates; sale review queue; team notes and custom departments/field definitions |
+| `check-company-monthly-targets-local.mjs` | Private manager target upsert, scoped month and roles, and target views |
+| `check-company-report-controls-local.mjs` | Deferral/exemption draft RPCs: tenant and actor checks, Cairo dates, and idempotent writes and removal |
+| `check-company-report-customers-local.mjs` | Exact report/customer links, linked manager alerts, campaign report counts, and employee report write context |
+| `check-company-sales-months-local.mjs` | Scoped monthly sales/targets, including months missing one type of row |
 
-After installing the pinned PGlite dependency above, run:
+The fixtures use a minimal synthetic legacy schema and simulate identity. Passing
+is pre-Staging evidence, not a release gate: full operational backfill and
+compatibility, signed-in Supabase Auth/Data API, deployed Edge Functions,
+Storage, Realtime and browser end-to-end checks remain outstanding.
 
-```sh
-TEAMHUB_PGLITE_MODULE="$deps/node_modules/@electric-sql/pglite/dist/index.js" \
-  node scripts/check-company-report-controls-local.mjs
-```
-
-This applies the real membership and report-control RPC drafts to two
-synthetic workspaces with minimal deferral/exemption table fixtures. It
-checks authentication, owner/admin and target membership, cross-company
-isolation, date and deadline validation, Cairo return dates, idempotent
-writes, and scoped removal. It does not test the deployed Data API or all
-operational migrations, triggers, grants, or policies.
+### Report-control staging checks
 
 For isolated Staging only, review `20261211_company_report_control_mutations.sql.draft`
 after workspace roles, operational tenant columns and constraints. Verify

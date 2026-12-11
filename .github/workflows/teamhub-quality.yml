@@ -314,6 +314,26 @@ jobs:
       - name: Type-check employee-attendance Edge Function
         run: deno check supabase/functions/employee-attendance/index.ts
 
+  local-sql-smoke:
+    name: Synthetic SQL fixtures (no Supabase project)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run in-memory PostgreSQL fixtures
+        shell: bash
+        run: |
+          deps="$(mktemp -d)"
+          trap 'rm -rf "$deps"' EXIT
+          npm install --cache "$deps/npm-cache" --prefix "$deps" --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.15
+          TEAMHUB_PGLITE_MODULE="$deps/node_modules/@electric-sql/pglite/dist/index.js" \
+            node scripts/check-teamhub-sql-local.mjs
+
   production-smoke:
     if: github.ref == 'refs/heads/main'
     needs: static-validation
