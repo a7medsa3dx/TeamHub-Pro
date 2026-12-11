@@ -10,6 +10,7 @@ import { installEmployeeCompanyCustomers } from "./employee-company-customers-vi
 import { installEmployeePrivateRatings } from "./employee-private-ratings-view.mjs";
 import { installEmployeeCompanyUpcomingLeaves } from "./employee-company-upcoming-leaves.mjs";
 import { installEmployeeCompanyLeaveRequests } from "./employee-company-leave-requests-view.mjs";
+import { installCompanyLeaveReview } from "./company-leave-review-view.mjs";
 import { installCompanyPrivateRatingAuthor } from "./company-private-rating-author-view.mjs";
 import { installCompanyRatingBadgePermission } from "./company-rating-badge-permission-view.mjs";
 import { createCompanyContextProvider } from "./company-context-provider.mjs";
@@ -55,6 +56,7 @@ export function bootLegacyCompanyContext({
   installEmployeePrivateRatings({windowRef,provider,supabase});
   installEmployeeCompanyUpcomingLeaves({windowRef,provider,supabase});
   installEmployeeCompanyLeaveRequests({windowRef,provider,supabase});
+  installCompanyLeaveReview({windowRef,provider,supabase});
   installCompanyPrivateRatingAuthor({windowRef,provider,supabase});
   installCompanyRatingBadgePermission({windowRef,provider,supabase});
 

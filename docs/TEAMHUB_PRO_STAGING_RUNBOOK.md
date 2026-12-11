@@ -700,3 +700,12 @@ draft, and the matching unified manual calendar writers deployed to that
 isolated project. Exercise two synthetic companies, the exact reviewed
 employee/date/type, an allowance conflict, and same-request retries.
 The endpoint itself does not expose private notes or add a manager UI.
+
+The admin leave review panel is default off with the client
+`TEAMHUB_COMPANY_LEAVE_REVIEW_ENABLED` flag. The Approve action additionally
+requires `TEAMHUB_COMPANY_LEAVE_APPROVAL_ENABLED`; this does not bypass the
+two server-side flags. The panel merges only the current company roster
+with its pending list, displays the exact employee, date and type at
+confirmation, and clears results on workspace or account change. The
+synthetic Chromium component smoke verifies these controls and a delayed
+decision. Hosted staging is still required for end-to-end approval.
