@@ -81,6 +81,22 @@ export function createProfileTextPostsClient({supabase,sessionUserId}={}) {
       }
       return Object.freeze({posts,page,hasNext:data.has_next});
     },
+    async getRemovalState(postId){
+      if(typeof postId!=="string"||!ID.test(postId))throw new Error("Invalid profile post");
+      const post_id=postId.toLowerCase();
+      const data=await invoke({action:"get_removal_state",post_id});
+      return normalizeEditPost(data.post,post_id);
+    },
+    async remove(previous){
+      if(typeof previous?.id!=="string"||!ID.test(previous.id)||typeof previous.revision!=="string"||
+        !ID.test(previous.revision)||!["private","public"].includes(previous.visibility)){
+        throw new Error("Invalid post removal");
+      }
+      const post_id=previous.id.toLowerCase();
+      const data=await invoke({action:"remove_post",post_id,expected_revision:previous.revision,expected_visibility:previous.visibility});
+      if(data.post_id!==post_id||data.removed!==true)throw new Error("Could not confirm removal");
+      return post_id;
+    },
     async getEditState(postId){
       if(typeof postId!=="string"||!ID.test(postId))throw new Error("Invalid profile post");
       const post_id=postId.toLowerCase();

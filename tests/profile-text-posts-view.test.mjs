@@ -20,7 +20,7 @@ class Node {
   fire(event){return this.handlers[event]?.({preventDefault(){}});}
 }
 const documentRef={createElement:tag=>new Node(tag)};
-function fixture(p,{publicationEnabled,editingEnabled,posts=[fixturePost]}={}){
+function fixture(p,{publicationEnabled,editingEnabled,removalEnabled,posts=[fixturePost]}={}){
   const calls=[],state={user},root=new Node("root");
   const supabase={auth:{async getSession(){return {data:{session:{user:{id:state.user},access_token:"fixture-token"}}};}},
     functions:{async invoke(name,options){
@@ -30,7 +30,7 @@ function fixture(p,{publicationEnabled,editingEnabled,posts=[fixturePost]}={}){
         {posts,page:options.body.page,has_next:false}:{post:{...fixturePost,body:options.body.body}})}};
     }},
   };
-  const view=mountProfileTextPostsView({root,documentRef,locale:"en",supabase,sessionUserId:user,publicationEnabled,editingEnabled});
+  const view=mountProfileTextPostsView({root,documentRef,locale:"en",supabase,sessionUserId:user,publicationEnabled,editingEnabled,removalEnabled});
   const details=root.children[0],[,status,form,items]=details.children,input=form.children[0].children[0];
   return {view,root,details,status,form,items,input,calls,state,supabase};
 }
@@ -253,4 +253,60 @@ test("review loads the newer revision but retains unsaved edits until a second e
   assert.equal(saves,2);
   assert.equal(h.calls.at(-1)[1].body.expected_revision,updatedRevision);
   assert.equal(h.items.children[0].children[1].textContent,"Keep my text");
+});
+
+test("removal confirms the latest exact row and hides it only after a verified response",async()=>{
+  const publicPost={...fixturePost,visibility:"public"};
+  const h=fixture(body=>{
+    if(body.action==="list")return listResponse(body,[publicPost]);
+    if(body.action==="get_removal_state")return editReply({...publicPost,body:"<b>Latest version</b>"});
+    return {data:{success:true,post_id:publicPost.id,removed:true}};
+  },{removalEnabled:true});
+  h.details.open=true;await h.details.fire("toggle");
+  assert.equal(h.calls.length,1);
+  const [,,remove,slot]=h.items.children[0].children;
+  await remove.fire("click");
+  const [status,audience,excerpt,confirm]=slot.children[0].children;
+  assert.match(status.textContent,/not permanent/);
+  assert.match(audience.textContent,/Public/);
+  assert.equal(excerpt.textContent,"<b>Latest version</b>");
+  assert.equal(h.calls.length,2);
+  await confirm.fire("click");
+  assert.deepEqual(h.calls.at(-1)[1].body,{action:"remove_post",post_id:publicPost.id,
+    expected_revision:editRevision,expected_visibility:"public"});
+  assert.equal(h.items.children[0].tag,"p");
+  assert.equal(h.status.textContent,"Post removed from view.");
+});
+
+test("abandoned and changed-audience confirmations cannot submit",async()=>{
+  for(const changed of [false,true]){
+    const h=fixture(body=>body.action==="list"?listResponse(body,[fixturePost]):
+      editReply({...fixturePost,visibility:changed?"public":"private"}),{removalEnabled:true});
+    h.details.open=true;await h.details.fire("toggle");
+    const [,,remove,slot]=h.items.children[0].children;
+    await remove.fire("click");
+    const [, , ,confirm,cancel]=slot.children[0].children;
+    if(!changed)cancel.fire("click");
+    await confirm.fire("click");
+    assert.equal(h.calls.length,2);
+    assert.equal(h.items.children[0].children[1].textContent,fixturePost.body);
+  }
+});
+
+test("an uncertain remove never retries or hides the row, and close clears confirmation",async()=>{
+  const h=fixture(body=>body.action==="list"?listResponse(body,[fixturePost]):
+    body.action==="get_removal_state"?editReply():{error:new Error("timeout")},{removalEnabled:true});
+  h.details.open=true;await h.details.fire("toggle");
+  const [,,remove,slot]=h.items.children[0].children;
+  await remove.fire("click");
+  const [status,,,confirm]=slot.children[0].children;
+  await confirm.fire("click");
+  await confirm.fire("click");
+  assert.match(status.textContent,/Could not confirm/);
+  assert.equal(h.calls.length,3);
+  assert.equal(h.items.children[0].children[1].textContent,fixturePost.body);
+  h.details.open=false;h.details.fire("toggle");
+  assert.deepEqual(slot.children,[]);
+  await confirm.fire("click");
+  assert.equal(h.calls.length,3);
 });

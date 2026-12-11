@@ -1,7 +1,8 @@
+import {mountProfilePostRemoval} from "./profile-post-removal.mjs";
 import {mountProfilePostEditor} from "./profile-post-editor.mjs";
 import {createProfileTextPostsClient} from "./profile-text-posts-client.mjs";
 
-export function mountProfileTextPostsView({root,supabase,sessionUserId,documentRef=globalThis.document,locale="ar",publicationEnabled=false,editingEnabled=false}={}) {
+export function mountProfileTextPostsView({root,supabase,sessionUserId,documentRef=globalThis.document,locale="ar",publicationEnabled=false,editingEnabled=false,removalEnabled=false}={}) {
   const client=createProfileTextPostsClient({supabase,sessionUserId});
   const tr=(ar,en)=>locale==="en"?en:ar;
   const element=(tag,text)=>{
@@ -24,21 +25,21 @@ export function mountProfileTextPostsView({root,supabase,sessionUserId,documentR
   save.type="submit";back.type=next.type=refresh.type="button";back.hidden=next.hidden=true;
   details.append(summary,status,form,items,back,next,refresh);root.replaceChildren(details);
   let started=false,ready=false,busy=false,destroyed=false,currentPage=0;
-  let currentData=null,pending=null,rowButtons=[],editor=null;
-  function closeEditor(){
-    editor?.destroy();editor=null;setBusy(busy);
+  let currentData=null,pending=null,rowButtons=[],rowAction=null;
+  function closeRowAction(){
+    rowAction?.destroy();rowAction=null;setBusy(busy);
   }
   function dismiss(){
     pending=null;confirmation.hidden=true;consent.textContent="";confirm.textContent="";
   }
   function setBusy(value){
     busy=value;
-    const locked=value||editor!==null;
+    const locked=value||rowAction!==null;
     input.disabled=save.disabled=refresh.disabled=back.disabled=next.disabled=confirm.disabled=cancel.disabled=locked;
     for(const button of rowButtons)button.disabled=locked;
   }
   function render(data){
-    closeEditor();dismiss();
+    closeRowAction();dismiss();
     const {posts,page,hasNext}=data;
     currentData=data;rowButtons=[];
     currentPage=page;back.hidden=page===0;next.hidden=!hasNext;
@@ -53,17 +54,34 @@ export function mountProfileTextPostsView({root,supabase,sessionUserId,documentR
         const action=element("button",tr("تعديل النص…","Edit text…")),slot=element("div");
         action.type="button";action.disabled=busy;card.append(action,slot);rowButtons.push(action);
         action.addEventListener("click",()=>{
-          if(destroyed||busy||editor||!details.open||currentData!==data)return;
+          if(destroyed||busy||rowAction||!details.open||currentData!==data)return;
           dismiss();
-          editor=mountProfilePostEditor({root:slot,element,tr,client,post,
+          rowAction=mountProfilePostEditor({root:slot,element,tr,client,post,
             isCurrent:()=>!destroyed&&details.open&&currentData===data,
-            onCancel:()=>{closeEditor();action.focus?.();},
+            onCancel:()=>{closeRowAction();action.focus?.();},
             onSaved:updated=>{
               render({...data,posts:data.posts.map(row=>row===post?updated:row)});
               status.textContent=tr("اتحفظ تعديل المنشور.","Post edit saved.");
             },
           });
-          setBusy(false);return editor.ready;
+          setBusy(false);return rowAction.ready;
+        });
+      }
+      if(removalEnabled===true){
+        const action=element("button",tr("إزالة من العرض…","Remove from view…")),slot=element("div");
+        action.type="button";action.disabled=busy;card.append(action,slot);rowButtons.push(action);
+        action.addEventListener("click",()=>{
+          if(destroyed||busy||rowAction||!details.open||currentData!==data)return;
+          dismiss();
+          rowAction=mountProfilePostRemoval({root:slot,element,tr,client,post,
+            isCurrent:()=>!destroyed&&details.open&&currentData===data,
+            onCancel:()=>{closeRowAction();action.focus?.();},
+            onRemoved:()=>{
+              render({...data,posts:data.posts.filter(row=>row!==post)});
+              status.textContent=tr("اتشال المنشور من العرض.","Post removed from view.");
+            },
+          });
+          setBusy(false);return rowAction.ready;
         });
       }
       const target=post.visibility==="public"?"private":"public";
@@ -73,7 +91,7 @@ export function mountProfileTextPostsView({root,supabase,sessionUserId,documentR
       const rowConfirmation=element("div");card.append(button,rowConfirmation);
       rowButtons.push(button);
       button.addEventListener("click",()=>{
-        if(destroyed||busy||editor||!details.open||currentData!==data)return;
+        if(destroyed||busy||rowAction||!details.open||currentData!==data)return;
         pending={data,post,target};
         rowConfirmation.replaceChildren(confirmation);
         consent.textContent=target==="public"?
@@ -86,7 +104,7 @@ export function mountProfileTextPostsView({root,supabase,sessionUserId,documentR
     }
   }
   async function load(page=0,announce=""){
-    if(destroyed||busy||editor||(!details.open&&!announce))return;
+    if(destroyed||busy||rowAction||(!details.open&&!announce))return;
     dismiss();currentData=null;items.replaceChildren();rowButtons=[];started=true;setBusy(true);status.textContent=tr("جارٍ تحميل منشوراتك…","Loading your posts…");
     try{
       const data=await client.list(page);
@@ -101,7 +119,7 @@ export function mountProfileTextPostsView({root,supabase,sessionUserId,documentR
   cancel.addEventListener("click",dismiss);
   confirm.addEventListener("click",async()=>{
     const choice=pending;
-    if(destroyed||busy||editor||!details.open||!choice||choice.data!==currentData)return;
+    if(destroyed||busy||rowAction||!details.open||!choice||choice.data!==currentData)return;
     dismiss();setBusy(true);
     try{
       const post=await client.setVisibility(choice.post.id,choice.target);
@@ -116,7 +134,7 @@ export function mountProfileTextPostsView({root,supabase,sessionUserId,documentR
     }finally{if(!destroyed)setBusy(false);}
   });
   details.addEventListener("toggle",()=>{
-    if(!details.open){dismiss();closeEditor();}
+    if(!details.open){dismiss();closeRowAction();}
     else if(!started)return load();
   });
   back.addEventListener("click",()=>load(currentPage-1));
@@ -124,7 +142,7 @@ export function mountProfileTextPostsView({root,supabase,sessionUserId,documentR
   refresh.addEventListener("click",()=>load(currentPage));
   form.addEventListener("submit",async event=>{
     event.preventDefault();
-    if(!ready||busy||editor||destroyed||!details.open)return;
+    if(!ready||busy||rowAction||destroyed||!details.open)return;
     dismiss();
     const text=input.value.trim();
     if(!text||[...text].length>3000){
@@ -143,5 +161,5 @@ export function mountProfileTextPostsView({root,supabase,sessionUserId,documentR
     }finally{if(!destroyed)setBusy(false);}
     if(!destroyed)await load(0,tr("اتحفظت المسودة الخاصة.","Private draft saved."));
   });
-  return Object.freeze({destroy(){destroyed=true;closeEditor();dismiss();currentData=null;rowButtons=[];input.value="";root.replaceChildren();}});
+  return Object.freeze({destroy(){destroyed=true;closeRowAction();dismiss();currentData=null;rowButtons=[];input.value="";root.replaceChildren();}});
 }

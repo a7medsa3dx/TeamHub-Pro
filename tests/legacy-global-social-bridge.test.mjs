@@ -65,3 +65,9 @@ test("own post editing is disabled without its separate browser flag", () => {
   assert.match(bridge, /editingEnabled:textPostEditingEnabled === true/);
   assert.doesNotMatch(html, /TEAMHUB_PROFILE_TEXT_POST_EDITING_ENABLED\s*=\s*true/);
 });
+
+test("post removal requires its separate default-off browser flag", () => {
+  assert.match(bridge, /TEAMHUB_PROFILE_TEXT_POST_REMOVAL_ENABLED === true/);
+  assert.match(bridge, /removalEnabled:textPostRemovalEnabled === true/);
+  assert.doesNotMatch(html, /TEAMHUB_PROFILE_TEXT_POST_REMOVAL_ENABLED\s*=\s*true/);
+});

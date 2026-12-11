@@ -187,7 +187,7 @@ test("removal is separately gated and only exposes the exact owner confirmation 
   const h=fixture({canRemove:true,editData:{...publicRow,author_id:"fixture-user",content_revision:revision}});
   const response=await h.send(payload);
   assert.equal(response.status,200);
-  assert.deepEqual(await response.json(),{success:true,post:{id:publicRow.id,visibility:"public",content_revision:revision}});
+  assert.deepEqual(await response.json(),{success:true,post:{id:publicRow.id,visibility:"public",content_revision:revision,body:publicRow.body,created_at:publicRow.created_at}});
   assert.deepEqual(h.calls.slice(-2),[["eq","id",publicRow.id],["eq","author_id","fixture-user"]]);
   assert.equal(h.calls.some(row=>row[0]==="service"),false);
 });

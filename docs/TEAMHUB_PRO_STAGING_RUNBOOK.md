@@ -443,7 +443,10 @@ functions before applying removal. Verify both direct reads and service
 paths exclude removed posts before enabling
 `TENANT_PROFILE_TEXT_POST_REMOVAL_ENABLED`. Removal needs explicit owner
 revision and audience confirmation; it retains the row and is not permanent
-data erasure. No removal button is wired to the UI yet.
+data erasure. My Posts shows a two-step removal confirmation only when the
+independent browser flag `TEAMHUB_PROFILE_TEXT_POST_REMOVAL_ENABLED` is
+enabled. It shows the latest exact post and its audience before confirmation;
+stale or unconfirmed removal is never retried automatically.
 
 Before activation, verify actual signed-in profile visibility, feature gate
 behavior, write validation and moderation in isolated Staging. Do not import

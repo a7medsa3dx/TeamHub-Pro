@@ -134,9 +134,6 @@ export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>fal
         if(!data)return send({error:"Post unavailable."},404);
         const post=data.author_id===actor?editState(data,post_id):null;
         if(!post)return send({error:"Could not load post for editing."},500);
-        if(readingRemoval)return send({success:true,post:{
-          id:post.id,visibility:post.visibility,content_revision:post.content_revision,
-        }});
         return send({success:true,post});
       }
 
