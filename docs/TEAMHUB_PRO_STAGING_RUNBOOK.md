@@ -22,7 +22,38 @@ Before the first database migration:
 3. Confirm billing/compute implications before creating a Supabase branch; branch creation may incur charges.
 4. Use synthetic test identities and synthetic customer/sales data only. Do not copy production personal data into staging.
 5. Configure staging-only secrets for Auth, Edge Functions, push, and storage. Never reuse production service-role keys or dispatch secrets.
-6. Point a separate preview deployment at staging credentials. Do not change the production Cloudflare Pages variables.
+6. Build a dedicated preview artifact, not a raw checkout or an ordinary
+   branch preview. The production HTML includes the live backend by design.
+   Do not change production Cloudflare Pages variables.
+
+### Generate a preview without a production fallback
+
+Use a dedicated staging Pages origin (for example, `teamhub-staging.pages.dev`)
+and the browser publishable key for the separately verified staging project.
+Set the three environment variables below; do not paste any service-role or
+server secret. The output directory must be new and outside the checkout.
+
+```sh
+export TEAMHUB_PREVIEW_ORIGIN="https://teamhub-staging.pages.dev"
+export TEAMHUB_STAGING_SUPABASE_ORIGIN="https://<verified-staging-ref>.supabase.co"
+export TEAMHUB_STAGING_SUPABASE_PUBLISHABLE_KEY="<staging-browser-publishable-key>"
+node scripts/build-staging-preview.mjs /tmp/teamhub-preview-artifact
+```
+
+This command writes files only; it does not upload or deploy. The generated
+preview has an explicit origin check, a browser connection policy limited
+to the configured backend, and no manifest or service worker. Use an unused
+origin/browser profile; a previously installed service worker is not a
+safe staging test surface. Keep Auth redirects restricted to the dedicated
+preview, and never use employee credentials or production data here.
+
+For local browser verification, set `TEAMHUB_PLAYWRIGHT_MODULE` to a local
+`playwright-core/index.mjs`, `TEAMHUB_BROWSER_SUPABASE_SDK` to the installed
+SDK’s `dist/umd/supabase.js`, and optionally `TEAMHUB_CHROMIUM` to the
+Chromium binary. Run `node scripts/check-staging-preview-browser.mjs`.
+It serves a synthetic backend on loopback and blocks all external requests.
+The smoke proves browser request routing and origin/CSP guards; it does
+not verify real sign-in, RLS, Storage, Edge, Realtime, or hosted staging.
 
 ## 3. Baseline and recovery checkpoint
 
