@@ -492,7 +492,11 @@ The employee can read their own received ratings; reviewer access is limited
 to their own written ratings while authorized in that company. This first
 draft uses a 1–5 score and optional 1,000-character feedback, and an exact
 request ID prevents duplicate writes. There is no public-profile or
-publication path and no UI yet. Before activation, validate membership
+publication path. The employee Account tab has a lazy read-only received
+ratings panel under the independent browser flag
+`TEAMHUB_PRIVATE_EMPLOYEE_RATINGS_ENABLED`. It clears on tab, company, or
+account changes and sends no browser-selected employee identity. Before
+activation, validate membership
 retention, role scope, real Auth/RLS and staging use with synthetic accounts. In the
 isolated ratings function, explicitly configure the staging app origin via
 `TEAMHUB_STAGING_PREVIEW_ORIGIN`; wildcard origins are not allowed.

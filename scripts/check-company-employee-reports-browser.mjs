@@ -31,7 +31,7 @@ const staticPreview=async(req,res)=>{
       if(html.split(marker).length!==2)throw new Error("Company bootstrap test anchor missing");
       // Enable only in this temporary, loopback-served browser fixture.
       file=html.replace(marker,
-        "window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; window.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED = true; window.TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED = true; "+marker.replace("false","true"));
+        "window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; window.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED = true; window.TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED = true; window.TEAMHUB_PRIVATE_EMPLOYEE_RATINGS_ENABLED = true; "+marker.replace("false","true"));
     }
     const mime={".mjs":"text/javascript",".html":"text/html; charset=utf-8",".png":"image/png",".ico":"image/x-icon"};
     res.writeHead(200,{"Content-Type":mime[extname(name)]??"application/octet-stream","Cache-Control":"no-store"}).end(file);
@@ -51,7 +51,7 @@ const now=Math.floor(Date.now()/1000),parts=b64({alg:"HS256",typ:"JWT"})+"."+b64
   aud:"authenticated",role:"authenticated",iat:now,exp:now+3600});
 const token=parts+"."+createHmac("sha256","local-fixture-signature-only").update(parts).digest("base64url");
 let browser,holdNorth=false,releaseNorth=()=>{},onNorthHeld=()=>{};
-const intercepted=[],contextCalls=[],reportCalls=[],customerCalls=[],assignmentCalls=[];
+const intercepted=[],contextCalls=[],reportCalls=[],customerCalls=[],assignmentCalls=[],ratingCalls=[];
 try{
   const appOrigin=await start(staticPreview);
   const backendOrigin=await start(async(req,res)=>{
@@ -69,6 +69,18 @@ try{
     }
     if(url.pathname==="/auth/v1/logout"){res.writeHead(204,headers).end();return;}
     if(url.pathname==="/auth/v1/user")return auth==="Bearer "+token?reply(200,user):reply(401,{message:"Fixture session missing"});
+    if(url.pathname==="/functions/v1/company-employee-ratings"){
+      const parts=[];for await(const chunk of req)parts.push(chunk);
+      const body=JSON.parse(Buffer.concat(parts).toString());
+      const company=companies.find(row=>row.id===body.company_id);
+      ratingCalls.push(body);
+      if(!company||auth!=="Bearer "+token||method!=="POST"||body.action!=="list"||body.page!==0)
+        return reply(403,{message:"Fixture rating scope mismatch"});
+      return reply(200,{success:true,company_id:company.id,page:0,has_next:false,ratings:[{
+        id:company.id,company_id:company.id,employee_id:employee,score:4,relationship:"received",
+        feedback:company.name+" private feedback",created_at:"2026-12-11T10:00:00Z",
+      }]});
+    }
     if(url.pathname==="/functions/v1/company-context"){
       const parts=[];for await(const chunk of req)parts.push(chunk);
       const choice=JSON.parse(Buffer.concat(parts).toString()).company_id??null;
@@ -190,13 +202,32 @@ try{
   assert.ok(customerCalls.length>=2);
   assert.deepEqual(new Set(customerCalls.map(row=>row.scope)),new Set(companies.map(company=>company.id)));
   assert.ok(customerCalls.every(row=>row.table==="employee_customers"&&row.method==="GET"&&row.employee==="eq."+employee));
+  const accountNav=page.locator('[data-etab="account"]');
+  const customersNav=page.locator('[data-etab="customers"]');
+  const ratings=page.locator("[data-employee-private-ratings]");
+  await accountNav.click();
+  await ratings.waitFor();
+  assert.deepEqual(ratingCalls,[]);
+  await ratings.locator("summary").click();
+  await ratings.getByText("Fixture North private feedback").waitFor();
+  await customersNav.click();
+  await ratings.waitFor({state:"hidden"});
+  assert.doesNotMatch(await ratings.textContent(),/private feedback/);
+  await customerSelector.getByRole("button",{name:companies[1].name,exact:true}).click();
+  await customers.getByText(/Fixture South customer/).waitFor();
+  await accountNav.click();
+  await ratings.locator("summary").click();
+  await ratings.getByText("Fixture South private feedback").waitFor();
+  assert.doesNotMatch(await ratings.textContent(),/Fixture North private feedback/);
+  assert.deepEqual(ratingCalls,[{action:"list",company_id:companies[0].id,page:0},{action:"list",company_id:companies[1].id,page:0}]);
   await page.evaluate(async()=>{await window.db.auth.signOut({scope:"local"});});
   await selector.waitFor({state:"hidden"});
   assert.equal(await box.isHidden(),true);
   assert.equal((await box.textContent())?.trim(),"");
   assert.equal((await customers.textContent())?.trim(),"");
+  assert.doesNotMatch(await ratings.textContent(),/private feedback/);
   assert.ok(intercepted.every(url=>!url.includes(".supabase.co")));
-  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two company report/customer reads and sign-out, late North response dropped. All Auth/API responses are synthetic.");
+  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two company report/customer/private ratings reads and sign-out, late North response dropped. All Auth/API responses are synthetic.");
 }finally{
   releaseNorth();
   await browser?.close();
