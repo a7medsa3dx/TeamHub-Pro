@@ -9,25 +9,43 @@ export function captureReceivedRatingScope(provider,employeeId){
     typeof active.company.name!=="string"||!active.company.name.trim())throw new Error("Verify the selected employee workspace.");
   return Object.freeze({...scope,companyName:active.company.name});
 }
+async function verifiedRatingToken(supabase,scope,isCurrent=scope.isCurrent){
+  if(!isCurrent())return null;
+  const {data,error}=await supabase.auth.getSession();
+  const session=data?.session;
+  if(!isCurrent())return null;
+  if(error||session?.user?.id!==scope.employeeId||typeof session.access_token!=="string"||!session.access_token)
+    throw new Error("Employee rating session was not verified.");
+  return session.access_token;
+}
+
+export async function updateOwnRatingBadge({supabase,scope,action,ratingId,isCurrent=()=>true}){
+  const stillCurrent=()=>scope.isCurrent()&&isCurrent();
+  const share=action==="share_badge";
+  if(share?typeof ratingId!=="string"||!UUID.test(ratingId):action!=="revoke_badge"||ratingId!==undefined)
+    throw new Error("Invalid badge selection.");
+  const token=await verifiedRatingToken(supabase,scope,stillCurrent);
+  if(!token||!stillCurrent())return null;
+  const {data,error}=await supabase.functions.invoke("company-employee-ratings",{
+    headers:{Authorization:"Bearer "+token},
+    body:share?{action,company_id:scope.companyId,rating_id:ratingId}:{action},
+  });
+  if(!await verifiedRatingToken(supabase,scope,stillCurrent))return null;
+  if(error)throw error;
+  const key=share?"shared":"revoked";
+  if(!data||Object.keys(data).length!==1||data[key]!==true)throw new Error("Badge change was not confirmed.");
+  return true;
+}
+
 export async function loadReceivedCompanyRatings({supabase,scope,page=0}){
   if(!Number.isInteger(page)||page<0||page>99)throw new Error("Invalid rating page.");
-  if(!scope.isCurrent())return null;
-  async function check(){
-    const {data,error}=await supabase.auth.getSession();
-    const session=data?.session;
-    if(!scope.isCurrent())return null;
-    if(error||session?.user?.id!==scope.employeeId||typeof session.access_token!=="string"||!session.access_token){
-      throw new Error("Employee rating session was not verified.");
-    }
-    return session.access_token;
-  }
-  const token=await check();
+  const token=await verifiedRatingToken(supabase,scope);
   if(!token)return null;
   const {data,error}=await supabase.functions.invoke("company-employee-ratings",{
     headers:{Authorization:"Bearer "+token},
     body:{action:"list",company_id:scope.companyId,page},
   });
-  if(!await check())return null;
+  if(!await verifiedRatingToken(supabase,scope))return null;
   if(error)throw error;
   if(data?.success!==true||data.company_id!==scope.companyId||data.page!==page||
     typeof data.has_next!=="boolean"||!Array.isArray(data.ratings)||data.ratings.length>20||

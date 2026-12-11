@@ -31,12 +31,13 @@ const staticPreview=async(req,res)=>{
       if(html.split(marker).length!==2)throw new Error("Company bootstrap test anchor missing");
       // Enable only in this temporary, loopback-served browser fixture.
       file=html.replace(marker,
-        "window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; window.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED = true; window.TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED = true; window.TEAMHUB_PRIVATE_EMPLOYEE_RATINGS_ENABLED = true; "+marker.replace("false","true"));
+        "window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; window.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED = true; window.TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED = true; window.TEAMHUB_PRIVATE_EMPLOYEE_RATINGS_ENABLED = true; "+(badgeFixture?"window.TEAMHUB_EMPLOYEE_RATING_BADGE_PUBLICATION_ENABLED = true; ":"")+marker.replace("false","true"));
     }
     const mime={".mjs":"text/javascript",".html":"text/html; charset=utf-8",".png":"image/png",".ico":"image/x-icon"};
     res.writeHead(200,{"Content-Type":mime[extname(name)]??"application/octet-stream","Cache-Control":"no-store"}).end(file);
   }catch{res.writeHead(404).end();}
 };
+const badgeFixture=process.env.TEAMHUB_TEST_RATING_BADGE_PUBLICATION==="1";
 const employee="00000000-0000-4000-8000-000000000001";
 const companies=[
   {id:"00000000-0000-4000-8000-000000000011",name:"Fixture North",role:"member"},
@@ -74,6 +75,10 @@ try{
       const body=JSON.parse(Buffer.concat(parts).toString());
       const company=companies.find(row=>row.id===body.company_id);
       ratingCalls.push(body);
+      if(auth==="Bearer "+token&&method==="POST"){
+        if(body.action==="share_badge"&&company&&body.rating_id===company.id)return reply(200,{shared:true});
+        if(body.action==="revoke_badge"&&Object.keys(body).length===1)return reply(200,{revoked:true});
+      }
       if(!company||auth!=="Bearer "+token||method!=="POST"||body.action!=="list"||body.page!==0)
         return reply(403,{message:"Fixture rating scope mismatch"});
       return reply(200,{success:true,company_id:company.id,page:0,has_next:false,ratings:[{
@@ -210,6 +215,23 @@ try{
   assert.deepEqual(ratingCalls,[]);
   await ratings.locator("summary").click();
   await ratings.getByText("Fixture North private feedback").waitFor();
+  const share=ratings.locator("[data-share-employee-rating-badge]");
+  const revoke=ratings.locator("[data-revoke-employee-rating-badge]");
+  if(badgeFixture){
+    let cancelled;
+    page.once("dialog",async d=>{cancelled=d.message();await d.dismiss();});
+    await share.click();
+    assert.match(cancelled,/4 \/ 5.*Fixture North/);
+    assert.equal(ratingCalls.length,1);
+    page.once("dialog",d=>d.accept());
+    await share.click();
+    await ratings.getByText("Your score display choice was saved.").waitFor();
+  }else{
+    assert.equal(await share.count(),0);
+  }
+  page.once("dialog",d=>d.accept());
+  await revoke.click();
+  await ratings.getByText("Your rating badge choice was withdrawn.").waitFor();
   await customersNav.click();
   await ratings.waitFor({state:"hidden"});
   assert.doesNotMatch(await ratings.textContent(),/private feedback/);
@@ -219,7 +241,9 @@ try{
   await ratings.locator("summary").click();
   await ratings.getByText("Fixture South private feedback").waitFor();
   assert.doesNotMatch(await ratings.textContent(),/Fixture North private feedback/);
-  assert.deepEqual(ratingCalls,[{action:"list",company_id:companies[0].id,page:0},{action:"list",company_id:companies[1].id,page:0}]);
+  assert.deepEqual(ratingCalls,[{action:"list",company_id:companies[0].id,page:0},
+    ...(badgeFixture?[{action:"share_badge",company_id:companies[0].id,rating_id:companies[0].id}]:[]),
+    {action:"revoke_badge"},{action:"list",company_id:companies[1].id,page:0}]);
   await page.evaluate(async()=>{await window.db.auth.signOut({scope:"local"});});
   await selector.waitFor({state:"hidden"});
   assert.equal(await box.isHidden(),true);

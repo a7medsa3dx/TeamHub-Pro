@@ -539,3 +539,13 @@ a blocked viewer sees the same empty result as for an unavailable badge; and
 withdrawal, company permission cycling, or a privacy change does not restore
 an earlier consent. Do not deploy these flags or apply the draft on production
 as part of this check.
+
+The employee's private ratings panel requires the existing
+`TEAMHUB_PRIVATE_EMPLOYEE_RATINGS_ENABLED` client flag. Its per-rating share
+button requires the additional default-off
+`TEAMHUB_EMPLOYEE_RATING_BADGE_PUBLICATION_ENABLED` client flag. In the
+isolated browser fixture, test with and without the latter: canceling the
+confirmation must send nothing, confirming sends only the selected company
+and rating, and account-wide withdrawal remains available in either case.
+The confirmation is not proof of current public visibility; the public
+profile display is a separate surface.
