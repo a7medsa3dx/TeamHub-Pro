@@ -11209,30 +11209,50 @@ async function loadManagerSmartMessageReplies(hostId = "managerSmartMessageRepli
 
 $("dayOffHistoryEmployee")?.addEventListener("change", renderDayOffHistory);
 
+let dayOffBalanceLoadId = 0;
 async function loadDayOffBalance(employeeId) {
+  const loadId = ++dayOffBalanceLoadId;
   const card = $("dayOffBalanceCard");
   const summary = $("dayOffBalanceSummary");
   const status = $("dayOffSettingsStatus");
-  if (!card || !employeeId) { if (card) card.style.display = "none"; return; }
+  if (!card || !summary || !status || !employeeId) { if (card) card.style.display = "none"; return; }
   card.style.display = "block";
-  status.textContent = "جارٍ تحميل إعدادات الموظف...";
-  const { data: settings, error: settingsError } = await db.from("employee_leave_settings")
-    .select("monthly_leave_limit,annual_leave_allowance,max_consecutive_annual_days")
-    .eq("employee_id", employeeId).maybeSingle();
-  if (settingsError) throw settingsError;
+  summary.textContent = "";
+  const english = document.documentElement.lang === "en";
+  status.textContent = english ? "Loading leave balance…" : "جارٍ تحميل إعدادات الموظف...";
+  const today = cairoToday;
+  const year = today.slice(0, 4), month = today.slice(0, 7);
+  const isSelected = () => loadId === dayOffBalanceLoadId && $("dayOffEmployee")?.value === employeeId;
+  const companyContextProvider = window.teamHubCompanyContextProviderReady
+    ? await window.teamHubCompanyContextProviderReady
+    : window.teamHubCompanyContextProvider;
+  if (!isSelected()) return;
+  let settings, rows;
+  if (companyContextProvider?.enabled === true) {
+    const { loadCompanyMemberLeaveBalance } = await import("./platform/company-member-leave-settings-client.mjs");
+    if (!isSelected()) return;
+    const result = await loadCompanyMemberLeaveBalance({ supabase: db, contextProvider: companyContextProvider, employeeId, year });
+    if (!result || !result.isCurrent() || !isSelected()) return;
+    ({ settings, rows } = result);
+  } else {
+    const legacySettings = await db.from("employee_leave_settings")
+      .select("monthly_leave_limit,annual_leave_allowance,max_consecutive_annual_days")
+      .eq("employee_id", employeeId).maybeSingle();
+    if (!isSelected()) return;
+    if (legacySettings.error) throw legacySettings.error;
+    settings = legacySettings.data;
+    const legacyLeaves = await db.from("employee_days_off")
+      .select("leave_date,leave_type").eq("employee_id", employeeId);
+    if (!isSelected()) return;
+    if (legacyLeaves.error) throw legacyLeaves.error;
+    rows = legacyLeaves.data || [];
+  }
   const monthlyLimit = settings?.monthly_leave_limit ?? 4;
   const annualLimit = settings?.annual_leave_allowance ?? 9;
   const maxConsecutive = settings?.max_consecutive_annual_days ?? 3;
-  const { data: leaves, error: leavesError } = await db.from("employee_days_off")
-    .select("leave_date,leave_type").eq("employee_id", employeeId);
-  if (leavesError) throw leavesError;
-  const today = cairoToday;
-  const year = today.slice(0, 4), month = today.slice(0, 7);
-  const rows = leaves || [];
   const weeklyUsed = rows.filter(r => r.leave_type === "weekly_day_off" && String(r.leave_date).startsWith(month)).length;
   const annualUsed = rows.filter(r => r.leave_type === "annual_leave" && String(r.leave_date).startsWith(year)).length;
   const officialCount = rows.filter(r => r.leave_type === "public_holiday" && String(r.leave_date).startsWith(year)).length;
-  const english = document.documentElement.lang === "en";
   summary.textContent = english
     ? `Weekly leave this month: ${weeklyUsed}/${monthlyLimit} (remaining ${Math.max(0, monthlyLimit-weeklyUsed)}) · Annual leave this year: ${annualUsed}/${annualLimit} (remaining ${Math.max(0, annualLimit-annualUsed)}) · Maximum consecutive annual days: ${maxConsecutive} · Public holidays this year: ${officialCount}`
     : `الإجازة الأسبوعية هذا الشهر: ${weeklyUsed}/${monthlyLimit} (المتبقي ${Math.max(0, monthlyLimit-weeklyUsed)}) · الإجازة السنوية هذا العام: ${annualUsed}/${annualLimit} (المتبقي ${Math.max(0, annualLimit-annualUsed)}) · أقصى إجازة سنوية متتالية: ${maxConsecutive} أيام · الإجازات الرسمية هذا العام: ${officialCount}`;

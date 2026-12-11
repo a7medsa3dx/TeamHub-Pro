@@ -65,7 +65,7 @@ export async function saveCompanyMemberLeaveSettings({
   return normalizeSettings(data.settings);
 }
 
-export async function loadCompanyMemberLeaveHistory({ supabase, contextProvider, employeeId }) {
+async function loadCompanyMemberLeaveRecords({ supabase, contextProvider, employeeId, year }) {
   const companyId = requireCompanyAdmin(contextProvider, employeeId);
   const initial = contextProvider.getSnapshot();
   const isCurrent = () => {
@@ -77,13 +77,25 @@ export async function loadCompanyMemberLeaveHistory({ supabase, contextProvider,
   };
   const settings = await loadCompanyMemberLeaveSettings({ supabase, contextProvider, employeeId });
   if (!isCurrent()) return null;
-  const { data, error } = await supabase.from("employee_days_off")
-    .select("leave_date,reason,leave_type")
+  let query = supabase.from("employee_days_off")
+    .select(year ? "leave_date,leave_type" : "leave_date,reason,leave_type")
     .eq("company_id", companyId)
-    .eq("employee_id", employeeId)
-    .order("leave_date", { ascending: false });
+    .eq("employee_id", employeeId);
+  if (year) query = query.gte("leave_date", year + "-01-01").lte("leave_date", year + "-12-31");
+  const { data, error } = await query.order("leave_date", { ascending: false });
   if (!isCurrent()) return null;
   if (error) throw error;
   if (!Array.isArray(data)) throw new Error("Invalid company leave history response.");
   return { rows: data, settings, isCurrent };
+}
+
+export function loadCompanyMemberLeaveHistory(options) {
+  return loadCompanyMemberLeaveRecords({ ...options, year: null });
+}
+
+export async function loadCompanyMemberLeaveBalance(options) {
+  if (typeof options.year !== "string" || !/^[1-9]\d{3}$/.test(options.year)) {
+    throw new Error("Invalid leave balance year.");
+  }
+  return loadCompanyMemberLeaveRecords(options);
 }

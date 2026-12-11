@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   loadCompanyMemberLeaveSettings,
   loadCompanyMemberLeaveHistory,
+  loadCompanyMemberLeaveBalance,
   saveCompanyMemberLeaveSettings
 } from "../platform/company-member-leave-settings-client.mjs";
 
@@ -131,4 +132,26 @@ test("tenant leave history drops a result if active company changes in flight", 
   selected = "33333333-3333-4333-8333-333333333333";
   resolveOrder({ data: [] });
   assert.equal(await result, null);
+});
+
+test("tenant leave balance reads only balance fields and limits rows to the requested year", async () => {
+  const supabase = mockSupabase();
+  const calls = [];
+  const query = {
+    select: (...args) => (calls.push(["select", ...args]), query),
+    eq: (...args) => (calls.push(["eq", ...args]), query),
+    gte: (...args) => (calls.push(["gte", ...args]), query),
+    lte: (...args) => (calls.push(["lte", ...args]), query),
+    order: () => Promise.resolve({ data: [] })
+  };
+  supabase.from = () => query;
+  await assert.rejects(loadCompanyMemberLeaveBalance({ supabase, contextProvider: provider(), employeeId, year: "bad" }), /Invalid leave balance year/);
+  assert.equal(supabase.calls.length, 0);
+  const result = await loadCompanyMemberLeaveBalance({ supabase, contextProvider: provider(), employeeId, year: "2026" });
+  assert.deepEqual(result.rows, []);
+  assert.deepEqual(calls, [
+    ["select", "leave_date,leave_type"],
+    ["eq", "company_id", companyId], ["eq", "employee_id", employeeId],
+    ["gte", "leave_date", "2026-01-01"], ["lte", "leave_date", "2026-12-31"]
+  ]);
 });
