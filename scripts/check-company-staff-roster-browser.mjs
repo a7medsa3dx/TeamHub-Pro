@@ -19,7 +19,7 @@ function set(){
 window.choose=name=>{companyId=name==="South"?south:north;set();};
 window.member=()=>{role="member";set();};
 window.signOut=()=>{userId=null;set();};
-window.calls=[];window.hold=false;window.patch=null;window.conflict=false;
+window.calls=[];window.hold=false;window.patch=null;window.conflict=false;window.createUnknown=false;window.readFails=false;
 const firstRevision="2026-12-11T10:00:00.123456+00:00",secondRevision="2026-12-11T10:01:00Z";
 set();
 const supabase={
@@ -34,6 +34,7 @@ const supabase={
       if(password!=="FixtureCreate123"||company_id!==companyId)throw Error("Wrong fixture credentials or company");
       if(window.hold){window.hold=false;await new Promise(resolve=>window.release=resolve);}
       window.created={company_id,username,employee_code,full_name};
+      if(window.createUnknown)return {error:new Error("Fixture response lost")};
       return {data:{success:true,company_id,employee_code,username,employee_id:uid(99)}};
     }
     if(name==="admin-update-company-member"){
@@ -46,6 +47,7 @@ const supabase={
         job_title:body.job_title,status:body.active?"active":"suspended",updated_at:secondRevision}}};
     }
     if(window.hold){window.hold=false;await new Promise(resolve=>window.release=resolve);}
+    if(window.readFails)return {error:new Error("Fixture directory unavailable")};
     return {data:{success:true,company_id:scope,employees:[{id:uid(scope===north?31:32),
       full_name:window.patch?.display_name??label+" staff",active:window.patch?.active??scope===north,
       revision:window.patch?secondRevision:firstRevision,job_title:"Support",email:"not-shown@example.invalid"}]}};
@@ -129,14 +131,42 @@ try{
   assert.deepEqual(await p.evaluate(()=>window.created),{
     company_id:"00000000-0000-4000-8000-000000000010",username:"fixture.new",employee_code:"EMP919",full_name:"Fixture New Hire",
   });
+  // A collapsed account form must not mask a completed write.
   await create.locator("summary").click();await enterNew();
-  await p.evaluate(()=>{window.hold=true;});p.once("dialog",d=>d.accept());await createAction.click();
+  await p.evaluate(()=>{window.hold=true;delete window.release;});p.once("dialog",d=>d.accept());await createAction.click();
+  await p.waitForFunction(()=>typeof window.release==="function");
+  await create.locator("summary").click();
+  await p.evaluate(()=>window.release());
+  await panel.getByRole("status").filter({hasText:"Employee account created."}).waitFor();
+  assert.equal(await p.evaluate(()=>window.calls.filter(c=>c.name==="admin-create-employee").length),2);
+
+  // With an uncertain response, closing/reopening or a failed refresh does not unlock a repeat.
+  await create.locator("summary").click();await enterNew();
+  await p.evaluate(()=>{window.createUnknown=true;window.hold=true;delete window.release;});
+  p.once("dialog",d=>d.accept());await createAction.click();
+  await p.waitForFunction(()=>typeof window.release==="function");
+  await create.locator("summary").click();
+  await p.evaluate(()=>window.release());
+  await panel.getByRole("status").filter({hasText:"Account creation was not confirmed."}).first().waitFor();
+  await create.locator("summary").click();
+  assert.equal(await createAction.isDisabled(),true);
+  await p.evaluate(()=>{window.readFails=true;});
+  await panel.getByRole("button",{name:"Refresh roster"}).click();
+  await panel.getByRole("status").getByText(/Could not load/).waitFor();
+  await create.locator("summary").click();
+  assert.equal(await createAction.isDisabled(),true);
+  await p.evaluate(()=>{window.readFails=false;window.createUnknown=false;});
+  await panel.getByRole("button",{name:"Refresh roster"}).click();
+  await panel.getByText("Fixture North staff · Support · Active").waitFor();
+  await create.locator("summary").click();await enterNew();
+  assert.equal(await createAction.isDisabled(),false);
+  await p.evaluate(()=>{window.hold=true;delete window.release;});p.once("dialog",d=>d.accept());await createAction.click();
   await p.waitForFunction(()=>typeof window.release==="function");
   await p.evaluate(()=>{window.choose("South");window.release();});
   await p.waitForFunction(()=>!document.querySelector("[data-company-staff-roster]").open);
   assert.equal(await create.getByLabel("Initial password").inputValue(),"");
   assert.doesNotMatch(await panel.textContent(),/Employee account created/);
-  console.log("Chromium staff roster: default off, two workspaces, late response fenced, minimal fields, role/sign-out cleanup, explicit confirmation, pinned save, conflict recovery and scoped account creation with password cleared.");
+  console.log("Chromium staff roster: default off, two workspaces, late response fenced, minimal fields, role/sign-out cleanup, explicit confirmation, pinned save, conflict recovery and scoped account creation, closed-form outcomes, and retry gated on roster refresh.");
 }finally{
   await browser?.close();await new Promise(resolve=>server.close(resolve));
 }

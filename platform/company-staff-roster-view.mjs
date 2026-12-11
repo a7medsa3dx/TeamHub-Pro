@@ -57,7 +57,7 @@ export function installCompanyStaffRoster({windowRef=globalThis.window,provider,
     form.append(field(name,"اسم الموظف","Employee name"),field(username,"اسم المستخدم","Username"),
       field(code,"كود الموظف","Employee code"),field(password,"كلمة المرور الأولية","Initial password"),submit,notice);
     card.append(heading,form);panel.append(card);
-    creation={card,form,name,username,code,password,submit,notice};
+    creation={card,form,name,username,code,password,submit,notice,needsRefresh:false};
   }
   section.append(panel);
   let scope=null,rows=[],page=0,version=0,stopped=false,selected=null,saving=false;
@@ -66,9 +66,13 @@ export function installCompanyStaffRoster({windowRef=globalThis.window,provider,
   function closeEditor(){
     selected=null;editor.reset();editor.hidden=true;save.disabled=cancel.disabled=false;
   }
-  function clear(){
+  function clear({keepCreationLock=false}={}){
     version++;rows=[];page=0;saving=false;items.replaceChildren();closeEditor();
-    if(creation){creation.form.reset();creation.card.open=false;creation.submit.disabled=false;creation.notice.textContent="";}
+    if(creation){
+      creation.form.reset();creation.card.open=false;
+      if(!keepCreationLock)creation.needsRefresh=false;
+      creation.submit.disabled=creation.needsRefresh;creation.notice.textContent="";
+    }
     status.textContent="";refresh.disabled=false;next.hidden=previous.hidden=true;
   }
   function sync(){
@@ -122,7 +126,7 @@ export function installCompanyStaffRoster({windowRef=globalThis.window,provider,
   }
   async function load(notice=""){
     if(!live(version)||refresh.disabled||saving)return;
-    clear();const ticket=version,captured=scope;
+    clear({keepCreationLock:true});const ticket=version,captured=scope;
     refresh.disabled=true;status.textContent=tr("جارٍ تحميل الموظفين…","Loading staff…");
     const current=()=>live(ticket)&&scope===captured;
     try{
@@ -135,6 +139,7 @@ export function installCompanyStaffRoster({windowRef=globalThis.window,provider,
       if(!current()||!await verifiedSession(current,captured)||!current())return;
       if(error||data?.success!==true||data.company_id!==companyId)throw new Error("Unable to verify the staff roster.");
       rows=projectStaffRoster(data.employees);render();
+      if(creation){creation.needsRefresh=false;creation.submit.disabled=false;}
       if(notice)status.textContent=notice+" "+status.textContent;
     }catch{
       if(current())status.textContent=tr("مقدرناش نحمّل قائمة الشركة. جرّب تاني.","Could not load this workspace’s staff. Try again.");
@@ -177,13 +182,15 @@ export function installCompanyStaffRoster({windowRef=globalThis.window,provider,
     }
   }
   if(creation){
-    creation.card.addEventListener("toggle",()=>{if(!creation.card.open){creation.form.reset();if(!saving)creation.submit.disabled=false;}});
+    creation.card.addEventListener("toggle",()=>{if(!creation.card.open){creation.form.reset();if(!saving)creation.submit.disabled=creation.needsRefresh;}});
     creation.form.addEventListener("submit",event=>{event.preventDefault();void createMember();});
   }
   async function createMember(){
     if(!creation||!creation.card.open||creation.submit.disabled||saving||!live(version))return;
     const captured=scope,ticket=version;
-    const current=()=>live(ticket)&&scope===captured&&creation.card.open;
+    // Collapsing only the form must not discard the result of a confirmed
+    // operation. The parent panel, session and workspace still fence it.
+    const current=()=>live(ticket)&&scope===captured;
     let password=creation.password.value;
     creation.password.value="";
     const details=staffCreateDetails({name:creation.name.value,username:creation.username.value,code:creation.code.value,password});
@@ -192,7 +199,7 @@ export function installCompanyStaffRoster({windowRef=globalThis.window,provider,
         "Check the details. Use at least 8 password characters, with an uppercase letter and a number.");return;
     }
     const label=[captured.name,details.name,details.username,details.code].join(" · ");
-    if(!windowRef.confirm(tr("تأكيد إنشاء حساب: ","Confirm new employee account: ")+label)||!current()){password="";return;}
+    if(!windowRef.confirm(tr("تأكيد إنشاء حساب: ","Confirm new employee account: ")+label)||!current()||!creation.card.open){password="";return;}
     saving=true;creation.submit.disabled=refresh.disabled=true;
     creation.notice.textContent=tr("جارٍ إنشاء الحساب…","Creating account…");
     try{
@@ -209,13 +216,15 @@ export function installCompanyStaffRoster({windowRef=globalThis.window,provider,
       creation.form.reset();
       // If the server response or cleanup is ambiguous, do not offer a
       // one-click repeat with the same credentials.
-      creation.notice.textContent=tr("مقدرناش نأكد الإنشاء. راجع الحساب قبل ما تحاول تاني.",
-        "Account creation was not confirmed. Review the account before trying again.");
+      creation.needsRefresh=true;
+      const message=tr("مقدرناش نأكد الإنشاء. حدّث قائمة الموظفين وراجع الحساب قبل ما تحاول تاني.",
+        "Account creation was not confirmed. Refresh the roster and review the account before trying again.");
+      status.textContent=message;creation.notice.textContent=message;
     }finally{
       password="";
       if(live(ticket)&&scope===captured){
         saving=false;refresh.disabled=false;
-        if(!creation.card.open)creation.submit.disabled=false;
+        creation.submit.disabled=creation.needsRefresh;
       }
     }
   }
