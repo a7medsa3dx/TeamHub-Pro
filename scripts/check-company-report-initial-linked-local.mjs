@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {pathToFileURL} from "node:url";
 import {buildCompanyEmployeeDailyReportHandler} from "../supabase/functions/company-employee-daily-report/handler.mjs";
+import {buildCompanyEmployeeDirectCustomerHandler} from "../supabase/functions/company-employee-direct-customer/handler.mjs";
 const {PGlite}=await import(process.env.TEAMHUB_PGLITE_MODULE?
   pathToFileURL(process.env.TEAMHUB_PGLITE_MODULE).href:"@electric-sql/pglite");
 const db=new PGlite(),id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
@@ -167,4 +168,67 @@ try{
   await q("update public.employee_customers set source_kind='manual' where company_id=$1 and id::text=$2",[north,firstDirect.customer_id]);
   await assert.rejects(direct(),{code:"PT409"}); // A stale receipt must not recreate a different row.
   console.log("Direct customer SQL draft: scoped registration and app rows, exact replay, different company/key isolation, no report or master writes, atomic rollback.");
+  const directCatalog="public.list_company_employee_direct_customer_applications(uuid,uuid)";
+  for(const role of ["anon","authenticated","service_role"]){
+    assert.equal((await q("select has_function_privilege($1,$2,'execute') as allowed",[role,directCatalog]))[0].allowed,false);
+  }
+  await db.exec(`grant execute on function ${directCatalog} to service_role`); // Synthetic fixture only.
+  await q("insert into public.employee_task_settings values ($1,$2,'daily_reports_required','false',$3,now())",[north,staff,today]);
+  let enabled=false,anonymous=false,actorId=staff,authCount=0;
+  const approvedOrigin="http://127.0.0.1:9000",directKey=id(77);
+  const edge=buildCompanyEmployeeDirectCustomerHandler({enabled:()=>enabled,allowedOrigins:[approvedOrigin],
+    getUserClient:()=>({auth:{async getUser(token){assert.equal(token,"fixture-secret");authCount++;
+      return {data:{user:{id:actorId,is_anonymous:anonymous}}};}}}),
+    getServiceClient:()=>({async rpc(name,args){
+      try{
+        if(name==="list_company_employee_direct_customer_applications"){
+          await db.exec("set role service_role");
+          try{return {data:await q("select * from public.list_company_employee_direct_customer_applications($1,$2)",
+            [args.p_actor,args.p_company])};}finally{await db.exec("reset role");}
+        }
+        assert.equal(name,"register_company_employee_direct_customer");
+        return {data:await direct({actor:args.p_actor,company:args.p_company,key:args.p_request,
+          registrationDay:args.p_day,customer:args.p_customer})};
+      }catch(error){return {error};}
+    }})
+  });
+  const sendEdge=(data,headers={})=>edge(new Request("http://127.0.0.1/direct",{
+    method:"POST",headers:{Authorization:"Bearer fixture-secret","Content-Type":"application/json",Origin:approvedOrigin,...headers},body:JSON.stringify(data)
+  }));
+  const northList={action:"catalog",company_id:north},southList={action:"catalog",company_id:south};
+  const registration={action:"register",company_id:north,registration_date:today,request_id:directKey,customer:raw()};
+  assert.equal((await sendEdge(northList)).status,403);
+  assert.equal(authCount,0);
+  enabled=true;
+  assert.equal((await sendEdge(northList,{Origin:"http://127.0.0.1:9001"})).status,403);
+  assert.equal((await sendEdge(northList,{Authorization:""})).status,401);
+  assert.equal((await sendEdge(northList,{"Content-Type":"text/plain"})).status,415);
+  assert.equal((await sendEdge({...registration,customer:{...raw(),notes:"x".repeat(20000)}})).status,413);
+  assert.equal((await sendEdge({...registration,registration_date:"2026-02-30"})).status,400);
+  assert.equal(authCount,0);
+  anonymous=true;assert.equal((await sendEdge(northList)).status,401);anonymous=false;
+  edgeActor=staff;
+  assert.equal((await request(northList)).status,403); // Reports disabled, direct registration still enabled.
+  for(const [query,applications] of [[northList,[{id:"1",label:"North Approved"}]],[southList,[{id:"2",label:"South Approved"}]]]){
+    const res=await sendEdge(query);assert.equal(res.status,200);
+    assert.equal(res.headers.get("Access-Control-Allow-Origin"),approvedOrigin);
+    assert.equal(res.headers.get("Cache-Control"),"private, no-store");
+    assert.deepEqual(await res.json(),{success:true,company_id:query.company_id,applications});
+  }
+  actorId=manager;assert.equal((await sendEdge(northList)).status,403);
+  actorId=peer;assert.equal((await sendEdge(southList)).status,403);
+  await q("insert into public.employee_task_settings values ($1,$2,'customer_registration_enabled','false',$3,now())",[north,peer,today]);
+  assert.equal((await sendEdge(northList)).status,403);
+  assert.equal((await sendEdge(registration)).status,403);
+  actorId=staff;
+  assert.equal((await sendEdge({...registration,customer:raw(2)})).status,403);
+  const registered=await sendEdge(registration);assert.equal(registered.status,201);
+  const directReceipt=await registered.json();
+  assert.deepEqual(directReceipt,{success:true,customer_id:directReceipt.customer_id,company_id:north,
+    registration_date:today,request_id:directKey,replayed:false});
+  const replayed=await sendEdge(registration);assert.equal(replayed.status,200);
+  assert.deepEqual(await replayed.json(),{...directReceipt,replayed:true});
+  assert.equal((await sendEdge({...registration,customer:{...raw(),notes:"changed"}})).status,409);
+  assert.deepEqual(await totals(),{reports:3,customers:7,apps:7});
+  console.log("Direct customer Edge: catalog independent of report settings, verified actor, scoped receipts and no contact echo.");
 }finally{await db.close();}
