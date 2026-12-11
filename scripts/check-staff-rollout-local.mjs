@@ -24,6 +24,9 @@ const checks=[
   ["Employee Account username scope (Chromium)","scripts/check-company-employee-account-browser.mjs"],
   ["Employee employment agreement summary (Chromium)","scripts/check-employee-employment-summary-browser.mjs"],
   ["Employee assigned projects preview (Chromium)","scripts/check-employee-assigned-projects-browser.mjs"],
+  ["Employee notes, tasks and workspace-switch recovery (Chromium)","scripts/check-company-employee-notebook-browser.mjs"],
+  ["Sign-in restoration and exact company selection (Chromium)","scripts/check-company-session-startup-browser.mjs"],
+  ["Accepted invitation and dashboard recovery (Chromium)","scripts/check-company-invite-handoff-browser.mjs"],
   ["Tenant SQL rules (synthetic local databases)","scripts/check-teamhub-sql-local.mjs"],
 ];
 
