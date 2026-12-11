@@ -3845,6 +3845,8 @@ html[data-el-theme="dark"] #employeeNotebookCard .el-nb-daily-status.is-active{b
 
 </section>
     <section id="salesManagementSection" class="hidden">
+<div id="companySalesPerformancePanel" class="hide-me"></div>
+<div id="legacySalesManagementPanel">
 
  <!-- ملخص الأداء الشهري -->
 <div class="sales-performance-panel" style="margin-top:0;padding:22px;background:#f7fafc;border:1px solid #e5edf2;border-radius:20px;box-shadow:0 8px 25px #102b3f0b">
@@ -4193,6 +4195,7 @@ html[data-el-theme="dark"] #employeeNotebookCard .el-nb-daily-status.is-active{b
 
 </div>
       
+</div>
 <button id="backFromSalesButton" type="button">
   العودة إلى لوحة المدير
 </button>
@@ -9140,8 +9143,123 @@ $("backFromEmployeeDaysOffButton").addEventListener("click", () => {
   showSection("dashboardSection");
 });
     
+function companySalesPerformanceEnabled() {
+  return window.teamHubCompanyContextBootstrapEnabled === true || window.teamHubCompanyContextProvider?.enabled === true;
+}
+
+let companySalesView = 0;
+let refreshCompanySalesPerformance;
+function resetCompanySalesView(enabled) {
+  ++companySalesView;
+  refreshCompanySalesPerformance = undefined;
+  const panel = $("companySalesPerformancePanel");
+  panel.replaceChildren();
+  panel.classList.toggle("hide-me", !enabled);
+  $("legacySalesManagementPanel").classList.toggle("hide-me", enabled);
+  return panel;
+}
+async function mountCompanySalesPerformance() {
+  const panel = resetCompanySalesView(true), version = companySalesView;
+  const isOpen = () => !$("salesManagementSection").classList.contains("hidden");
+  const currentView = () => version === companySalesView && companySalesPerformanceEnabled() && isOpen();
+  const en = document.documentElement.lang === "en", tr = (ar,eng) => en ? eng : ar;
+  panel.textContent = tr("جارٍ تجهيز أداء المبيعات…","Preparing sales performance…");
+  try {
+    const provider = window.teamHubCompanyContextProviderReady
+      ? await window.teamHubCompanyContextProviderReady : window.teamHubCompanyContextProvider;
+    if (!currentView()) return;
+    const {COMPANY_SALES_MONTHS,loadCompanySalesPerformance} = await import("./platform/company-sales-performance-client.mjs");
+    if (!currentView()) return;
+    if (provider?.enabled !== true) throw new Error("Company context unavailable.");
+    panel.innerHTML = "<h2>" + tr("المبيعات والأهداف","Sales &amp; Targets") + "</h2><p>" +
+      tr("عرض أداء الشركة المختارة. تعديل الأهداف وسجل العمليات غير متاحين هنا حاليًا.",
+      "Performance for the selected company. Target edits and the transaction ledger are not available here yet.") +
+      '</p><form id="companySalesMonthForm" class="card monthly-report-controls"><label for="companySalesMonth">' +
+      tr("الشهر","Month") + '</label><select id="companySalesMonth"></select><button class="btn" type="submit">' +
+      tr("عرض","Apply") + '</button></form><div id="companySalesResult" aria-live="polite"></div>';
+    const picker = $("companySalesMonth"), result = $("companySalesResult");
+    const locale = en ? "en-US" : "ar-EG-u-nu-latn";
+    const label = m => new Intl.DateTimeFormat(locale,{year:"numeric",month:"long",timeZone:"UTC"}).format(new Date(m+"-01T00:00:00Z"));
+    for (const m of COMPANY_SALES_MONTHS) {
+      const opt = document.createElement("option");
+      opt.value=m; opt.textContent=label(m); picker.append(opt);
+    }
+    const today = new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format().slice(0,7);
+    picker.value = COMPANY_SALES_MONTHS.includes(today) ? today :
+      (today < COMPANY_SALES_MONTHS[0] ? COMPANY_SALES_MONTHS[0] : COMPANY_SALES_MONTHS.at(-1));
+    const number = v => Number(v).toLocaleString(locale,{maximumFractionDigits:2});
+    const money = v => v == null ? "—" : number(v) + tr(" جنيه"," EGP");
+    const percent = v => v == null ? "—" : number(v) + "%";
+    const el = (tag,txt) => { const e=document.createElement(tag); e.textContent=txt; return e; };
+    let month=picker.value, request=0;
+    const load = async () => {
+      if (!currentView() || !picker.isConnected) return;
+      const id=++request, selectedMonth=month;
+      const current = () => currentView() && picker.isConnected && id===request;
+      result.textContent=tr("جارٍ تحميل أداء الشهر…","Loading monthly performance…");
+      try {
+        const data=await loadCompanySalesPerformance({supabase:db,contextProvider:provider,month:selectedMonth});
+        if (!current() || !data?.isCurrent()) return;
+        const {summary,employees}=data;
+        const card=el("section",""); card.className="card";
+        card.append(el("h3",label(selectedMonth)));
+        for (const [name,value] of summary ? [
+          [tr("إجمالي المبيعات","Total sales"),money(summary.total_sales)],
+          ["Plus",money(summary.plus_sales)],["Triple Zero",money(summary.triple_zero_sales)],
+          [tr("عدد العمليات","Transactions"),summary.transaction_count == null ? "—" : number(summary.transaction_count)],
+          [tr("الهدف","Target"),money(summary.company_target)],
+          [tr("التحقيق","Achievement"),percent(summary.achievement_percentage)],
+          [tr("المتبقي من الهدف","Target remaining"),money(summary.remaining_target)]
+        ] : [[tr("ملخص الشركة","Company summary"),tr("غير متاح لهذا الشهر","Not available for this month")]]) {
+          card.append(el("p",name+": "+value));
+        }
+        result.replaceChildren(card);
+        if (!employees.length) {
+          result.append(el("p",tr("لا توجد بيانات أداء للموظفين في الشهر ده.","No employee performance data for this month.")));
+          return;
+        }
+        const wrap=el("div",""), table=el("table","");
+        wrap.className="home-attendance-table-wrap"; table.className="home-attendance-table";
+        const head=table.createTHead().insertRow();
+        for (const title of en ? ["Employee","Sales","Plus","Triple Zero","Target","Achievement","Commission"]
+            : ["الموظف","المبيعات","Plus","Triple Zero","الهدف","التحقيق","العمولة"]) {
+          const th=el("th",title); th.scope="col"; head.append(th);
+        }
+        const body=table.createTBody();
+        for (const p of employees) {
+          const row=body.insertRow();
+          const byType=(amount,count)=>money(amount)+(count==null?"":" ("+number(count)+")");
+          for (const value of [p.full_name||"—",money(p.total_sales),byType(p.plus_sales,p.plus_count),
+              byType(p.triple_zero_sales,p.triple_zero_count),money(p.target_amount),
+              percent(p.achievement_percentage),money(p.commission_amount)]) row.insertCell().textContent=value;
+        }
+        wrap.append(table); result.append(wrap);
+      } catch (error) {
+        if (!current()) return;
+        console.warn("[TEAMHUB] Company sales performance failed:",error);
+        result.textContent=tr("تعذر تحميل أداء الشهر.","Monthly performance could not load.");
+      }
+    };
+    $("companySalesMonthForm").onsubmit=event=>{ event.preventDefault(); month=picker.value; void load(); };
+    refreshCompanySalesPerformance=load;
+    await load();
+  } catch (error) {
+    if (currentView()) panel.textContent=tr("تعذر تجهيز عرض مبيعات الشركة.","Company sales performance could not be opened.");
+  }
+}
+
+window.addEventListener("teamhub:company-context-change",event=>{
+  if (event.detail?.enabled!==true) return;
+  resetCompanySalesView(true);
+  if (!$("salesManagementSection").classList.contains("hidden") && event.detail.gate?.decision==="open_dashboard" &&
+      ["owner","admin"].includes(event.detail.gate.role)) void mountCompanySalesPerformance();
+});
+
 $("manageSalesButton").addEventListener("click", () => {
+  const enabled=companySalesPerformanceEnabled();
+  if (!enabled) resetCompanySalesView(false);
   showSection("salesManagementSection");
+  if (enabled) { void mountCompanySalesPerformance(); return; }
 
   const today = new Date();
   const cairoDate = new Intl.DateTimeFormat("en-CA", {
@@ -9548,6 +9666,7 @@ $("saleDate").value = new Intl.DateTimeFormat("en-CA", {
 
 $("addSaleForm").addEventListener("submit", async event => {
   event.preventDefault();
+  if (companySalesPerformanceEnabled()) return;
 
   const employeeCode = $("saleEmployee").value;
   const saleDate = $("saleDate").value;
@@ -9582,6 +9701,7 @@ $("addSaleForm").addEventListener("submit", async event => {
     );
     if (!employee) throw new Error("الموظف غير موجود ضمن موظفي الشركة المحددة.");
 
+    if (companySalesPerformanceEnabled()) return;
     const { data: authData, error: authError } =
       await db.auth.getUser();
 
@@ -9591,6 +9711,7 @@ $("addSaleForm").addEventListener("submit", async event => {
       throw new Error("يجب تسجيل دخول المدير أولاً.");
     }
 
+    if (companySalesPerformanceEnabled()) return;
     const { error: saleError } = await db
       .from("sales_transactions")
       .insert({
@@ -9654,6 +9775,7 @@ $("addSaleForm").addEventListener("submit", async event => {
 
 // تحميل ومراجعة جميع مبيعات الموظف المختار
 async function loadSalesList() {
+  if (companySalesPerformanceEnabled()) return;
 
   const select = $("salesHistoryEmployee");
   const body = $("employeeSalesHistoryBody");
@@ -9670,6 +9792,7 @@ async function loadSalesList() {
     // تحميل قائمة الموظفين
     const employees = await loadCompanyAdminEmployeeChoices();
 
+    if (companySalesPerformanceEnabled()) return;
     // تجهيز قائمة الاختيار
     select.replaceChildren();
 
@@ -9726,6 +9849,7 @@ async function loadSalesList() {
       .order("sale_date", { ascending: false })
       .order("created_at", { ascending: false });
 
+    if (companySalesPerformanceEnabled()) return;
     if (salesError) throw salesError;
 
     const formatMoney = amount =>
@@ -9851,6 +9975,7 @@ async function loadSalesList() {
 
         try {
 
+          if (companySalesPerformanceEnabled()) return;
           const { error } = await db
             .from("sales_transactions")
             .update({ amount })
@@ -9887,6 +10012,7 @@ async function loadSalesList() {
 
         try {
 
+          if (companySalesPerformanceEnabled()) return;
           const { error } = await db
             .from("sales_transactions")
             .delete()
@@ -9933,6 +10059,7 @@ async function loadSalesList() {
 }
     
 async function loadMonthlySalesPerformance() {
+  if (companySalesPerformanceEnabled()) return refreshCompanySalesPerformance?.();
   const month = $("salesMonth").value;
   if (!month) return;
 
@@ -9948,6 +10075,7 @@ async function loadMonthlySalesPerformance() {
       .eq("month_start", monthStart)
       .maybeSingle();
 
+    if (companySalesPerformanceEnabled()) return;
     if (companyError) throw companyError;
 
     const { data: employees, error: employeesError } = await db
@@ -9956,6 +10084,7 @@ async function loadMonthlySalesPerformance() {
       .eq("month_start", monthStart)
       .order("employee_code");
 
+    if (companySalesPerformanceEnabled()) return;
     if (employeesError) throw employeesError;
 // تجهيز صندوق إدارة أهداف الموظفين
 const targetSelect = $("employeeTargetManagerSelect");
@@ -9973,6 +10102,7 @@ companyTargetInput.value = Number(company?.company_target || 0) > 0
   : "";
 
 companyTargetSaveButton.onclick = async () => {
+  if (companySalesPerformanceEnabled()) return;
   const selectedMonth = $("salesMonth").value;
   const amount = Number(companyTargetInput.value);
   if (!selectedMonth) {
@@ -10071,6 +10201,7 @@ updateEmployeeTargetFields();
 
 // حفظ الهدف الشهري
 targetSaveButton.onclick = async () => {
+  if (companySalesPerformanceEnabled()) return;
 
   const employee = eligibleEmployees.find(
     item => String(item.employee_id) === targetSelect.value
@@ -10156,6 +10287,7 @@ targetSaveButton.onclick = async () => {
       .gte("sale_date", monthStart)
       .lt("sale_date", nextMonthStart);
 
+    if (companySalesPerformanceEnabled()) return;
     if (transactionsError) throw transactionsError;
 
     let monthlyPlusTotal = 0;
@@ -17573,7 +17705,7 @@ Owner.initEmployeesEdit = function () {
   });
 };
 Owner.fillSaleEmployees = async function () {
-  const s = $('saleEmployee'); if (!s) return; const keep = s.value;
+  const s = $('saleEmployee'); if (!s || companySalesPerformanceEnabled()) return; const keep = s.value;
   const e = await loadEmployees();
   s.innerHTML = '<option value="">اختر الموظف</option>' + e.filter(x => x.active).map(x => '<option value="' + esc(x.employee_code) + '">' + esc(x.full_name) + '</option>').join('');
   if (keep) s.value = keep;
