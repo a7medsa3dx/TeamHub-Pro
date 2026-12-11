@@ -3,8 +3,11 @@ import assert from "node:assert/strict";
 import {Buffer} from "node:buffer";
 import {crc32,deflateSync} from "node:zlib";
 
-const origin = "http://127.0.0.1:54321";
-const project = "supabase_db_teamhub-release-stack";
+const profile = Deno.env.get("TEAMHUB_LOCAL_RELEASE_PROFILE") ?? "original";
+assert.ok(["original","acceptance"].includes(profile),"Unknown local test stack");
+const alternate = profile === "acceptance";
+const origin = alternate ? "http://127.0.0.1:55321" : "http://127.0.0.1:54321";
+const project = alternate ? "supabase_db_teamhub-release-acceptance" : "supabase_db_teamhub-release-stack";
 function required(name) {
   const value = Deno.env.get(name);
   if (!value) throw new Error("Missing local fixture setting " + name);
@@ -182,12 +185,12 @@ async function checkImage({employee,outsider}) {
   const serve=Deno.serve;
   let edge;
   Deno.serve=handler => {
-    edge=serve({hostname:"127.0.0.1",port:54331,onListen(){}},handler);
+    edge=serve({hostname:"127.0.0.1",port:0,onListen(){}},handler);
     return edge;
   };
   try {
     await import("../supabase/functions/profile-post-images/index.ts");
-    const endpoint="/functions/v1/profile-post-images", base="http://127.0.0.1:54331";
+    const endpoint="/functions/v1/profile-post-images", base="http://127.0.0.1:"+edge.addr.port;
     const upload={base,body:fixturePng(),type:"image/png",token:employee.token,extraHeaders:{
       "X-TeamHub-Post-Id":post,"X-TeamHub-Upload-Id":crypto.randomUUID(),"X-TeamHub-Image-Slot":"1",
     }};
@@ -199,7 +202,7 @@ async function checkImage({employee,outsider}) {
     assert.deepEqual(await json(await api(endpoint,upload),"retry the same upload"),receipt);
     const image=receipt.image_id, objectPath=bucket+"/"+[employee.id,post,image].join("/");
     const body={action:"download",post_id:post,image_id:image};
-    const options={base:"http://127.0.0.1:54331",body};
+    const options={base,body};
     const allowed=await api("/functions/v1/profile-post-images",{...options,token:employee.token});
     assert.equal(allowed.status,200);
     assert.equal(allowed.headers.get("content-type"),"image/png");

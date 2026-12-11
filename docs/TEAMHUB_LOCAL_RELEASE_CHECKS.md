@@ -7,12 +7,26 @@ image upload and download Edge entry point in Deno. The check does not link a pr
 an Edge Function. It intentionally only exercises the selected drafts over a
 small fixture baseline and does not rebuild or apply the full legacy schema.
 
-## Run
+## Windows with an existing local stack
+
+Run the acceptance launcher from this checkout in PowerShell. By default it
+uses the downloaded CLI at `Downloads\supabase.exe`. The acceptance stack
+uses its own project directory, containers, volumes, and ports, including
+API port 55321. An existing acceptance directory or Docker resource is
+preserved and the launcher exits. The launcher does not remove resources.
+
+```powershell
+pwsh -NoProfile -File .\tests\run-local-release-windows.ps1
+```
+
+Report the PASS or FAIL lines. The launcher captures stack keys internally
+and passes them to the loopback-only test process.
+
+## Manual run
 
 From this repository, record its absolute checkout path. Run these commands
 in a new shell that contains no hosted Supabase credentials. The project
-directory must be named `teamhub-release-stack`, and ports 54321 and 54331
-must be free. The commands target Supabase CLI 2.72.7 and Deno 2.
+directory must be named `teamhub-release-stack`, and API port 54321 must be free. The commands target Supabase CLI 2.72.7 and Deno 2.
 
 ```sh
 repo="$(pwd)"
