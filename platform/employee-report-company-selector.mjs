@@ -8,10 +8,12 @@ const EVENT="teamhub:company-context-change";
 export function installEmployeeReportCompanySelector({
   windowRef=globalThis.window,provider,
   enabled=windowRef?.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED===true,
+  pane="report",
 }={}){
   if(enabled!==true||provider?.enabled!==true)return null;
   const doc=windowRef?.document;
-  const report=doc?.getElementById("empReportBox");
+  if(!["report","customers"].includes(pane))throw new TypeError("Unsupported employee company pane");
+  const report=doc?.getElementById(pane==="report"?"empReportBox":"empCustomersBox");
   if(!report?.parentNode||!doc?.createElement)return null;
   const create=(tag,text)=>{
     const el=doc.createElement(tag);
@@ -21,8 +23,8 @@ export function installEmployeeReportCompanySelector({
   const panel=create("section"),heading=create("h3"),status=create("p"),choices=create("div");
   const initialHidden=report.hidden,initialInert=report.inert;
   panel.className="card";
-  panel.setAttribute("data-employee-report-company-selector","");
-  heading.id="employee-report-company-selector-title";
+  panel.setAttribute("data-employee-"+pane+"-company-selector","");
+  heading.id="employee-"+pane+"-company-selector-title";
   panel.setAttribute("aria-labelledby",heading.id);
   status.setAttribute("role","status");
   choices.className="row";
@@ -47,7 +49,7 @@ export function installEmployeeReportCompanySelector({
     panel.hidden=!user||preview;
     report.hidden=!open;report.inert=!open;
     if(!open){report.onclick=null;report.replaceChildren();}
-    heading.textContent=tr("شركة التقرير","Report workspace");
+    heading.textContent=pane==="report"?tr("شركة التقرير","Report workspace"):tr("شركة العملاء","Customer workspace");
     choices.replaceChildren();
     if(panel.hidden){status.textContent="";return;}
     const options=offered.filter(company=>company.role==="member");
@@ -55,8 +57,8 @@ export function installEmployeeReportCompanySelector({
     status.textContent=open?
       tr("الشركة الحالية: ","Current workspace: ")+active.company.name :
       loading?tr("جارٍ التحقق من الشركة…","Checking workspace…"):
-        snap.company?.status==="selection_required"?tr("اختار الشركة عشان تشوف تقريرك.","Choose a workspace to see your report."):
-          tr("مفيش شركة متاحة لعرض التقرير دلوقتي.","No workspace is available for this report.");
+        snap.company?.status==="selection_required"?tr("اختار الشركة اللي عايز تعرض بياناتك فيها.","Choose a workspace to see your records."):
+          tr("مفيش شركة متاحة للعرض دلوقتي.","No workspace is available for these records.");
     if(failed||snap.company?.status==="error"){
       status.textContent=tr("اختيار الشركة ما تمّش. حدّث الصفحة وحاول تاني.","Could not select the workspace. Refresh the page and try again.");
     }

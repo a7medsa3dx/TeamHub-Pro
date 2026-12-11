@@ -64,8 +64,14 @@ enables company mode and the separate
 loopback HTML only. It chooses each company through the real report-tab
 buttons and checks HTTP 409 selection, exact company and employee filters,
 and that a late response cannot replace the report after a switch. Sign-out
-removes the chooser and clears the report. This selector affects only the
-employee report tab; other legacy sections must be reviewed separately. This test
+removes the chooser and clears the report. The same smoke also enables
+`TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED` only in the loopback fixture,
+then switches companies in the real customer tab and confirms the list is
+read-only and restricted to the signed-in employee and selected workspace.
+In enabled company context, this tab never falls back to legacy unscoped
+customer or assignment entry points. Linked app details, customer writes
+and assignment responses are intentionally not enabled. Other legacy
+sections remain subject to separate review. This test
 does not enable the product's company mode or validate hosted Auth/RLS.
 
 

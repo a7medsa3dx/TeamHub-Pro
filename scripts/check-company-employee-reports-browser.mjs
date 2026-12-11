@@ -31,7 +31,7 @@ const staticPreview=async(req,res)=>{
       if(html.split(marker).length!==2)throw new Error("Company bootstrap test anchor missing");
       // Enable only in this temporary, loopback-served browser fixture.
       file=html.replace(marker,
-        "window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; "+marker.replace("false","true"));
+        "window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; window.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED = true; "+marker.replace("false","true"));
     }
     const mime={".mjs":"text/javascript",".html":"text/html; charset=utf-8",".png":"image/png",".ico":"image/x-icon"};
     res.writeHead(200,{"Content-Type":mime[extname(name)]??"application/octet-stream","Cache-Control":"no-store"}).end(file);
@@ -51,7 +51,7 @@ const now=Math.floor(Date.now()/1000),parts=b64({alg:"HS256",typ:"JWT"})+"."+b64
   aud:"authenticated",role:"authenticated",iat:now,exp:now+3600});
 const token=parts+"."+createHmac("sha256","local-fixture-signature-only").update(parts).digest("base64url");
 let browser,holdNorth=false,releaseNorth=()=>{},onNorthHeld=()=>{};
-const intercepted=[],contextCalls=[],reportCalls=[];
+const intercepted=[],contextCalls=[],reportCalls=[],customerCalls=[];
 try{
   const appOrigin=await start(staticPreview);
   const backendOrigin=await start(async(req,res)=>{
@@ -101,6 +101,13 @@ try{
         }
         return rows([{company_id:scope,employee_id:employee,report_date:day.slice(3),campaign_title_snapshot:company.name,
           total_messages:6,interested:3,no_reply:2,not_interested:1,with_them:0,notes:note}]);
+      }
+      if(table==="employee_customers"||table==="customer_assignments"){
+        customerCalls.push({table,method,scope,employee:q.get("employee_id")});
+        if(table!=="employee_customers"||!company||q.get("employee_id")!=="eq."+employee||
+          auth!=="Bearer "+token||method!=="GET")return reply(403,{message:"Fixture customer scope mismatch"});
+        return rows([{id:company.id,company_id:scope,employee_id:employee,phone:null,
+          whatsapp_username:company.name+" customer",report_date:"2026-12-11"}]);
       }
       if(table==="daily_reports"){
         reportCalls.push({table,method,scope:null,employee:q.get("employee_id"),date:q.get("report_date"),auth});
@@ -154,12 +161,24 @@ try{
   assert.ok(daily.length>=6);
   assert.deepEqual(new Set(daily.map(row=>row.scope)),new Set(companies.map(c=>c.id)));
   assert.ok(daily.every(row=>row.method==="GET"&&row.employee==="eq."+employee&&row.auth==="Bearer "+token));
+  await page.locator('[data-etab="customers"]').click();
+  const customers=page.locator("#empCustomersBox");
+  const customerSelector=page.locator("[data-employee-customers-company-selector]");
+  await customers.getByText(/Fixture South customer/).waitFor();
+  assert.doesNotMatch(await customers.textContent(),/Fixture North customer/);
+  await customerSelector.getByRole("button",{name:companies[0].name,exact:true}).click();
+  await customers.getByText(/Fixture North customer/).waitFor();
+  assert.doesNotMatch(await customers.textContent(),/Fixture South customer/);
+  assert.ok(customerCalls.length>=2);
+  assert.deepEqual(new Set(customerCalls.map(row=>row.scope)),new Set(companies.map(company=>company.id)));
+  assert.ok(customerCalls.every(row=>row.table==="employee_customers"&&row.method==="GET"&&row.employee==="eq."+employee));
   await page.evaluate(async()=>{await window.db.auth.signOut({scope:"local"});});
   await selector.waitFor({state:"hidden"});
   assert.equal(await box.isHidden(),true);
   assert.equal((await box.textContent())?.trim(),"");
+  assert.equal((await customers.textContent())?.trim(),"");
   assert.ok(intercepted.every(url=>!url.includes(".supabase.co")));
-  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two company reads/sign-out, late North response dropped. All Auth/API responses are synthetic.");
+  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two company report/customer reads and sign-out, late North response dropped. All Auth/API responses are synthetic.");
 }finally{
   releaseNorth();
   await browser?.close();

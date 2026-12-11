@@ -6,6 +6,7 @@
  * event-driven seam and never rewrites the legacy profile or data access.
  */
 import { installEmployeeReportCompanySelector } from "./employee-report-company-selector.mjs";
+import { installEmployeeCompanyCustomers } from "./employee-company-customers-view.mjs";
 import { createCompanyContextProvider } from "./company-context-provider.mjs";
 
 export function bootLegacyCompanyContext({
@@ -45,6 +46,7 @@ export function bootLegacyCompanyContext({
   });
   windowRef.teamHubCompanyContextProvider = provider;
   installEmployeeReportCompanySelector({windowRef,provider});
+  installEmployeeCompanyCustomers({windowRef,provider,supabase});
 
   Promise.resolve()
     .then(() => provider.start())
