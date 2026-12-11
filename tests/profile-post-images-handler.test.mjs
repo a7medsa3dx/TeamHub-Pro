@@ -102,3 +102,84 @@ test("oversized object stream is rejected and cancellation stops reading further
   assert.equal(f.canceled(),true);
   assert.equal(f.calls.filter(c=>c[0]==="resolve_profile_post_image").length,1);
 });
+
+function uploadFixture({uploadEnabled=()=>true,viewer=author,corrupt=false,loseWriteResponse=false}={}){
+  const calls=[], objects=new Map();
+  let reserved,finalized=false,currentViewer=viewer;
+  const handle=buildProfilePostImagesHandler({
+    enabled:()=>true,uploadEnabled,
+    getUserClient:()=>({auth:{getUser:async()=>({data:{user:{id:currentViewer}}})}}),
+    getServiceClient:()=>({async rpc(name,args){
+      calls.push(name);
+      if(name==="reserve_private_profile_post_image"){
+        if(args.p_actor!==author)return {error:{code:"42501"}};
+        if(reserved&&JSON.stringify(reserved)!==JSON.stringify(args))return {error:{code:"PT409"}};
+        reserved=args;
+        return {data:[{image_id:image,finalized}]};
+      }
+      if(name==="finalize_private_profile_post_image"){
+        assert.equal(args.p_verified_sha256,reserved.p_sha256);
+        finalized=true;
+        return {data:image};
+      }
+      return {data:args.p_viewer===author&&finalized?[record]:[]};
+    }}),
+    normalizePng:async input=>({bytes:input}),
+    writeImage:async(_service,path,bytes)=>{
+      calls.push("write");
+      assert.equal(objects.has(path),false);
+      objects.set(path,corrupt?new Uint8Array(bytes.length):bytes);
+      if(loseWriteResponse)throw new Error("fixture response lost");
+    },
+    openImage:async(_service,path)=>{
+      calls.push("open");
+      const bytes=objects.get(path);
+      return bytes?new Response(bytes).body:null;
+    },
+  });
+  const url="https://fixture.invalid/functions/v1/profile-post-images";
+  const upload=(body=png)=>handle(new Request(url,{method:"POST",body,headers:{
+    authorization:"Bearer fixture","content-type":"image/png",
+    "x-teamhub-post-id":post,"x-teamhub-upload-id":other,"x-teamhub-image-slot":"1",
+  }}));
+  const read=()=>handle(new Request(url,{method:"POST",headers:{authorization:"Bearer fixture"},
+    body:JSON.stringify(download)}));
+  return {upload,read,calls,setViewer(user){currentViewer=user;}};
+}
+
+test("PNG upload defaults off and rejects oversized bytes before storage",async()=>{
+  const disabled=uploadFixture({uploadEnabled:undefined});
+  const defaultHandler=buildProfilePostImagesHandler({enabled:()=>true});
+  const req=new Request("https://fixture.invalid",{method:"POST",headers:{"content-type":"image/png"},body:png});
+  assert.equal((await defaultHandler(req)).status,404);
+  assert.equal((await disabled.upload(new Uint8Array(5*1024*1024+1))).status,413);
+  assert.deepEqual(disabled.calls,[]);
+});
+
+test("PNG exact retry verifies the same stored bytes without rewriting and rejects changed bytes",async()=>{
+  const f=uploadFixture({loseWriteResponse:true});
+  const receipt={image_id:image,ordinal:1,mime_type:"image/png"};
+  for(let i=0;i<2;i++){
+    const response=await f.upload();
+    assert.equal(response.status,200);
+    assert.deepEqual(await response.json(),receipt);
+  }
+  assert.equal(f.calls.filter(name=>name==="write").length,1);
+  assert.equal(f.calls.filter(name=>name==="open").length,2);
+  assert.equal((await f.upload(Buffer.concat([png,Buffer.of(0)]))).status,409);
+  assert.deepEqual(Buffer.from(await (await f.read()).arrayBuffer()),png);
+});
+
+test("a non-owner cannot reserve or download and corrupt stored bytes never finalize",async()=>{
+  const denied=uploadFixture();
+  assert.equal((await denied.upload()).status,200);
+  denied.setViewer(actor);
+  denied.calls.length=0;
+  assert.equal((await denied.upload()).status,404);
+  assert.equal((await denied.read()).status,404);
+  assert.deepEqual(denied.calls,["reserve_private_profile_post_image","resolve_profile_post_image"]);
+  const corrupt=uploadFixture({corrupt:true});
+  assert.equal((await corrupt.upload()).status,404);
+  assert.equal((await corrupt.read()).status,404);
+  assert.equal(corrupt.calls.includes("finalize_private_profile_post_image"),false);
+});

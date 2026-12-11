@@ -54,22 +54,106 @@ function matchesImageType(bytes,mime){
     new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength).getUint32(4,true)===bytes.length-8;
 }
 
-/** @param {{enabled?: () => boolean, getUserClient?: Function, getServiceClient?: Function, openImage?: Function, allowedOrigins?: string[]}} options */
-export function buildProfilePostImagesHandler({enabled=()=>false,getUserClient,getServiceClient,openImage,allowedOrigins=[]}={}){
+async function readUpload(req){
+  const declared=req.headers.get("content-length");
+  if(declared!==null&&Number(declared)>LIMIT)return null;
+  if(!req.body)return new Uint8Array();
+  const bytes=new Uint8Array(LIMIT);
+  const reader=req.body.getReader();
+  let length=0,done=false;
+  try{
+    while(!done){
+      const chunk=await reader.read();
+      done=chunk.done;
+      if(done)break;
+      if(chunk.value.byteLength>LIMIT-length)return null;
+      bytes.set(chunk.value,length);
+      length+=chunk.value.byteLength;
+    }
+    return bytes.subarray(0,length);
+  }finally{
+    if(!done)try{await reader.cancel();}catch{ /* Already closed. */ }
+    reader.releaseLock();
+  }
+}
+
+async function sha256(bytes){
+  const digest=await crypto.subtle.digest("SHA-256",bytes);
+  return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
+}
+
+async function uploadImage({req,viewer,verified,getServiceClient,normalizePng,writeImage,openImage,json,unavailable}){
+  const post=req.headers.get("x-teamhub-post-id")?.toLowerCase();
+  const request=req.headers.get("x-teamhub-upload-id")?.toLowerCase();
+  const slot=req.headers.get("x-teamhub-image-slot");
+  if(!id(post)||!id(request)||!slot||!/^[1-4]$/.test(slot))return json({error:"Invalid image request."},400);
+  const input=await readUpload(req);
+  if(input===null)return json({error:"Request too large."},413);
+  let normalized;
+  try{normalized=(await normalizePng(input,"image/png")).bytes;}
+  catch{return json({error:"Invalid PNG."},400);}
+  if(!normalized.length||normalized.length>LIMIT||req.signal.aborted)return unavailable();
+
+  const digest=await sha256(normalized);
+  const service=getServiceClient();
+  const args={p_actor:viewer,p_post:post,p_request:request};
+  const reservation=await service.rpc("reserve_private_profile_post_image",{
+    ...args,p_ordinal:Number(slot),p_mime:"image/png",p_bytes:normalized.length,p_sha256:digest,
+  });
+  if(reservation.error?.code==="PT409")return json({error:"Upload conflicts with an existing request or slot."},409);
+  if(reservation.error?.code==="PT429")return json({error:"Upload limit reached."},429);
+  const row=reservation.data?.[0];
+  if(reservation.error||reservation.data?.length!==1||!id(row?.image_id)||
+    typeof row.finalized!=="boolean"||req.signal.aborted)return unavailable();
+
+  const image=row.image_id.toLowerCase();
+  const path=[viewer.toLowerCase(),post,image].join("/");
+  if(!row.finalized){
+    try{await writeImage(service,path,normalized,req.signal);}
+    catch{ /* An interrupted response does not establish whether Storage wrote the object. */ }
+  }
+  if(req.signal.aborted)return unavailable();
+  // A concurrent writer or a lost response can leave the exact object in place.
+  // The private bucket and no-overwrite write keep the verified object immutable.
+  const stored=await readExactImage(await openImage(service,path,req.signal),normalized.length);
+  if(!stored||await sha256(stored)!==digest||req.signal.aborted||await verified()!==viewer||req.signal.aborted)return unavailable();
+  const final=await service.rpc("finalize_private_profile_post_image",{...args,p_verified_sha256:digest});
+  if(final.error||final.data!==image||req.signal.aborted)return unavailable();
+  return json({image_id:image,ordinal:Number(slot),mime_type:"image/png"});
+}
+
+/** @param {{enabled?: () => boolean, uploadEnabled?: () => boolean, normalizePng?: Function, writeImage?: Function, getUserClient?: Function, getServiceClient?: Function, openImage?: Function, allowedOrigins?: string[]}} options */
+export function buildProfilePostImagesHandler({enabled=()=>false,uploadEnabled=()=>false,normalizePng,writeImage,getUserClient,getServiceClient,openImage,allowedOrigins=[]}={}){
   const origins=new Set(allowedOrigins);
   return async req=>{
     const origin=req.headers.get("origin");
     const headers={"Cache-Control":"private, no-store","Vary":"Origin, Authorization","X-Content-Type-Options":"nosniff",
       "Content-Security-Policy":"default-src 'none'; sandbox","Access-Control-Allow-Methods":"POST, OPTIONS",
-      "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info, x-supabase-api-version"};
+      "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info, x-supabase-api-version, x-teamhub-post-id, x-teamhub-upload-id, x-teamhub-image-slot"};
     if(origins.has(origin))headers["Access-Control-Allow-Origin"]=origin;
     const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{...headers,"Content-Type":"application/json"}});
     const unavailable=()=>json({error:"Image unavailable."},404);
     if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
     if(req.method!=="POST")return json({error:"Method not allowed."},405);
-    if((origin!==null&&!origins.has(origin))||!enabled())return unavailable();
+    const upload=req.headers.get("content-type")==="image/png";
+    if((origin!==null&&!origins.has(origin))||!(upload?uploadEnabled():enabled()))return unavailable();
     const auth=req.headers.get("authorization")??"";
     if(!auth.startsWith("Bearer ")||!auth.slice(7).trim())return json({error:"Sign in required."},401);
+
+    const verifyUser=()=>{
+      const userClient=getUserClient(auth);
+      return async()=>{
+        const r=await userClient.auth.getUser(auth.slice(7));
+        return !r.error&&r.data?.user?.is_anonymous!==true&&id(r.data?.user?.id)?r.data.user.id:null;
+      };
+    };
+    if(upload){
+      try{
+        const verified=verifyUser(),viewer=await verified();
+        if(!viewer)return json({error:"Sign in required."},401);
+        return await uploadImage({req,viewer,verified,getServiceClient,normalizePng,writeImage,openImage,json,unavailable});
+      }catch{return unavailable();}
+    }
 
     let body;
     try{
@@ -85,12 +169,7 @@ export function buildProfilePostImagesHandler({enabled=()=>false,getUserClient,g
 
     const post=body.post_id.toLowerCase(),image=body.image_id?.toLowerCase();
     try{
-      const userClient=getUserClient(auth);
-      const verified=async()=>{
-        const r=await userClient.auth.getUser(auth.slice(7));
-        return !r.error&&r.data?.user?.is_anonymous!==true&&id(r.data?.user?.id)?r.data.user.id:null;
-      };
-      const viewer=await verified();
+      const verified=verifyUser(),viewer=await verified();
       if(!viewer)return json({error:"Sign in required."},401);
       const service=getServiceClient();
       const args={p_viewer:viewer,p_post:post};
