@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   loadCompanyMemberLeaveSettings,
+  loadCompanyMemberLeaveHistory,
   saveCompanyMemberLeaveSettings
 } from "../platform/company-member-leave-settings-client.mjs";
 
@@ -91,4 +92,43 @@ test("mismatched company or employee response is rejected", async () => {
   await assert.rejects(loadCompanyMemberLeaveSettings({
     supabase, contextProvider: provider(), employeeId
   }), /Unable to load/);
+});
+
+test("tenant leave history reads only selected company and employee, with scoped settings", async () => {
+  const supabase = mockSupabase();
+  const calls = [];
+  const rows = [{ leave_date: "2026-12-10", reason: "annual_leave", leave_type: "annual_leave" }];
+  const query = {
+    select: (...args) => (calls.push(["select", ...args]), query),
+    eq: (...args) => (calls.push(["eq", ...args]), query),
+    order: (...args) => (calls.push(["order", ...args]), Promise.resolve({ data: rows }))
+  };
+  supabase.from = resource => (calls.push(["from", resource]), query);
+  const result = await loadCompanyMemberLeaveHistory({ supabase, contextProvider: provider(), employeeId });
+  assert.deepEqual(result.rows, rows);
+  assert.deepEqual(result.settings, settings);
+  assert.deepEqual(calls, [
+    ["from", "employee_days_off"], ["select", "leave_date,reason,leave_type"],
+    ["eq", "company_id", companyId], ["eq", "employee_id", employeeId],
+    ["order", "leave_date", { ascending: false }]
+  ]);
+});
+
+test("tenant leave history drops a result if active company changes in flight", async () => {
+  const supabase = mockSupabase();
+  let resolveOrder, queryStarted;
+  const started = new Promise(resolve => { queryStarted = resolve; });
+  const query = {
+    select: () => query,
+    eq: () => query,
+    order: () => new Promise(resolve => { resolveOrder = resolve; queryStarted(); })
+  };
+  supabase.from = () => query;
+  let selected = companyId;
+  const contextProvider = { enabled: true, getSnapshot: () => provider({ companyId: selected }).getSnapshot() };
+  const result = loadCompanyMemberLeaveHistory({ supabase, contextProvider, employeeId });
+  await started;
+  selected = "33333333-3333-4333-8333-333333333333";
+  resolveOrder({ data: [] });
+  assert.equal(await result, null);
 });

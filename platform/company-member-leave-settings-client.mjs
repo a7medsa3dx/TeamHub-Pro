@@ -64,3 +64,26 @@ export async function saveCompanyMemberLeaveSettings({
   }
   return normalizeSettings(data.settings);
 }
+
+export async function loadCompanyMemberLeaveHistory({ supabase, contextProvider, employeeId }) {
+  const companyId = requireCompanyAdmin(contextProvider, employeeId);
+  const initial = contextProvider.getSnapshot();
+  const isCurrent = () => {
+    const current = contextProvider.getSnapshot();
+    return current.userId === initial.userId &&
+      current.company?.active === initial.company?.active &&
+      current.gate?.allowed === true && current.gate.decision === "open_dashboard" &&
+      current.gate.companyId === companyId && current.gate.role === initial.gate.role;
+  };
+  const settings = await loadCompanyMemberLeaveSettings({ supabase, contextProvider, employeeId });
+  if (!isCurrent()) return null;
+  const { data, error } = await supabase.from("employee_days_off")
+    .select("leave_date,reason,leave_type")
+    .eq("company_id", companyId)
+    .eq("employee_id", employeeId)
+    .order("leave_date", { ascending: false });
+  if (!isCurrent()) return null;
+  if (error) throw error;
+  if (!Array.isArray(data)) throw new Error("Invalid company leave history response.");
+  return { rows: data, settings, isCurrent };
+}

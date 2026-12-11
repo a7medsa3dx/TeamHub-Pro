@@ -50,3 +50,14 @@ test("employee creation sends the selected company and requires owner/admin cont
   assert.match(source, /\["owner", "admin"\]\.includes\(gate\.role\)/);
   assert.match(source, /company_id: companyId/);
 });
+
+test("leave history ignores stale employee or company results without falling back", () => {
+  const source = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const fn = source.split("async function renderDayOffHistory()")[1]?.split("async function loadManagerSmartMessageReplies")[0] || "";
+  assert.ok(fn.includes("loadId === dayOffHistoryLoadId"));
+  assert.ok(fn.includes('$("dayOffHistoryEmployee")?.value === employeeId'));
+  const enabled = fn.split("if (companyContextProvider?.enabled === true)")[1]?.split("} else {")[0] || "";
+  assert.ok(enabled.includes("loadCompanyMemberLeaveHistory("));
+  assert.ok(enabled.includes("!result.isCurrent() || !selectionIsCurrent()"));
+  assert.ok(!enabled.includes(".from("));
+});

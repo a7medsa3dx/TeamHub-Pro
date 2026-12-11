@@ -11136,23 +11136,44 @@ async function loadDayOffHistory() {
   await renderDayOffHistory();
 }
 
+let dayOffHistoryLoadId = 0;
 async function renderDayOffHistory() {
+  const loadId = ++dayOffHistoryLoadId;
   const employeeId = $("dayOffHistoryEmployee")?.value;
   const body = $("dayOffHistoryBody");
   const summary = $("dayOffHistorySummary");
   if (!body || !summary) return;
   if (!employeeId) { body.innerHTML = '<tr><td colspan="3">اختر موظفاً لعرض سجله.</td></tr>'; summary.textContent = 'يعرض جميع الإجازات المعتمدة مع الرصيد المستخدم والمتبقي.'; return; }
   const today = new Intl.DateTimeFormat("en-CA", {timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-  const { data, error } = await db.from("employee_days_off").select("leave_date,reason,leave_type").eq("employee_id",employeeId).order("leave_date",{ascending:false});
-  if (error) throw error;
-  const rows = data || [];
+  const english = getAppLocale() === "en";
+  body.innerHTML = english ? '<tr><td colspan="3">Loading leave history…</td></tr>' : '<tr><td colspan="3">جارٍ تحميل سجل الإجازات…</td></tr>';
+  summary.textContent = "";
+  const companyContextProvider = window.teamHubCompanyContextProviderReady
+    ? await window.teamHubCompanyContextProviderReady
+    : window.teamHubCompanyContextProvider;
+  const selectionIsCurrent = () => loadId === dayOffHistoryLoadId && $("dayOffHistoryEmployee")?.value === employeeId;
+  if (!selectionIsCurrent()) return;
+  let rows, settings;
+  if (companyContextProvider?.enabled === true) {
+    const { loadCompanyMemberLeaveHistory } = await import("./platform/company-member-leave-settings-client.mjs");
+    if (!selectionIsCurrent()) return;
+    const result = await loadCompanyMemberLeaveHistory({ supabase: db, contextProvider: companyContextProvider, employeeId });
+    if (!result || !result.isCurrent() || !selectionIsCurrent()) return;
+    ({ rows, settings } = result);
+  } else {
+    const { data, error } = await db.from("employee_days_off").select("leave_date,reason,leave_type").eq("employee_id",employeeId).order("leave_date",{ascending:false});
+    if (error) throw error;
+    if (!selectionIsCurrent()) return;
+    rows = data || [];
+    const { data: legacySettings, error: settingsError } = await db.from("employee_leave_settings").select("monthly_leave_limit,annual_leave_allowance").eq("employee_id",employeeId).maybeSingle();
+    if (settingsError) throw settingsError;
+    if (!selectionIsCurrent()) return;
+    settings = legacySettings;
+  }
   const year = today.slice(0,4), month = today.slice(0,7);
-  const { data: settings, error: settingsError } = await db.from("employee_leave_settings").select("monthly_leave_limit,annual_leave_allowance").eq("employee_id",employeeId).maybeSingle();
-  if (settingsError) throw settingsError;
   const monthlyLimit = settings?.monthly_leave_limit ?? 4, annualLimit = settings?.annual_leave_allowance ?? 9;
   const annualUsed = rows.filter(r => r.leave_type === "annual_leave" && String(r.leave_date).startsWith(year)).length;
   const monthlyUsed = rows.filter(r => r.leave_type === "weekly_day_off" && String(r.leave_date).startsWith(month)).length;
-  const english = getAppLocale() === "en";
   summary.textContent = english ? `Weekly leave this month: ${monthlyUsed}/${monthlyLimit} — Remaining: ${Math.max(0,monthlyLimit-monthlyUsed)} | Annual leave this year: ${annualUsed}/${annualLimit} — Remaining: ${Math.max(0,annualLimit-annualUsed)} | Total records: ${rows.length} days` : `الإجازة الأسبوعية هذا الشهر: ${monthlyUsed}/${monthlyLimit} — المتبقي: ${Math.max(0,monthlyLimit-monthlyUsed)} | السنوية هذا العام: ${annualUsed}/${annualLimit} — المتبقي: ${Math.max(0,annualLimit-annualUsed)} | إجمالي السجل: ${rows.length} يوم`;
   const typeLabels = english ? {weekly_day_off:"Weekly Day Off",annual_leave:"Annual Leave",public_holiday:"Public Holiday"} : {weekly_day_off:"إجازة أسبوعية",annual_leave:"إجازة سنوية",public_holiday:"إجازة رسمية"};
   body.innerHTML = rows.length ? rows.map(r => `<tr><td>${escapeDayOffText(r.leave_date)}</td><td>${escapeDayOffText(typeLabels[r.leave_type] || r.reason || '—')}</td><td><span class="pill p-green">${r.leave_date < today ? (english ? "Approved · Completed" : "معتمدة ومنتهية") : (english ? "Approved" : "معتمدة")}</span></td></tr>`).join("") : `<tr><td colspan="3">${english ? "No leave records for this employee." : "لا توجد إجازات مسجلة لهذا الموظف."}</td></tr>`;
