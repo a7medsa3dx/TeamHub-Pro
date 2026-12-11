@@ -85,6 +85,44 @@ try {
   assert.deepEqual(await readAs(southOwner), [['example-south'], [southOwner], [south]]);
   assert.deepEqual(await readAs(suspended), [[], [], []]);
   assert.deepEqual(await readAs(outsider), [[], [], []]);
+  const [northTeam,southTeam,archivedTeam,emptyTeam,leader,southMember,leftMember]=[101,102,103,104,105,106,107].map(id);
+  await db.exec(await draft('20261207_company_teams_foundation'));
+  await db.exec(await draft('20261207_company_teams_rls'));
+  await db.exec(await draft('20261211_company_team_overview'));
+  await db.exec(`
+    insert into public.profiles (id,role,active) values ('${leader}','employee',true),
+      ('${southMember}','employee',true),('${leftMember}','employee',true);
+    insert into public.company_memberships (company_id,user_id,role,status) values
+      ('${north}','${leader}','team_leader','active'),('${north}','${leftMember}','member','suspended'),
+      ('${south}','${southMember}','member','active');
+    insert into public.company_teams (id,company_id,name,status) values
+      ('${northTeam}','${north}','North team','active'),('${southTeam}','${south}','South team','active'),
+      ('${archivedTeam}','${north}','Archived team','archived'),('${emptyTeam}','${north}','Empty team','active');
+    insert into public.company_team_memberships (company_id,team_id,user_id,company_role,team_role,status) values
+      ('${north}','${northTeam}','${member}','member','member','active'),
+      ('${north}','${northTeam}','${leader}','team_leader','team_leader','active'),
+      ('${north}','${northTeam}','${suspended}','member','member','active'),
+      ('${north}','${northTeam}','${leftMember}','member','member','active'),
+      ('${south}','${southTeam}','${southMember}','member','member','active');
+    grant select on public.profiles to authenticated;
+  `);
+  async function teamOverviewAs(user,role='authenticated'){
+    await db.exec(`set role ${role}`);
+    try {
+      await db.query("select set_config('request.jwt.claim.sub',$1,false)",[user??'']);
+      return (await db.query('select name,member_count::int as members,has_leader from company_team_overview order by name')).rows;
+    } finally { await db.exec('reset role; reset "request.jwt.claim.sub"'); }
+  }
+  assert.deepEqual(await teamOverviewAs(owner),[
+    {name:'Empty team',members:0,has_leader:false},{name:'North team',members:1,has_leader:true}]);
+  assert.deepEqual(await teamOverviewAs(southOwner),[{name:'South team',members:1,has_leader:false}]);
+  await db.exec(`update public.company_memberships set role='admin' where company_id='${south}' and user_id='${southOwner}'`);
+  assert.deepEqual(await teamOverviewAs(southOwner),[{name:'South team',members:1,has_leader:false}]);
+  assert.deepEqual(await teamOverviewAs(leader),[]);
+  assert.deepEqual(await teamOverviewAs(member),[]);
+  assert.deepEqual(await teamOverviewAs(outsider),[]);
+  await assert.rejects(teamOverviewAs(null,'anon'),{code:'42501'});
+  console.log('Team overview passed: active teams, assignment counts, roles and two-company isolation.');
   await db.exec(`update public.company_memberships set status = 'suspended' where user_id = '${member}'`);
   assert.deepEqual(await readAs(member), [[], [], []]);
   console.log('Workspace SQL smoke passed: backfill, two-company RLS, and membership states.');

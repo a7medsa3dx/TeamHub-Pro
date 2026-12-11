@@ -17624,7 +17624,7 @@ Owner.renderSettings = async function () {
   if (chatSettings) { let parking = $('elChatSettingsParking'); if (!parking) { parking = document.createElement('div'); parking.id = 'elChatSettingsParking'; parking.hidden = true; document.body.appendChild(parking); } parking.appendChild(chatSettings); }
   const sec = $('settingsSection');
   sec.innerHTML = pageHead(lab('nav.settings'), 'تحكم كامل في عناوين التطبيق وترتيب القائمة والإدارات الجديدة. هذه الصفحة للمدير فقط.') +
-    tabsHtml([['tasks', 'إدارة مهام الموظفين'], ['deductions', 'الخصومات'], ['labels', 'العناوين والأسماء'], ['nav', 'القائمة والترتيب'], ['custom', 'الإدارات المخصصة'], ['apps', 'إدارة أنواع التطبيقات'], ['identity', 'الهوية والصور'], ['chat', 'الرسائل'], ['language', 'اللغة'], ['account', 'الحساب']], Owner.sTab, 'data-stab').replace('<div class="tabs"', '<div class="tabs settings-section-tabs"') + '<div id="stBody"></div>';
+    tabsHtml([['tasks', 'إدارة مهام الموظفين'], ['deductions', 'الخصومات'], ['labels', 'العناوين والأسماء'], ['nav', 'القائمة والترتيب'], ['custom', 'الإدارات المخصصة'], ...(companyCustomMode() ? [['teams', getAppLocale() === 'en' ? 'Work teams' : 'فرق العمل']] : []), ['apps', 'إدارة أنواع التطبيقات'], ['identity', 'الهوية والصور'], ['chat', 'الرسائل'], ['language', 'اللغة'], ['account', 'الحساب']], Owner.sTab, 'data-stab').replace('<div class="tabs"', '<div class="tabs settings-section-tabs"') + '<div id="stBody"></div>';
   qa('[data-stab]', sec).forEach(b => b.onclick = async () => {
     Owner.sTab = Owner.sTab === b.dataset.stab ? '' : b.dataset.stab;
     try { await Owner.renderSettings(); }
@@ -17632,6 +17632,7 @@ Owner.renderSettings = async function () {
   });
   if (!Owner.sTab) { $('stBody').innerHTML = ''; return; }
   if (Owner.sTab === 'tasks') await stEmployeeTasks(); else if (Owner.sTab === 'deductions') await stDeductions(); else if (Owner.sTab === 'labels') stLabels(); else if (Owner.sTab === 'nav') stNav(); else if (Owner.sTab === 'custom') { if (companyCustomMode()) await stCompanyCustom(); else stCustom(); }
+else if (Owner.sTab === 'teams') { if (companyCustomMode()) await stCompanyTeams(); }
 else if (Owner.sTab === 'apps') {
   $('stBody').innerHTML = '<div id="settingsAppTypes"></div>';
   const target = $('settingsAppTypes');
@@ -18027,12 +18028,52 @@ window.addEventListener('teamhub:company-context-change', event => {
   A.customFields = {};
   const box = $('customSectionView'); if (box) box.replaceChildren();
   const host = $('stBody');
-  if (host && Owner.sTab === 'custom') {
+  if (host && ['custom','teams'].includes(Owner.sTab)) {
     host.replaceChildren();
     if (A.activeNav === 'settings' && event.detail.gate?.decision === 'open_dashboard' &&
-        ['owner','admin'].includes(event.detail.gate.role)) void stCompanyCustom();
+        ['owner','admin'].includes(event.detail.gate.role)) {
+      if (Owner.sTab === 'teams') void stCompanyTeams();
+      else void stCompanyCustom();
+    }
   }
 });
+
+async function stCompanyTeams() {
+  const host = $('stBody'); if (!host || !companyCustomMode()) return;
+  const en = getAppLocale() === 'en', tr = (ar, english) => en ? english : ar;
+  host.innerHTML = '<section class="card"><h3>' + tr('فرق العمل النشطة', 'Active work teams') +
+    '</h3><p class="muted">' + tr('عرض فقط، من غير أسماء الأعضاء أو تعديل العضويات.', 'Read-only. Staff names and assignment changes are unavailable.') +
+    '</p><div id="companyTeamOverview" aria-live="polite"></div></section>';
+  const panel = q('#companyTeamOverview', host);
+  const provider = window.teamHubCompanyContextProviderReady
+    ? await window.teamHubCompanyContextProviderReady : window.teamHubCompanyContextProvider;
+  const current = () => host.isConnected && $('stBody') === host && panel.isConnected &&
+    Owner.sTab === 'teams' && A.activeNav === 'settings' && companyCustomMode();
+  const load = async (page=0) => {
+    if (!current()) return;
+    panel.textContent = tr('جارٍ تحميل الفرق…', 'Loading teams…');
+    try {
+      const {loadCompanyTeamOverview} = await import("./platform/company-team-overview-client.mjs");
+      if (!current()) return;
+      const result = await loadCompanyTeamOverview({supabase:db,contextProvider:provider,page});
+      if (!current() || !result?.isCurrent()) return;
+      panel.innerHTML = (result.rows.length ? '<div class="stack">' + result.rows.map(team =>
+        '<article class="card"><h4>' + esc(team.name) + '</h4>' +
+        (team.description ? '<p>' + esc(team.description) + '</p>' : '') +
+        '<p class="muted">' + tr('الأعضاء النشطون: ', 'Active members: ') + esc(String(team.member_count)) + ' · ' +
+        (team.has_leader ? tr('له قائد نشط', 'Active leader assigned') : tr('بدون قائد نشط', 'No active leader')) + '</p></article>').join('') +
+        '</div>' : '<p class="empty">' + tr('لا توجد فرق نشطة في الصفحة دي.', 'No active teams on this page.') + '</p>') +
+        '<div class="row">' + (page ? '<button class="btn sec" type="button" data-company-team-prev>' + tr('السابق', 'Previous') + '</button>' : '') +
+        (result.hasNext ? '<button class="btn sec" type="button" data-company-team-next>' + tr('التالي', 'Next') + '</button>' : '') + '</div>';
+      const prev = q('[data-company-team-prev]',panel), next = q('[data-company-team-next]',panel);
+      if (prev) prev.onclick = () => { if (result.isCurrent()) void load(page-1); };
+      if (next) next.onclick = () => { if (result.isCurrent()) void load(page+1); };
+    } catch {
+      if (current()) panel.textContent = tr('تعذر تحميل فرق الشركة.', 'Company teams could not load.');
+    }
+  };
+  await load();
+}
 
 function stCustom(selId) {
   if (companyCustomMode()) return;
