@@ -14,6 +14,8 @@ if(stagedOrigin&&/^https:\/\/(?:[a-z0-9-]+-)?(?:staging|stage|qa|preview)(?:-[a-
 }
 Deno.serve(buildCompanyEmployeeRatingsHandler({
   enabled:()=>Deno.env.get("TENANT_PRIVATE_EMPLOYEE_RATINGS_ENABLED")==="true",
+  badgePublicationEnabled:()=>Deno.env.get("TENANT_EMPLOYEE_RATING_BADGE_PUBLICATION_ENABLED")==="true",
+  badgeReadEnabled:()=>Deno.env.get("TENANT_EMPLOYEE_RATING_BADGE_READ_ENABLED")==="true",
   allowedOrigins,
   getUserClient:(authorization:string)=>createClient(required("SUPABASE_URL"),required("SUPABASE_ANON_KEY"),
     {auth,global:{headers:{Authorization:authorization}}}),

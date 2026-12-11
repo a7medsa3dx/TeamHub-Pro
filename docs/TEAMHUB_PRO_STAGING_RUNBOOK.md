@@ -520,3 +520,22 @@ blocking. Revocation, company permission changes, or loss of company
 membership/profile eligibility do not silently re-publish on restoration.
 Review the trigger effects and privacy policy in isolated Staging before
 adding any service route or UI. Never enable publishing by default.
+
+### Optional public employee rating badge (default off)
+
+The rating Edge service requires `TENANT_PRIVATE_EMPLOYEE_RATINGS_ENABLED`
+for every operation. In isolated staging only, also use
+`TENANT_EMPLOYEE_RATING_BADGE_PUBLICATION_ENABLED` to allow an owner/admin to
+permit badges for their company and an employee to explicitly select one of
+their own ratings. `TENANT_EMPLOYEE_RATING_BADGE_READ_ENABLED` separately
+controls lookup by exact public profile. Neither flag updates the interface,
+grants company permission, or publishes any rating by itself. With the base
+service active, employees can withdraw consent and authorized owners/admins
+can turn permission off even while both badge flags are paused.
+
+Use synthetic accounts to verify: no badge before both consents; a signed-in
+viewer sees only the number, with no private feedback or linked identifiers;
+a blocked viewer sees the same empty result as for an unavailable badge; and
+withdrawal, company permission cycling, or a privacy change does not restore
+an earlier consent. Do not deploy these flags or apply the draft on production
+as part of this check.

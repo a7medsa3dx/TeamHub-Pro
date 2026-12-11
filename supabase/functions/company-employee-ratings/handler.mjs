@@ -13,8 +13,36 @@ function project(row,companyId,actor,list){
     feedback:row.feedback,created_at:row.created_at,...(list?{relationship:row.relationship}:{})};
 }
 
-/** @param {{enabled?: () => boolean, getUserClient?: Function, getServiceClient?: Function, allowedOrigins?: string[]}} options */
-export function buildCompanyEmployeeRatingsHandler({enabled=()=>false,getUserClient,getServiceClient,allowedOrigins=[]}={}){
+const exact=(input,...fields)=>Object.keys(input).length===fields.length+1&&fields.every(k=>Object.hasOwn(input,k));
+
+function badgeAction(input,actor){
+  switch(input.action){
+    case "set_badge_permission":
+      if(exact(input,"company_id","allowed")&&id(input.company_id)&&typeof input.allowed==="boolean")
+        return {name:"set_company_rating_badge_permission",args:{p_actor_id:actor,
+          p_company_id:input.company_id.toLowerCase(),p_allowed:input.allowed}};
+      break;
+    case "share_badge":
+      if(exact(input,"company_id","rating_id")&&id(input.company_id)&&id(input.rating_id))
+        return {name:"share_own_rating_badge",args:{p_actor_id:actor,
+          p_company_id:input.company_id.toLowerCase(),p_rating_id:input.rating_id.toLowerCase()}};
+      break;
+    case "revoke_badge":
+      if(exact(input))return {name:"revoke_own_rating_badge",args:{p_actor_id:actor}};
+      break;
+    case "get_public_badge":
+      if(exact(input,"profile_id")&&id(input.profile_id))
+        return {name:"get_shared_employee_rating_score",args:{p_viewer_id:actor,p_profile_id:input.profile_id.toLowerCase()}};
+      break;
+  }
+  return null;
+}
+
+const BADGE_ACTIONS=new Set(["set_badge_permission","share_badge","revoke_badge","get_public_badge"]);
+
+/** @param {{enabled?: () => boolean, badgePublicationEnabled?: () => boolean, badgeReadEnabled?: () => boolean, getUserClient?: Function, getServiceClient?: Function, allowedOrigins?: string[]}} options */
+export function buildCompanyEmployeeRatingsHandler({enabled=()=>false,badgePublicationEnabled=()=>false,
+  badgeReadEnabled=()=>false,getUserClient,getServiceClient,allowedOrigins=[]}={}){
   const origins=new Set(allowedOrigins);
   return async req=>{
     const headers={"Cache-Control":"no-store","Vary":"Origin","Access-Control-Allow-Methods":"POST, OPTIONS",
@@ -34,6 +62,38 @@ export function buildCompanyEmployeeRatingsHandler({enabled=()=>false,getUserCli
       input=JSON.parse(raw);
       if(!input||typeof input!=="object"||Array.isArray(input))throw new Error();
     }catch{return send({error:"Invalid request."},400);}
+    if(BADGE_ACTIONS.has(input.action)){
+      const unavailable=()=>send({error:"Rating badge unavailable."},403);
+      const failed=()=>send({error:"Rating badge unavailable."},500);
+      const invalid=()=>send({error:"Invalid badge request."},400);
+      const badge=badgeAction(input,null);
+      if(!badge)return invalid();
+      const reading=input.action==="get_public_badge";
+      if((reading&&!badgeReadEnabled())||
+        ((input.action==="share_badge"||(input.action==="set_badge_permission"&&input.allowed))&&!badgePublicationEnabled()))
+        return unavailable();
+      // Protective operations stay available even while publication and reading are paused.
+      try{
+        const result=await getUserClient(auth).auth.getUser(auth.slice(7));
+        const user=result.data?.user;
+        if(result.error||user?.is_anonymous===true||!id(user?.id))return send({error:"Sign in required."},401);
+        const {name,args}=badgeAction(input,user.id);
+        const {data,error}=await getServiceClient().rpc(name,args);
+        if(error?.code==="42501")return reading?send({score:null}):unavailable();
+        if(error?.code==="22023")return invalid();
+        if(error)return failed();
+        if(reading){
+          if(data===null||(Number.isInteger(data)&&data>=1&&data<=5))return send({score:data});
+          return failed();
+        }
+        if(input.action==="set_badge_permission"){
+          return data===input.allowed?send({allowed:data}):failed();
+        }
+        if(input.action==="share_badge")return data===true?send({shared:true}):failed();
+        // Revocation is idempotent; do not reveal whether consent previously existed.
+        return typeof data==="boolean"?send({revoked:true}):failed();
+      }catch{return failed();}
+    }
     const keys=Object.keys(input),list=input.action==="list"&&keys.every(k=>["action","company_id","page"].includes(k));
     const create=input.action==="create"&&keys.length===6&&["company_id","employee_id","request_id","score","feedback"].every(k=>keys.includes(k));
     const page=Object.hasOwn(input,"page")?input.page:0;
