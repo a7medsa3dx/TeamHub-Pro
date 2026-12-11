@@ -22,14 +22,16 @@ export function projectManagerCompanyAttendance({employees,records,daysOff}){
   return employees.flatMap(employee=>{
     if(!ID.test(employee?.id??"")||seen.has(employee.id)||typeof employee.active!=="boolean")throw new Error("Invalid staff record.");
     seen.add(employee.id);
-    if(!employee.active)return [];
     const record=attendance.get(employee.id),hours=value=>typeof value==="string"&&
       /^\d{4}-\d\d-\d\dT/.test(value)&&Number.isFinite(Date.parse(value))?value:null;
     const arrival=hours(record?.check_in),departure=hours(record?.check_out),
       rest=hours(record?.break_start),returned=hours(record?.break_end);
     const state=departure?"checked_out":rest&&!returned?"on_break":arrival?
       (record?.attendance_type==="offsite"?"offsite":"present"):leaves.has(employee.id)?"leave":"no_record";
-    return [{name:clean(employee.full_name,120)||clean(employee.employee_code,32),state,arrival,departure,
+    // Current workspace suspension must not erase attendance already recorded
+    // for the selected date, or count suspended staff as missing today.
+    if(!employee.active&&state==="no_record")return [];
+    return [{name:clean(employee.full_name,120)||clean(employee.employee_code,32),state,arrival,departure,suspended:!employee.active,
       late:arrival&&Number.isInteger(record?.late_minutes)&&record.late_minutes>0?record.late_minutes:0}];
   });
 }
@@ -77,11 +79,12 @@ export function installCompanyManagerAttendance({windowRef=globalThis.window,pro
       node.textContent=[row.name||tr("موظف","Employee"),labels[row.state],
         row.arrival?tr("دخول ","In ")+fmt.format(new Date(row.arrival)):"",
         row.departure?tr("انصراف ","Out ")+fmt.format(new Date(row.departure)):"",
-        row.late?tr(`تأخير ${row.late} د`,`${row.late} min late`):""].filter(Boolean).join(" · ");
+        row.late?tr(`تأخير ${row.late} د`,`${row.late} min late`):"",
+        row.suspended?tr("موقوف حاليًا في الشركة","Currently suspended in workspace"):""].filter(Boolean).join(" · ");
       return node;
     }));
     status.textContent=displayed.length?tr(`${displayed.length} موظف`,`${displayed.length} employees`):
-      tr("مفيش موظفين نشطين.","No active staff.");
+      tr("مفيش موظفين لعرضهم في التاريخ ده.","No staff to show for this date.");
     previous.hidden=page===0;next.hidden=(page+1)*PAGE>=displayed.length;
   }
   async function load(){

@@ -19,7 +19,11 @@ const provider={enabled:true,getSnapshot:()=>({authStatus:authUser?"authenticate
 const supabase={auth:{async getSession(){return {data:{session:authUser?{user:{id:authUser}}:null}};}},
  functions:{async invoke(name,{body}){
    if(name!=="company-member-admin-directory"||body.company_id!==company)throw Error("Unexpected roster");
-   return {data:{success:true,company_id:company,employees:[{id:company===north?id(11):id(21),full_name:label()+" Staff",active:true}]}};
+   return {data:{success:true,company_id:company,employees:[
+     {id:company===north?id(11):id(21),full_name:label()+" Staff",active:true},
+     ...(company===north?[{id:id(12),full_name:"Fixture North Past Worker",active:false},
+       {id:id(13),full_name:"Fixture North Suspended Without Record",active:false}]:[]),
+   ]}};
  }},
  from(table){
    if(!["attendance","employee_days_off"].includes(table))throw Error("Unexpected report table");
@@ -30,7 +34,8 @@ const supabase={auth:{async getSession(){return {data:{session:authUser?{user:{i
      window.calls.push({pinned,field,day});
      if(table==="attendance"&&window.hold){window.hold=false;await new Promise(resolve=>{window.release=resolve;});}
      const payload={company_id:window.mismatch?north:pinned,employee_id:pinned===north?id(11):id(21),[field]:day};
-     return {data:table==="attendance"?pinned===north?[{...payload,check_in:day+"T08:00:00Z",late_minutes:7}]:[]:
+     return {data:table==="attendance"?pinned===north?[{...payload,check_in:day+"T08:00:00Z",late_minutes:7},
+        {...payload,employee_id:id(12),check_in:day+"T07:00:00Z",check_out:day+"T14:00:00Z"}]:[]:
         pinned===south?[payload]:[]};
    }};
    return query;
@@ -55,6 +60,8 @@ try{
  await p.goto(origin+"/?off");assert.equal(await panel.count(),0);
  await p.goto(origin+"/");assert.equal(await p.evaluate(()=>window.calls.length),0);
  await open();await panel.getByText(/Fixture North Staff · Present.*7 min late/).waitFor();
+ await panel.getByText(/Fixture North Past Worker · Checked out.*Currently suspended in workspace/).waitFor();
+ assert.doesNotMatch(await panel.textContent(),/Suspended Without Record/);
  await panel.getByLabel("Attendance date").fill("2026-01-05");
  assert.doesNotMatch(await panel.textContent(),/Fixture North Staff/);
  await p.evaluate(()=>{window.hold=true;});
@@ -62,7 +69,7 @@ try{
  await p.waitForFunction(()=>typeof window.release==="function");
  await p.evaluate(()=>{window.chooseSouth();window.release();});
  await p.waitForFunction(()=>!document.querySelector("[data-company-manager-attendance]").open);
- assert.doesNotMatch(await panel.textContent(),/Fixture North Staff/);
+ assert.doesNotMatch(await panel.textContent(),/Fixture North (Staff|Past Worker)/);
  await open();await panel.getByText("Fixture South Staff · Approved leave",{exact:true}).waitFor();
  await p.evaluate(()=>{window.mismatch=true;});
  await panel.getByRole("button",{name:"Load report"}).click();
@@ -70,5 +77,5 @@ try{
  assert.doesNotMatch(await panel.textContent(),/Fixture South Staff/);
  await p.evaluate(()=>window.employee());await panel.waitFor({state:"hidden"});
  assert.ok(await p.evaluate(()=>calls.some(row=>row.day==="2026-01-05")));
- console.log("Chromium manager attendance: default off, date filter, two companies, stale and mismatched rows rejected, role change closed.");
+ console.log("Chromium manager attendance: default off, date filter, two companies, suspended staff history retained, stale and mismatched rows rejected, role change closed.");
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
