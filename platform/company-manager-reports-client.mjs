@@ -67,3 +67,17 @@ export async function loadCompanyManagerReportDetail({supabase,contextProvider,d
     data.report_date !== date)) throw new Error("Invalid company report detail.");
   return {report:data ? {...data,employeeName:employee.full_name} : null,isCurrent:scope.isCurrent};
 }
+
+export async function loadCompanyManagerReportCustomers({supabase,contextProvider,date,reportId}) {
+  if (!validDay(date) || typeof reportId !== "string" || !UUID.test(reportId)) throw new Error("Invalid report selection.");
+  const scope = captureCompanyAdminScope(contextProvider);
+  const {data,error} = await supabase.from("company_report_linked_customers")
+    .select("company_id,report_id,report_date,customer_id,phone,whatsapp_username,notes")
+    .eq("company_id",scope.companyId).eq("report_id",reportId).eq("report_date",date)
+    .order("customer_id").limit(101);
+  if (!scope.isCurrent()) return null;
+  if (error) throw error;
+  if (!Array.isArray(data) || data.some(row => row.company_id !== scope.companyId ||
+    row.report_id !== reportId || row.report_date !== date)) throw new Error("Invalid report customer response.");
+  return {customers:data.slice(0,100),truncated:data.length>100,isCurrent:scope.isCurrent};
+}

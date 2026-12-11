@@ -128,9 +128,10 @@ test("detail UI opens only a listed report and clears notes when a different dat
     getAppLocale:()=>"en",esc:String,num:String,pageHead:(title)=>title,console:{warn(){}},
     loadCompanyAdminEmployeeChoices(){},
     mockList:async()=>({rows:[{id:reportId,employee_id:employeeId,employeeName:"Staff"}],isCurrent:()=>true}),
-    mockDetail:args=>{requests.push(args);return new Promise(resolve=>{resolveDetail=resolve;});}};
+    mockDetail:args=>{requests.push(args);return new Promise(resolve=>{resolveDetail=resolve;});},
+    mockCustomers:async()=>({customers:[{phone:"Synthetic contact",notes:"Linked customer"}],isCurrent:()=>true})};
   vm.runInNewContext(block.replace('import("./platform/company-manager-reports-client.mjs")',
-    'Promise.resolve({loadCompanyManagerReports:mockList,loadCompanyManagerReportDetail:mockDetail})'),ctx);
+    'Promise.resolve({loadCompanyManagerReports:mockList,loadCompanyManagerReportDetail:mockDetail,loadCompanyManagerReportCustomers:mockCustomers})'),ctx);
   await ctx.Owner.renderReports();
   const click=id=>list.onclick({target:{closest:()=>({dataset:{companyReport:id}})}});
   click("not-listed");
@@ -141,6 +142,7 @@ test("detail UI opens only a listed report and clears notes when a different dat
   resolveDetail({report:{notes:"Visible notes",report_date:today},isCurrent:()=>true});
   await new Promise(setImmediate);
   assert.match(detail.innerHTML,/Visible notes/);
+  assert.match(detail.innerHTML,/Linked customer/);
   click(reportId);
   input.value=day;
   await input.onchange();
@@ -148,4 +150,25 @@ test("detail UI opens only a listed report and clears notes when a different dat
   await new Promise(setImmediate);
   assert.equal(detail.hidden,true);
   assert.equal(detail.innerHTML,"");
+});
+
+test("customer details request only the report association view and exact day, report and company", async()=>{
+  const {loadCompanyManagerReportCustomers}=await import("../platform/company-manager-reports-client.mjs");
+  const {options,snapshot}=detailSetup();
+  const resultRow={company_id:companyId,report_id:reportId,report_date:day,customer_id:"synthetic"};
+  const calls=[];
+  const client={from(table){
+    assert.equal(table,"company_report_linked_customers");
+    const q={select:()=>q,eq:(...args)=>(calls.push(args),q),order:()=>q,
+      limit:async count=>{assert.equal(count,101);return {data:Array(101).fill(resultRow)};}};
+    return q;
+  }};
+  const args={...options,supabase:client};
+  const shown=await loadCompanyManagerReportCustomers(args);
+  assert.equal(shown.customers.length,100);
+  assert.equal(shown.truncated,true);
+  assert.deepEqual(calls,[["company_id",companyId],["report_id",reportId],["report_date",day]]);
+  const pending=loadCompanyManagerReportCustomers(args);
+  snapshot.company.active={id:"other"};
+  assert.equal(await pending,null);
 });

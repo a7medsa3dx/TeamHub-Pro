@@ -278,3 +278,16 @@ and reporting deadlines/penalty behavior. Compare the legacy direct path,
 which this draft does not change; retire or constrain that path before
 multi-company activation. Keep the company-mode UI read-only until these
 checks pass; do not apply or deploy this draft against production.
+
+### Exact report-to-customer links
+
+In isolated Staging only, after the tenant-aware views, review
+`20261211_company_report_linked_customers.sql.draft`. Test with
+`scripts/check-company-report-customers-local.mjs` using the pinned PGlite
+setup above. Records must have an explicit matching report ID, company,
+employee, date and campaign (including two null campaign IDs).
+Validate whether existing report writers generate all these fields.
+Do not guess links for older or partially populated rows. Confirm
+authorization and visibility against the real Data API before enabling
+the company mode; the fixture check alone does not verify production
+schemas, operational triggers or API integration.

@@ -15689,6 +15689,15 @@ function ownerCompanyReportDetail(report, en) {
     esc(report.notes || (en ? 'No notes.' : 'لا توجد ملاحظات.')) + '</p>';
 }
 
+function ownerCompanyReportCustomers(result,en) {
+  const rows = result.customers.map(row => '<li><b dir="ltr">' +
+    esc(row.phone || (row.whatsapp_username ? '@' + row.whatsapp_username : '—')) + '</b>' +
+    (row.notes ? '<p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(row.notes) + '</p>' : '') + '</li>').join('');
+  return '<h5>' + (en ? 'Customers linked to this report' : 'العملاء المرتبطين بالتقرير ده') + '</h5>' +
+    (rows ? '<ul>' + rows + '</ul>' : '<p>' + (en ? 'No explicitly linked customers.' : 'مفيش عملاء مرتبطين بالتقرير مباشرةً.') + '</p>') +
+    (result.truncated ? '<p>' + (en ? 'Showing the first 100 linked customers.' : 'ظاهر أول ١٠٠ عميل مرتبط بالتقرير.') + '</p>' : '');
+}
+
 async function renderOwnerCompanyReports(sec, provider, viewId) {
   const en = getAppLocale() === 'en';
   const today = cairoToday();
@@ -15725,7 +15734,7 @@ async function renderOwnerCompanyReports(sec, provider, viewId) {
     }
     box.textContent = en ? 'Loading reports…' : 'جارٍ تحميل التقارير…';
     try {
-      const { loadCompanyManagerReports, loadCompanyManagerReportDetail } = await import("./platform/company-manager-reports-client.mjs");
+      const { loadCompanyManagerReports, loadCompanyManagerReportDetail, loadCompanyManagerReportCustomers } = await import("./platform/company-manager-reports-client.mjs");
       if (!current()) return;
       const result = await loadCompanyManagerReports({
         supabase:db, contextProvider:provider, date, policyDate:cairoToday(),
@@ -15747,7 +15756,17 @@ async function renderOwnerCompanyReports(sec, provider, viewId) {
             supabase:db, contextProvider:provider, date, policyDate:cairoToday(),
             reportId, employeeId:row.employee_id, loadEmployeeChoices:loadCompanyAdminEmployeeChoices
           });
-          if (canRender() && response?.isCurrent()) detail.innerHTML = close + ownerCompanyReportDetail(response.report,en);
+          if (!canRender() || !response?.isCurrent()) return;
+          detail.innerHTML = close + ownerCompanyReportDetail(response.report,en);
+          if (!response.report || typeof loadCompanyManagerReportCustomers !== 'function') return;
+          try {
+            const linked = await loadCompanyManagerReportCustomers({supabase:db,contextProvider:provider,date,reportId});
+            if (canRender() && linked?.isCurrent()) detail.innerHTML += ownerCompanyReportCustomers(linked,en);
+          } catch (error) {
+            if (!canRender()) return;
+            console.warn('[TEAMHUB] Linked report customers failed:', error);
+            detail.innerHTML += '<p>' + (en ? 'Linked customers could not load.' : 'تعذر تحميل العملاء المرتبطين بالتقرير.') + '</p>';
+          }
         } catch (error) {
           if (!canRender()) return;
           console.warn('[TEAMHUB] Company report detail failed:', error);
