@@ -1,9 +1,17 @@
 /** Opt-in tenant entry guard. No legacy/profile data is fetched here. */
 const REVOKED=new Set(["account_inactive","no_active_membership","auth_required"]);
-const isOpen=(snapshot,userId)=>snapshot?.authStatus==="authenticated"&&snapshot.userId===userId&&
-  snapshot.gate?.allowed===true&&snapshot.gate.decision==="open_dashboard";
+export function resolveTenantDashboardRoute(snapshot,userId){
+  const gate=snapshot?.gate,active=snapshot?.company?.active;
+  if(snapshot?.authStatus!=="authenticated"||!userId||snapshot.userId!==userId||gate?.allowed!==true||
+    gate.decision!=="open_dashboard"||!gate.companyId||active?.actor?.user_id!==userId||
+    active.actor.company_id!==gate.companyId||active.company?.id!==gate.companyId||active.actor.role!==gate.role)return null;
+  const shell=gate.role==="member"?"employee":["owner","admin"].includes(gate.role)?"manager":null;
+  return shell?Object.freeze({shell,role:gate.role,companyId:gate.companyId,
+    employeeCode:typeof active.actor.employee_code==="string"?active.actor.employee_code:""}):null;
+}
+const isOpen=(snapshot,userId)=>!!resolveTenantDashboardRoute(snapshot,userId);
 
-export function installCompanyDashboardEntry({windowRef=globalThis.window,provider,onAccessRevoked=()=>{}}={}){
+export function installCompanyDashboardEntry({windowRef=globalThis.window,provider,onAccessRevoked=()=>{},onWorkspaceChanged=()=>{}}={}){
   if(provider?.enabled!==true)return null;
   const doc=windowRef.document,form=doc.getElementById("loginForm"),login=doc.getElementById("loginSection");
   if(!form||!login)throw new Error("Missing workspace login surface.");
@@ -54,14 +62,26 @@ export function installCompanyDashboardEntry({windowRef=globalThis.window,provid
   }
   function sync(){
     const snapshot=provider.getSnapshot(),reason=snapshot.gate?.reason;
-    if(entered&&(snapshot.userId!==entered||snapshot.gate?.decision==="blocked"||snapshot.gate?.decision==="login")){
-      const previous=entered;entered=null;
-      onAccessRevoked(message(reason),snapshot.userId===previous&&REVOKED.has(reason),previous);
+    if(entered){
+      const route=resolveTenantDashboardRoute(snapshot,entered.userId);
+      const roleChanged=snapshot.gate?.decision==="open_dashboard"&&route?.role!==entered.role;
+      if(roleChanged||snapshot.userId!==entered.userId||["blocked","login","select_company"].includes(snapshot.gate?.decision)){
+        const previous=entered.userId;entered=null;
+        onAccessRevoked(roleChanged?
+          tr("اتغيّر دورك في الشركة. سجّل الدخول من جديد.","Your workspace role changed. Sign in again."):message(reason),
+          snapshot.userId===previous&&(roleChanged||REVOKED.has(reason)),previous);
+      }else if(route&&route.companyId!==entered.companyId){
+        entered={...route,userId:entered.userId};
+        onWorkspaceChanged(route);
+      }
     }
     const run=pending;if(!run)return;
     if(snapshot.userId&&snapshot.userId!==run.userId){settle(new Error(message()));return;}
     if(snapshot.userId===run.userId)run.seen=true;
     if(isOpen(snapshot,run.userId)){settle();return;}
+    if(snapshot.userId===run.userId&&snapshot.gate?.decision==="open_dashboard"){
+      settle(new Error(tr("لوحة الدور ده لسه مش متاحة.","This workspace role does not have a dashboard yet.")));return;
+    }
     if(snapshot.userId===run.userId&&snapshot.gate?.decision==="select_company"){renderChoices(snapshot,run);return;}
     if(snapshot.gate?.decision==="blocked"||(run.seen&&snapshot.authStatus==="unauthenticated")){
       settle(new Error(message(reason)));
@@ -79,8 +99,9 @@ export function installCompanyDashboardEntry({windowRef=globalThis.window,provid
       });
     },
     enter(userId){
-      if(!isOpen(provider.getSnapshot(),userId))return false;
-      entered=userId;return true;
+      const route=resolveTenantDashboardRoute(provider.getSnapshot(),userId);
+      if(!route)return null;
+      entered={...route,userId};return route;
     },
     destroy(){
       windowRef.removeEventListener("teamhub:company-context-change",sync);

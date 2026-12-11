@@ -44,7 +44,7 @@ test("legacy department editor, records, and cached entries are not used in comp
   assert.match(companyUi,/A\.customSections = \[\]/);
   assert.doesNotMatch(companyUi,/stCustom\(|db\.from|custom_records/);
   assert.match(html,/Owner\.renderCustom = async function \(id, editRec\) \{\s*if \(companyCustomMode\(\)\) return;/);
-  assert.match(html,/if \(!companyCustomMode\(\)\) A\.customSections\.filter/);
+  assert.match(html,/if \(!tenantShellEnabled\(\) && !companyCustomMode\(\)\) A\.customSections\.filter/);
 });
 
 test("field definitions are read by selected tenant and department, in configured order",async()=>{

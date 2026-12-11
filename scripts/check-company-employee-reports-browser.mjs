@@ -45,7 +45,7 @@ const companies=[
   {id:"00000000-0000-4000-8000-000000000022",name:"Fixture South",role:"member"},
 ];
 const profile={id:employee,full_name:"Synthetic employee",username:"fixture",employee_code:"TEST001",
-  role:"employee",job_title:"Test only",active:true,avatar_url:null};
+  role:"owner",job_title:"Test only",active:true,avatar_url:null};
 const user={id:employee,aud:"authenticated",role:"authenticated",email:"fixture@example.invalid",app_metadata:{},
   user_metadata:{el_lithy_locale:"en"},created_at:"2026-01-01T00:00:00Z"};
 const b64=value=>Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -58,7 +58,8 @@ let holdLeave=false,releaseLeave=()=>{},onLeaveHeld=()=>{};
 const cairoDay=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const later=days=>new Date(Date.parse(cairoDay+"T12:00:00Z")+days*86400000).toISOString().slice(0,10);
 const northLeave=later(1),southLeave=later(2),lateLeave=later(3);
-let loginBlocked=false,contextDenied=false;
+let loginBlocked=false,contextDenied=false,northRole="member";
+const unscopedStartup=[];
 let browser,holdNorth=false,releaseNorth=()=>{},onNorthHeld=()=>{};
 const intercepted=[],contextCalls=[],reportCalls=[],customerCalls=[],assignmentCalls=[],ratingCalls=[];
 try{
@@ -139,8 +140,9 @@ try{
       if(choice===null)return reply(409,{code:"COMPANY_SELECTION_REQUIRED",requires_company_selection:true,companies});
       const company=companies.find(row=>row.id===choice);
       if(!company)return reply(403,{code:"COMPANY_ACCESS_DENIED"});
-      return reply(200,{success:true,actor:{user_id:employee,company_id:company.id,role:"member",employee_code:"TEST001"},
-        company,company_settings:{},available_companies:companies});
+      const role=company.id===companies[0].id?northRole:"member";
+      return reply(200,{success:true,actor:{user_id:employee,company_id:company.id,role,employee_code:"TEST001"},
+        company:{...company,role},company_settings:{},available_companies:companies});
     }
     if(url.pathname==="/rest/v1/rpc/list_company_employee_pending_assignments"){
       const parts=[];for await(const chunk of req)parts.push(chunk);
@@ -174,6 +176,9 @@ try{
         }
         return rows([{company_id:scope,employee_id:employee,leave_date:leaveDate,
           leave_type:company.id===companies[0].id?"annual_leave":"weekly_day_off",reason:"Do not render this fixture"}]);
+      }
+      if(["app_settings","employee_work_schedules","employee_deduction_notifications","employee_task_settings","employee_leave_settings"].includes(table)&&!scope){
+        unscopedStartup.push(table);
       }
       if(table==="profiles")return rows([profile]);
       if(["employee_task_settings","ad_campaigns","daily_reports"].includes(table)&&scope){
@@ -245,6 +250,10 @@ try{
   assert.equal(attendanceWrites.length,0);
   await entry.getByRole("button",{name:companies[0].name,exact:true}).click();
   await dashboard.waitFor();
+  assert.equal(await page.locator("#dashboardSection").isHidden(),true);
+  assert.equal(await page.evaluate(()=>window.APP.isOwner),false);
+  assert.equal(await page.evaluate(()=>window.APP.profile.role),"employee");
+  assert.equal(await page.locator('[data-etab="chat"],[data-etab="sales"]').count(),0);
   await page.waitForFunction(()=>window.APP?.profile?.username==="fixture");
   await page.locator('[data-etab="report"]').click();
   const selector=page.locator("[data-employee-report-company-selector]");
@@ -411,6 +420,20 @@ try{
     await requestPanel.getByText("No requests on this page.").waitFor();
     assert.doesNotMatch(await requestPanel.textContent(),/Fixture South|Fixture employee note|Pending review/);
   }else assert.equal(await requestPanel.count(),0);
+  // If the selected tenant role changes, the prior role's shell and data
+  // must close, even when this identity is a legacy global owner.
+  northRole="admin";
+  await page.evaluate(company=>window.teamHubCompanyContextProvider.selectCompany(company),companies[0].id);
+  await login.waitFor();
+  await page.waitForFunction(async()=>!(await window.db.auth.getSession()).data.session);
+  assert.equal(await dashboard.isHidden(),true);
+  assert.equal(await page.locator("#dashboardSection").isHidden(),true);
+
+  northRole="member";
+  await loginWith("FixtureOnly123");
+  await entry.getByRole("button",{name:companies[0].name,exact:true}).click();
+  await dashboard.waitFor();
+  assert.deepEqual(unscopedStartup,[]);
   contextDenied=true;
   const activeCompany=await page.evaluate(()=>window.teamHubCompanyContextProvider.getSnapshot().gate.companyId);
   await page.evaluate(company=>window.teamHubCompanyContextProvider.selectCompany(company),activeCompany);

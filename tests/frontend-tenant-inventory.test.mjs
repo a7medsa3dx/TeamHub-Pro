@@ -11,7 +11,7 @@ const edge = new Set([...html.matchAll(/functions\.invoke\(\s*["']([^"']+)["']/g
 test("frontend tenant cutover baseline matches the measured production file", () => {
   assert.equal(fromMatches.length, 260);
   assert.equal(resources.size, 53);
-  assert.equal((html.match(/employee_code/g) || []).length, 45);
+  assert.equal((html.match(/employee_code/g) || []).length, 48);
   assert.equal((html.match(/company_id/g) || []).length, 3);
   assert.equal(rpc.size, 9);
   assert.equal(edge.size, 7);

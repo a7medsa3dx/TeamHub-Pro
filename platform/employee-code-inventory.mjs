@@ -12,7 +12,7 @@ const classifyLine = line => {
   if (/daily_reports|reportEscapeHtml|attendanceRows|sortStaff|STAFF_ORDER|employee_code.*report|report.*employee_code/i.test(line)) {
     return "attendance_or_reporting";
   }
-  if (/select\s*\([^)]*employee_code|order\(["']employee_code|employee_code\s*\+|\.employee_code/.test(line)) {
+  if (/select\s*\([^)]*employee_code|order\(["']employee_code|employee_code\s*\+|employee_code:\s*route\.employeeCode|\.employee_code/.test(line)) {
     return "employee_directory_or_display";
   }
   return "unclassified";

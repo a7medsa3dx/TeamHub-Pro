@@ -720,3 +720,14 @@ other session. The loopback full-app smoke covers denied credentials,
 suspended login, reactivation, no protected panels before selection, and
 revocation after successful sign-in. This does not prove deployment-wide
 revocation latency (a server recheck is required) or real Auth/RLS behavior.
+
+In tenant mode the shell uses the verified workspace role, not the
+global legacy profile role. An owner of the original system who is only
+a member of another company sees the member shell. The scoped baseline
+keeps only reviewed shell routes (owner/admin Home and Leave; member
+Today, Reports, Customers and Account surfaces) and does not boot legacy
+unscoped settings, chat or deductions.
+Manager/team-leader shell routes are not yet enabled. A workspace role
+change closes the previous UI; a same-role switch updates the scoped
+employee code. This is a fail-closed development step, not final feature
+cutover or proof of hosted authorization.

@@ -16,14 +16,14 @@ function harness(load, loadCompanyHomeSales = async () => ({
   const sales = {innerHTML:""}, reports = {innerHTML:""};
   const listeners = {};
   const queries = [];
-  const snapshot = {enabled:true,company:{active},gate};
+  const snapshot = {enabled:true,userId:"owner-fixture",company:{active},gate};
   const provider = {enabled:true,getSnapshot:() => snapshot};
   const window = {
     teamHubCompanyContextProviderReady: Promise.resolve(provider),
     addEventListener(type, cb){listeners[type] = cb;}
   };
   const scope = {
-    window, Owner:{}, A:{activeNav:"home"}, $: id => id === "homeWidgets" ? box : id === "homeCompanySales" ? sales : id === "homeCompanyReports" ? reports : null,
+    window, Owner:{}, A:{activeNav:"home",isOwner:true,profile:{id:"owner-fixture"}}, $: id => id === "homeWidgets" ? box : id === "homeCompanySales" ? sales : id === "homeCompanyReports" ? reports : null,
     db:{from: table => {queries.push(table); throw Error("Unexpected legacy query");}},
     document:{documentElement:{lang:"en"}}, cairoToday:() => "2026-12-11",
     getAppLocale:() => "en", num:String, esc: String, console:{warn(){}}

@@ -7895,6 +7895,18 @@ async function loadEmployeeEmploymentTerms(profile) {
 }
 
     
+    function tenantShellEnabled() {
+      return window.teamHubCompanyContextBootstrapEnabled === true || window.teamHubCompanyContextProvider?.enabled === true;
+    }
+
+    function updateTenantWorkspaceIdentity(route) {
+      const state = window.EL?.A;
+      if (!state?.profile || !tenantShellEnabled()) return;
+      state.profile.employee_code = route.employeeCode;
+      $("staffCode").textContent = route.employeeCode;
+      $("employeeCode").textContent = route.employeeCode;
+    }
+
     function closeTenantDashboardAccess(message, signOut, expectedUser) {
       if (window.EL?.A) {
         window.EL.A.profile = null;
@@ -7926,8 +7938,7 @@ async function loadEmployeeEmploymentTerms(profile) {
         throw new Error("تعذر التحقق من حساب المستخدم.");
       }
 
-      const mustVerifyCompany = window.teamHubCompanyContextBootstrapEnabled === true ||
-        window.teamHubCompanyContextProvider?.enabled === true;
+      const mustVerifyCompany = tenantShellEnabled();
       let entry = null;
       if (mustVerifyCompany) {
         try {
@@ -7942,7 +7953,7 @@ async function loadEmployeeEmploymentTerms(profile) {
         }
       }
 
-      const { data: profile, error } = await db
+      const { data: globalProfile, error } = await db
         .from("profiles")
         .select("id, full_name, employee_code, username, role, job_title, avatar_url, active")
         .eq("id", userData.user.id)
@@ -7952,7 +7963,8 @@ async function loadEmployeeEmploymentTerms(profile) {
         throw new Error("تعذر التحقق من بيانات الحساب. تحقق من اتصال الإنترنت ثم أعد المحاولة.");
       }
 
-      if (!profile || (profile.role === "employee" && profile.active !== true)) {
+      if (!globalProfile || globalProfile.id !== userData.user.id ||
+          ((entry || globalProfile.role === "employee") && globalProfile.active !== true)) {
         const savedLocale = (() => {
           try {
             return userData.user.user_metadata?.el_lithy_locale ||
@@ -7973,10 +7985,18 @@ async function loadEmployeeEmploymentTerms(profile) {
           : "تم إيقاف حسابك عن استخدام TEAMHUB حاليًا.");
         return;
       }
-      if (entry && !entry.enter(userData.user.id)) {
+      const route = entry?.enter(userData.user.id);
+      if (entry && !route) {
         closeTenantDashboardAccess("Workspace access could not be verified.", true, userData.user.id);
         return;
       }
+      // Legacy display components expect an owner/employee string. In tenant
+      // mode this is a view projection only, never the global profile role.
+      const profile = route ? {...globalProfile,
+        role: route.shell === "manager" ? "owner" : "employee",
+        employee_code: route.employeeCode,
+        tenantRole: route.role
+      } : globalProfile;
       // Share the verified identity with the post-login initializer.
       if (window.EL?.A) {
         window.EL.A.profile = profile;
@@ -7987,6 +8007,18 @@ async function loadEmployeeEmploymentTerms(profile) {
     $("employeeName").textContent = profile.full_name;
 $("employeeCode").textContent = profile.employee_code;
 $("employeeRole").textContent = profile.job_title || "غير محدد";
+
+if (route) {
+  if (route.shell === "manager") showSection("dashboardSection");
+  else {
+    $("staffName").textContent = profile.full_name;
+    $("staffCode").textContent = profile.employee_code;
+    $("staffJobTitle").textContent = profile.job_title || "غير محدد";
+    showSection("employeeDashboardSection");
+  }
+  showMessage("تم تسجيل الدخول بنجاح.");
+  return;
+}
 
 if (profile.role === "owner") {
   showSection("dashboardSection");
@@ -15236,8 +15268,9 @@ const GROUP_NAMES = { clients: 'نظام العملاء', tools: 'الأدوات
 function proxy(btnId, key) { A.activeNav = key; const b = $(btnId); if (b) b.click(); }
 function openOwner(sec, key, render) { A.activeNav = key; window.showSection(sec); render(); }
 function navItems() {
-  const items = BUILTIN.map(b => Object.assign({ label: lab('nav.' + b.key) }, b));
-  if (!companyCustomMode()) A.customSections.filter(s => s.active).forEach(s => items.push({ key: 'cs:' + s.id, label: s.title, icon: s.icon, grp: 'custom', color: s.color,
+  const enabledItems = tenantShellEnabled() ? BUILTIN.filter(item => ["home","daysoff"].includes(item.key)) : BUILTIN;
+  const items = enabledItems.map(b => Object.assign({ label: lab('nav.' + b.key) }, b));
+  if (!tenantShellEnabled() && !companyCustomMode()) A.customSections.filter(s => s.active).forEach(s => items.push({ key: 'cs:' + s.id, label: s.title, icon: s.icon, grp: 'custom', color: s.color,
     go: () => { A.activeNav = 'cs:' + s.id; window.showSection('customSectionView'); Owner.renderCustom(s.id); } }));
   const order = A.nav.order || [];
   items.sort((a, b) => {
@@ -15281,6 +15314,9 @@ function paintActive() {
 // استبدال showSection القديمة بنسخة تدير الشكل الجديد
 const origShowSection = window.showSection;
 window.showSection = function (id) {
+  if (tenantShellEnabled() && MGR.includes(id) &&
+      (!A.isOwner || !["dashboardSection","employeeDaysOffSection"].includes(id) ||
+       !["owner","admin"].includes(window.teamHubCompanyContextProvider?.getSnapshot().gate?.role))) return;
   ALL_SECTIONS.forEach(s => { const el = $(s); if (el) el.classList.add('hidden'); });
   const target = $(id); if (target) target.classList.remove('hidden');
   const mode = MGR.includes(id) ? 'manager' : id === 'employeeDashboardSection' ? 'employee' : 'auth';
@@ -15314,6 +15350,16 @@ window.showDashboard = async function () {
   try { await afterLogin(); } catch (e) { console.error('afterLogin', e); }
 };
 async function afterLogin() {
+  if (tenantShellEnabled()) {
+    const snapshot = window.teamHubCompanyContextProvider?.getSnapshot();
+    if (!A.profile || !A.authUser || snapshot?.userId !== A.profile.id || snapshot?.gate?.allowed !== true ||
+        snapshot.gate.role !== A.profile.tenantRole) return;
+    applyAppLocale(getAppLocale(), false);
+    if (A.isOwner) { buildSidebar(); void Owner.renderHome(); }
+    else { Emp.buildNav(); Emp.paintHero(); Emp.tab('today', true); }
+    document.body.classList.add('el-app-ready');
+    return;
+  }
   const authUser = A.authUser || (await db.auth.getUser()).data?.user;
   if (!authUser) return;
   A.authUser = authUser;
@@ -15762,7 +15808,7 @@ window.addEventListener('teamhub:company-context-change', event => {
   ++ownerHomeLoadId;
   const box = $('homeWidgets');
   if (box) box.replaceChildren();
-  if (A.activeNav === 'home' && event.detail.gate?.decision === 'open_dashboard' &&
+  if (A.isOwner && A.profile?.id === event.detail.userId && A.activeNav === 'home' && event.detail.gate?.decision === 'open_dashboard' &&
       ['owner', 'admin'].includes(event.detail.gate.role)) {
     void Owner.renderHome();
   }
@@ -18394,7 +18440,8 @@ Emp.buildNav = function () {
   const excluded = !companyEmployeeReportsEnabled() && !employeeTaskEnabled(A.profile?.id, 'daily_reports_required', true);
   const reportPanel = document.querySelector('.emp-tab[data-tab="report"]');
   if (reportPanel) reportPanel.style.display = excluded ? 'none' : '';
-  const visibleTabs = TABS.filter(t => !excluded || t[0] !== 'report');
+  const visibleTabs = TABS.filter(t => (!excluded || t[0] !== 'report') &&
+    (!tenantShellEnabled() || ['today','report','customers','account'].includes(t[0])));
   // Distribute the available width evenly across the tabs actually shown.
   nav.style.gridTemplateColumns = 'repeat(' + visibleTabs.length + ', minmax(0, 1fr))';
   nav.innerHTML = visibleTabs.map(t => '<button type="button" data-etab="' + t[0] + '" style="position:relative;min-width:0;justify-content:center;white-space:nowrap">' + icon(t[1], 22) + '<span>' + esc(lab('emp.' + t[0])) + '</span>' +
@@ -18490,6 +18537,7 @@ Emp.checkForgottenCheckout = async function(){
 };
 
 Emp.tab = function (name, silent) {
+  if (tenantShellEnabled() && !['today','report','customers','account'].includes(name)) name = 'today';
   const previousTab = A.empTab;
   if (name === 'report' && !companyEmployeeReportsEnabled() && !employeeTaskEnabled(A.profile?.id, 'daily_reports_required', true)) name = 'today';
   if (previousTab === 'chat' && name !== 'chat') window.ELChat?.close();
@@ -18506,7 +18554,7 @@ Emp.tab = function (name, silent) {
   if (name === 'sales') Emp.renderTeam();
   if (name === 'report') Emp.renderReport();
   if (name === 'customers') Emp.renderCustomers();
-  if (name === 'account') setTimeout(Emp.renderOwnProfileControls, 0);
+  if (name === 'account' && !tenantShellEnabled()) setTimeout(Emp.renderOwnProfileControls, 0);
 };
 Emp.renderOwnProfileControls = async function(){
   const tab=document.querySelector('.emp-tab[data-tab="account"]'); if(!tab||!me()||isPreview())return;
@@ -18570,7 +18618,7 @@ Emp.refreshToday = async function () {
     box.innerHTML = '';
     box.classList.add('hide-me');
   }
-  await Emp.loadDeductionNotifications();
+  if (!tenantShellEnabled()) await Emp.loadDeductionNotifications();
 };
 Emp.loadDeductionNotifications = async function () {
   const host = $('employeeDeductionNotifications');
@@ -22929,7 +22977,8 @@ button:disabled{opacity:.56;cursor:not-allowed;}
         windowRef: window,
         supabase: window.db,
         enabled: teamHubCompanyContextEnabled,
-        onAccessRevoked: closeTenantDashboardAccess
+        onAccessRevoked: closeTenantDashboardAccess,
+        onWorkspaceChanged: updateTenantWorkspaceIdentity
       }))
       .catch(error => {
         console.error("TEAMHUB company context bootstrap could not load", error);
