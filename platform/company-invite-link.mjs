@@ -1,4 +1,5 @@
 import {acceptFirstInviteWithAuth,createFirstInviteAuthClient} from "./company-first-invite-client.mjs";
+import {resolveTenantDashboardRoute} from "./company-dashboard-entry.mjs";
 const TOKEN=/^[0-9a-f]{64}$/i;
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const INVITED_ROLES=new Set(["admin","manager","team_leader","member"]);
@@ -96,8 +97,13 @@ export function installCompanyInviteLink({windowRef=globalThis.window,provider,s
       if(action==="open"&&receipt?.user===user&&ready){
         const selected=await provider.selectCompany(receipt.company);
         if(!current(key,user))return;
-        if(selected.gate?.allowed&&selected.gate.companyId===receipt.company){destroy();return;}
-        status.textContent=tr("الشركة لسه مش متاحة للفتح بالدور ده.","The company dashboard is not available for this role yet.");
+        const route=resolveTenantDashboardRoute(selected,user,{
+          teamLeaderEnabled:windowRef.TEAMHUB_COMPANY_TEAM_LEADER_DASHBOARD_ENABLED===true,
+        });
+        if(route?.companyId===receipt.company&&route.role===receipt.role){destroy();return;}
+        ready=false;
+        status.textContent=tr("الدعوة اتقبلت، لكن لوحة الشركة مش متاحة للدور ده دلوقتي.",
+          "The invitation was accepted, but the company dashboard is not available for this role yet.");
         return;
       }
       if(action!=="accept"||!token||receipt)return;
@@ -129,7 +135,11 @@ export function installCompanyInviteLink({windowRef=globalThis.window,provider,s
           status.textContent=receipt?tr("اتقبلت الدعوة، لكن قائمة الشركات لسه ما اتحدّثتش.","Invitation accepted, but the company list has not updated yet."):
             tr("مقدرناش نأكد قبول الدعوة. راجع قائمة شركاتك قبل ما تحاول تاني.",
               "Acceptance could not be confirmed. Check your companies before trying again.");
-        }else status.textContent=tr("تعذر تحديث الشركة. جرّب مرة تانية.","Could not refresh the company. Try again.");
+        }else{
+          ready=false;
+          status.textContent=tr("تعذر فتح أو تحديث الشركة. حدّث قائمة الشركات وجرّب تاني.",
+            "Could not open or refresh the company. Refresh your companies and try again.");
+        }
       }
     }finally{if(!closed&&key===revision){busy=false;render();}}
   }
