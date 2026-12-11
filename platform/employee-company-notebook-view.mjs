@@ -49,53 +49,77 @@ export function mountEmployeeCompanyNotebook({
         latest.gate.allowed === true && latest.gate.decision === "open_dashboard";
     }
 
-    async function show({label, load, empty, error, task}) {
+    function show({label, load, empty, error, retryLabel, task}) {
       const group = add(section, "section");
       group.setAttribute("aria-label", label);
       add(group, "h3", label);
-      const status = add(group, "p", text("جارٍ التحميل…", "Loading…"));
+      const status = add(group, "p");
       status.setAttribute("role", "status");
-      try {
-        const result = await load({supabase, provider, employeeId});
-        if (!current() || !result?.isCurrent() || result.companyId !== gate.companyId) return;
-        if (!result.rows.length) {
-          status.textContent = empty;
-          return;
-        }
-        const entries = doc.createElement("ul");
-        for (const row of result.rows) {
-          const item = add(entries, "li");
-          if (row.title) add(item, "h4", row.title).setAttribute("dir", "auto");
-          const body = add(item, "p", row.body);
-          body.setAttribute("dir", "auto");
-          body.style.whiteSpace = "pre-wrap";
-          add(item, "small", row.visibility === "company"
-            ? text("مرئية داخل الشركة فقط", "Visible within this company")
-            : text("خاصة", "Private"));
-          if (task) {
-            add(item, "p", row.completed ? text("مكتملة", "Completed") : text("غير مكتملة", "Incomplete"));
-            if (row.dueAt) {
-              const due = add(item, "p", text("الموعد ", "Due "));
-              add(due, "time", dates.format(new Date(row.dueAt))).dateTime = row.dueAt;
+      let retry = null;
+      let loading = false;
+
+      async function refresh() {
+        if (loading || !current()) return;
+        loading = true;
+        if (retry) retry.disabled = true;
+        status.textContent = text("جارٍ التحميل…", "Loading…");
+        try {
+          const result = await load({supabase, provider, employeeId});
+          if (!current()) return;
+          if (!result?.isCurrent() || result.companyId !== gate.companyId) throw new Error("Notebook context changed.");
+          if (retry) { retry.remove(); retry = null; }
+          if (!result.rows.length) {
+            status.textContent = empty;
+            return;
+          }
+          const entries = doc.createElement("ul");
+          for (const row of result.rows) {
+            const item = add(entries, "li");
+            if (row.title) add(item, "h4", row.title).setAttribute("dir", "auto");
+            const body = add(item, "p", row.body);
+            body.setAttribute("dir", "auto");
+            body.style.whiteSpace = "pre-wrap";
+            add(item, "small", row.visibility === "company"
+              ? text("مرئية داخل الشركة فقط", "Visible within this company")
+              : text("خاصة", "Private"));
+            if (task) {
+              add(item, "p", row.completed ? text("مكتملة", "Completed") : text("غير مكتملة", "Incomplete"));
+              if (row.dueAt) {
+                const due = add(item, "p", text("الموعد ", "Due "));
+                add(due, "time", dates.format(new Date(row.dueAt))).dateTime = row.dueAt;
+              }
             }
           }
+          status.remove();
+          group.append(entries);
+        } catch {
+          if (!current()) return;
+          status.textContent = error;
+          if (!retry) {
+            retry = add(group, "button", retryLabel);
+            retry.type = "button";
+            retry.className = "btn sec";
+            retry.addEventListener("click", () => { if (retry) void refresh(); });
+          }
+          retry.disabled = false;
+        } finally {
+          loading = false;
         }
-        status.remove();
-        group.append(entries);
-      } catch {
-        if (current()) status.textContent = error;
       }
+      void refresh();
     }
 
-    void show({
+    show({
       label:text("ملاحظاتي", "My notes"), load:loadCompanyEmployeeNotes,
       empty:text("مفيش ملاحظات في الشركة دي.", "No notes in this company."),
       error:text("تعذر تحميل ملاحظات الشركة دي.", "Could not load notes for this company."),
+      retryLabel:text("أعد تحميل الملاحظات", "Retry notes"),
     });
-    void show({
+    show({
       label:text("مهامي", "My tasks"), load:loadCompanyEmployeeTasks, task:true,
       empty:text("مفيش مهام في الشركة دي.", "No tasks in this company."),
       error:text("تعذر تحميل مهام الشركة دي.", "Could not load tasks for this company."),
+      retryLabel:text("أعد تحميل المهام", "Retry tasks"),
     });
   }
 

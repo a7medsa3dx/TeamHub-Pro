@@ -12,8 +12,8 @@ const records = [
   {id:id(14), company_id:south, kind:"task", body:"South task", is_completed:false, due_at:null},
 ].map(row => ({...row, employee_id:employee, title:null, updated_at:stamp}));
 
-class Element {
-  constructor(tag, doc) { this.tag = tag; this.ownerDocument = doc; }
+class Element extends EventTarget {
+  constructor(tag, doc) { super();this.tag = tag; this.ownerDocument = doc; }
   children = [];
   attributes = {};
   style = {};
@@ -130,5 +130,30 @@ test("empty notes and tasks have independent notices", async () => {
   const mounted = mountEmployeeCompanyNotebook({...h.options, enabled:true});
   await settle();
   assert.match(h.root.textContent, /No notes in this company.*No tasks in this company/);
+  mounted.destroy();
+});
+
+test("failed notes can be retried without reloading tasks or carrying controls across workspaces",async()=>{
+  let failures=1;
+  const h=fixture({respond:(filters,data)=>filters.kind==="note"&&failures-->0?{error:new Error("fixture offline")}:{data}});
+  const mounted=mountEmployeeCompanyNotebook({...h.options,enabled:true});
+  await settle();
+  const retry=h.root.nodes("button")[0];
+  assert.ok(retry,"a failed notes list has a retry control");
+  assert.equal(retry.textContent,"Retry notes");
+  assert.match(h.root.textContent,/North task/);
+  retry.dispatchEvent(new Event("click"));
+  retry.dispatchEvent(new Event("click"));
+  await settle();
+  assert.match(h.root.textContent,/North shared note/);
+  assert.equal(h.calls.filter(c=>c.filters.kind==="task").length,1);
+  assert.equal(h.calls.filter(c=>c.filters.kind==="note").length,2);
+  h.choose(south);h.fire();await settle();
+  const calls=h.calls.length;
+  retry.dispatchEvent(new Event("click"));
+  await settle();
+  assert.equal(h.calls.length,calls);
+  assert.match(h.root.textContent,/South private note/);
+  assert.doesNotMatch(h.root.textContent,/North shared note/);
   mounted.destroy();
 });
