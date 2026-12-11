@@ -254,3 +254,27 @@ TEAMHUB_PGLITE_MODULE="$deps/node_modules/@electric-sql/pglite/dist/index.js" \
 It does not use Supabase credentials or a database URL. Passing does not
 validate the operational backfill, real Supabase Auth/API, Edge Functions,
 Storage, Realtime or any production-compatible staging configuration.
+
+### Local report-control SQL smoke (no hosted project)
+
+After installing the pinned PGlite dependency above, run:
+
+```sh
+TEAMHUB_PGLITE_MODULE="$deps/node_modules/@electric-sql/pglite/dist/index.js" \
+  node scripts/check-company-report-controls-local.mjs
+```
+
+This applies the real membership and report-control RPC drafts to two
+synthetic workspaces with minimal deferral/exemption table fixtures. It
+checks authentication, owner/admin and target membership, cross-company
+isolation, date and deadline validation, Cairo return dates, idempotent
+writes, and scoped removal. It does not test the deployed Data API or all
+operational migrations, triggers, grants, or policies.
+
+For isolated Staging only, review `20261211_company_report_control_mutations.sql.draft`
+after workspace roles, operational tenant columns and constraints. Verify
+the actual table defaults, tenant foreign keys, grants, write policies,
+and reporting deadlines/penalty behavior. Compare the legacy direct path,
+which this draft does not change; retire or constrain that path before
+multi-company activation. Keep the company-mode UI read-only until these
+checks pass; do not apply or deploy this draft against production.
