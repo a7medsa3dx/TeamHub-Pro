@@ -1,9 +1,12 @@
 import {mountProfilePostRemoval} from "./profile-post-removal.mjs";
+import {createProfilePostImageUploader} from "./profile-post-image-upload.mjs";
 import {mountProfilePostEditor} from "./profile-post-editor.mjs";
 import {createProfileTextPostsClient} from "./profile-text-posts-client.mjs";
 
-export function mountProfileTextPostsView({root,supabase,sessionUserId,documentRef=globalThis.document,locale="ar",publicationEnabled=false,editingEnabled=false,removalEnabled=false}={}) {
+export function mountProfileTextPostsView({root,supabase,sessionUserId,documentRef=globalThis.document,locale="ar",publicationEnabled=false,editingEnabled=false,removalEnabled=false,imageUploadEnabled=false}={}) {
   const client=createProfileTextPostsClient({supabase,sessionUserId});
+  const upload=imageUploadEnabled===true?createProfilePostImageUploader({supabase,sessionUserId}):null;
+  const imageAttempts=new Map();
   const tr=(ar,en)=>locale==="en"?en:ar;
   const element=(tag,text)=>{
     const node=documentRef.createElement(tag);
@@ -56,7 +59,12 @@ export function mountProfileTextPostsView({root,supabase,sessionUserId,documentR
         action.addEventListener("click",()=>{
           if(destroyed||busy||rowAction||!details.open||currentData!==data)return;
           dismiss();
-          rowAction=mountProfilePostEditor({root:slot,element,tr,client,post,
+          let imageUpload;
+          if(upload&&post.visibility==="private"){
+            if(!imageAttempts.has(post.id))imageAttempts.set(post.id,new Map());
+            imageUpload={upload,attempts:imageAttempts.get(post.id)};
+          }
+          rowAction=mountProfilePostEditor({root:slot,element,tr,client,post,imageUpload,
             isCurrent:()=>!destroyed&&details.open&&currentData===data,
             onCancel:()=>{closeRowAction();action.focus?.();},
             onSaved:updated=>{
@@ -161,5 +169,5 @@ export function mountProfileTextPostsView({root,supabase,sessionUserId,documentR
     }finally{if(!destroyed)setBusy(false);}
     if(!destroyed)await load(0,tr("اتحفظت المسودة الخاصة.","Private draft saved."));
   });
-  return Object.freeze({destroy(){destroyed=true;closeRowAction();dismiss();currentData=null;rowButtons=[];input.value="";root.replaceChildren();}});
+  return Object.freeze({destroy(){destroyed=true;closeRowAction();imageAttempts.clear();dismiss();currentData=null;rowButtons=[];input.value="";root.replaceChildren();}});
 }

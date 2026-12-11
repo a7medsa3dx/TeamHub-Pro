@@ -1,5 +1,7 @@
+import {mountProfilePostImageUpload} from "./profile-post-image-upload.mjs";
+
 /** A single opt-in editor for one row and its current audience/revision. */
-export function mountProfilePostEditor({root,element,tr,client,post,isCurrent,onCancel,onSaved}){
+export function mountProfilePostEditor({root,element,tr,client,post,isCurrent,onCancel,onSaved,imageUpload}){
   const publicPost=post.visibility==="public";
   const form=element("form"),status=element("p"),audience=element("p"),label=element("label");
   const input=element("textarea"),latest=element("p"),save=element("button"),reload=element("button"),cancel=element("button");
@@ -14,10 +16,20 @@ export function mountProfilePostEditor({root,element,tr,client,post,isCurrent,on
   save.type="submit";reload.type=cancel.type="button";
   form.append(audience,status,label,latest,save,reload,cancel);root.replaceChildren(form);
   let current=null,destroyed=false,busy=false,loaded=false,needsReload=false;
+  let imageView=null;
   const alive=()=>!destroyed&&isCurrent();
+  const imageRoot=imageUpload&&post.visibility==="private"?element("div"):null;
+  if(imageRoot)form.append(imageRoot);
   const reflect=()=>{
     label.hidden=!loaded;latest.hidden=!latest.textContent;input.disabled=busy;
     save.disabled=busy||!current||needsReload;reload.hidden=busy||!needsReload;
+    if(imageRoot){
+      imageRoot.hidden=!current||needsReload;
+      if(!imageRoot.hidden&&!imageView){
+        imageView=mountProfilePostImageUpload({root:imageRoot,element,tr,post,
+          attempts:imageUpload.attempts,upload:imageUpload.upload,isCurrent:()=>alive()&&Boolean(current)&&!needsReload});
+      }
+    }
   };
   async function load(){
     if(!alive()||busy)return;
@@ -63,5 +75,5 @@ export function mountProfilePostEditor({root,element,tr,client,post,isCurrent,on
   reload.addEventListener("click",load);
   cancel.addEventListener("click",onCancel);
   reflect();const ready=load();
-  return Object.freeze({ready,destroy(){destroyed=true;current=null;input.value="";latest.textContent="";root.replaceChildren();}});
+  return Object.freeze({ready,destroy(){destroyed=true;imageView?.destroy();current=null;input.value="";latest.textContent="";root.replaceChildren();}});
 }
