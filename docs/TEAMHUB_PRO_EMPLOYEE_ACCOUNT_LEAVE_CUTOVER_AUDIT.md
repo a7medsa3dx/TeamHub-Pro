@@ -60,3 +60,17 @@ Status: implementation audit; all tenant cutovers remain gated and unapplied.
 - Company-context bootstrap remains hard-disabled in the frontend.
 - Member-administration, username-update, and leave-settings Edge Function gates remain disabled.
 - No SQL draft was applied, no live table or record was changed, no Edge Function was deployed, and PR #9 was not merged.
+
+### Owner/admin workspace staff panel
+
+The tenant bootstrap mounts a read-only staff panel in the manager home only
+when `TEAMHUB_COMPANY_STAFF_ROSTER_ENABLED === true`. The browser requests the
+company roster only after the user opens the panel, binds the request to the
+verified Auth session and workspace, and clears the old list on workspace
+change, sign-out, role loss or closing the panel. It does not call the
+legacy global profile query or expose account actions. Administrators can see
+active and suspended company memberships; global account status is governed
+separately by the existing roster endpoint.
+
+Keep the frontend flag and the existing member-management service flag off in
+production. The local browser fixture is not evidence for hosted staging.
