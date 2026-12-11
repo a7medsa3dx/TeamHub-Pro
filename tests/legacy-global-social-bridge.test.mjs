@@ -36,3 +36,10 @@ test("profile privacy is separately opt-in and clears on identity transition", (
   assert.match(bridge, /if \(id !== sessionUserId\) unmount\(\)/);
   assert.doesNotMatch(html, /TEAMHUB_PROFILE_PRIVACY_ENABLED\s*=\s*true/);
 });
+
+test("own profile text posts stay separately off and clear with the main social session", () => {
+  assert.match(bridge, /TEAMHUB_PROFILE_TEXT_POSTS_ENABLED === true/);
+  assert.match(bridge, /textPostsView\?\.destroy\(\)/);
+  assert.match(bridge, /mountProfileTextPostsView\(\{root:postsRoot,supabase:db,sessionUserId/);
+  assert.doesNotMatch(html, /TEAMHUB_PROFILE_TEXT_POSTS_ENABLED\s*=\s*true/);
+});

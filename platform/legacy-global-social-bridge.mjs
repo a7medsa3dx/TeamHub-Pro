@@ -1,3 +1,4 @@
+import { mountProfileTextPostsView } from "./profile-text-posts-view.mjs";
 import { mountProfilePrivacyView } from "./profile-privacy-view.mjs";
 import { mountGlobalSocialRuntime } from "./global-social-runtime.mjs";
 import { mountAcceptedConnectionConversation } from "./accepted-connection-conversation.mjs";
@@ -13,6 +14,7 @@ export function installLegacyGlobalSocialBridge({
   documentRef = globalThis.document,
   windowRef = globalThis.window,
   enabled = windowRef?.TEAMHUB_GLOBAL_SOCIAL_ENABLED === true,
+  textPostsEnabled = windowRef?.TEAMHUB_PROFILE_TEXT_POSTS_ENABLED === true,
   privacyEnabled = windowRef?.TEAMHUB_PROFILE_PRIVACY_ENABLED === true,
   messagingEnabled = windowRef?.TEAMHUB_CONNECTION_MESSAGING_ENABLED === true,
 } = {}) {
@@ -24,6 +26,7 @@ export function installLegacyGlobalSocialBridge({
 
   let runtime = null;
   let privacyView = null;
+  let textPostsView = null;
   let sessionUserId = null;
   let authVersion = 0;
   let conversation = null;
@@ -46,6 +49,8 @@ export function installLegacyGlobalSocialBridge({
   };
   const unmount = () => {
     clearConversation();
+    textPostsView?.destroy();
+    textPostsView = null;
     privacyView?.destroy();
     privacyView = null;
     runtime?.destroy();
@@ -101,6 +106,12 @@ export function installLegacyGlobalSocialBridge({
       const privacyRoot = documentRef.createElement("div");
       shell.append(privacyRoot);
       privacyView = mountProfilePrivacyView({root:privacyRoot,supabase:db,sessionUserId,documentRef,locale:locale()});
+    }
+
+    if (textPostsEnabled === true) {
+      const postsRoot = documentRef.createElement("div");
+      shell.append(postsRoot);
+      textPostsView = mountProfileTextPostsView({root:postsRoot,supabase:db,sessionUserId,documentRef,locale:locale()});
     }
 
     runtime = mountGlobalSocialRuntime({

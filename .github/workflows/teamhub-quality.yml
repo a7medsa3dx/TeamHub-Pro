@@ -175,7 +175,7 @@ jobs:
       - name: Verify self-service global profile privacy settings
         run: node --test tests/validate-profile-privacy-settings.test.mjs
       - name: Test private profile post handler
-        run: node --test tests/profile-text-posts-foundation.test.mjs tests/profile-text-posts-handler.test.mjs
+        run: node --test tests/profile-text-posts-foundation.test.mjs tests/profile-text-posts-handler.test.mjs tests/profile-text-posts-view.test.mjs
       - name: Verify authenticated global profile avatar updates
         run: node --test tests/validate-employee-avatar-update.test.mjs
       - name: Verify authenticated global block management endpoint

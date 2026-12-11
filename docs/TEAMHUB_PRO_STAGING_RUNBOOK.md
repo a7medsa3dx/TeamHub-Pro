@@ -312,7 +312,12 @@ drafts. Posts default to private and are visible to their active author.
 A post marked public is visible to other signed-in active users only while
 the author is active, discoverable, has a public profile, and neither side
 has blocked the other. There is no anonymous read or direct client write.
-The drafts are unapplied with no UI, media, custom audiences, or reactions.
+The drafts are unapplied. The actual social shell contains a separate
+signed-in own-posts panel for reading and explicitly saving private drafts.
+It remains off unless both global social and `TEAMHUB_PROFILE_TEXT_POSTS_ENABLED`
+are enabled, and the service retains its default-off server gate
+`TENANT_PROFILE_TEXT_POSTS_ENABLED`. There are no public publishing controls,
+media, custom audiences, or reactions.
 The disabled-by-default `profile-text-posts` Edge Function can list the
 signed-in person's own posts under RLS and call the service-only
 `20261211_create_private_profile_text_post.sql.draft` function to create a

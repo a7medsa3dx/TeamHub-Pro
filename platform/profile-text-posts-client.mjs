@@ -1,0 +1,52 @@
+const MAX_PAGE=99;
+const ID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+function normalizePost(value) {
+  if (typeof value?.id!=="string" || !ID.test(value.id) ||
+      typeof value.body!=="string" || !value.body.trim() || [...value.body].length>3000 ||
+      !["private","public"].includes(value.visibility) || typeof value.created_at!=="string" ||
+      !Number.isFinite(Date.parse(value.created_at))) throw new Error("Invalid profile post");
+  return Object.freeze({id:value.id,body:value.body,visibility:value.visibility,created_at:value.created_at});
+}
+
+export function createProfileTextPostsClient({supabase,sessionUserId}={}) {
+  if (typeof supabase?.functions?.invoke!=="function" || typeof supabase?.auth?.getSession!=="function" ||
+      typeof sessionUserId!=="string" || !sessionUserId) throw new TypeError("A signed-in post session is required");
+  async function session() {
+    const {data,error}=await supabase.auth.getSession();
+    const value=data?.session;
+    if (error || value?.user?.id!==sessionUserId || typeof value.access_token!=="string" || !value.access_token) {
+      throw new Error("Profile post session changed");
+    }
+    return value;
+  }
+  async function invoke(body) {
+    const current=await session();
+    const {data,error}=await supabase.functions.invoke("profile-text-posts",{
+      body,headers:{Authorization:"Bearer "+current.access_token},
+    });
+    await session();
+    if(error)throw error;
+    if(data?.success!==true)throw new Error("Profile posts unavailable");
+    return data;
+  }
+  return Object.freeze({
+    async list(page=0) {
+      if(!Number.isInteger(page)||page<0||page>MAX_PAGE)throw new Error("Invalid post page");
+      const data=await invoke({action:"list",page});
+      if(data.page!==page||typeof data.has_next!=="boolean"||!Array.isArray(data.posts)||data.posts.length>20||
+        (data.has_next&&(page>=MAX_PAGE||data.posts.length<20)))throw new Error("Invalid profile posts page");
+      const posts=data.posts.map(normalizePost);
+      if(new Set(posts.map(v=>v.id)).size!==posts.length)throw new Error("Invalid profile posts page");
+      return Object.freeze({posts,page,hasNext:data.has_next});
+    },
+    async createPrivate(rawBody) {
+      const body=typeof rawBody==="string"?rawBody.trim():"";
+      if(!body||[...body].length>3000||body.includes("\u0000"))throw new Error("Invalid post body");
+      const data=await invoke({action:"create_private",body});
+      const post=normalizePost(data.post);
+      if(post.visibility!=="private")throw new Error("Unexpected post visibility");
+      return post;
+    },
+  });
+}
