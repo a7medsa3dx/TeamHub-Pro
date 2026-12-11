@@ -478,3 +478,21 @@ Before activation, verify actual signed-in profile visibility, feature gate
 behavior, write validation and moderation in isolated Staging. Do not import
 employee notes, customer records, or other internal operational data as
 social posts.
+
+
+### Private employee ratings
+
+`20261211_company_private_employee_ratings.sql.draft` keeps ratings in a
+private schema, tied to the same-company memberships of reviewer and
+employee. The default-off `company-employee-ratings` Edge Function
+(`TENANT_PRIVATE_EMPLOYEE_RATINGS_ENABLED`) allows only an authorized
+owner/admin/manager to rate an active member of their selected company.
+The selected company and authenticated actor are independently checked.
+The employee can read their own received ratings; reviewer access is limited
+to their own written ratings while authorized in that company. This first
+draft uses a 1–5 score and optional 1,000-character feedback, and an exact
+request ID prevents duplicate writes. There is no public-profile or
+publication path and no UI yet. Before activation, validate membership
+retention, role scope, real Auth/RLS and staging use with synthetic accounts. In the
+isolated ratings function, explicitly configure the staging app origin via
+`TEAMHUB_STAGING_PREVIEW_ORIGIN`; wildcard origins are not allowed.
