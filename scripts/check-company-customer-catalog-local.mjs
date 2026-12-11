@@ -164,5 +164,32 @@ try {
   assert.deepEqual(await companyNotes(bAdmin),[{id:2,body:"South public",employee_name:"South rep"}]);
   assert.deepEqual(await companyNotes(member),[]);
   await assert.rejects(companyNotes(null,"anon"),{code:"42501"});
-  console.log("Verified catalog, completed customer sales, sales review queue and shared notes across two synthetic companies.");
+  await db.exec(`
+    create table custom_sections(company_id uuid,id int primary key,title text,description text,active boolean,sort_order int);
+    create table custom_fields(company_id uuid,section_id int,label text);
+    insert into custom_sections values ('${a}',10,'North returns',null,true,1),('${a}',11,'North archived',null,false,2),
+      ('${b}',12,'South intake',null,true,1);
+    insert into custom_fields values ('${a}',10,'One'),('${a}',10,'Two'),('${b}',12,'South one');
+    grant select on custom_fields,custom_sections to authenticated;
+  `);
+  for(const table of ["custom_fields","custom_sections"]){
+    const policy=guards.match(new RegExp(`create policy tenant_guard_${table}\\b[\\s\\S]*?;`))?.[0];
+    assert.ok(policy);
+    await db.exec(`alter table ${table} enable row level security;
+      create policy fixture_custom_read on ${table} for select to authenticated using (true);
+      ${policy}`);
+  }
+  await db.exec(await readDraft("20261211_company_custom_departments"));
+  async function departmentSettings(actor,role="authenticated"){
+    await db.exec(`set role ${role}`);
+    try {
+      await db.query("select set_config('fixture.actor',$1,false)",[actor??""]);
+      return (await db.query("select title,active,field_count::int as fields from company_custom_departments order by sort_order,id")).rows;
+    } finally { await db.exec("reset role; reset fixture.actor"); }
+  }
+  assert.deepEqual(await departmentSettings(aOwner),[{title:"North returns",active:true,fields:2},{title:"North archived",active:false,fields:0}]);
+  assert.deepEqual(await departmentSettings(bAdmin),[{title:"South intake",active:true,fields:1}]);
+  assert.deepEqual(await departmentSettings(member),[]);
+  await assert.rejects(departmentSettings(null,"anon"),{code:"42501"});
+  console.log("Verified customer, sales, notes and custom department read models across two synthetic companies.");
 } finally { await db.close(); }

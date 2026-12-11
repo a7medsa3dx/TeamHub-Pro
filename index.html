@@ -15014,6 +15014,9 @@ const pageHead = (title, sub, actions) => '<div class="page-head"><div class="sp
 const sqlWarn = '<div class="empty">لم يتم تشغيل سكربت SQL الجديد في Supabase بعد. شغّله مرة واحدة ثم أعد فتح الصفحة.</div>';
 
 // ---------------- تحميل الإعدادات العامة ----------------
+function companyCustomMode() {
+  return window.teamHubCompanyContextBootstrapEnabled === true || window.teamHubCompanyContextProvider?.enabled === true;
+}
 async function loadSettings() {
   // Independent requests are fetched together to reduce login and dashboard latency.
   const requests = [
@@ -15024,8 +15027,8 @@ async function loadSettings() {
   if (A.isOwner) {
     requests.push(
       safe(db.from('employee_task_settings').select('employee_id,setting_key,setting_value,effective_from,note,updated_at').lte('effective_from', cairoToday()).order('effective_from', { ascending: false }).order('updated_at', { ascending: false })),
-      safe(db.from('custom_sections').select('*').order('sort_order').order('created_at')),
-      safe(db.from('custom_fields').select('*').order('sort_order'))
+      companyCustomMode() ? Promise.resolve({data:[]}) : safe(db.from('custom_sections').select('*').order('sort_order').order('created_at')),
+      companyCustomMode() ? Promise.resolve({data:[]}) : safe(db.from('custom_fields').select('*').order('sort_order'))
     );
   } else if (A.profile?.id) {
     requests.push(safe(db.from('employee_task_settings').select('employee_id,setting_key,setting_value,effective_from,note,updated_at').eq('employee_id', A.profile.id).lte('effective_from', cairoToday()).order('effective_from', { ascending: false }).order('updated_at', { ascending: false })));
@@ -15040,9 +15043,9 @@ async function loadSettings() {
   A.campaign = campaign.data || null;
   if (A.isOwner) {
     A.employeeTaskSettings = results[3].data || [];
-    A.customSections = results[4].data || [];
+    A.customSections = companyCustomMode() ? [] : (results[4].data || []);
     A.customFields = {};
-    (results[5].data || []).forEach(f => { (A.customFields[f.section_id] = A.customFields[f.section_id] || []).push(f); });
+    (companyCustomMode() ? [] : (results[5].data || [])).forEach(f => { (A.customFields[f.section_id] = A.customFields[f.section_id] || []).push(f); });
   } else if (A.profile?.id) {
     A.employeeTaskSettings = results[3].data || [];
   }
@@ -15151,7 +15154,7 @@ function proxy(btnId, key) { A.activeNav = key; const b = $(btnId); if (b) b.cli
 function openOwner(sec, key, render) { A.activeNav = key; window.showSection(sec); render(); }
 function navItems() {
   const items = BUILTIN.map(b => Object.assign({ label: lab('nav.' + b.key) }, b));
-  A.customSections.filter(s => s.active).forEach(s => items.push({ key: 'cs:' + s.id, label: s.title, icon: s.icon, grp: 'custom', color: s.color,
+  if (!companyCustomMode()) A.customSections.filter(s => s.active).forEach(s => items.push({ key: 'cs:' + s.id, label: s.title, icon: s.icon, grp: 'custom', color: s.color,
     go: () => { A.activeNav = 'cs:' + s.id; window.showSection('customSectionView'); Owner.renderCustom(s.id); } }));
   const order = A.nav.order || [];
   items.sort((a, b) => {
@@ -17628,7 +17631,7 @@ Owner.renderSettings = async function () {
     catch (error) { console.error('[TEAMHUB] Settings tab failed:', error); toast(errMsg(error), 'err'); }
   });
   if (!Owner.sTab) { $('stBody').innerHTML = ''; return; }
-  if (Owner.sTab === 'tasks') await stEmployeeTasks(); else if (Owner.sTab === 'deductions') await stDeductions(); else if (Owner.sTab === 'labels') stLabels(); else if (Owner.sTab === 'nav') stNav(); else if (Owner.sTab === 'custom') stCustom(); 
+  if (Owner.sTab === 'tasks') await stEmployeeTasks(); else if (Owner.sTab === 'deductions') await stDeductions(); else if (Owner.sTab === 'labels') stLabels(); else if (Owner.sTab === 'nav') stNav(); else if (Owner.sTab === 'custom') { if (companyCustomMode()) await stCompanyCustom(); else stCustom(); }
 else if (Owner.sTab === 'apps') {
   $('stBody').innerHTML = '<div id="settingsAppTypes"></div>';
   const target = $('settingsAppTypes');
@@ -17982,7 +17985,57 @@ function stAccount() {
 // ---- منشئ الإدارات المخصصة ----
 const FT = [['text', 'نص قصير'], ['textarea', 'نص طويل'], ['number', 'رقم'], ['money', 'مبلغ'], ['date', 'تاريخ'], ['select', 'قائمة اختيارات'], ['phone', 'رقم هاتف'], ['checkbox', 'نعم / لا']];
 const WID = [[1, 'ثلث العرض'], [2, 'ثلثا العرض'], [3, 'عرض كامل']];
+async function stCompanyCustom() {
+  const host = $('stBody'); if (!host) return;
+  const en = getAppLocale() === 'en', tr = (ar, english) => en ? english : ar;
+  host.innerHTML = '<section class="card" data-company-custom><h3>' + tr('إدارات الشركة المخصصة', 'Company custom departments') +
+    '</h3><p class="muted">' + tr('عرض الإعدادات فقط، من غير تعديل أو عرض سجلات.', 'Read-only configuration. Records and editing are unavailable.') +
+    '</p><div id="companyCustomResult" aria-live="polite"></div></section>';
+  const resultHost = q('#companyCustomResult', host);
+  const provider = window.teamHubCompanyContextProviderReady
+    ? await window.teamHubCompanyContextProviderReady : window.teamHubCompanyContextProvider;
+  const current = () => host.isConnected && $('stBody') === host && resultHost.isConnected &&
+    Owner.sTab === 'custom' && A.activeNav === 'settings' && companyCustomMode();
+  const load = async (page=0) => {
+    if (!current()) return;
+    resultHost.textContent = tr('جارٍ تحميل الإدارات…', 'Loading departments…');
+    try {
+      const {loadCompanyCustomDepartments} = await import("./platform/company-custom-departments-client.mjs");
+      if (!current()) return;
+      const result = await loadCompanyCustomDepartments({supabase:db,contextProvider:provider,page});
+      if (!current() || !result?.isCurrent()) return;
+      resultHost.innerHTML = (result.rows.length ? '<div class="stack">' + result.rows.map(row =>
+        '<article class="card"><h4>' + esc(row.title) + '</h4>' +
+        (row.description ? '<p>' + esc(row.description) + '</p>' : '') +
+        '<p class="muted">' + (row.active ? tr('ظاهرة', 'Visible') : tr('مخفية', 'Hidden')) +
+        ' · ' + esc(String(row.field_count)) + ' ' + tr('خانة', 'fields') + '</p></article>').join('') +
+        '</div>' : '<p class="empty">' + tr('مفيش إدارات في الصفحة دي.', 'No departments on this page.') + '</p>') +
+        '<div class="row">' + (page ? '<button class="btn sec" type="button" data-company-custom-prev>' + tr('السابق', 'Previous') + '</button>' : '') +
+        (result.hasNext ? '<button class="btn sec" type="button" data-company-custom-next>' + tr('التالي', 'Next') + '</button>' : '') + '</div>';
+      const prev = q('[data-company-custom-prev]',resultHost), next = q('[data-company-custom-next]',resultHost);
+      if (prev) prev.onclick = () => { if (result.isCurrent()) void load(page-1); };
+      if (next) next.onclick = () => { if (result.isCurrent()) void load(page+1); };
+    } catch {
+      if (current()) resultHost.textContent = tr('تعذر تحميل إدارات الشركة.', 'Company departments could not load.');
+    }
+  };
+  await load();
+}
+window.addEventListener('teamhub:company-context-change', event => {
+  if (event.detail?.enabled !== true) return;
+  A.customSections = [];
+  A.customFields = {};
+  const box = $('customSectionView'); if (box) box.replaceChildren();
+  const host = $('stBody');
+  if (host && Owner.sTab === 'custom') {
+    host.replaceChildren();
+    if (A.activeNav === 'settings' && event.detail.gate?.decision === 'open_dashboard' &&
+        ['owner','admin'].includes(event.detail.gate.role)) void stCompanyCustom();
+  }
+});
+
 function stCustom(selId) {
+  if (companyCustomMode()) return;
   let cur = selId === undefined ? (A.customSections[0] ? A.customSections[0].id : null) : selId;
   const paint = () => {
     const s = cur === 'new' ? { id: null, title: '', description: '', icon: 'folder', color: 'teal', tile_size: 'md', active: true } : A.customSections.find(x => x.id === cur);
@@ -18059,10 +18112,12 @@ function bindEditor(s, fields, after, afterDelete) {
 // عرض الإدارة المخصصة (نموذج + سجلات)
 // =====================================================================
 Owner.renderCustom = async function (id, editRec) {
+  if (companyCustomMode()) return;
   const sec = $('customSectionView'), s = A.customSections.find(x => x.id === id);
   if (!s) { sec.innerHTML = '<div class="empty">الإدارة غير موجودة.</div>'; return; }
   const fields = A.customFields[id] || [];
   const r = await safe(db.from('custom_records').select('*').eq('section_id', id).order('created_at', { ascending: false }).limit(500));
+  if (companyCustomMode()) return;
   const recs = r.data || [], cols = fields.filter(f => f.show_in_table).slice(0, 7);
   const input = f => {
     const v = editRec && editRec.data ? editRec.data[f.id] : undefined, a = 'data-fid="' + f.id + '"';
