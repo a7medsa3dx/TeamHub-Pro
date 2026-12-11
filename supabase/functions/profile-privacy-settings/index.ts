@@ -49,7 +49,8 @@ Deno.serve(async (req) => {
       return respond({ error: "Invalid JSON body." }, 400);
     }
     const keys = Object.keys(body ?? {});
-    if (keys.length === 0 || keys.some(key => !ALLOWED_FIELDS.has(key))) {
+    const readOnly = keys.length === 1 && body.action === "read";
+    if (!readOnly && (keys.length === 0 || keys.some(key => !ALLOWED_FIELDS.has(key)))) {
       return respond({ error: "Only profile privacy fields may be updated." }, 400);
     }
     if ("discoverable" in body && typeof body.discoverable !== "boolean") {
@@ -88,28 +89,30 @@ Deno.serve(async (req) => {
     const admin = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { data: updated, error: updateError } = await admin.from("profiles")
+    const profiles = admin.from("profiles");
+    const query = readOnly ? profiles.select("discoverable, headline, profile_visibility, connection_policy") : profiles
       .update({
         ...("discoverable" in body ? { discoverable: body.discoverable } : {}),
         ...("headline" in body ? { headline: typeof body.headline === "string" ? body.headline.trim() : null } : {}),
         ...("profile_visibility" in body ? { profile_visibility: body.profile_visibility } : {}),
         ...("connection_policy" in body ? { connection_policy: body.connection_policy } : {}),
       })
+      .select("discoverable, headline, profile_visibility, connection_policy");
+    const { data: privacy, error: queryError } = await query
       .eq("id", authData.user.id)
       .eq("active", true)
       .eq("account_status", "active")
-      .select("discoverable, headline, profile_visibility, connection_policy")
       .maybeSingle();
 
-    if (updateError) {
-      console.error("profile-privacy-settings update failed");
-      return respond({ error: "Unable to save profile privacy settings." }, 500);
+    if (queryError) {
+      console.error("profile-privacy-settings query failed");
+      return respond({ error: "Unable to load or save profile privacy settings." }, 500);
     }
-    if (!updated) {
+    if (!privacy) {
       return respond({ code: "ACCOUNT_INACTIVE", error: "Active account was not found." }, 403);
     }
 
-    return respond({ success: true, privacy: updated });
+    return respond({ success: true, privacy });
   } catch (error) {
     console.error("profile-privacy-settings error", error);
     return respond({ error: "Unexpected server error." }, 500);

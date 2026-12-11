@@ -1,3 +1,4 @@
+import { mountProfilePrivacyView } from "./profile-privacy-view.mjs";
 import { mountGlobalSocialRuntime } from "./global-social-runtime.mjs";
 import { mountAcceptedConnectionConversation } from "./accepted-connection-conversation.mjs";
 
@@ -12,6 +13,7 @@ export function installLegacyGlobalSocialBridge({
   documentRef = globalThis.document,
   windowRef = globalThis.window,
   enabled = windowRef?.TEAMHUB_GLOBAL_SOCIAL_ENABLED === true,
+  privacyEnabled = windowRef?.TEAMHUB_PROFILE_PRIVACY_ENABLED === true,
   messagingEnabled = windowRef?.TEAMHUB_CONNECTION_MESSAGING_ENABLED === true,
 } = {}) {
   if (enabled !== true) return Object.freeze({ destroy() {} });
@@ -21,6 +23,9 @@ export function installLegacyGlobalSocialBridge({
   }
 
   let runtime = null;
+  let privacyView = null;
+  let sessionUserId = null;
+  let authVersion = 0;
   let conversation = null;
   let destroyed = false;
   let authSubscription = null;
@@ -41,6 +46,8 @@ export function installLegacyGlobalSocialBridge({
   };
   const unmount = () => {
     clearConversation();
+    privacyView?.destroy();
+    privacyView = null;
     runtime?.destroy();
     runtime = null;
     shell?.remove();
@@ -90,6 +97,11 @@ export function installLegacyGlobalSocialBridge({
     profileRoot.hidden = true;
     shell.append(summary, discoveryRoot, inboxRoot, profileRoot, conversationRoot);
     documentRef.body.append(shell);
+    if (privacyEnabled === true) {
+      const privacyRoot = documentRef.createElement("div");
+      shell.append(privacyRoot);
+      privacyView = mountProfilePrivacyView({root:privacyRoot,supabase:db,sessionUserId,documentRef,locale:locale()});
+    }
 
     runtime = mountGlobalSocialRuntime({
       enabled: true,
@@ -122,16 +134,23 @@ export function installLegacyGlobalSocialBridge({
   };
 
   const handleSession = session => {
+    const id = session?.user?.id ?? null;
+    if (id !== sessionUserId) unmount();
+    sessionUserId = id;
     if (session?.user?.id) mount();
     else unmount();
   };
   let active = true;
+  const initialVersion = authVersion;
   db.auth.getSession().then(({ data, error }) => {
-    if (!active || destroyed) return;
+    if (!active || destroyed || authVersion !== initialVersion) return;
     if (error) unmount();
     else handleSession(data?.session);
-  }).catch(() => { if (active) unmount(); });
-  const result = db.auth.onAuthStateChange((_event, session) => handleSession(session));
+  }).catch(() => { if (active && authVersion === initialVersion) unmount(); });
+  const result = db.auth.onAuthStateChange((_event, session) => {
+    ++authVersion;
+    handleSession(session);
+  });
   authSubscription = result?.data?.subscription || null;
 
   return Object.freeze({

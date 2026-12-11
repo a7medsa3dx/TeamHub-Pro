@@ -28,3 +28,9 @@ test("social mutation endpoint is disabled by default until tenant cutover is ap
   assert.match(source, /code: "PROFILE_PRIVACY_NOT_ENABLED"/);
   assert.ok(source.indexOf("TENANT_PROFILE_PRIVACY_ENABLED") < source.indexOf("createClient("));
 });
+
+test("only the exact read action selects current privacy settings without an update", () => {
+  assert.match(source, /const readOnly = keys\.length === 1 && body\.action === "read"/);
+  assert.match(source, /readOnly \? profiles\.select\("discoverable, headline, profile_visibility, connection_policy"\) : profiles\s*\.update/);
+  assert.match(source, /await query\s*\.eq\("id", authData\.user\.id\)\s*\.eq\("active", true\)\s*\.eq\("account_status", "active"\)/);
+});

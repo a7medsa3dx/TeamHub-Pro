@@ -422,3 +422,22 @@ The next safe integration step is to add a real company-context consumer to one 
 
 
 - Password-reset context hardening: when the company context is enabled, the legacy employee account screen now awaits the bootstrap, verifies the trusted owner/admin dashboard gate, and sends that selected `company_id` to `admin-reset-employee-password`. This is required for administrators who belong to multiple companies; the server still resolves and authorizes the membership independently. Disabled context retains the legacy request body.
+
+### Profile privacy in the account's social panel
+
+The actual legacy app bridge has a separate opt-in for the signed-in user's
+privacy form. It needs the global social client gate, the profile privacy
+client gate (`TEAMHUB_PROFILE_PRIVACY_ENABLED`), and the existing server
+gate `TENANT_PROFILE_PRIVACY_ENABLED`. None is enabled here.
+
+Opening the panel sends only `{action: "read"}` to the existing endpoint.
+The server identifies the current active account from its authenticated token.
+Save is explicit and limited to discoverability, headline, profile visibility,
+and who can send connection requests. A failed read never loads editable
+defaults; sign-out and identity switches clear the panel. No other account
+data, company membership, or social posts are changed.
+
+Before activation, exercise current settings, failed reads, save, sign-out/
+account switches, search and profile visibility with synthetic signed-in
+accounts on isolated Staging. This panel is not a posts, reactions, or
+private-first ratings implementation.

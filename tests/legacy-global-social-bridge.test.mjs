@@ -29,3 +29,10 @@ test("legacy social bridge renders discoverable public profile fields locally", 
   assert.match(bridge, /profileRoot\.replaceChildren\(\)/);
   assert.doesNotMatch(bridge, /teamhub:open-global-profile/);
 });
+
+test("profile privacy is separately opt-in and clears on identity transition", () => {
+  assert.match(bridge, /TEAMHUB_PROFILE_PRIVACY_ENABLED === true/);
+  assert.match(bridge, /privacyView\?\.destroy\(\)/);
+  assert.match(bridge, /if \(id !== sessionUserId\) unmount\(\)/);
+  assert.doesNotMatch(html, /TEAMHUB_PROFILE_PRIVACY_ENABLED\s*=\s*true/);
+});
