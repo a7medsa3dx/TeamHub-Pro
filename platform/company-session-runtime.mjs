@@ -67,6 +67,7 @@ export function createAuthenticatedCompanySession({ supabase, onChange = () => {
     if (!nextUserId) {
       const changed = userId !== null || state.authStatus !== "unauthenticated";
       userId = null;
+      pendingResolution = Promise.resolve();
       state = { authStatus: "unauthenticated", userId: null, company: null };
       if (changed) companyController.reset();
       publish();
@@ -99,6 +100,8 @@ export function createAuthenticatedCompanySession({ supabase, onChange = () => {
       if (stopped) throw new Error("Company session runtime has been stopped");
       if (started) return getSnapshot();
       started = true;
+      // The subscription may report an auth event before returning.
+      const observedAuthRevision = authEventRevision;
 
       try {
         const authResult = supabase.auth.onAuthStateChange((_event, session) => {
@@ -112,19 +115,20 @@ export function createAuthenticatedCompanySession({ supabase, onChange = () => {
         return getSnapshot();
       }
 
+      let result;
       try {
-        const observedAuthRevision = authEventRevision;
-        const result = await supabase.auth.getSession();
-        if (stopped) return getSnapshot();
-        if (authEventRevision !== observedAuthRevision) {
-          await pendingResolution;
-        } else if (result?.error) {
-          failAuth(result.error);
-        } else {
-          await applySession(result?.data?.session || null);
-        }
+        result = await supabase.auth.getSession();
       } catch (error) {
-        failAuth(error);
+        result = { error };
+      }
+      if (stopped) return getSnapshot();
+      // A newer auth event wins even when the older storage read rejected.
+      if (authEventRevision !== observedAuthRevision) {
+        await pendingResolution;
+      } else if (result?.error) {
+        failAuth(result.error);
+      } else {
+        await applySession(result?.data?.session || null);
       }
       return getSnapshot();
     },

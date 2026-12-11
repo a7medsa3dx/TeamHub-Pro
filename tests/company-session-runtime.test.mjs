@@ -275,3 +275,32 @@ test("rejects a successful company context carrying another user's actor identit
   assert.equal(state.company.reason, "AUTH_CONTEXT_MISMATCH");
   assert.equal(state.company.active, null);
 });
+
+test("a rejected startup read cannot erase a session confirmed by a newer auth event", async()=>{
+  const pending=Promise.withResolvers();
+  const mock=mockSupabase({invoke:async()=>({data:response,error:null})});
+  mock.client.auth.getSession=()=>pending.promise;
+  const runtime=createAuthenticatedCompanySession({supabase:mock.client});
+  const starting=runtime.start();
+  mock.emit("SIGNED_IN",{user:{id:"user-a"}});
+  pending.reject(new Error("stale startup storage error"));
+  const state=await starting;
+  assert.equal(state.authStatus,"authenticated");
+  assert.equal(state.company.active.company.id,"co-a");
+  assert.equal(mock.calls.length,1);
+});
+
+test("a sign-out reported during subscription cannot be replaced by startup storage", async()=>{
+  const mock=mockSupabase({session:{user:{id:"user-a"}}});
+  const subscribe=mock.client.auth.onAuthStateChange;
+  mock.client.auth.onAuthStateChange=callback=>{
+    const result=subscribe(callback);
+    callback("SIGNED_OUT",null);
+    return result;
+  };
+  const runtime=createAuthenticatedCompanySession({supabase:mock.client});
+  const state=await runtime.start();
+  assert.equal(state.authStatus,"unauthenticated");
+  assert.equal(state.company.active,null);
+  assert.equal(mock.calls.length,0);
+});
