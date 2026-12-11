@@ -6,18 +6,18 @@
 -- report, or calculate deductions, exemptions or deferrals.
 begin;
 
-create or replace function private.submit_initial_company_employee_report(
-  p_company_id uuid,p_expected_day date,p_expected_campaign_id uuid,
+create or replace function private.write_initial_company_employee_report(
+  p_actor uuid,p_company_id uuid,p_expected_day date,p_expected_campaign_id uuid,
   p_total integer,p_interested integer,p_no_reply integer,p_not_interested integer,
   p_with_them integer,p_notes text
 )
 returns uuid
-language plpgsql security definer
+language plpgsql security invoker
 set search_path = ''
 set row_security = off
 as $fn$
 declare
-  v_actor uuid := (select auth.uid());
+  v_actor uuid := p_actor;
   v_cairo_today date := (pg_catalog.statement_timestamp() at time zone 'Africa/Cairo')::date;
   v_campaign uuid;
   v_title text;
@@ -83,6 +83,37 @@ begin
   return v_report;
 end;
 $fn$;
+
+revoke all on function private.write_initial_company_employee_report(uuid,uuid,date,uuid,integer,integer,integer,integer,integer,text)
+  from public, anon, authenticated, service_role;
+
+create or replace function private.submit_initial_company_employee_report(
+  p_company_id uuid,p_expected_day date,p_expected_campaign_id uuid,p_total integer,p_interested integer,
+  p_no_reply integer,p_not_interested integer,p_with_them integer,p_notes text
+)
+returns uuid
+language sql security definer
+set search_path = ''
+as $fn$
+  select private.write_initial_company_employee_report((select auth.uid()),p_company_id,p_expected_day,
+    p_expected_campaign_id,p_total,p_interested,p_no_reply,p_not_interested,p_with_them,p_notes)
+$fn$;
+
+-- Adapter prepared for the trusted Edge service only; all execution remains
+-- revoked until an isolated staging switchover has been independently verified.
+create or replace function public.submit_employee_daily_report_initial(
+  p_actor uuid,p_company_id uuid,p_expected_day date,p_expected_campaign_id uuid,p_total integer,
+  p_interested integer,p_no_reply integer,p_not_interested integer,p_with_them integer,p_notes text
+)
+returns table (report_id uuid,company_id uuid,report_date date,campaign_id uuid)
+language sql security definer
+set search_path = ''
+as $fn$
+  select private.write_initial_company_employee_report(p_actor,p_company_id,p_expected_day,p_expected_campaign_id,
+    p_total,p_interested,p_no_reply,p_not_interested,p_with_them,p_notes),p_company_id,p_expected_day,p_expected_campaign_id
+$fn$;
+revoke all on function public.submit_employee_daily_report_initial(uuid,uuid,date,uuid,integer,integer,integer,integer,integer,text)
+  from public, anon, authenticated, service_role;
 
 revoke all on function private.submit_initial_company_employee_report(uuid,date,uuid,integer,integer,integer,integer,integer,text)
   from public, anon, authenticated, service_role;

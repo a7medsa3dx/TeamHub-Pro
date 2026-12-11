@@ -136,3 +136,16 @@ forward credentials/hosted environment settings to any check, and does not
 deploy a build. It reports local verification only. Before approving release,
 run the real two-company Auth, RLS, invitation and Storage scenarios on a
 separate confirmed project with synthetic accounts.
+
+### Initial employee daily report (no linked customers)
+
+The new Edge entrypoint is off unless
+`TENANT_EMPLOYEE_INITIAL_REPORT_ENABLED` is explicitly configured. It derives
+the employee from verified Auth, not request fields. The SQL transaction
+validates active membership, the exact Cairo date and currently open company
+campaign, and uses an insert-only uniqueness boundary. Reports that require
+linked customers are rejected instead of writing an incomplete report; edits,
+deductions and deferrals remain separate. The new RPC has no execution
+grants, including service role, in the draft. A future isolated staging
+procedure must verify prerequisites and explicitly approve enabling the
+service; the local fixture grants service execution only in disposable SQL.

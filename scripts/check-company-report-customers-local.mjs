@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {pathToFileURL} from "node:url";
+import {buildCompanyEmployeeDailyReportHandler} from "../supabase/functions/company-employee-daily-report/handler.mjs";
 const {PGlite} = await import(process.env.TEAMHUB_PGLITE_MODULE ?
   pathToFileURL(process.env.TEAMHUB_PGLITE_MODULE).href : "@electric-sql/pglite");
 const db = new PGlite();
@@ -243,6 +244,65 @@ try {
       report_date:today,notes:"تجربة",total_messages:6,fixture_insert_trigger:true});
   }
   console.log("Employee report initial submission: tenant, campaign, current Cairo day, counts and no overwrites.");
+  // The deployment draft must expose nothing by default. Open only the
+  // adapter's service role in this ephemeral synthetic database to test it.
+  const edgeWriter="00000000-0000-4000-8000-000000000043";
+  const edgeFn="public.submit_employee_daily_report_initial(uuid,uuid,date,uuid,integer,integer,integer,integer,integer,text)";
+  for(const role of ["anon","authenticated","service_role"]){
+    const {allowed}=(await db.query("select has_function_privilege($1,$2,'execute') as allowed",[role,edgeFn])).rows[0];
+    assert.equal(allowed,false);
+  }
+  await db.exec(`
+    insert into public.profiles(id,role,active,account_status) values ('${edgeWriter}','employee',true,'active');
+    insert into public.company_memberships(company_id,user_id,role) values
+      ('${company}','${edgeWriter}','member'),('${otherCompany}','${edgeWriter}','member');`);
+  await db.exec(`grant execute on function ${edgeFn} to service_role`);
+  let tokenActor=edgeWriter,activated=false,authCalls=0,rpcCalls=0;
+  const handler=buildCompanyEmployeeDailyReportHandler({
+    enabled:()=>activated,
+    getUserClient:()=>({auth:{async getUser(token){
+      authCalls++;assert.equal(token,"synthetic-session");return {data:{user:{id:tokenActor}}};
+    }}}),
+    getServiceClient:()=>({async rpc(name,args){
+      rpcCalls++;assert.equal(name,"submit_employee_daily_report_initial");
+      assert.equal(args.p_actor,tokenActor);
+      const values=[args.p_actor,args.p_company_id,args.p_expected_day,args.p_expected_campaign_id,args.p_total,
+        args.p_interested,args.p_no_reply,args.p_not_interested,args.p_with_them,args.p_notes];
+      await db.exec("set role service_role");
+      try{
+        const {rows}=await db.query(
+          "select report_id,company_id,report_date::text,campaign_id from public.submit_employee_daily_report_initial($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",values);
+        return {data:rows,error:null};
+      }catch(error){return {error};}
+      finally{await db.exec("reset role");}
+    }})
+  });
+  const reportRequest=(updates={})=>handler(new Request("http://127.0.0.1/report",{
+    method:"POST",headers:{Authorization:"Bearer synthetic-session"},body:JSON.stringify({
+      company_id:company,report_date:today,campaign_id:campaign,total_messages:6,interested:3,no_reply:2,
+      not_interested:1,with_them:0,notes:null,...updates,
+    })
+  }));
+  assert.equal((await reportRequest()).status,403);
+  assert.equal(authCalls,0);assert.equal(rpcCalls,0);
+  activated=true;
+  assert.equal((await reportRequest({employee_id:owner})).status,400);
+  assert.equal((await reportRequest({total_messages:7,with_them:1})).status,409);
+  assert.equal(rpcCalls,0);
+  tokenActor=owner;
+  assert.equal((await reportRequest()).status,403);
+  tokenActor=edgeWriter;
+  assert.equal((await reportRequest({campaign_id:southCampaign})).status,409);
+  assert.equal((await reportRequest({report_date:prior})).status,409);
+  const inserted=await reportRequest();
+  assert.equal(inserted.status,201);
+  const receipt=await inserted.json();
+  assert.equal(receipt.company_id,company);assert.equal(receipt.campaign_id,campaign);assert.equal(receipt.report_date,today);
+  assert.equal((await reportRequest()).status,409);
+  const separate=await reportRequest({company_id:otherCompany,campaign_id:southCampaign});
+  assert.equal(separate.status,201);assert.notEqual((await separate.json()).report_id,receipt.report_id);
+  assert.equal((await db.query("select count(*)::int as n from public.daily_reports where employee_id=$1",[edgeWriter])).rows[0].n,2);
+  console.log("Report Edge adapter: approved test-only service grant, active employee, exact initial company/campaign, and conflict without overwrite.");
   const assignmentNorth="00000000-0000-4000-8000-000000000051",assignmentSouth="00000000-0000-4000-8000-000000000052";
   await db.exec(`
     create table public.customer_assignments(id uuid primary key,company_id uuid,assigned_to uuid,
