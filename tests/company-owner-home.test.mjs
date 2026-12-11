@@ -5,10 +5,15 @@ import vm from "node:vm";
 
 const source = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const controller = source.slice(source.indexOf("function ownerHomeHeader()"), source.indexOf("// حارس أخطاء لوحة المدير:"));
-function harness(load) {
+function harness(load, loadCompanyHomeSales = async () => ({
+  summary:{total_sales:140,plus_sales:100,triple_zero_sales:40,company_target:200,achievement_percentage:50},
+  employees:[{full_name:"&lt;Seller&gt;",total_sales:140,achievement_percentage:null}],
+  isCurrent:() => true
+})) {
   const active = {id:"company-a"};
   const gate = {decision:"open_dashboard",role:"owner"};
   const box = {innerHTML:"",replaceChildren(){this.innerHTML="";}};
+  const sales = {innerHTML:""};
   const listeners = {};
   const queries = [];
   const snapshot = {enabled:true,company:{active},gate};
@@ -18,14 +23,15 @@ function harness(load) {
     addEventListener(type, cb){listeners[type] = cb;}
   };
   const scope = {
-    window, Owner:{}, A:{activeNav:"home"}, $: id => id === "homeWidgets" ? box : null,
+    window, Owner:{}, A:{activeNav:"home"}, $: id => id === "homeWidgets" ? box : id === "homeCompanySales" ? sales : null,
     db:{from: table => {queries.push(table); throw Error("Unexpected legacy query");}},
     document:{documentElement:{lang:"en"}}, cairoToday:() => "2026-12-11",
-    getAppLocale:() => "en", esc: String, console:{warn(){}}
+    getAppLocale:() => "en", num:String, esc: String, console:{warn(){}}
   };
   vm.runInNewContext(controller.replace('import("./platform/company-attendance-report-client.mjs")',
-    'Promise.resolve({loadCompanyAttendanceReport: load})'), {...scope,load,loadCompanyAdminEmployeeChoices(){}});
-  return {box, snapshot, queries, render:scope.Owner.renderHome,
+    'Promise.resolve({loadCompanyAttendanceReport: load})').replace('import("./platform/company-home-sales-client.mjs")',
+    'Promise.resolve({loadCompanyHomeSales: salesLoad})'), {...scope,load,salesLoad:loadCompanyHomeSales,loadCompanyAdminEmployeeChoices(){}});
+  return {box, sales, snapshot, queries, render:scope.Owner.renderHome,
     change: () => listeners["teamhub:company-context-change"]({detail:snapshot})};
 }
 const result = name => ({
@@ -34,12 +40,15 @@ const result = name => ({
   daysOff:[],isCurrent:() => true
 });
 
-test("company home displays actual company attendance and omits legacy cards and actions", async () => {
+test("company home displays actual company attendance and shows scoped sales and omits legacy actions", async () => {
   const h = harness(async () => result("Company A staff"));
   await h.render();
   assert.match(h.box.innerHTML,/Company A staff/);
   assert.match(h.box.innerHTML,/Offsite Mission/);
-  assert.match(h.box.innerHTML,/Sales, campaigns, and daily reports are not available/);
+  assert.match(h.box.innerHTML,/Campaigns and daily reports are not available/);
+  assert.match(h.sales.innerHTML,/Total sales: 140/);
+  assert.match(h.sales.innerHTML,/Target achievement: 50%/);
+  assert.match(h.sales.innerHTML,/—/);
   assert.doesNotMatch(h.box.innerHTML,/homeOpenCamp|data-cs=/);
   assert.deepEqual(h.queries,[]);
 });
@@ -72,4 +81,28 @@ test("scoped attendance failure does not fall back to legacy queries", async () 
   assert.match(h.box.innerHTML,/Company attendance could not load/);
   assert.doesNotMatch(h.box.innerHTML,/Network unavailable/);
   assert.deepEqual(h.queries,[]);
+});
+
+test("sales failure keeps company attendance visible and does not read legacy views", async () => {
+  const h = harness(async () => result("Company A staff"), async () => {throw Error("Network unavailable");});
+  await h.render();
+  assert.match(h.box.innerHTML,/Company A staff/);
+  assert.match(h.sales.innerHTML,/Company sales could not load/);
+  assert.deepEqual(h.queries,[]);
+});
+test("sales pending from a previous company cannot update the new view", async () => {
+  const requests = [];
+  const h = harness(async () => result("Staff"), () => new Promise(resolve => requests.push(resolve)));
+  const pending = h.render();
+  await new Promise(setImmediate);
+  h.snapshot.company.active = {id:"company-b"};
+  h.change();
+  await new Promise(setImmediate);
+  const payload = total_sales => ({summary:{total_sales},employees:[],isCurrent:() => true});
+  requests[1](payload(222));
+  await new Promise(setImmediate);
+  requests[0](payload(111));
+  await pending;
+  assert.match(h.sales.innerHTML,/Total sales: 222/);
+  assert.doesNotMatch(h.sales.innerHTML,/Total sales: 111/);
 });

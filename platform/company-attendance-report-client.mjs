@@ -1,7 +1,7 @@
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PAGE_SIZE = 500;
 
-function captureScope(provider) {
+export function captureCompanyAdminScope(provider) {
   const snap = provider?.getSnapshot?.();
   const { companyId, role } = snap?.gate ?? {};
   const active = snap?.company?.active;
@@ -40,7 +40,7 @@ async function readPages(supabase, scope, table, projection, field, date) {
 
 export async function loadCompanyAttendanceReport({supabase, contextProvider, date, loadEmployeeChoices}) {
   if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Invalid attendance report date.");
-  const scope = captureScope(contextProvider);
+  const scope = captureCompanyAdminScope(contextProvider);
   const [records, daysOff, employees] = await Promise.all([
     readPages(supabase, scope, "attendance", "employee_id,check_in,check_out,late_minutes,break_start,break_end,attendance_type", "work_date", date),
     readPages(supabase, scope, "employee_days_off", "employee_id", "leave_date", date),

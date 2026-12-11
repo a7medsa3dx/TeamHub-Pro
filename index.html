@@ -15326,6 +15326,41 @@ function ownerHomeAttendanceBoard(today, E, records, daysOff) {
 
 }
 
+function ownerCompanySalesCard(result, month) {
+  const english = getAppLocale() === 'en';
+  const tr = (ar, en) => english ? en : ar;
+  const summary = result.summary;
+  const displayNumber = value => value == null ? '—' : num(value);
+  const displayPercent = value => value == null ? '—' : num(value) + '%';
+  if (!summary) {
+    return '<div class="empty">' + tr('ملخص المبيعات مش متاح للشهر ده.', 'No company sales summary for this month.') + '</div>';
+  }
+  const rows = result.employees.map(row => '<div class="row" style="gap:8px;margin:8px 0"><b class="sp">' +
+    esc(row.full_name || tr('موظف', 'Employee')) + '</b><span>' + displayNumber(row.total_sales) +
+    '</span><span class="muted">' + displayPercent(row.achievement_percentage) + '</span></div>').join('');
+  return '<p class="muted">' + esc(month) + '</p><div class="row" style="gap:8px;flex-wrap:wrap">' +
+    '<span class="pill p-green">' + tr('إجمالي المبيعات: ', 'Total sales: ') + displayNumber(summary.total_sales) + '</span>' +
+    '<span class="pill p-blue">Plus: ' + displayNumber(summary.plus_sales) + '</span>' +
+    '<span class="pill p-gray">Triple Zero: ' + displayNumber(summary.triple_zero_sales) + '</span>' +
+    '<span class="pill p-gray">' + tr('هدف الشركة: ', 'Company target: ') + displayNumber(summary.company_target) + '</span>' +
+    '<span class="pill p-gray">' + tr('تحقيق الهدف: ', 'Target achievement: ') + displayPercent(summary.achievement_percentage) + '</span></div>' +
+    '<h4>' + tr('أعلى ٨ موظفين حسب المبيعات', 'Top 8 employees by sales') + '</h4>' +
+    (rows || '<div class="empty">' + tr('لا توجد نتائج للموظفين.', 'No employee results.') + '</div>');
+}
+
+async function loadOwnerCompanyHomeSales({provider, monthStart, current, save}) {
+  try {
+    const { loadCompanyHomeSales } = await import("./platform/company-home-sales-client.mjs");
+    if (!current()) return;
+    const result = await loadCompanyHomeSales({supabase:db, contextProvider:provider, monthStart});
+    if (current() && result?.isCurrent()) save(ownerCompanySalesCard(result, monthStart.slice(0, 7)));
+  } catch (error) {
+    if (!current()) return;
+    console.warn('[TEAMHUB] Company home sales failed:', error);
+    save('<div class="empty">' + (getAppLocale() === 'en' ? 'Company sales could not load.' : 'تعذر تحميل مبيعات الشركة.') + '</div>');
+  }
+}
+
 // Clear old tenant output synchronously when the workspace context changes.
 let ownerHomeLoadId = 0;
 window.addEventListener('teamhub:company-context-change', event => {
@@ -15359,10 +15394,17 @@ Owner.renderHome = async function () {
         loadEmployeeChoices: loadCompanyAdminEmployeeChoices
       });
       if (!current() || !result?.isCurrent()) return;
+      const english = getAppLocale() === 'en';
       box.innerHTML = ownerHomeHeader() + ownerHomeAttendanceBoard(today, result.employees, result.records, result.daysOff) +
-        '<div class="card"><p class="muted">' + esc(getAppLocale() === 'en'
-          ? 'Sales, campaigns, and daily reports are not available in this company view yet.'
-          : 'المبيعات والحملات والتقارير اليومية لسه مش متاحة في لوحة الشركة.') + '</p></div>';
+        '<section class="card"><h3>' + (english ? 'Monthly sales' : 'مبيعات الشهر') +
+        '</h3><div id="homeCompanySales" aria-live="polite">' + (english ? 'Loading sales…' : 'جارٍ تحميل المبيعات…') +
+        '</div></section><div class="card"><p class="muted">' + (english
+          ? 'Campaigns and daily reports are not available in this company view yet.'
+          : 'الحملات والتقارير اليومية لسه مش متاحة في لوحة الشركة.') + '</p></div>';
+      await loadOwnerCompanyHomeSales({
+        provider, monthStart:ms, current:() => current() && result.isCurrent(),
+        save:html => { const panel = $('homeCompanySales'); if (panel) panel.innerHTML = html; }
+      });
     } catch (error) {
       if (!current()) return;
       console.warn('[TEAMHUB] Company home attendance failed:', error);
