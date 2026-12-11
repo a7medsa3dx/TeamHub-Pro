@@ -232,3 +232,25 @@ Before tenant cutover, the currently deployed source must be version-controlled 
 ### Edge Function tenant cutover branch status
 
 The branch now includes company-scoped versions of `employee-attendance`, `send-chat-push`, and `push-dispatch`, with CI source-contract tests and Deno type checks. They resolve trusted membership, validate recipient membership/global account state, and include company_id in operational reads/writes/notification routing. The legacy Friday attendance overrides are limited to the original workspace. These versions must remain undeployed until the membership foundation and company_id backfill have been applied and validated in isolated staging; the currently deployed functions are unchanged.
+
+### Local workspace SQL smoke (no hosted project)
+
+The following runs the workspace foundation and membership RLS drafts in an
+in-memory PostgreSQL instance. It uses two synthetic companies, a minimal
+legacy schema, and a stand-in for workspace settings. It checks preservation
+of existing profile IDs and account states, company-scoped employee codes,
+and workspace/membership/settings visibility for active owners and members,
+suspended users and memberships, and users with no membership.
+
+From the repository root:
+
+```sh
+deps="$(mktemp -d)"
+npm install --prefix "$deps" --no-audit --no-fund @electric-sql/pglite@0.3.15
+TEAMHUB_PGLITE_MODULE="$deps/node_modules/@electric-sql/pglite/dist/index.js" \
+  node scripts/check-workspace-drafts-local.mjs
+```
+
+It does not use Supabase credentials or a database URL. Passing does not
+validate the operational backfill, real Supabase Auth/API, Edge Functions,
+Storage, Realtime or any production-compatible staging configuration.
