@@ -448,6 +448,17 @@ independent browser flag `TEAMHUB_PROFILE_TEXT_POST_REMOVAL_ENABLED` is
 enabled. It shows the latest exact post and its audience before confirmation;
 stale or unconfirmed removal is never retried automatically.
 
+The `20261211_profile_text_post_comments.sql.draft` keeps comment rows in
+a private schema. The default-off Edge service requires
+`TENANT_PROFILE_TEXT_POST_COMMENTS_ENABLED` and public post reading. It
+exposes only bounded pages or an explicit text submission, uses the
+authenticated actor, checks the parent visibility and bilateral blocks,
+and returns only text, time, row identifiers and the eligible public
+username. Comment authors must keep an active, public discoverable profile
+for their comment to appear. There is no UI in this batch, and no direct
+database grant to the browser. Test effective privacy, rate limiting, and
+moderation separately before release.
+
 Before activation, verify actual signed-in profile visibility, feature gate
 behavior, write validation and moderation in isolated Staging. Do not import
 employee notes, customer records, or other internal operational data as

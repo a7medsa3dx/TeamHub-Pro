@@ -5,6 +5,14 @@ const MAX_PAGE=99;
 const POST_ID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const REACTIONS=["like","love","angry","clap"];
 const PROJECTION="id,body,visibility,created_at";
+function normalizeComment(row,postId){
+  if(row?.post_id!==postId||typeof row.id!=="string"||!POST_ID.test(row.id)||
+    typeof row.body!=="string"||!row.body.trim()||[...row.body].length>1000||
+    typeof row.created_at!=="string"||!Number.isFinite(Date.parse(row.created_at))||
+    (row.author_username!==null&&(typeof row.author_username!=="string"||[...row.author_username].length>64)))return null;
+  const {id,post_id,body,created_at,author_username}=row;
+  return {id,post_id,body,created_at,author_username};
+}
 function editState(row,post_id){
   if(row?.id!==post_id||typeof row.content_revision!=="string"||!POST_ID.test(row.content_revision)||
     typeof row.body!=="string"||!row.body.trim()||[...row.body].length>3000||
@@ -25,7 +33,7 @@ function cors(req){
   return headers;
 }
 
-export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>false,publicReadingEnabled=()=>false,reactionsEnabled=()=>false,editingEnabled=()=>false,removalEnabled=()=>false,getUserClient,getServiceClient}) {
+export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>false,publicReadingEnabled=()=>false,reactionsEnabled=()=>false,editingEnabled=()=>false,removalEnabled=()=>false,commentsEnabled=()=>false,getUserClient,getServiceClient}) {
   return async req=>{
     const headers={...cors(req),"Cache-Control":"no-store"};
     if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
@@ -50,6 +58,10 @@ export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>fal
       const reactionSummary=input.action==="reaction_summary" && keys.length===2 && keys.includes("post_id");
       const changingReaction=input.action==="set_reaction" && keys.length===3 && keys.includes("post_id") && keys.includes("reaction");
       const reacting=reactionSummary||changingReaction;
+      const readingComments=input.action==="list_comments" && keys.includes("post_id") &&
+        keys.every(key=>["action","post_id","page"].includes(key));
+      const writingComment=input.action==="create_comment" && keys.length===3 && keys.includes("post_id") && keys.includes("body");
+      const commentRequest=readingComments||writingComment;
       const readingRemoval=input.action==="get_removal_state" && keys.length===2 && keys.includes("post_id");
       const removing=input.action==="remove_post" && keys.length===4 &&
         ["post_id","expected_revision","expected_visibility"].every(key=>keys.includes(key));
@@ -60,10 +72,11 @@ export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>fal
       const changing=input.action==="set_visibility" && keys.length===3 &&
         keys.includes("post_id") && keys.includes("visibility");
       const page=Object.hasOwn(input,"page")?input.page:0;
-      const body=(creating||editing) && typeof input.body==="string" ? input.body.trim():"";
-      if((!listing&&!readingPublic&&!creating&&!changing&&!reacting&&!readingEdit&&!editing&&!readingRemoval&&!removing) || ((listing||readingPublic)&&(!Number.isInteger(page)||page<0||page>MAX_PAGE)) ||
+      const body=(creating||editing||writingComment) && typeof input.body==="string" ? input.body.trim():"";
+      if((!listing&&!readingPublic&&!creating&&!changing&&!reacting&&!readingEdit&&!editing&&!readingRemoval&&!removing&&!commentRequest) || ((listing||readingPublic||readingComments)&&(!Number.isInteger(page)||page<0||page>MAX_PAGE)) ||
         (readingPublic&&(typeof input.profile_id!=="string"||!POST_ID.test(input.profile_id))) ||
-        ((reacting||readingEdit||editing||readingRemoval||removing)&&(typeof input.post_id!=="string"||!POST_ID.test(input.post_id))) ||
+        ((reacting||readingEdit||editing||readingRemoval||removing||commentRequest)&&(typeof input.post_id!=="string"||!POST_ID.test(input.post_id))) ||
+        (writingComment&&(!body||[...body].length>1000||body.includes("\u0000"))) ||
         (changingReaction&&input.reaction!==null&&!REACTIONS.includes(input.reaction)) ||
         ((creating||editing)&&(!body||[...body].length>3000||body.includes("\u0000"))) ||
         ((editing||removing)&&(typeof input.expected_revision!=="string"||!POST_ID.test(input.expected_revision)||
@@ -72,6 +85,8 @@ export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>fal
           !["private","public"].includes(input.visibility))))return send({error:"Invalid post or page."},400);
 
       if(readingPublic&&!publicReadingEnabled())return send({error:"Public posts are not enabled."},403);
+
+      if(commentRequest&&(!publicReadingEnabled()||!commentsEnabled()))return send({error:"Public comments are not enabled."},403);
 
       if(reacting&&(!publicReadingEnabled()||!reactionsEnabled()))return send({error:"Public reactions are not enabled."},403);
 
@@ -124,6 +139,30 @@ export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>fal
         }
         const counts=Object.fromEntries(REACTIONS.map(kind=>[kind,data.counts[kind]]));
         return send({success:true,post_id,counts,my_reaction:data.my_reaction});
+      }
+
+      if(commentRequest){
+        const post_id=input.post_id.toLowerCase();
+        const service=getServiceClient();
+        const args={p_actor_id:actor,p_post_id:post_id};
+        const result=writingComment?await service.rpc("create_profile_text_post_comment",{...args,p_body:body}).single():
+          await service.rpc("list_profile_text_post_comments",{...args,p_page:page});
+        if(result.error?.code==="42501")return send({error:"Public comments unavailable."},404);
+        if(result.error?.code==="PT429")return send({error:"Comment limit reached. Try again shortly."},429);
+        if(result.error?.code==="22023")return send({error:"Invalid comment or page."},400);
+        if(result.error)return send({error:"Could not access comments."},500);
+        if(writingComment){
+          const comment=normalizeComment(result.data,post_id);
+          if(!comment||comment.body!==body)return send({error:"Could not confirm the comment."},500);
+          return send({success:true,comment},201);
+        }
+        const comments=Array.isArray(result.data)&&result.data.length<=PAGE_SIZE+1?
+          result.data.map(row=>normalizeComment(row,post_id)):null;
+        if(!comments||comments.some(row=>!row)||new Set(comments.map(row=>row.id)).size!==comments.length){
+          return send({error:"Could not load comments."},500);
+        }
+        return send({success:true,post_id,page,comments:comments.slice(0,PAGE_SIZE),
+          has_next:comments.length>PAGE_SIZE&&page<MAX_PAGE});
       }
 
       if(readingEdit||readingRemoval){
