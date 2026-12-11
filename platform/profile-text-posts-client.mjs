@@ -117,6 +117,30 @@ export function createProfileTextPostsClient({supabase,sessionUserId}={}) {
       if(comment.body!==body)throw new Error("Unexpected public comment response");
       return comment;
     },
+    async listOwnComments(page=0){
+      if(!Number.isInteger(page)||page<0||page>MAX_PAGE)throw new Error("Invalid own comments page");
+      const data=await invoke({action:"list_own_comments",page});
+      if(data.page!==page||typeof data.has_next!=="boolean"||!Array.isArray(data.comments)||
+        data.comments.length>20||(data.has_next&&(page>=MAX_PAGE||data.comments.length<20))){
+        throw new Error("Invalid own comments response");
+      }
+      const comments=data.comments.map(value=>{
+        if(typeof value?.post_id!=="string"||!ID.test(value.post_id))throw new Error("Invalid own comment");
+        const {id,body,created_at}=normalizeComment({...value,author_username:null},value.post_id);
+        return Object.freeze({id,body,created_at,postId:value.post_id});
+      });
+      if(new Set(comments.map(comment=>comment.id)).size!==comments.length)throw new Error("Invalid own comments page");
+      return Object.freeze({comments,page,hasNext:data.has_next});
+    },
+    async removeOwnComment(comment){
+      if(typeof comment?.id!=="string"||!ID.test(comment.id)||typeof comment.postId!=="string"||!ID.test(comment.postId)){
+        throw new Error("Invalid own comment removal");
+      }
+      const post_id=comment.postId.toLowerCase(),comment_id=comment.id.toLowerCase();
+      const data=await invoke({action:"remove_own_comment",post_id,comment_id});
+      if(data.post_id!==post_id||data.comment_id!==comment_id||data.removed!==true)throw new Error("Could not confirm comment removal");
+      return comment_id;
+    },
     async getRemovalState(postId){
       if(typeof postId!=="string"||!ID.test(postId))throw new Error("Invalid profile post");
       const post_id=postId.toLowerCase();

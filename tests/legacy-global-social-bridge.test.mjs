@@ -77,3 +77,10 @@ test("post comments require a separate browser opt-in", () => {
   assert.match(bridge, /commentsEnabled:publicTextPostCommentsEnabled === true/);
   assert.doesNotMatch(html, /TEAMHUB_PROFILE_TEXT_POST_COMMENTS_ENABLED\s*=\s*true/);
 });
+
+test("My Comments management is independently off and cleared with the signed-in shell", () => {
+  assert.match(bridge, /TEAMHUB_PROFILE_TEXT_POST_COMMENT_REMOVAL_ENABLED === true/);
+  assert.match(bridge, /if \(ownCommentsEnabled === true\)/);
+  assert.match(bridge, /ownCommentsView\?\.destroy\(\)/);
+  assert.doesNotMatch(html, /TEAMHUB_PROFILE_TEXT_POST_COMMENT_REMOVAL_ENABLED\s*=\s*true/);
+});

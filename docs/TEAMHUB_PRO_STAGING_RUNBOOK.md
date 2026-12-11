@@ -469,7 +469,10 @@ actor and `TENANT_PROFILE_TEXT_POST_COMMENT_REMOVAL_ENABLED` but do not
 depend on continuing eligibility of the public thread. Own history does not
 return any parent post content or other accounts' comments. The exact
 comment and post pair is required for removal. Post ownership alone does
-not grant moderation. No management UI is included in this batch.
+not grant moderation. The signed-in **My Comments** panel uses the independent
+`TEAMHUB_PROFILE_TEXT_POST_COMMENT_REMOVAL_ENABLED` browser flag. It is not
+tied to public post preview; it displays only the user's own comment text
+with a separate removal confirmation and clears on close or account change.
 
 Before activation, verify actual signed-in profile visibility, feature gate
 behavior, write validation and moderation in isolated Staging. Do not import

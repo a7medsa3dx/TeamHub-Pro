@@ -1,3 +1,4 @@
+import { mountOwnProfileCommentsView } from "./own-profile-comments-view.mjs";
 import { mountPublicProfileTextPostsView } from "./public-profile-text-posts-view.mjs";
 import { mountProfileTextPostsView } from "./profile-text-posts-view.mjs";
 import { mountProfilePrivacyView } from "./profile-privacy-view.mjs";
@@ -15,6 +16,7 @@ export function installLegacyGlobalSocialBridge({
   documentRef = globalThis.document,
   windowRef = globalThis.window,
   enabled = windowRef?.TEAMHUB_GLOBAL_SOCIAL_ENABLED === true,
+  ownCommentsEnabled = windowRef?.TEAMHUB_PROFILE_TEXT_POST_COMMENT_REMOVAL_ENABLED === true,
   textPostsEnabled = windowRef?.TEAMHUB_PROFILE_TEXT_POSTS_ENABLED === true,
   textPostPublicationEnabled = windowRef?.TEAMHUB_PROFILE_TEXT_POST_PUBLICATION_ENABLED === true,
   textPostEditingEnabled = windowRef?.TEAMHUB_PROFILE_TEXT_POST_EDITING_ENABLED === true,
@@ -34,6 +36,7 @@ export function installLegacyGlobalSocialBridge({
   let runtime = null;
   let privacyView = null;
   let textPostsView = null;
+  let ownCommentsView = null;
   let sessionUserId = null;
   let authVersion = 0;
   let conversation = null;
@@ -57,6 +60,8 @@ export function installLegacyGlobalSocialBridge({
   const unmount = () => {
     clearConversation();
     clearPublicPosts();
+    ownCommentsView?.destroy();
+    ownCommentsView = null;
     textPostsView?.destroy();
     textPostsView = null;
     privacyView?.destroy();
@@ -128,6 +133,14 @@ export function installLegacyGlobalSocialBridge({
       const privacyRoot = documentRef.createElement("div");
       shell.append(privacyRoot);
       privacyView = mountProfilePrivacyView({root:privacyRoot,supabase:db,sessionUserId,documentRef,locale:locale()});
+    }
+
+    if (ownCommentsEnabled === true) {
+      const commentsRoot = documentRef.createElement("div");
+      shell.append(commentsRoot);
+      ownCommentsView = mountOwnProfileCommentsView({root:commentsRoot,supabase:db,sessionUserId,documentRef,locale:locale()});
+      const parent = shell;
+      parent.addEventListener("toggle", () => { if (shell===parent&&!parent.open) ownCommentsView?.close(); });
     }
 
     if (textPostsEnabled === true) {
