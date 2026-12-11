@@ -827,3 +827,14 @@ Before a rollout, verify an OPTIONS response for the exact preview origin,
 absence of an allow-origin header for an unrelated origin, and a synthetic
 login followed by company selection on isolated staging. The local tests are
 not evidence that hosted secrets, Auth, or data policies are configured.
+
+### Invitation link destination
+
+The invitation service issues links for isolated hosted staging only when the
+same exact Pages/Supabase origin pair is configured. Omit `TEAMHUB_APP_URL`
+on staging or set it to the same preview origin. A missing pair or conflicting
+app destination returns `INVITATION_APP_ORIGIN_UNAVAILABLE` before any writes;
+it never falls back to the live employee site. Loopback tests must set an
+explicit loopback app origin. Production still defaults to the primary live
+app; an override must be one of the two existing live app origins. This changes
+where a newly created link points, not the default-off invitation gate.

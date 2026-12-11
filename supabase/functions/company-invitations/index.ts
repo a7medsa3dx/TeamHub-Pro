@@ -1,3 +1,4 @@
+import { companyInviteOrigin } from "./invite-origin.mjs";
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import { allowStagingPreviewOrigin } from "../_shared/staging-preview-origin.mjs";
 import { readLimitedRequestBody } from "../_shared/read-limited-request-body.mjs";
@@ -150,6 +151,11 @@ Deno.serve(async (req) => {
         if (!team || team.status !== "active") return respond({ error: "Active team was not found in this company." }, 404);
       }
 
+      const appOrigin = companyInviteOrigin(url, Deno.env.get("TEAMHUB_APP_URL"), stagedOrigin);
+      if (!appOrigin) {
+        return respond({ code: "INVITATION_APP_ORIGIN_UNAVAILABLE", error: "Invitation link destination is not configured for this environment." }, 503);
+      }
+
       const { error: expireError } = await admin.from("company_invitations")
         .update({ status: "expired", updated_at: new Date().toISOString() })
         .eq("company_id", actor.companyId)
@@ -184,8 +190,7 @@ Deno.serve(async (req) => {
         return respond({ error: "Unable to create invitation." }, 500);
       }
 
-      const appUrl = Deno.env.get("TEAMHUB_APP_URL") || "https://teamhub-pro.pages.dev";
-      const inviteUrl = new URL("/invite", appUrl);
+      const inviteUrl = new URL("/invite", appOrigin);
       inviteUrl.searchParams.set("token", rawToken);
       return respond({ success: true, invitation, invite_url: inviteUrl.toString() }, 201);
     }
