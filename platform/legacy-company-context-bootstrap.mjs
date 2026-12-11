@@ -7,6 +7,7 @@
  */
 import { consumeCompanyInviteLink, installCompanyInviteLink } from "./company-invite-link.mjs";
 import { installEmployeeReportCompanySelector } from "./employee-report-company-selector.mjs";
+import { installEmployeeEmploymentSummary } from "./employee-company-employment-summary.mjs";
 import { installEmployeeCompanyAccount } from "./employee-company-account-view.mjs";
 import { installEmployeeAssignedProjects } from "./employee-assigned-projects-view.mjs";
 import { installCompanyEmployeeMonthlySales } from "./company-employee-monthly-sales-view.mjs";
@@ -78,6 +79,7 @@ export function bootLegacyCompanyContext({
   installCompanyEmployeeMonthlySales({windowRef,provider,supabase});
   installEmployeeAssignedProjects({windowRef,provider,readProjects:readAssignedProjects});
   installEmployeeCompanyAccount({windowRef,provider,supabase,preferences:employeeDevicePreferences});
+  installEmployeeEmploymentSummary({windowRef,provider,supabase});
   installEmployeeSaleRequestHistory({windowRef,provider,supabase});
   installEmployeeCompanyNotebook({windowRef,provider,supabase});
   installCompanyEmployeeInitialReport({windowRef,provider,supabase});

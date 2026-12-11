@@ -3,7 +3,7 @@ import {captureCompanyAttendanceScope} from "./company-attendance-client.mjs";
 const EVENT="teamhub:company-context-change";
 const USERNAME=/^[a-z0-9._-]{3,30}$/;
 
-async function sessionFor(supabase, employeeId, current){
+export async function sessionFor(supabase, employeeId, current){
   if(!current())return null;
   const {data,error}=await supabase.auth.getSession();
   if(!current())return null;

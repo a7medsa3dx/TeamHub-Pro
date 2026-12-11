@@ -4,6 +4,7 @@ import {
   resolveTenantActor,
   requireTenantRole,
 } from "../_shared/tenant-auth.ts";
+import { readOwnPublishedEmploymentSummary } from "./own-summary.mjs";
 import { readLimitedRequestBody } from "../_shared/read-limited-request-body.mjs";
 
 const ALLOWED_ORIGINS = new Set([
@@ -54,7 +55,7 @@ Deno.serve(async (req) => {
     }
 
     const action = typeof body.action === "string" ? body.action : "read";
-    if (!["read", "save_draft", "publish_draft", "delete_draft", "prepare_signature_upload", "acknowledge", "respond"].includes(action)) return respond({ code: "INVALID_ACTION", error: "Unsupported employment terms action." }, 400);
+    if (!["read", "read_own_published_summary", "save_draft", "publish_draft", "delete_draft", "prepare_signature_upload", "acknowledge", "respond"].includes(action)) return respond({ code: "INVALID_ACTION", error: "Unsupported employment terms action." }, 400);
     const employeeId = body.employee_id;
     if (typeof employeeId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(employeeId)) {
       return respond({ code: "INVALID_EMPLOYEE", error: "A valid employee is required." }, 400);
@@ -88,6 +89,21 @@ Deno.serve(async (req) => {
     }
 
     const actor = resolution.actor;
+    if (action === "read_own_published_summary") {
+      if (authData.user.is_anonymous === true ||
+          Object.keys(body).some(key => !["action", "company_id", "employee_id"].includes(key))) {
+        return respond({ code: "EMPLOYMENT_SUMMARY_ACCESS_DENIED" }, 403);
+      }
+      const summary = await readOwnPublishedEmploymentSummary({
+        admin, actor, requestedCompanyId, employeeId,
+        stillAuthorized: async () => {
+          const latest = await resolveTenantActor(admin, actor.userId, actor.companyId);
+          return latest.ok && latest.actor.role === "member" &&
+            latest.actor.userId === actor.userId && latest.actor.companyId === actor.companyId;
+        },
+      });
+      return respond(summary.body, summary.status);
+    }
     const selfRead = actor.userId === employeeId;
     const targetResult = await admin.from("company_memberships")
       .select("user_id, company_id, role, status")
