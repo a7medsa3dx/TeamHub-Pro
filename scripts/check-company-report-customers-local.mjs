@@ -273,6 +273,55 @@ try {
   await assert.rejects(listPending(writer,company,100),{code:"22023"});
   assert.deepEqual(await listPending(writer,company,1),[]);
   console.log("Pending assignments SQL: active member only, exact company/employee, trusted task setting, no resolved rows.");
+  const customerNorth="00000000-0000-4000-8000-000000000061",customerSouth="00000000-0000-4000-8000-000000000062";
+  const badLink="00000000-0000-4000-8000-000000000063";
+  await db.exec(`
+    create table public.master_customers(id uuid primary key,company_id uuid not null);
+    insert into public.master_customers values ('${customerNorth}','${company}'),('${customerSouth}','${otherCompany}');
+    alter table public.customer_assignments add column employee_note text,add column master_customer_id uuid,
+      add column fixture_updates integer not null default 0;
+    update public.customer_assignments set master_customer_id=case when company_id='${company}'
+      then '${customerNorth}'::uuid else '${customerSouth}'::uuid end;
+    insert into public.customer_assignments
+      (id,company_id,assigned_to,whatsapp_username,assigned_at,master_customer_id)
+    values ('${badLink}','${company}','${writer}','wrong-tenant-customer-legacy-row',now(),'${customerSouth}');
+    create function public.fixture_assignment_update() returns trigger language plpgsql as
+      $$ begin new.fixture_updates=old.fixture_updates+1; return new; end $$;
+    create trigger fixture_assignment_update before update on public.customer_assignments for each row
+      execute function public.fixture_assignment_update();
+  `);
+  await db.exec(await draft("20261211_company_employee_assignment_initial_response"));
+  for(const role of ["anon","authenticated","service_role"]){
+    const grants=(await db.query(`select has_function_privilege(
+      $1,'private.respond_to_company_customer_assignment(uuid,uuid,text,text)','execute') as allowed`,[role])).rows;
+    assert.equal(grants[0].allowed,false);
+  }
+  const respond=async ({actor=writer,workspace=company,id=assignmentNorth,result="accepted",note="  متابعة  "}={})=>{
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[actor??""]);
+    return (await db.query("select private.respond_to_company_customer_assignment($1,$2,$3,$4) as id",[workspace,id,result,note])).rows[0].id;
+  };
+  for(const actor of [null,owner,otherEmployee])await assert.rejects(respond({actor}),{code:"42501"});
+  await assert.rejects(respond({actor:employee}),{code:"PT409"});
+  await assert.rejects(respond({id:assignmentSouth}),{code:"PT409"});
+  await assert.rejects(respond({id:badLink}),{code:"PT409"});
+  for(const result of ["unknown","",null])await assert.rejects(respond({result}),{code:"22023"});
+  await assert.rejects(respond({note:"a".repeat(2001)}),{code:"22023"});
+  await db.query("update public.company_memberships set status='suspended' where company_id=$1 and user_id=$2",[company,writer]);
+  await assert.rejects(respond(),{code:"42501"});
+  await db.query("update public.company_memberships set status='active' where company_id=$1 and user_id=$2",[company,writer]);
+  await db.query("update public.employee_task_settings set setting_value='false' where company_id=$1 and employee_id=$2 and setting_key='customer_assignment_enabled'",[otherCompany,writer]);
+  await assert.rejects(respond({workspace:otherCompany,id:assignmentSouth}),{code:"42501"});
+  await db.query("update public.employee_task_settings set setting_value='true' where company_id=$1 and employee_id=$2 and setting_key='customer_assignment_enabled'",[otherCompany,writer]);
+  assert.equal(await respond(),assignmentNorth);
+  await assert.rejects(respond({result:"refused",note:"Overwrite denied"}),{code:"PT409"});
+  assert.equal(await respond({workspace:otherCompany,id:assignmentSouth,result:"no_answer",note:"   "}),assignmentSouth);
+  const replies=(await db.query(`select id,result,employee_note,assigned_to,master_customer_id,fixture_updates
+    from public.customer_assignments where id in ($1,$2) order by id`,[assignmentNorth,assignmentSouth])).rows;
+  assert.deepEqual(replies,[
+    {id:assignmentNorth,result:"accepted",employee_note:"متابعة",assigned_to:writer,master_customer_id:customerNorth,fixture_updates:1},
+    {id:assignmentSouth,result:"no_answer",employee_note:null,assigned_to:writer,master_customer_id:customerSouth,fixture_updates:1},
+  ]);
+  console.log("Initial assignment response SQL: exact member/workspace/customer, normal UPDATE trigger, no repeated writes.");
   console.log("Report context, customer links, alerts and campaign stats SQL smoke passed (two synthetic companies).");
 } finally {
   await db.close();
