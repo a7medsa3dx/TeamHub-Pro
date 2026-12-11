@@ -33,6 +33,7 @@ export function bootLegacyCompanyContext({
   enabled = false,
   firstInviteClientConfig,
   readAssignedProjects,
+  employeeDevicePreferences,
   onAccessRevoked = () => {},
   onWorkspaceChanged = () => {},
   onError = error => windowRef?.console?.error?.("TEAMHUB company context bootstrap failed", error)
@@ -76,7 +77,7 @@ export function bootLegacyCompanyContext({
   installEmployeeReportCompanySelector({windowRef,provider});
   installCompanyEmployeeMonthlySales({windowRef,provider,supabase});
   installEmployeeAssignedProjects({windowRef,provider,readProjects:readAssignedProjects});
-  installEmployeeCompanyAccount({windowRef,provider,supabase});
+  installEmployeeCompanyAccount({windowRef,provider,supabase,preferences:employeeDevicePreferences});
   installEmployeeSaleRequestHistory({windowRef,provider,supabase});
   installEmployeeCompanyNotebook({windowRef,provider,supabase});
   installCompanyEmployeeInitialReport({windowRef,provider,supabase});

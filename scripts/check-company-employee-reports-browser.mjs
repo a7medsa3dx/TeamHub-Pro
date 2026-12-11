@@ -86,6 +86,7 @@ const portalCalls=[];
 let portalRevoked=false,portalMfa=false;
 const firstRequests=[];
 const employeeLogoutScopes=[];let failEmployeeLogout=false;
+const fixtureMetadataWrites=[];
 
 let offsiteFixture=false;
 const offsiteRecords=new Map();
@@ -156,6 +157,7 @@ try{
       res.writeHead(204,headers).end();return;
     }
     if(url.pathname==="/auth/v1/user"){
+      if(method==="PUT")fixtureMetadataWrites.push(auth);
       const portal=portalByToken(auth);
       if(portal)return reply(200,{...portal.user,factors:portalMfa?[{id:employee,status:"verified",factor_type:"totp"}]:[]});
       if(auth==="Bearer "+temporaryToken)return reply(200,{...firstUser,factors:tempNeedsMfa?[{id:employee,status:"verified",factor_type:"totp"}]:[]});
@@ -1156,13 +1158,33 @@ try{
   await employeePage.locator("#loginButton").click();
   await employeePage.locator("[data-company-dashboard-entry]").getByRole("button",{name:companies[0].name,exact:true}).click();
   await employeeShell.waitFor();
+  await employeePage.locator('[data-etab="account"]').click();
+  const deviceLocale=employeePage.locator("#employeeDeviceLocale"),deviceTheme=employeePage.locator("#employeeDeviceTheme");
+  const beforeDeviceWrites=fixtureMetadataWrites.length;
+  await employeePage.evaluate(other=>{
+    localStorage.setItem("teamhub_locale_this_device_"+other,"en");
+    localStorage.setItem("teamhub_theme_this_device_"+other,"light");
+  },firstUser.id===employee?"fixture-other-account":firstUser.id);
+  await deviceTheme.selectOption("dark");
+  await employeePage.waitForFunction(()=>document.body.dataset.theme==="dark");
+  await deviceLocale.selectOption("ar");
+  await employeePage.waitForFunction(()=>document.documentElement.lang==="ar"&&document.documentElement.dir==="rtl");
+  assert.equal(fixtureMetadataWrites.length,beforeDeviceWrites);
+  assert.deepEqual(await employeePage.evaluate(other=>[
+    localStorage.getItem("teamhub_locale_this_device_"+other),
+    localStorage.getItem("teamhub_theme_this_device_"+other)
+  ],firstUser.id===employee?"fixture-other-account":firstUser.id),["en","light"]);
   await employeePage.reload({waitUntil:"domcontentloaded"});
   const restoredChoice=employeePage.locator("[data-company-dashboard-entry]").getByRole("button",{name:companies[0].name,exact:true});
   await employeeShell.or(restoredChoice).first().waitFor();
   assert.equal(await employeePage.evaluate(async()=>(await window.db.auth.getSession()).data.session?.user?.id),employee);
   if(await restoredChoice.isVisible())await restoredChoice.click();
   await employeeShell.waitFor();
+  await employeePage.waitForFunction(()=>document.documentElement.lang==="ar"&&document.body.dataset.theme==="dark");
   await employeePage.locator('[data-etab="account"]').click();
+  assert.equal(await deviceLocale.inputValue(),"ar");
+  assert.equal(await deviceTheme.inputValue(),"dark");
+  assert.equal(fixtureMetadataWrites.length,beforeDeviceWrites);
   const logout=employeePage.locator("#employeeLogoutButton");
   const startLogoutCalls=employeeLogoutScopes.length;
   failEmployeeLogout=true; // The pinned SDK still clears the local session.
@@ -1180,7 +1202,7 @@ try{
   assert.equal(await employeeShell.isHidden(),true);
   await clean.close();
 
-  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503, and a scoped offsite shift from start to checkout"+(editReportFixture?", plus revision-conflict refresh and same-day edit":linkedReportFixture?", plus scoped linked report and refresh after unconfirmed":initialReportFixture?", plus a confirmed first daily report":"")+(directCustomerFixture?", plus direct registration, exact retry, conflict review and stale catalog isolation":"")+(assignmentReplyFixture?", plus assignment response, conflict refresh and stale company response isolation":"")+(employeeSalesFixture?", plus scoped employee sales, separate zero/missing/disabled states and old month isolation":"")+(inviteLinkFixture?", plus invite URL scrubbing, explicit acceptance, refreshed membership and expiry":"")+(firstInviteFixture?", plus isolated first-company Auth, MFA denial and no persisted session":"")+(notebookFixture?", plus read-only notebook scope and late-company response isolation":"")+(leadDashboardFixture?", plus isolated lead shell with two teams, company switch and role revocation":", plus team leader shell off by default")+(platformRegistryFixture?", plus separate platform registry authorization, MFA and revocation":", plus platform registry off by default")+". Local employee sign-out and reload passed. All Auth/API responses are synthetic.");
+  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503, and a scoped offsite shift from start to checkout"+(editReportFixture?", plus revision-conflict refresh and same-day edit":linkedReportFixture?", plus scoped linked report and refresh after unconfirmed":initialReportFixture?", plus a confirmed first daily report":"")+(directCustomerFixture?", plus direct registration, exact retry, conflict review and stale catalog isolation":"")+(assignmentReplyFixture?", plus assignment response, conflict refresh and stale company response isolation":"")+(employeeSalesFixture?", plus scoped employee sales, separate zero/missing/disabled states and old month isolation":"")+(inviteLinkFixture?", plus invite URL scrubbing, explicit acceptance, refreshed membership and expiry":"")+(firstInviteFixture?", plus isolated first-company Auth, MFA denial and no persisted session":"")+(notebookFixture?", plus read-only notebook scope and late-company response isolation":"")+(leadDashboardFixture?", plus isolated lead shell with two teams, company switch and role revocation":", plus team leader shell off by default")+(platformRegistryFixture?", plus separate platform registry authorization, MFA and revocation":", plus platform registry off by default")+". Account-bound device preferences and local employee sign-out/reload passed. All Auth/API responses are synthetic.");
 }finally{
   releaseNorth();releaseAttendance();releaseLeave();releaseDirect();releaseAssignmentReply();releaseSales();releaseNote();releaseLead();
   await browser?.close();

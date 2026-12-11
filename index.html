@@ -5206,11 +5206,14 @@ const db = window.db = window.supabase.createClient(
     } catch (_) {}
   }
   function storageKey(id) { return 'el_lithy_theme_' + id; }
-  async function loadForUser(user) {
+  const deviceThemeKey = id => 'teamhub_theme_this_device_' + id;
+  async function loadForUser(user, {deviceOnly = false} = {}) {
     activeUserId = user && user.id ? user.id : null;
     let saved = null;
     try { if (activeUserId) saved = localStorage.getItem(storageKey(activeUserId)); }
     catch (e) { console.warn('Theme local storage unavailable', e); }
+    let deviceChoice = null;
+    try { if (deviceOnly && activeUserId) deviceChoice = localStorage.getItem(deviceThemeKey(activeUserId)); } catch (_) {}
     const remote = user && user.user_metadata && user.user_metadata.el_lithy_theme;
     const pendingKey = activeUserId ? 'el_lithy_theme_pending_' + activeUserId : null;
     let hasPendingLocalChange = false;
@@ -5218,9 +5221,9 @@ const db = window.db = window.supabase.createClient(
     // A locally pending offline change wins until it has been uploaded; otherwise cloud is authoritative.
     const last = activeUserId ? null : (() => { try { return localStorage.getItem('el_lithy_theme_last'); } catch (_) { return null; } })();
     choice = activeUserId
-      ? (hasPendingLocalChange && valid(saved) ? saved : (valid(remote) ? remote : (valid(saved) ? saved : 'light')))
+      ? (valid(deviceChoice) ? deviceChoice : hasPendingLocalChange && valid(saved) ? saved : (valid(remote) ? remote : (valid(saved) ? saved : 'light')))
       : (valid(last) ? last : 'light');
-    try { localStorage.setItem('el_lithy_theme_last', choice); } catch (_) {}
+    if (!deviceOnly) { try { localStorage.setItem('el_lithy_theme_last', choice); } catch (_) {} }
     apply(choice);
     return choice;
   }
@@ -5260,7 +5263,14 @@ const db = window.db = window.supabase.createClient(
     if (mediaQuery.addEventListener) mediaQuery.addEventListener('change', onSystemChange);
     else if (mediaQuery.addListener) mediaQuery.addListener(onSystemChange);
   }
-  window.ELTheme = { getChoice: () => choice, setChoice, loadForUser, apply };
+  function setDeviceChoice(value, expectedUser) {
+    if (!valid(value) || !expectedUser || activeUserId !== expectedUser) return false;
+    try { localStorage.setItem(deviceThemeKey(expectedUser), value); }
+    catch (_) { return false; }
+    choice=value; apply(value);
+    return true;
+  }
+  window.ELTheme = { getChoice: () => choice, setChoice, setDeviceChoice, loadForUser, apply };
   apply(choice);
 })();
 
@@ -7909,6 +7919,13 @@ async function loadEmployeeEmploymentTerms(profile) {
     
     function tenantShellEnabled() {
       return window.teamHubCompanyContextBootstrapEnabled === true || window.teamHubCompanyContextProvider?.enabled === true;
+    }
+
+    function canEditEmployeeDevicePreferences(expectedUser) {
+      const snap = window.teamHubCompanyContextProvider?.getSnapshot();
+      return Boolean(expectedUser && window.APP?.profile?.id === expectedUser && window.APP.authUser?.id === expectedUser &&
+        snap?.userId === expectedUser && snap.authStatus === "authenticated" &&
+        snap.gate?.allowed === true && snap.gate.role === "member");
     }
 
     function updateTenantWorkspaceIdentity(route) {
@@ -15047,6 +15064,9 @@ window.__elGetAppLocale = function getAppLocale(){
   const uid = A.profile?.id || A.authUser?.id || null;
   try {
     // A signed-in user's language is isolated from every other account on this device.
+    const deviceLocale = uid && tenantShellEnabled() && A.profile?.tenantRole === 'member'
+      ? localStorage.getItem('teamhub_locale_this_device_' + uid) : null;
+    if (deviceLocale === 'ar' || deviceLocale === 'en') return deviceLocale;
     const saved = uid
       ? localStorage.getItem('el_lithy_locale_' + uid)
       : (localStorage.getItem('el_lithy_locale_last') || localStorage.getItem('el_lithy_locale_guest') || localStorage.getItem('el_lithy_locale'));
@@ -15079,7 +15099,7 @@ function applyAppLocale(locale, persist=true){
         if(error) console.error('[TEAMHUB] Language cloud sync failed; local change queued:', error);
         else {
           try { localStorage.removeItem('el_lithy_locale_pending_' + uid); } catch (_) {}
-          if(A.authUser && data?.user) A.authUser = data.user;
+          if(A.authUser?.id === uid && data?.user?.id === uid) A.authUser = data.user;
         }
       }).catch(error => console.error('[TEAMHUB] Language cloud sync failed; local change queued:', error));
     }
@@ -15445,6 +15465,7 @@ async function afterLogin() {
     if (!A.profile || !A.authUser || snapshot?.userId !== A.profile.id || snapshot?.gate?.allowed !== true ||
         snapshot.gate.role !== A.profile.tenantRole) return;
     applyAppLocale(getAppLocale(), false);
+    void window.ELTheme.loadForUser(A.authUser, {deviceOnly: snapshot.gate.role === 'member'});
     if (A.isOwner) { buildSidebar(); void Owner.renderHome(); }
     else { Emp.buildNav(); Emp.paintHero(); Emp.tab('today', true); }
     document.body.classList.add('el-app-ready');
@@ -15528,7 +15549,7 @@ async function afterLogin() {
               if (pendingMetadata.el_lithy_locale) localStorage.removeItem('el_lithy_locale_pending_' + authUser.id);
               if (pendingMetadata.el_lithy_theme) localStorage.removeItem('el_lithy_theme_pending_' + authUser.id);
             } catch (_) {}
-            if (sync.data?.user) A.authUser = sync.data.user;
+            if (A.authUser?.id === authUser.id && sync.data?.user?.id === authUser.id) A.authUser = sync.data.user;
           }
         }).catch(syncError => console.warn('[TEAMHUB] Queued account preferences will retry next time:', syncError));
       } catch (syncError) {
@@ -15720,7 +15741,7 @@ const topLogout = $('mgrLogoutTop'); if (topLogout) topLogout.addEventListener('
 
 window.EL = { A, $, q, qa, esc, num, money, cairoToday, toEn, fmtDate, fmtTime, fmtDT, EGY, IC, ICON_NAMES, COLORS, icon, LABELS, lab, applyLabels,
   errMsg, toast, guard, safe, modal, csv, typeName, typeOptions, appChip, pageHead, sqlWarn, loadSettings, loadTypes, loadEmployees, loadEmployeeTaskSettings, employeeTaskValue, employeeTaskEnabled, sortStaff, empName, filterReportEmployees, excludedReportEmployeeIds, campaignStatsWithoutExcludedEmployee,
-  buildSidebar, paintActive, navItems, BUILTIN, afterLogin, languagePickerHtml, bindLanguagePicker };
+  buildSidebar, paintActive, navItems, BUILTIN, afterLogin, languagePickerHtml, bindLanguagePicker, applyAppLocale };
 })();
 
 // =====================================================================
@@ -23143,7 +23164,21 @@ button:disabled{opacity:.56;cursor:not-allowed;}
         firstInviteClientConfig: [window.supabase.createClient, SUPABASE_URL, SUPABASE_KEY],
         enabled: teamHubCompanyContextEnabled,
         onAccessRevoked: closeTenantDashboardAccess,
-        onWorkspaceChanged: updateTenantWorkspaceIdentity
+        onWorkspaceChanged: updateTenantWorkspaceIdentity,
+        employeeDevicePreferences: {
+          readLocale: () => getAppLocale(),
+          readTheme: () => window.ELTheme.getChoice(),
+          saveLocale(value, expectedUser) {
+            if (!canEditEmployeeDevicePreferences(expectedUser) || !["ar","en"].includes(value)) return false;
+            try { localStorage.setItem("teamhub_locale_this_device_" + expectedUser, value); }
+            catch (_) { return false; }
+            window.EL.applyAppLocale(value, false);
+            return true;
+          },
+          saveTheme(value, expectedUser) {
+            return canEditEmployeeDevicePreferences(expectedUser) && window.ELTheme.setDeviceChoice(value, expectedUser);
+          }
+        }
       }))
       .catch(error => {
         console.error("TEAMHUB company context bootstrap could not load", error);
