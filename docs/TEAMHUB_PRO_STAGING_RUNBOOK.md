@@ -326,7 +326,7 @@ read-only, paginated text-post panel requiring the independent browser flag
 `TENANT_PUBLIC_PROFILE_TEXT_POSTS_ENABLED` in addition to the base server gate.
 It uses the viewer's signed-in RLS context, queries one profile and public
 posts only, and returns the same empty result for hidden, inactive, blocked,
-or missing profiles. Media, custom audiences, and reactions are not included.
+or missing profiles. Media and custom audiences are not included.
 The disabled-by-default `profile-text-posts` Edge Function can list the
 signed-in person's own posts under RLS and call the service-only
 `20261211_create_private_profile_text_post.sql.draft` function to create a
@@ -338,6 +338,13 @@ default-off `TENANT_PROFILE_TEXT_POST_PUBLICATION_ENABLED` flag and a currently
 public, discoverable profile at the time of the change. Switching back to
 private remains allowed when the publication flag is off or the profile
 is no longer public. These operations never accept a caller-supplied actor.
+
+The service-only `20261211_profile_text_post_reactions.sql.draft` is additive
+after the post and privacy drafts. With the base/public-reading gates and
+`TENANT_PROFILE_TEXT_POST_REACTIONS_ENABLED` (also off by default), the Edge
+service can return four aggregate counts and the signed-in viewer’s own
+selection, or set/remove that selection on an eligible public post. It
+returns no reactor identities. The profile preview has no reaction controls yet.
 
 Before activation, verify actual signed-in profile visibility, feature gate
 behavior, write validation and moderation in isolated Staging. Do not import

@@ -93,5 +93,40 @@ try{
   assert.deepEqual(await list(blocker),[]);
   assert.deepEqual(await change(reader,"private"),[{visibility:"private"}]);
   assert.deepEqual(await list(reader),[{body:"Synthetic private post",visibility:"private"}]);
+  await db.exec(await draft("20261211_profile_text_post_reactions"));
+  const reactionSql="select public.profile_text_post_reaction($1,$2,$3,$4) as result";
+  const reaction=(actor,post,direction,choice)=>as(null,reactionSql,[actor,post,direction,choice],"service_role")
+    .then(rows=>rows[0].result);
+  const visibleId=(await db.query("select id from profile_text_posts where body='Public text'")).rows[0].id;
+  await db.query("update profiles set active=true,profile_visibility='public' where id=$1",[author]);
+  const empty={post_id:visibleId,counts:{like:0,love:0,angry:0,clap:0},my_reaction:null};
+  await assert.rejects(as(reader,reactionSql,[reader,visibleId,"summary",null]),{code:"42501"});
+  await assert.rejects(as(reader,"select * from private.profile_text_post_reactions"),{code:"42501"});
+  assert.deepEqual(await reaction(reader,visibleId,"summary",null),empty);
+  for(const actor of [blocked,blocker,suspended]){
+    await assert.rejects(reaction(actor,visibleId,"set","like"),{code:"42501"});
+    await assert.rejects(reaction(actor,visibleId,"summary",null),{code:"42501"});
+  }
+  await assert.rejects(reaction(reader,draftId,"summary",null),{code:"42501"});
+  await assert.rejects(reaction(reader,visibleId,"set","unknown"),{code:"22023"});
+  assert.deepEqual(await reaction(reader,visibleId,"set","like"),
+    {...empty,counts:{...empty.counts,like:1},my_reaction:"like"});
+  assert.deepEqual(await reaction(reader,visibleId,"set","love"),
+    {...empty,counts:{...empty.counts,love:1},my_reaction:"love"});
+  assert.deepEqual(await reaction(author,visibleId,"set","clap"),
+    {...empty,counts:{...empty.counts,love:1,clap:1},my_reaction:"clap"});
+  assert.deepEqual(await reaction(author,visibleId,"set","clap"),
+    {...empty,counts:{...empty.counts,love:1,clap:1},my_reaction:"clap"});
+  await db.query("insert into user_blocks(blocker_id,blocked_id) values ($1,$2)",[author,reader]);
+  assert.deepEqual(await reaction(author,visibleId,"summary",null),
+    {...empty,counts:{...empty.counts,clap:1},my_reaction:"clap"});
+  await assert.rejects(reaction(reader,visibleId,"summary",null),{code:"42501"});
+  await db.query("delete from user_blocks where blocker_id=$1 and blocked_id=$2",[author,reader]);
+  assert.deepEqual(await reaction(reader,visibleId,"set",null),
+    {...empty,counts:{...empty.counts,clap:1}});
+  await as(null,visibilitySql,[author,visibleId,"private"],"service_role");
+  await assert.rejects(reaction(reader,visibleId,"summary",null),{code:"42501"});
+  await assert.rejects(reaction(author,visibleId,"set","angry"),{code:"42501"});
+  console.log("Public post reactions SQL: isolated per post/user, aggregates only, privacy rechecked.");
   console.log("Profile text post SQL: private default, block rules, service-only creation and owner-only explicit transitions.");
 }finally{await db.close();}

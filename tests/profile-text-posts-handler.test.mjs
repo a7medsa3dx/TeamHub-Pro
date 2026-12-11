@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {buildProfileTextPostsHandler} from "../supabase/functions/profile-text-posts/handler.mjs";
 const post={id:"fixture-post",body:"First post",visibility:"private",created_at:"2026-12-11T09:00:00Z"};
-function fixture({enabled=true,canPublish=false,canReadPublic=false,actor="fixture-user",rows=[post],createError}={}){
+function fixture({enabled=true,canPublish=false,canReadPublic=false,canReact=false,reactionData,reactionError,actor="fixture-user",rows=[post],createError}={}){
   const calls=[];
-  const handler=buildProfileTextPostsHandler({enabled:()=>enabled,publicationEnabled:()=>canPublish,publicReadingEnabled:()=>canReadPublic,getUserClient:authorization=>{
+  const handler=buildProfileTextPostsHandler({enabled:()=>enabled,publicationEnabled:()=>canPublish,publicReadingEnabled:()=>canReadPublic,reactionsEnabled:()=>canReact,getUserClient:authorization=>{
     calls.push(["viewer header",authorization]);
     return {auth:{async getUser(token){calls.push(["validate token",token]);return {data:{user:actor?{id:actor}:null}};}},
       from(table){calls.push(["from",table]);const q={};
@@ -12,7 +12,9 @@ function fixture({enabled=true,canPublish=false,canReadPublic=false,actor="fixtu
         q.range=async(...args)=>(calls.push(["range",...args]),{data:rows});return q;}};
     },getServiceClient:()=>{
       calls.push(["service"]);return {rpc(name,args){
-        calls.push(["rpc",name,args]);return {async single(){return createError?{error:{code:createError}}:{data:name==="set_profile_text_post_visibility"?{...post,id:args.p_post_id,visibility:args.p_visibility}:{...post,body:args.p_body}};}};
+        calls.push(["rpc",name,args]);
+        if(name==="profile_text_post_reaction")return Promise.resolve({data:reactionData,error:reactionError});
+        return {async single(){return createError?{error:{code:createError}}:{data:name==="set_profile_text_post_visibility"?{...post,id:args.p_post_id,visibility:args.p_visibility}:{...post,body:args.p_body}};}};
       }};
     }});
   const send=(body,token="Bearer fixture-token")=>handler(new Request("https://fixture.invalid",{
@@ -115,4 +117,30 @@ test("public preview normalizes own and unavailable profiles to empty and never 
   for(const row of [{...publicRow,visibility:"private"},{...publicRow,author_id:publicRow.id}]){
     assert.equal((await fixture({canReadPublic:true,rows:[row]}).send(query)).status,500);
   }
+});
+
+test("reaction routes remain disabled and do not accept a caller-supplied actor",async()=>{
+  const payload={action:"set_reaction",post_id:publicRow.id,reaction:"love"};
+  const h=fixture({canReadPublic:true});
+  assert.equal((await h.send(payload)).status,403);
+  assert.equal((await h.send({...payload,actor_id:profile_id})).status,400);
+  assert.equal((await h.send({...payload,reaction:"unknown"})).status,400);
+  assert.deepEqual(h.calls,[]);
+});
+test("reaction requests use verified actor and response exposes only fixed aggregate fields",async()=>{
+  const post_id=publicRow.id,counts={like:0,love:1,angry:0,clap:0};
+  const h=fixture({canReadPublic:true,canReact:true,reactionData:{post_id,counts:{...counts,private:2},
+    my_reaction:"love",reactor_ids:[profile_id]}});
+  const result=await h.send({action:"set_reaction",post_id,reaction:"love"});
+  assert.deepEqual(await result.json(),{success:true,post_id,counts,my_reaction:"love"});
+  assert.deepEqual(h.calls.at(-1),["rpc","profile_text_post_reaction",{
+    p_actor_id:"fixture-user",p_post_id:post_id,p_action:"set",p_reaction:"love"}]);
+  for(const body of [{action:"reaction_summary",post_id},{action:"set_reaction",post_id,reaction:null}]){
+    const own=fixture({canReadPublic:true,canReact:true,reactionData:{post_id,counts,my_reaction:null}});
+    assert.equal((await own.send(body)).status,200);
+    assert.deepEqual(own.calls.at(-1),["rpc","profile_text_post_reaction",{
+      p_actor_id:"fixture-user",p_post_id:post_id,p_action:body.action==="reaction_summary"?"summary":"set",p_reaction:null}]);
+  }
+  const invisible=fixture({canReadPublic:true,canReact:true,reactionError:{code:"42501"}});
+  assert.equal((await invisible.send({action:"reaction_summary",post_id})).status,404);
 });

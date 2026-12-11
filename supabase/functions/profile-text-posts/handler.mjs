@@ -3,6 +3,7 @@ import {readLimitedRequestBody} from "../_shared/read-limited-request-body.mjs";
 const PAGE_SIZE=20;
 const MAX_PAGE=99;
 const POST_ID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const REACTIONS=["like","love","angry","clap"];
 const PROJECTION="id,body,visibility,created_at";
 const ORIGINS=new Set(["https://teamhub-pro.pages.dev","https://el-lithy-group.pages.dev"]);
 
@@ -16,7 +17,7 @@ function cors(req){
   return headers;
 }
 
-export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>false,publicReadingEnabled=()=>false,getUserClient,getServiceClient}) {
+export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>false,publicReadingEnabled=()=>false,reactionsEnabled=()=>false,getUserClient,getServiceClient}) {
   return async req=>{
     const headers={...cors(req),"Cache-Control":"no-store"};
     if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
@@ -38,18 +39,25 @@ export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>fal
       const listing=input.action==="list" && keys.every(key=>key==="action" || key==="page");
       const readingPublic=input.action==="list_public" && keys.includes("profile_id") &&
         keys.every(key=>["action","profile_id","page"].includes(key));
+      const reactionSummary=input.action==="reaction_summary" && keys.length===2 && keys.includes("post_id");
+      const changingReaction=input.action==="set_reaction" && keys.length===3 && keys.includes("post_id") && keys.includes("reaction");
+      const reacting=reactionSummary||changingReaction;
       const creating=input.action==="create_private" && keys.length===2 && keys.includes("body");
       const changing=input.action==="set_visibility" && keys.length===3 &&
         keys.includes("post_id") && keys.includes("visibility");
       const page=Object.hasOwn(input,"page")?input.page:0;
       const body=creating && typeof input.body==="string" ? input.body.trim():"";
-      if((!listing&&!readingPublic&&!creating&&!changing) || ((listing||readingPublic)&&(!Number.isInteger(page)||page<0||page>MAX_PAGE)) ||
+      if((!listing&&!readingPublic&&!creating&&!changing&&!reacting) || ((listing||readingPublic)&&(!Number.isInteger(page)||page<0||page>MAX_PAGE)) ||
         (readingPublic&&(typeof input.profile_id!=="string"||!POST_ID.test(input.profile_id))) ||
+        (reacting&&(typeof input.post_id!=="string"||!POST_ID.test(input.post_id))) ||
+        (changingReaction&&input.reaction!==null&&!REACTIONS.includes(input.reaction)) ||
         (creating&&(!body||[...body].length>3000||body.includes("\u0000"))) ||
         (changing&&(typeof input.post_id!=="string"||!POST_ID.test(input.post_id)||
           !["private","public"].includes(input.visibility))))return send({error:"Invalid post or page."},400);
 
       if(readingPublic&&!publicReadingEnabled())return send({error:"Public posts are not enabled."},403);
+
+      if(reacting&&(!publicReadingEnabled()||!reactionsEnabled()))return send({error:"Public reactions are not enabled."},403);
 
       const viewer=getUserClient(authorization);
       const {data:auth,error:authError}=await viewer.auth.getUser(authorization.slice(7));
@@ -80,6 +88,22 @@ export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>fal
             typeof row.created_at!=="string"))return send({error:"Could not load public posts."},500);
         return send({success:true,profile_id,page,has_next:data.length>PAGE_SIZE&&page<MAX_PAGE,
           posts:data.slice(0,PAGE_SIZE).map(({id,body,visibility,created_at})=>({id,body,visibility,created_at}))});
+      }
+
+      if(reacting){
+        const post_id=input.post_id.toLowerCase();
+        const {data,error}=await getServiceClient().rpc("profile_text_post_reaction",{
+          p_actor_id:actor,p_post_id:post_id,p_action:changingReaction?"set":"summary",
+          p_reaction:changingReaction?input.reaction:null,
+        });
+        if(error?.code==="42501")return send({error:"Public post unavailable."},404);
+        if(error?.code==="22023")return send({error:"Invalid post or reaction."},400);
+        if(error||data?.post_id!==post_id||!data.counts||(!REACTIONS.includes(data.my_reaction)&&data.my_reaction!==null)||
+          REACTIONS.some(kind=>!Number.isSafeInteger(data.counts[kind])||data.counts[kind]<0)){
+          return send({error:"Could not load post reactions."},500);
+        }
+        const counts=Object.fromEntries(REACTIONS.map(kind=>[kind,data.counts[kind]]));
+        return send({success:true,post_id,counts,my_reaction:data.my_reaction});
       }
 
       if(changing){
