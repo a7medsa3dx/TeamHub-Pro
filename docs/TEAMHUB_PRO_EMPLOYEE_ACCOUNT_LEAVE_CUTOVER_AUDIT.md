@@ -170,3 +170,10 @@ grants. Do not fill the allowlist from live data or automatically authorize
 the global catalog. Confirm current customer/application column types,
 constraints and triggers on isolated staging before adding the separate
 Edge/browser path. No customer linking by name, date alone, or global lookup.
+
+The report Edge service accepts the linked mode only behind an additional
+`TENANT_EMPLOYEE_LINKED_REPORT_ENABLED` switch. Its catalog reads only active
+explicitly approved entries for the current company and employee; the
+response contains identifier and name only. Report receipts contain no
+customer information. Both catalog and linked submission SQL functions
+remain without execution grants. Browser wiring is a separate step.

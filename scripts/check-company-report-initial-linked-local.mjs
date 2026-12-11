@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {pathToFileURL} from "node:url";
+import {buildCompanyEmployeeDailyReportHandler} from "../supabase/functions/company-employee-daily-report/handler.mjs";
 const {PGlite}=await import(process.env.TEAMHUB_PGLITE_MODULE?
   pathToFileURL(process.env.TEAMHUB_PGLITE_MODULE).href:"@electric-sql/pglite");
 const db=new PGlite(),id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
@@ -26,7 +27,7 @@ try{
     create table public.employee_customers(id integer primary key generated always as identity,company_id uuid,employee_id uuid,report_date date,campaign_id uuid,
       source_report_id uuid,source_kind text,phone text,phone_raw text,whatsapp_username text,is_foreign boolean,notes text,unique(company_id,id),
       foreign key(company_id,source_report_id) references public.daily_reports(company_id,id));
-    create table public.application_types(id integer primary key,active boolean);
+    create table public.application_types(id integer primary key,active boolean,name text);
     create table public.employee_customer_apps(company_id uuid,customer_id integer,application_type_id integer references public.application_types(id),amount numeric
       check(amount<>777), foreign key(company_id,customer_id) references public.employee_customers(company_id,id));
     insert into public.companies values ('${north}','active'),('${south}','active');
@@ -35,7 +36,7 @@ try{
       ('${north}','${peer}','member','active'),('${north}','${manager}','owner','active');
     insert into public.ad_campaigns values ('${cn}','${north}','North','open',null,'${today}',null),
       ('${cs}','${south}','South','open',null,'${today}',null);
-    insert into public.application_types values (1,true),(2,true),(3,false);
+    insert into public.application_types values (1,true,'North Approved'),(2,true,'South Approved'),(3,false,'Inactive');
   `);
   const viewSql=await draft("20261206_tenant_aware_views");
   await db.exec(viewSql.slice(viewSql.indexOf("create or replace function public.get_company_employee_task_setting"),
@@ -82,5 +83,51 @@ try{
     {company_id:north,source_report_id:receipt.report_id,whatsapp_username:"@fixtureuser",notes:"synthetic",application_type_id:1},
     {company_id:south,source_report_id:other.report_id,whatsapp_username:"@fixtureuser",notes:"synthetic",application_type_id:2},
   ]);
+  const catalogFn="public.list_employee_report_company_applications(uuid,uuid)";
+  for(const role of ["anon","authenticated","service_role"])
+    assert.equal((await q("select has_function_privilege($1,$2,'execute') as allowed",[role,catalogFn]))[0].allowed,false);
+  await db.exec(`grant execute on function ${catalogFn} to service_role`);
+  let edgeActor=staff,linked=false,authCalls=0;
+  const handler=buildCompanyEmployeeDailyReportHandler({enabled:()=>true,linkedEnabled:()=>linked,
+    getUserClient:()=>({auth:{async getUser(bearer){assert.equal(bearer,"fixture-secret");authCalls++;return {data:{user:{id:edgeActor}}};}}}),
+    getServiceClient:()=>({async rpc(name,args){
+      assert.equal(args.p_actor,edgeActor);
+      await db.exec("set role service_role");
+      try{
+        if(name==="list_employee_report_company_applications")
+          return {data:await q("select * from public.list_employee_report_company_applications($1,$2)",[args.p_actor,args.p_company_id])};
+        assert.equal(name,"submit_employee_daily_report_initial_with_customers");
+        return {data:await q(call,[args.p_actor,args.p_company_id,args.p_expected_day,args.p_expected_campaign_id,args.p_total,
+          args.p_interested,args.p_no_reply,args.p_not_interested,args.p_with_them,args.p_notes,JSON.stringify(args.p_customers)])};
+      }catch(error){return {error};}
+      finally{await db.exec("reset role");}
+    }})
+  });
+  const request=body=>handler(new Request("http://127.0.0.1/report",{
+    method:"POST",headers:{Authorization:"Bearer fixture-secret"},body:JSON.stringify(body)
+  }));
+  const payload={company_id:north,campaign_id:cn,report_date:today,total_messages:4,interested:1,no_reply:1,
+    not_interested:1,with_them:1,notes:null,customers:[raw()]};
+  assert.equal((await request({action:"catalog",company_id:north})).status,403);
+  assert.equal((await request(payload)).status,403);
+  assert.equal(authCalls,0);
+  linked=true;
+  for(const [company_id,applications] of [[north,[{id:"1",label:"North Approved"}]],[south,[{id:"2",label:"South Approved"}]]]){
+    const loaded=await request({action:"catalog",company_id});assert.equal(loaded.status,200);
+    assert.deepEqual(await loaded.json(),{success:true,company_id,applications});
+  }
+  edgeActor=peer;
+  assert.equal((await request({action:"catalog",company_id:north})).status,403);
+  assert.equal((await request({action:"catalog",company_id:south})).status,403);
+  assert.equal((await request({...payload,actor:manager})).status,400);
+  await q("delete from public.employee_task_settings where employee_id=$1",[peer]);
+  assert.equal((await request({...payload,customers:[raw(2)]})).status,403);
+  assert.equal((await request({...payload,customers:[raw(1,777)]})).status,500);
+  const created=await request(payload);assert.equal(created.status,201);
+  const edgeReceipt=await created.json();assert.equal(edgeReceipt.customer_count,1);assert.equal(edgeReceipt.company_id,north);
+  assert.ok(!("customers" in edgeReceipt));
+  assert.equal((await request(payload)).status,409);
+  assert.deepEqual(await totals(),{reports:3,customers:3,apps:3});
+  console.log("Linked report Edge: default-off switches, company-only active catalog, authenticated actor, verified count and no contact echo.");
   console.log("Linked report/local SQL: validated counts/permissions, exact per-company app approval, both tenant links, retry conflicts and rollback of report/customers/apps.");
 }finally{await db.close();}

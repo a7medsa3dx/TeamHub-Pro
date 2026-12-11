@@ -13,6 +13,7 @@ const staged=allowStagingPreviewOrigin(name=>Deno.env.get(name));
 if(staged)allowedOrigins.push(staged);
 Deno.serve(buildCompanyEmployeeDailyReportHandler({
   enabled:()=>Deno.env.get("TENANT_EMPLOYEE_INITIAL_REPORT_ENABLED")==="true",
+  linkedEnabled:()=>Deno.env.get("TENANT_EMPLOYEE_LINKED_REPORT_ENABLED")==="true",
   allowedOrigins,
   getUserClient:(authorization:string)=>createClient(required("SUPABASE_URL"),required("SUPABASE_ANON_KEY"),
     {auth,global:{headers:{Authorization:authorization}}}),
