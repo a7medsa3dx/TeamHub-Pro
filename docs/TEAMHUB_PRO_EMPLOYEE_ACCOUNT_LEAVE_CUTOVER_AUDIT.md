@@ -206,3 +206,11 @@ no customer identities, another employee ID or manager settings. The
 update rechecks scope and revision in SQL; a stale/ambiguous result requires
 a fresh load. Both SQL adapters have no grants in the draft. The browser
 form remains a separate step.
+
+The report screen can open the same-day editor only with its separate
+`TEAMHUB_COMPANY_EMPLOYEE_SAME_DAY_EDIT_ENABLED` frontend flag. It confirms
+that the preflight matches the existing history row, retains the immutable
+linked customer count, and rechecks the signed-in employee and workspace
+before accepting a write receipt. Old or unconfirmed edits clear the form
+until refreshed. The customer editor and previously submitted dates are
+not available while editing an existing report.

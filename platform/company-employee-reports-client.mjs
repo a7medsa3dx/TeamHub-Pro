@@ -1,6 +1,6 @@
 import {captureCompanyAttendanceScope} from "./company-attendance-client.mjs";
 
-const fields = "company_id,employee_id,report_date,campaign_title_snapshot,total_messages,interested,no_reply,not_interested,with_them,notes";
+const fields = "id,campaign_id,company_id,employee_id,report_date,campaign_title_snapshot,total_messages,interested,no_reply,not_interested,with_them,notes";
 
 export async function loadCompanyEmployeeReports({supabase,contextProvider,employeeId,today}) {
   if (typeof today !== "string" || !/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(today)) {
