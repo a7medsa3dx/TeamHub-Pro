@@ -118,8 +118,10 @@ and requires sign-in with the invited verified account and an explicit
 Accept click. Refreshing loses the in-memory token; reopen the original link
 if needed. Acceptance refreshes server-verified company choices before
 offering to open the company. It does not create a new Auth account.
-Accounts with no existing workspace still need a dedicated invitation-only
-sign-in path once membership enforcement is enabled.
+Accounts with no existing workspace use the separate, still-ungranted
+`company-first-invitation` service after a dedicated temporary Auth sign-in
+is wired. No dashboard credentials are minted or returned by the service;
+normal employee login still requires membership.
 The UI is default off behind `TEAMHUB_COMPANY_INVITE_LINKS_ENABLED`, separate
 from `TENANT_INVITATIONS_ENABLED`. Before rollout, verify the rewrite,
 referrer and no-store headers, and acceptance on isolated hosting.
