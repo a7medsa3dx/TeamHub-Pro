@@ -7,6 +7,7 @@
  */
 import { consumeCompanyInviteLink, installCompanyInviteLink } from "./company-invite-link.mjs";
 import { installEmployeeReportCompanySelector } from "./employee-report-company-selector.mjs";
+import { installEmployeeAssignedProjects } from "./employee-assigned-projects-view.mjs";
 import { installCompanyEmployeeMonthlySales } from "./company-employee-monthly-sales-view.mjs";
 import { installEmployeeCompanyNotebook } from "./employee-company-notebook-view.mjs";
 import { installEmployeeSaleRequestHistory } from "./company-employee-sale-request-history-view.mjs";
@@ -30,6 +31,7 @@ export function bootLegacyCompanyContext({
   supabase = windowRef?.db,
   enabled = false,
   firstInviteClientConfig,
+  readAssignedProjects,
   onAccessRevoked = () => {},
   onWorkspaceChanged = () => {},
   onError = error => windowRef?.console?.error?.("TEAMHUB company context bootstrap failed", error)
@@ -72,6 +74,7 @@ export function bootLegacyCompanyContext({
   installCompanyInviteLink({windowRef,provider,supabase,invite,firstInviteClientConfig});
   installEmployeeReportCompanySelector({windowRef,provider});
   installCompanyEmployeeMonthlySales({windowRef,provider,supabase});
+  installEmployeeAssignedProjects({windowRef,provider,readProjects:readAssignedProjects});
   installEmployeeSaleRequestHistory({windowRef,provider,supabase});
   installEmployeeCompanyNotebook({windowRef,provider,supabase});
   installCompanyEmployeeInitialReport({windowRef,provider,supabase});

@@ -24,3 +24,19 @@ and account/session behavior on isolated Supabase and confirm that clearing or
 switching companies drops earlier project results.
 
 Local fixtures: `node scripts/check-company-projects-local.mjs`.
+
+## Employee Today component
+
+`employee-assigned-projects-view.mjs` provides the read-only “My projects”
+panel. It requires both a default-off gate and a caller-supplied reader.
+The app does not supply a reader; no project request can be made by the
+current application. A future transport must authenticate and authorize
+the actor and selected company server-side and return matching
+`{company_id, employee_id, page, items}`. Each item is limited to the project
+ID, name and role. The component displays the name and role only. It clears
+and aborts requests on leaving Today, switching company, entitlement loss,
+or sign-out; late responses are discarded even if the transport ignores abort.
+
+Run the loopback-only Chromium fixture with the same local Playwright and
+Chromium settings as other browser checks:
+`node scripts/check-employee-assigned-projects-browser.mjs`.
