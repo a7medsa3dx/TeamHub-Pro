@@ -508,3 +508,15 @@ Although the server can authorize the manager role, the browser does not
 substitute the global directory or a legacy roster for that role. The
 review step shows exact employee, company, score and feedback, and an
 explicit uncertain-save retry reuses the same request ID.
+
+
+The optional public badge remains draft-only:
+`20261211_employee_rating_public_badge_policy.sql.draft` separates company
+permission (default denied) from the employee's explicit choice of one of
+their own received ratings. The score is the only possible read result.
+It carries no company, note, reviewer, or internal rating ID. Reads
+recheck active records, public profile eligibility and either direction of
+blocking. Revocation, company permission changes, or loss of company
+membership/profile eligibility do not silently re-publish on restoration.
+Review the trigger effects and privacy policy in isolated Staging before
+adding any service route or UI. Never enable publishing by default.

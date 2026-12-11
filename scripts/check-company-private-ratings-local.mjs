@@ -62,5 +62,58 @@ try{
   await assert.rejects(list(employee,north),{code:"42501"});
   await assert.rejects(save({key:anotherRequest}),{code:"42501"});
   assert.deepEqual(await list(employee,south),[{...b,relationship:"received"}]);
+  await db.exec(`
+    alter table public.profiles add column discoverable boolean not null default false,
+      add column profile_visibility text not null default 'private';
+    create table public.user_blocks(blocker_id uuid,blocked_id uuid,primary key(blocker_id,blocked_id));
+  `);
+  await db.exec(await readFile(new URL("../supabase/drafts/20261211_employee_rating_public_badge_policy.sql.draft",import.meta.url),"utf8"));
+  const setPolicy=(who,company,allowed)=>as("service_role","select public.set_company_rating_badge_permission($1,$2,$3) as allowed",[who,company,allowed]);
+  const share=(who,company,rating)=>as("service_role","select public.share_own_rating_badge($1,$2,$3) as shared",[who,company,rating]);
+  const revoke=who=>as("service_role","select public.revoke_own_rating_badge($1) as revoked",[who]);
+  const badge=(viewer,subject=employee)=>as("service_role","select public.get_shared_employee_rating_score($1,$2) as score",[viewer,subject]);
+  await db.query("update public.company_memberships set status='active' where company_id=$1 and user_id=$2",[north,employee]);
+  await db.query("update public.profiles set discoverable=true,profile_visibility='public' where id=$1",[employee]);
+  assert.deepEqual(await badge(peer),[{score:null}]);
+  await assert.rejects(share(employee,north,a.id),{code:"42501"});
+  await assert.rejects(setPolicy(manager,north,true),{code:"42501"});
+  await assert.rejects(setPolicy(southManager,north,true),{code:"42501"});
+  await assert.rejects(as("authenticated","select public.get_shared_employee_rating_score($1,$2)",[peer,employee]),{code:"42501"});
+  await assert.rejects(as("authenticated","select * from private.employee_rating_badge_consents"),{code:"42501"});
+  assert.deepEqual(await setPolicy(otherAdmin,north,true),[{allowed:true}]);
+  assert.deepEqual(await badge(peer),[{score:null}]); // company permission is not employee consent
+  await assert.rejects(share(manager,north,a.id),{code:"42501"});
+  await assert.rejects(share(employee,north,b.id),{code:"42501"});
+  assert.deepEqual(await share(employee,north,a.id),[{shared:true}]);
+  assert.deepEqual(await badge(peer),[{score:4}]); // scalar: no company, note, reviewer, or private ID
+  assert.deepEqual(await badge(inactive),[{score:null}]);
+  await db.query("insert into public.user_blocks values ($1,$2)",[peer,employee]);
+  assert.deepEqual(await badge(peer),[{score:null}]);
+  await db.query("delete from public.user_blocks where blocker_id=$1 and blocked_id=$2",[peer,employee]);
+  await db.query("insert into public.user_blocks values ($1,$2)",[employee,peer]);
+  assert.deepEqual(await badge(peer),[{score:null}]);
+  await db.query("delete from public.user_blocks where blocker_id=$1 and blocked_id=$2",[employee,peer]);
+
+  await setPolicy(otherAdmin,north,false);await setPolicy(otherAdmin,north,true);
+  assert.deepEqual(await badge(peer),[{score:null}]);
+  await share(employee,north,a.id);
+  await db.query("update public.profiles set profile_visibility='private' where id=$1",[employee]);
+  await db.query("update public.profiles set profile_visibility='public' where id=$1",[employee]);
+  assert.deepEqual(await badge(peer),[{score:null}]);
+  await share(employee,north,a.id);
+  await db.query("update public.company_memberships set status='suspended' where company_id=$1 and user_id=$2",[north,employee]);
+  await db.query("update public.company_memberships set status='active' where company_id=$1 and user_id=$2",[north,employee]);
+  assert.deepEqual(await badge(peer),[{score:null}]);
+  await share(employee,north,a.id);
+  await db.query("update public.companies set status='suspended' where id=$1",[north]);
+  await db.query("update public.companies set status='active' where id=$1",[north]);
+  assert.deepEqual(await badge(peer),[{score:null}]);
+  await assert.rejects(share(employee,north,a.id),{code:"42501"});
+  await setPolicy(otherAdmin,north,true);
+  await share(employee,north,a.id);
+  assert.deepEqual(await revoke(employee),[{revoked:true}]);
+  assert.deepEqual(await badge(peer),[{score:null}]);
+  assert.deepEqual(await list(employee),[{...a,relationship:"received"}]);
+  console.log("Optional ratings badge: double opt-in, scalar score only, block rules, revocation persists after reactivation.");
   console.log("Company private ratings: exact reviewer/employee, two company memberships, suspended/role denies, idempotent create, no public path.");
 }finally{await db.close();}
