@@ -2,16 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import {readFileSync} from "node:fs";
-import {loadCompanyManagerReports,loadCompanyManagerReportDetail} from "../platform/company-manager-reports-client.mjs";
+import {loadCompanyManagerReports,loadCompanyManagerReportDetail,companyDailyReportExportRows} from "../platform/company-manager-reports-client.mjs";
 
 const companyId="11111111-1111-4111-8111-111111111111", userId="22222222-2222-4222-8222-222222222222";
 const day="2026-12-10", today="2026-12-11";
 function setup() {
   const snapshot={userId,company:{active:{id:companyId}},gate:{companyId,role:"owner",allowed:true,decision:"open_dashboard"}};
   const calls=[], rows={employee_task_settings:[
-    {employee_id:"hidden",setting_value:false},{employee_id:"hidden",setting_value:true},
-    {employee_id:"shown",setting_value:null}
-  ],daily_reports:[{id:"1",employee_id:"shown",report_date:day,campaign_title_snapshot:"Campaign A"}]};
+    {company_id:companyId,employee_id:"hidden",setting_value:false},{company_id:companyId,employee_id:"hidden",setting_value:true},
+    {company_id:companyId,employee_id:"shown",setting_value:null}
+  ],daily_reports:[{id:"1",company_id:companyId,employee_id:"shown",report_date:day,campaign_title_snapshot:"Campaign A"}]};
   const options={date:day,policyDate:today,contextProvider:{enabled:true,getSnapshot:()=>snapshot},
     loadEmployeeChoices:async ({activeOnly})=>{
       assert.equal(activeOnly,false);
@@ -61,7 +61,7 @@ test("selected company report navigation renders read-only summaries and drops e
   const pending=[];
   const snapshot={company:{active:{id:companyId}}};
   const ctx={window:{addEventListener(){},teamHubCompanyContextProvider:{enabled:true,getSnapshot:()=>snapshot}},
-    Owner:{},$:id=>el[id],db:{from(){throw Error("Legacy read");}},cairoToday:()=>today,
+    A:{activeNav:"reports"},Owner:{},$:id=>el[id],db:{from(){throw Error("Legacy read");}},cairoToday:()=>today,
     getAppLocale:()=>"en",esc:String,num:String,pageHead:(title)=>title,console:{warn(){}},
     loadEmployeeChoices(){},loadCompanyAdminEmployeeChoices(){},mockLoad:args=>new Promise(resolve=>pending.push({args,resolve}))};
   vm.runInNewContext(block.replace('import("./platform/company-manager-reports-client.mjs")',
@@ -87,7 +87,7 @@ function detailSetup() {
   const state=setup();
   state.options={...state.options,reportId,employeeId,loadEmployeeChoices:async()=>[{id:employeeId,full_name:"Staff"}]};
   state.rows.daily_reports=[{company_id:companyId,employee_id:employeeId,id:reportId,report_date:day,notes:"Private report notes"}];
-  state.rows.employee_task_settings=[{setting_value:true}];
+  state.rows.employee_task_settings=[{company_id:companyId,employee_id:employeeId,setting_value:true}];
   return state;
 }
 test("detail rechecks visibility and scopes notes to the exact company, report, employee and day",async()=>{
@@ -102,7 +102,7 @@ test("detail rechecks visibility and scopes notes to the exact company, report, 
 });
 test("hidden member, departed scope and unavailable roster cannot trigger a detail read",async()=>{
   const hidden=detailSetup();
-  hidden.rows.employee_task_settings=[{setting_value:false}];
+  hidden.rows.employee_task_settings=[{company_id:companyId,employee_id:employeeId,setting_value:false}];
   assert.equal((await loadCompanyManagerReportDetail(hidden.options)).report,null);
   assert.deepEqual(hidden.calls.map(c=>c.table),["employee_task_settings"]);
   const stale=detailSetup();
@@ -124,7 +124,7 @@ test("detail UI opens only a listed report and clears notes when a different dat
   const requests=[];
   const snapshot={company:{active:{id:companyId}}};
   const ctx={window:{addEventListener(){},teamHubCompanyContextProvider:{enabled:true,getSnapshot:()=>snapshot}},
-    Owner:{},$:id=>els[id],db:{from(){throw Error("Legacy read");}},cairoToday:()=>today,
+    A:{activeNav:"reports"},Owner:{},$:id=>els[id],db:{from(){throw Error("Legacy read");}},cairoToday:()=>today,
     getAppLocale:()=>"en",esc:String,num:String,pageHead:(title)=>title,console:{warn(){}},
     loadCompanyAdminEmployeeChoices(){},
     mockList:async()=>({rows:[{id:reportId,employee_id:employeeId,employeeName:"Staff"}],isCurrent:()=>true}),
@@ -171,4 +171,28 @@ test("customer details request only the report association view and exact day, r
   const pending=loadCompanyManagerReportCustomers(args);
   snapshot.company.active={id:"other"};
   assert.equal(await pending,null);
+});
+
+test("manager report list and detail fail closed if response scopes don't match",async()=>{
+  const otherCompany="99999999-9999-4999-8999-999999999999";
+  const listState=setup();
+  listState.rows.daily_reports[0].company_id=otherCompany;
+  await assert.rejects(loadCompanyManagerReports(listState.options),/Invalid company reports result/);
+  const policyState=setup();
+  policyState.rows.employee_task_settings[0].company_id=otherCompany;
+  await assert.rejects(loadCompanyManagerReports(policyState.options),/Invalid company report visibility/);
+  assert.deepEqual(policyState.calls.map(x=>x.table),["employee_task_settings"]);
+  const detailState=detailSetup();
+  detailState.rows.employee_task_settings[0].employee_id=otherCompany;
+  await assert.rejects(loadCompanyManagerReportDetail(detailState.options),/Invalid company report visibility/);
+  assert.deepEqual(detailState.calls.map(x=>x.table),["employee_task_settings"]);
+});
+
+test("daily report export quotes spreadsheet formulas and excludes notes, contacts and internal identifiers",()=>{
+  const rows=companyDailyReportExportRows([{report_date:day,employeeName:"\u200e  =1+1",
+    campaign_title_snapshot:"@Formula",total_messages:"12",no_reply:"=SUM(2)",with_them:3,
+    notes:"Do not export",customerPhone:"Do not export",company_id:companyId}],day,true);
+  assert.deepEqual(rows[1],[day,"'\u200e  =1+1","'@Formula",12,"","","",3]);
+  assert.doesNotMatch(JSON.stringify(rows),/Do not export|11111111/);
+  assert.throws(()=>companyDailyReportExportRows([{report_date:"2026-12-09"}],day),/one selected date/);
 });

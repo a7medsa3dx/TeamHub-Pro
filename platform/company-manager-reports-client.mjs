@@ -1,7 +1,7 @@
 import {captureCompanyAdminScope} from "./company-attendance-report-client.mjs";
 import {readCompanyReportPages} from "./company-home-reports-client.mjs";
 
-const fieldList = "id,employee_id,campaign_id,campaign_title_snapshot,report_date,total_messages,interested,no_reply,not_interested,with_them,edit_count";
+const fieldList = "id,company_id,employee_id,campaign_id,campaign_title_snapshot,report_date,total_messages,interested,no_reply,not_interested,with_them,edit_count";
 const validDay = date => typeof date === "string" && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(date);
 
 export async function loadCompanyManagerReports({supabase,contextProvider,date,policyDate,loadEmployeeChoices}) {
@@ -10,7 +10,7 @@ export async function loadCompanyManagerReports({supabase,contextProvider,date,p
   const read = (table,columns) => supabase.from(table).select(columns).eq("company_id",scope.companyId);
   const [employees,settings] = await Promise.all([
     loadEmployeeChoices({activeOnly:false}),
-    readCompanyReportPages(scope, () => read("employee_task_settings","employee_id,setting_value")
+    readCompanyReportPages(scope, () => read("employee_task_settings","company_id,employee_id,setting_value")
       .eq("setting_key","reports_visible_to_manager").lte("effective_from",policyDate)
       .order("employee_id").order("effective_from",{ascending:false}).order("updated_at",{ascending:false}))
   ]);
@@ -18,6 +18,7 @@ export async function loadCompanyManagerReports({supabase,contextProvider,date,p
   if (!Array.isArray(employees)) throw new Error("Invalid company roster.");
   const visibility = new Map();
   for (const row of settings) {
+    if (row?.company_id !== scope.companyId) throw new Error("Invalid company report visibility.");
     if (!visibility.has(row.employee_id)) visibility.set(row.employee_id,row.setting_value ?? true);
   }
   const staff = new Map(employees.filter(person => person?.id && (!visibility.has(person.id) || visibility.get(person.id) === true))
@@ -32,7 +33,7 @@ export async function loadCompanyManagerReports({supabase,contextProvider,date,p
       .order("employee_id").order("created_at",{ascending:false}).order("id"));
     if (!rows || !scope.isCurrent()) return null;
     for (const row of rows) {
-      if (row.report_date !== date || !staff.has(row.employee_id)) throw new Error("Invalid company reports result.");
+      if (row?.company_id !== scope.companyId || row.report_date !== date || !batch.includes(row.employee_id)) throw new Error("Invalid company reports result.");
       results.push({...row,employeeName:staff.get(row.employee_id).full_name});
     }
   }
@@ -49,17 +50,20 @@ export async function loadCompanyManagerReportDetail({supabase,contextProvider,d
   const read = (table,columns) => supabase.from(table).select(columns).eq("company_id",scope.companyId);
   const [employees,setting] = await Promise.all([
     loadEmployeeChoices({activeOnly:false}),
-    read("employee_task_settings","setting_value").eq("employee_id",employeeId)
+    read("employee_task_settings","company_id,employee_id,setting_value").eq("employee_id",employeeId)
       .eq("setting_key","reports_visible_to_manager").lte("effective_from",policyDate)
       .order("effective_from",{ascending:false}).order("updated_at",{ascending:false}).limit(1).maybeSingle()
   ]);
   if (!scope.isCurrent()) return null;
   if (setting.error) throw setting.error;
+  if (setting.data && (setting.data.company_id !== scope.companyId || setting.data.employee_id !== employeeId)) {
+    throw new Error("Invalid company report visibility.");
+  }
   const employee = employees?.find(person => person.id === employeeId);
   if (!employee || (setting.data?.setting_value ?? true) !== true) {
     return {report:null,isCurrent:scope.isCurrent};
   }
-  const {data,error} = await read("daily_reports",fieldList + ",company_id,notes")
+  const {data,error} = await read("daily_reports",fieldList + ",notes")
     .eq("id",reportId).eq("employee_id",employeeId).eq("report_date",date).maybeSingle();
   if (!scope.isCurrent()) return null;
   if (error) throw error;
@@ -80,4 +84,23 @@ export async function loadCompanyManagerReportCustomers({supabase,contextProvide
   if (!Array.isArray(data) || data.some(row => row.company_id !== scope.companyId ||
     row.report_id !== reportId || row.report_date !== date)) throw new Error("Invalid report customer response.");
   return {customers:data.slice(0,100),truncated:data.length>100,isCurrent:scope.isCurrent};
+}
+
+const escapeSpreadsheetText = value => {
+  const text = String(value ?? "");
+  return /^[\p{White_Space}\p{Cf}\p{Cc}]*[=+\-@]|^[\t\r\n]/u.test(text) ? "'"+text : text;
+};
+export function companyDailyReportExportRows(rows,date,en=false) {
+  if (!Array.isArray(rows) || !validDay(date) || rows.some(row=>row?.report_date!==date)) {
+    throw new Error("Daily report export needs one selected date.");
+  }
+  const headers=en?["Date","Employee","Campaign","Total","Interested","No reply","Not interested","With them"]:
+    ["التاريخ","الموظف","الحملة","الإجمالي","مهتم","لم يرد","غير مهتم","معاهم"];
+  return [headers,...rows.map(row=>[date,escapeSpreadsheetText(row.employeeName),
+    escapeSpreadsheetText(row.campaign_title_snapshot),
+    ...["total_messages","interested","no_reply","not_interested","with_them"].map(key=>{
+      const value=row[key];
+      return (typeof value==="number"||typeof value==="string"&&/^\d+$/.test(value))&&
+        Number.isSafeInteger(Number(value))&&Number(value)>=0?Number(value):"";
+    })])];
 }

@@ -16236,13 +16236,15 @@ async function renderOwnerCompanyReports(sec, provider, viewId) {
   const en = getAppLocale() === 'en';
   const today = cairoToday();
   sec.innerHTML = pageHead(en ? 'Daily reports' : 'التقارير اليومية',
-    en ? 'Read-only daily summary for the selected company.' : 'ملخص يومي للعرض فقط للشركة المختارة.') +
+    en ? 'Read-only daily summary for the selected company.' : 'ملخص يومي للعرض فقط للشركة المختارة.',
+    '<button type="button" id="rpCompanyExport" class="btn sec" disabled>' +
+    (en ? 'Export daily summary' : 'تصدير الملخص اليومي') + '</button>') +
     '<div class="card"><label for="rpCompanyDate">' + (en ? 'Report date' : 'تاريخ التقرير') +
     '</label><input type="date" id="rpCompanyDate" value="' + today + '" max="' + today + '"></div>' +
     '<div id="rpCompanyResults" class="card" aria-live="polite"></div>' +
     '<section id="rpCompanyDetail" class="card" aria-live="polite" hidden></section>';
   const input = $('rpCompanyDate'), box = $('rpCompanyResults');
-  const detail = $('rpCompanyDetail');
+  const detail = $('rpCompanyDetail'), exportButton = $('rpCompanyExport');
   let requestId = 0, detailId = 0, openReport = null;
   if (detail) detail.onclick = event => {
     if (!event.target.closest('[data-close-company-report]')) return;
@@ -16258,9 +16260,10 @@ async function renderOwnerCompanyReports(sec, provider, viewId) {
     const id = ++requestId, date = input.value;
     ++detailId;
     openReport = null;
+    if (exportButton) { exportButton.disabled = true; exportButton.onclick = null; }
     if (detail) { detail.hidden = true; detail.replaceChildren(); }
     const active = provider?.getSnapshot?.()?.company?.active;
-    const current = () => ownerReportsLoadId === viewId && input.isConnected && requestId === id &&
+    const current = () => ownerReportsLoadId === viewId && A.activeNav === 'reports' && input.isConnected && requestId === id &&
       input.value === date && provider?.getSnapshot?.()?.company?.active === active;
     if (!date) {
       box.textContent = en ? 'Choose a report date.' : 'اختار تاريخ التقرير.';
@@ -16268,15 +16271,36 @@ async function renderOwnerCompanyReports(sec, provider, viewId) {
     }
     box.textContent = en ? 'Loading reports…' : 'جارٍ تحميل التقارير…';
     try {
-      const { loadCompanyManagerReports, loadCompanyManagerReportDetail, loadCompanyManagerReportCustomers } = await import("./platform/company-manager-reports-client.mjs");
+      const { loadCompanyManagerReports, loadCompanyManagerReportDetail, loadCompanyManagerReportCustomers, companyDailyReportExportRows } = await import("./platform/company-manager-reports-client.mjs");
       if (!current()) return;
-      const result = await loadCompanyManagerReports({
+      const read = () => loadCompanyManagerReports({
         supabase:db, contextProvider:provider, date, policyDate:cairoToday(),
         loadEmployeeChoices:loadCompanyAdminEmployeeChoices
       });
+      const result = await read();
       if (!current() || !result?.isCurrent()) return;
       box.innerHTML = ownerCompanyReportRows(result.rows,en);
       const visibleRows = new Map(result.rows.map(row => [row.id,row]));
+      if (exportButton && result.rows.length) {
+        exportButton.disabled = false;
+        exportButton.onclick = async () => {
+          if (exportButton.disabled || !exportButton.isConnected || !current() || !result.isCurrent()) return;
+          exportButton.disabled = true;
+          try {
+            // Re-check the current reporting policy for the selected day.
+            const fresh = await read();
+            if (!current() || !result.isCurrent() || !fresh?.isCurrent()) return;
+            if (!fresh.rows.length) { await load(); return; }
+            csv("company-daily-summary-" + date, companyDailyReportExportRows(fresh.rows,date,en));
+          } catch (error) {
+            if (!current() || !result.isCurrent()) return;
+            console.warn('[TEAMHUB] Report export failed:',error);
+            toast(en ? 'The daily summary could not be exported.' : 'تعذر تصدير الملخص اليومي.', 'err');
+          } finally {
+            if (exportButton.isConnected && current() && result.isCurrent()) exportButton.disabled = false;
+          }
+        };
+      }
       openReport = async reportId => {
         const row = visibleRows.get(reportId);
         if (!detail || !row || !current() || !result.isCurrent()) return;
