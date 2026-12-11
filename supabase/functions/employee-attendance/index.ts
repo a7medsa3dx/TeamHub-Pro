@@ -475,6 +475,7 @@ Deno.serve(async (req) => {
         if (record.check_in) {
           return respond({
             success: true,
+            company_id: actor.companyId,
             message: "الحضور مسجل بالفعل اليوم",
             attendance_type: record.attendance_type || "office",
             late_minutes: Number(record.late_minutes || 0),
@@ -531,6 +532,7 @@ Deno.serve(async (req) => {
 
       return respond({
         success: true,
+        company_id: actor.companyId,
         message: "تم تسجيل الحضور من المكتب بنجاح",
         attendance_type: "office",
         late_minutes: lateMinutes,
@@ -588,6 +590,7 @@ Deno.serve(async (req) => {
 
       return respond({
         success: true,
+        company_id: actor.companyId,
         message: "تم تسجيل بداية المأمورية الخارجية بنجاح",
         attendance_type: "offsite",
         late_minutes: lateMinutes,
@@ -607,13 +610,13 @@ Deno.serve(async (req) => {
 
     // تأكيد العمليات التي سبق حفظها قبل طلب GPS؛ يفيد عند انقطاع الشبكة بعد نجاح الحفظ.
     if (action === "break_start" && record.break_start) {
-      return respond({ success: true, message: "بداية الراحة مسجلة بالفعل", attendance_type: record.attendance_type || "office", already_recorded: true });
+      return respond({ success: true, company_id: actor.companyId, message: "بداية الراحة مسجلة بالفعل", attendance_type: record.attendance_type || "office", already_recorded: true });
     }
     if (action === "break_end" && record.break_end) {
-      return respond({ success: true, message: "نهاية الراحة مسجلة بالفعل", attendance_type: record.attendance_type || "office", already_recorded: true });
+      return respond({ success: true, company_id: actor.companyId, message: "نهاية الراحة مسجلة بالفعل", attendance_type: record.attendance_type || "office", already_recorded: true });
     }
     if (action === "check_out" && record.check_out) {
-      return respond({ success: true, message: "الانصراف مسجل بالفعل اليوم", attendance_type: record.attendance_type || "office", already_recorded: true });
+      return respond({ success: true, company_id: actor.companyId, message: "الانصراف مسجل بالفعل اليوم", attendance_type: record.attendance_type || "office", already_recorded: true });
     }
 
     // الحضور المكتبي يظل خاضعًا لـ GPS.
@@ -651,6 +654,7 @@ Deno.serve(async (req) => {
       if (record.break_start) {
         return respond({
           success: true,
+          company_id: actor.companyId,
           message: "بداية الراحة مسجلة بالفعل",
           attendance_type: record.attendance_type || "office",
           already_recorded: true,
@@ -674,6 +678,7 @@ Deno.serve(async (req) => {
 
       return respond({
         success: true,
+        company_id: actor.companyId,
         message: "تم تسجيل بداية الراحة",
         attendance_type: record.attendance_type || "office",
       });
@@ -692,6 +697,7 @@ Deno.serve(async (req) => {
       if (record.break_end) {
         return respond({
           success: true,
+          company_id: actor.companyId,
           message: "نهاية الراحة مسجلة بالفعل",
           attendance_type: record.attendance_type || "office",
           already_recorded: true,
@@ -715,6 +721,7 @@ Deno.serve(async (req) => {
 
       return respond({
         success: true,
+        company_id: actor.companyId,
         message: "تم تسجيل نهاية الراحة",
         attendance_type: record.attendance_type || "office",
       });
@@ -727,6 +734,7 @@ Deno.serve(async (req) => {
       if (record.check_out) {
         return respond({
           success: true,
+          company_id: actor.companyId,
           message: "الانصراف مسجل بالفعل اليوم",
           attendance_type: record.attendance_type || "office",
           already_recorded: true,
@@ -769,6 +777,7 @@ Deno.serve(async (req) => {
 
       return respond({
         success: true,
+        company_id: actor.companyId,
         message: "تم تسجيل الانصراف بنجاح",
         attendance_type: record.attendance_type || "office",
         ...(location

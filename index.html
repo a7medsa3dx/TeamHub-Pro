@@ -8758,6 +8758,9 @@ async function loadEmployeeDeductionNotifications(profile) {
 async function loadEmployeeAttendanceSmartMessages(profile) {
 
   if (employeePreviewMode || !profile?.id) return;
+  const companyProvider = window.teamHubCompanyContextProviderReady
+    ? await window.teamHubCompanyContextProviderReady : window.teamHubCompanyContextProvider;
+  if (companyProvider?.enabled === true) return;
 
   try {
 
@@ -8837,6 +8840,9 @@ async function performAttendanceAction(action, buttonId) {
   };
 
   let succeeded = false;
+  let attendanceScope = null;
+  let staleCompanyContext = false;
+  const baseline = {text: button.textContent, background: button.style.backgroundColor, color: button.style.color};
 
   button.disabled = true;
   button.textContent = action === "offsite_check_in" ? "⏳ جارٍ تسجيل المأمورية..." : "⏳ جارٍ تحديد الموقع...";
@@ -8851,6 +8857,9 @@ async function performAttendanceAction(action, buttonId) {
     const today = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit"
     }).format(new Date());
+    const companyProvider = window.teamHubCompanyContextProviderReady
+      ? await window.teamHubCompanyContextProviderReady : window.teamHubCompanyContextProvider;
+    const clickedCompany = companyProvider?.getSnapshot?.()?.company?.active;
     // استعادة هوية الموظف من جلسة Supabase عند غياب الملف الشخصي من الذاكرة.
     const { data: authResult, error: authLookupError } = await db.auth.getUser();
     const authUser = authResult?.user;
@@ -8858,32 +8867,46 @@ async function performAttendanceAction(action, buttonId) {
       throw new Error("انتهت جلسة الدخول أو تعذر التحقق منها. حدّث الصفحة وحاول مرة أخرى.");
     }
 
-    let employeeProfile = window.EL?.A?.profile;
-    if (!employeeProfile?.id || employeeProfile.id !== authUser.id || employeeProfile.role !== "employee") {
-      const { data: loadedProfile, error: profileLookupError } = await db
-        .from("profiles")
-        .select("id, full_name, employee_code, role, job_title, active")
-        .eq("id", authUser.id)
-        .maybeSingle();
-
-      if (profileLookupError) {
-        console.error("Attendance profile recovery error:", profileLookupError);
-        throw new Error("تعذر تحميل بيانات حسابك الآن. تأكد من اتصال الإنترنت ثم أعد المحاولة دون تسجيل الخروج.");
+    let attendanceClient, todayRecord;
+    if (companyProvider?.enabled === true) {
+      attendanceClient = await import("./platform/company-attendance-client.mjs");
+      if (companyProvider.getSnapshot()?.company?.active !== clickedCompany) {
+        staleCompanyContext = true;
+        return;
       }
-      if (!loadedProfile || loadedProfile.role !== "employee" || loadedProfile.active !== true) {
-        throw new Error("لم نتمكن من التحقق من حساب الموظف أو أن الحساب غير نشط. تواصل مع الإدارة.");
+      attendanceScope = attendanceClient.captureCompanyAttendanceScope(companyProvider, authUser.id);
+      const result = await attendanceClient.loadCompanyAttendanceToday({ supabase: db, scope: attendanceScope, workDate: today });
+      if (!result.current) return;
+      todayRecord = result.record;
+    } else {
+      let employeeProfile = window.EL?.A?.profile;
+      if (!employeeProfile?.id || employeeProfile.id !== authUser.id || employeeProfile.role !== "employee") {
+        const { data: loadedProfile, error: profileLookupError } = await db
+          .from("profiles")
+          .select("id, full_name, employee_code, role, job_title, active")
+          .eq("id", authUser.id)
+          .maybeSingle();
+
+        if (profileLookupError) {
+          console.error("Attendance profile recovery error:", profileLookupError);
+          throw new Error("تعذر تحميل بيانات حسابك الآن. تأكد من اتصال الإنترنت ثم أعد المحاولة دون تسجيل الخروج.");
+        }
+        if (!loadedProfile || loadedProfile.role !== "employee" || loadedProfile.active !== true) {
+          throw new Error("لم نتمكن من التحقق من حساب الموظف أو أن الحساب غير نشط. تواصل مع الإدارة.");
+        }
+
+        employeeProfile = loadedProfile;
+        if (window.EL?.A) window.EL.A.profile = loadedProfile;
       }
 
-      employeeProfile = loadedProfile;
-      if (window.EL?.A) window.EL.A.profile = loadedProfile;
+      const employeeId = employeeProfile.id;
+
+      const { data: legacyTodayRecord, error: todayRecordError } = await db
+        .from("attendance").select("attendance_type, check_in, break_start, break_end, check_out")
+        .eq("employee_id", employeeId).eq("work_date", today).maybeSingle();
+      if (todayRecordError) throw todayRecordError;
+      todayRecord = legacyTodayRecord;
     }
-
-    const employeeId = employeeProfile.id;
-
-    const { data: todayRecord, error: todayRecordError } = await db
-      .from("attendance").select("attendance_type, check_in, break_start, break_end, check_out")
-      .eq("employee_id", employeeId).eq("work_date", today).maybeSingle();
-    if (todayRecordError) throw todayRecordError;
     const isOffsiteFlow = action === "offsite_check_in" || todayRecord?.attendance_type === "offsite";
     const actionAlreadyRecorded = !!todayRecord && (
       (action === "check_in" && !!todayRecord.check_in) ||
@@ -8907,6 +8930,7 @@ async function performAttendanceAction(action, buttonId) {
       });
     }
 
+    if (attendanceScope && !attendanceScope.isCurrent()) return;
     locationStatus.textContent = actionAlreadyRecorded
       ? "تم العثور على تسجيل العملية مسبقًا، جارٍ تأكيد حالتها..."
       : isOffsiteFlow
@@ -8914,16 +8938,24 @@ async function performAttendanceAction(action, buttonId) {
         : "📍 تم تحديد موقعك، جارٍ تسجيل العملية...";
     button.textContent = "⏳ جارٍ التسجيل...";
 
-    const { data, error } = await db.functions.invoke("employee-attendance", {
-      body: {
-        action,
-        latitude: position?.coords?.latitude ?? null,
-        longitude: position?.coords?.longitude ?? null,
-        accuracy: position?.coords?.accuracy ?? null
-      }
-    });
+    let data;
+    if (attendanceScope) {
+      const result = await attendanceClient.performCompanyAttendanceAction({ supabase: db, scope: attendanceScope, action, position });
+      if (!result.current) return;
+      data = result.data;
+    } else {
+      const { data: legacyData, error } = await db.functions.invoke("employee-attendance", {
+        body: {
+          action,
+          latitude: position?.coords?.latitude ?? null,
+          longitude: position?.coords?.longitude ?? null,
+          accuracy: position?.coords?.accuracy ?? null
+        }
+      });
 
-    if (error) throw error;
+      if (error) throw error;
+      data = legacyData;
+    }
 
     if (!data?.success) {
       throw new Error(data?.error || "تعذر تنفيذ العملية.");
@@ -8945,11 +8977,13 @@ async function performAttendanceAction(action, buttonId) {
     showMessage(data.message);
 
     // عرض الرسالة الشخصية بعد نجاح التسجيل
-    await showEmployeeSmartMessage(action);
+    if (!attendanceScope) await showEmployeeSmartMessage(action);
+    // Company-scoped smart messages are a separate cutover; never query legacy messages here.
 
   } catch (error) {
 
     console.error("Attendance action error:", error);
+    if (attendanceScope && !attendanceScope.isCurrent()) return;
 
     let message = error.message ||
       "حدث خطأ أثناء تسجيل العملية.";
@@ -8984,6 +9018,11 @@ async function performAttendanceAction(action, buttonId) {
 
     if (!succeeded) {
       button.disabled = false;
+      if (staleCompanyContext || (attendanceScope && !attendanceScope.isCurrent())) {
+        button.textContent = baseline.text;
+        button.style.backgroundColor = baseline.background;
+        button.style.color = baseline.color;
+      }
     }
 
   }
