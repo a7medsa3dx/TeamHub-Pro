@@ -344,7 +344,10 @@ after the post and privacy drafts. With the base/public-reading gates and
 `TENANT_PROFILE_TEXT_POST_REACTIONS_ENABLED` (also off by default), the Edge
 service can return four aggregate counts and the signed-in viewer’s own
 selection, or set/remove that selection on an eligible public post. It
-returns no reactor identities. The profile preview has no reaction controls yet.
+returns no reactor identities. The real profile preview only exposes controls
+if `TEAMHUB_PROFILE_TEXT_POST_REACTIONS_ENABLED` is enabled separately in
+the browser. It loads a post's counts on explicit expansion, never on the
+initial list request, and makes replacement or removal explicit.
 
 Before activation, verify actual signed-in profile visibility, feature gate
 behavior, write validation and moderation in isolated Staging. Do not import

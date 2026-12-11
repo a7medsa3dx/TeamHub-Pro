@@ -1,4 +1,5 @@
 const MAX_PAGE=99;
+export const POST_REACTION_KINDS=Object.freeze(["like","love","angry","clap"]);
 const ID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 function normalizePost(value) {
@@ -30,7 +31,24 @@ export function createProfileTextPostsClient({supabase,sessionUserId}={}) {
     if(data?.success!==true)throw new Error("Profile posts unavailable");
     return data;
   }
+  async function reactionRequest(postId,action,selection){
+    if(typeof postId!=="string"||!ID.test(postId)||
+      (action==="set_reaction"&&selection!==null&&!POST_REACTION_KINDS.includes(selection))){
+      throw new Error("Invalid profile post reaction");
+    }
+    const post_id=postId.toLowerCase();
+    const data=await invoke({action,post_id,...(action==="set_reaction"?{reaction:selection}:{})});
+    if(data.post_id!==post_id||!data.counts||
+      (data.my_reaction!==null&&!POST_REACTION_KINDS.includes(data.my_reaction))||
+      (action==="set_reaction"&&data.my_reaction!==selection)||
+      POST_REACTION_KINDS.some(kind=>!Number.isSafeInteger(data.counts[kind])||data.counts[kind]<0)||
+      (data.my_reaction!==null&&data.counts[data.my_reaction]<1))throw new Error("Invalid post reaction result");
+    const counts=Object.freeze(Object.fromEntries(POST_REACTION_KINDS.map(kind=>[kind,data.counts[kind]])));
+    return Object.freeze({counts,mine:data.my_reaction});
+  }
   return Object.freeze({
+    reactionSummary(postId){return reactionRequest(postId,"reaction_summary");},
+    setReaction(postId,selection){return reactionRequest(postId,"set_reaction",selection);},
     async list(page=0) {
       if(!Number.isInteger(page)||page<0||page>MAX_PAGE)throw new Error("Invalid post page");
       const data=await invoke({action:"list",page});

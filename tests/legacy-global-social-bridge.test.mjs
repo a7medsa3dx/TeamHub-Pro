@@ -53,3 +53,9 @@ test("public profile post viewer has its own opt-in and is cleared with the prev
   assert.match(bridge, /publicPostsView\?\.destroy\(\)/);
   assert.doesNotMatch(html, /TEAMHUB_PUBLIC_PROFILE_TEXT_POSTS_ENABLED\s*=\s*true/);
 });
+
+test("post reaction controls require a separate browser opt-in", () => {
+  assert.match(bridge, /TEAMHUB_PROFILE_TEXT_POST_REACTIONS_ENABLED === true/);
+  assert.match(bridge, /reactionsEnabled:publicTextPostReactionsEnabled === true/);
+  assert.doesNotMatch(html, /TEAMHUB_PROFILE_TEXT_POST_REACTIONS_ENABLED\s*=\s*true/);
+});
