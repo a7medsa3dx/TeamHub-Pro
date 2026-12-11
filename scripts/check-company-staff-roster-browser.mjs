@@ -25,10 +25,17 @@ set();
 const supabase={
   auth:{async getSession(){return {data:{session:userId?{user:{id:userId},access_token:"roster-fixture"}:null}};}},
   functions:{async invoke(name,options){
-    if(!["company-member-admin-directory","admin-update-company-member"].includes(name)||options.headers.Authorization!=="Bearer roster-fixture"||
+    if(!["company-member-admin-directory","admin-update-company-member","admin-create-employee"].includes(name)||options.headers.Authorization!=="Bearer roster-fixture"||
        options.body.company_id!==companyId)throw Error("Wrong company or session");
     const scope=companyId,label=company();
     window.calls.push({name,scope});
+    if(name==="admin-create-employee"){
+      const {company_id,username,employee_code,full_name,password}=options.body;
+      if(password!=="FixtureCreate123"||company_id!==companyId)throw Error("Wrong fixture credentials or company");
+      if(window.hold){window.hold=false;await new Promise(resolve=>window.release=resolve);}
+      window.created={company_id,username,employee_code,full_name};
+      return {data:{success:true,company_id,employee_code,username,employee_id:uid(99)}};
+    }
     if(name==="admin-update-company-member"){
       const body=options.body;
       if(body.expected_revision!==(window.patch?secondRevision:firstRevision)||body.employee_id!==uid(scope===north?31:32))
@@ -46,11 +53,12 @@ const supabase={
 };
 if(location.search!=="?off")window.TEAMHUB_COMPANY_STAFF_ROSTER_ENABLED=true;
 if(location.search==="?edit")window.TEAMHUB_COMPANY_STAFF_EDITOR_ENABLED=true;
+if(location.search==="?create")window.TEAMHUB_COMPANY_STAFF_CREATE_ENABLED=true;
 const provider={enabled:true,getSnapshot:()=>snapshot};
 installCompanyStaffRoster({windowRef:window,provider,supabase});
 </script></body></html>`;
 const server=createServer(async(req,res)=>{
-  if(req.url==="/"||req.url==="/?off"||req.url==="/?edit")return res.writeHead(200,{"Content-Type":"text/html"}).end(html);
+  if(req.url==="/"||req.url==="/?off"||req.url==="/?edit"||req.url==="/?create")return res.writeHead(200,{"Content-Type":"text/html"}).end(html);
   if(!/^\/platform\/[a-z-]+\.mjs$/.test(req.url))return res.writeHead(404).end();
   try{const data=await readFile(new URL(".."+req.url,import.meta.url));res.writeHead(200,{"Content-Type":"text/javascript"}).end(data);}
   catch{res.writeHead(404).end();}
@@ -62,7 +70,7 @@ try{
   browser=await chromium.launch({executablePath:process.env.TEAMHUB_CHROMIUM,args:["--no-sandbox","--disable-dev-shm-usage"]});
   const p=await browser.newPage();p.setDefaultTimeout(7000);
   await p.route("**/*",r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
-  const panel=p.locator("[data-company-staff-roster]"),open=()=>panel.locator("summary").click();
+  const panel=p.locator("[data-company-staff-roster]"),open=()=>panel.locator(":scope > summary").click();
   await p.goto(origin+"/?off");assert.equal(await panel.count(),0);
   await p.goto(origin+"/");assert.equal(await p.evaluate(()=>window.calls.length),0);
   await p.evaluate(()=>{window.hold=true;});await open();
@@ -73,6 +81,7 @@ try{
   await open();
   await panel.getByText("Fixture South staff · Support · Suspended in workspace").waitFor();
   assert.doesNotMatch(await panel.textContent(),/not-shown/);
+  assert.equal(await panel.locator("[data-company-staff-create]").count(),0);
   assert.equal(await panel.getByRole("button",{name:/^Edit /}).count(),0);
   await p.evaluate(()=>window.member());await panel.waitFor({state:"hidden"});
   assert.doesNotMatch(await panel.textContent(),/Fixture South staff/);
@@ -98,7 +107,36 @@ try{
   await panel.getByRole("button",{name:"Save changes"}).click();
   await panel.getByRole("status").getByText(/Staff record changed/).waitFor();
   assert.equal(await panel.getByRole("button",{name:/^Edit /}).count(),0);
-  console.log("Chromium staff roster: default off, two workspaces, late response fenced, minimal fields, role/sign-out cleanup, explicit confirmation, pinned save and refresh after conflict.");
+  await p.goto(origin+"/?create");await open();
+  const create=panel.locator("[data-company-staff-create]");
+  await create.locator("summary").click();
+  async function enterNew(){
+    await create.getByLabel("Employee name").fill("Fixture New Hire");
+    await create.getByLabel("Username").fill("fixture.new");
+    await create.getByLabel("Employee code").fill("EMP919");
+    await create.getByLabel("Initial password").fill("FixtureCreate123");
+  }
+  const createAction=create.getByRole("button",{name:"Review and create account"});
+  await enterNew();p.once("dialog",d=>d.dismiss());await createAction.click();
+  assert.equal(await create.getByLabel("Initial password").inputValue(),"");
+  assert.equal(await p.evaluate(()=>window.calls.filter(c=>c.name==="admin-create-employee").length),0);
+  await enterNew();
+  p.once("dialog",async d=>{
+    assert.match(d.message(),/Fixture North · Fixture New Hire · fixture.new · EMP919/);
+    assert.doesNotMatch(d.message(),/FixtureCreate123/);await d.accept();
+  });
+  await createAction.click();await panel.getByRole("status").filter({hasText:"Employee account created."}).waitFor();
+  assert.deepEqual(await p.evaluate(()=>window.created),{
+    company_id:"00000000-0000-4000-8000-000000000010",username:"fixture.new",employee_code:"EMP919",full_name:"Fixture New Hire",
+  });
+  await create.locator("summary").click();await enterNew();
+  await p.evaluate(()=>{window.hold=true;});p.once("dialog",d=>d.accept());await createAction.click();
+  await p.waitForFunction(()=>typeof window.release==="function");
+  await p.evaluate(()=>{window.choose("South");window.release();});
+  await p.waitForFunction(()=>!document.querySelector("[data-company-staff-roster]").open);
+  assert.equal(await create.getByLabel("Initial password").inputValue(),"");
+  assert.doesNotMatch(await panel.textContent(),/Employee account created/);
+  console.log("Chromium staff roster: default off, two workspaces, late response fenced, minimal fields, role/sign-out cleanup, explicit confirmation, pinned save, conflict recovery and scoped account creation with password cleared.");
 }finally{
   await browser?.close();await new Promise(resolve=>server.close(resolve));
 }

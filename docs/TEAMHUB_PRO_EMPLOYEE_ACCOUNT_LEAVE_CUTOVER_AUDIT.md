@@ -115,3 +115,11 @@ The local Deno fixture executes the actual endpoint and Supabase SDK against
 loopback Auth and PostgREST responses. It covers role and company checks,
 username/code conflicts, both compensation paths, and failure to confirm
 cleanup. It does not replace hosted Auth, constraints or staging verification.
+
+The owner/admin staff panel has a separate frontend opt-in,
+`TEAMHUB_COMPANY_STAFF_CREATE_ENABLED`, for creating a new username-based
+employee account. The manager confirms the company and account identity
+without displaying the password in the confirmation. The password field is
+cleared on confirmation, cancellation, change of workspace and close. A
+mismatched/missing receipt prompts review, never an automatic retry. Keep
+both frontend and service flags off until isolated hosted tests pass.

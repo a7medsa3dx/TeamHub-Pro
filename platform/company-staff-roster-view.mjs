@@ -1,3 +1,4 @@
+import {createCompanyStaffAccount,staffCreateDetails} from "./company-staff-create-client.mjs";
 import { companyMemberRevision } from "./company-member-revision.mjs";
 import { updateCompanyMemberProfile } from "./company-member-admin-client.mjs";
 import { captureCompanyAdminScope } from "./company-attendance-report-client.mjs";
@@ -22,7 +23,8 @@ export function projectStaffRoster(rows){
 /** Explicitly enabled manager surface; edits require an independent opt-in. */
 export function installCompanyStaffRoster({windowRef=globalThis.window,provider,supabase,
   enabled=windowRef?.TEAMHUB_COMPANY_STAFF_ROSTER_ENABLED===true,
-  editEnabled=windowRef?.TEAMHUB_COMPANY_STAFF_EDITOR_ENABLED===true}={}){
+  editEnabled=windowRef?.TEAMHUB_COMPANY_STAFF_EDITOR_ENABLED===true,
+  createEnabled=windowRef?.TEAMHUB_COMPANY_STAFF_CREATE_ENABLED===true}={}){
   if(enabled!==true||provider?.enabled!==true||!supabase?.auth?.getSession||!supabase?.functions?.invoke)return null;
   const doc=windowRef.document,section=doc?.getElementById("dashboardSection");
   if(!section?.append)return null;
@@ -40,7 +42,24 @@ export function installCompanyStaffRoster({windowRef=globalThis.window,provider,
   const field=(input,ar,en)=>{const label=build("label");label.textContent=tr(ar,en)+" ";label.append(input);return label;};
   editor.append(field(displayName,"الاسم في الشركة","Workspace name"),field(jobTitle,"المسمى الوظيفي","Job title"),
     field(active,"نشط في الشركة","Active in this workspace"),save,cancel);
-  panel.append(title,workspace,status,items,editor,refresh,previous,next);section.append(panel);
+  panel.append(title,workspace,status,items,editor,refresh,previous,next);
+  let creation=null;
+  if(createEnabled===true){
+    const card=build("details"),heading=build("summary"),form=build("form"),name=build("input"),
+      username=build("input"),code=build("input"),password=build("input"),submit=build("button"),notice=build("p");
+    card.setAttribute("data-company-staff-create","");
+    heading.textContent=tr("إنشاء حساب موظف","Create employee account");
+    submit.textContent=tr("راجع وأنشئ الحساب","Review and create account");submit.type="submit";submit.className="btn sec";
+    notice.setAttribute("role","status");
+    [name,username,code,password].forEach(input=>{input.required=true;input.autocomplete="off";});
+    name.maxLength=100;username.maxLength=30;code.maxLength=20;password.maxLength=72;password.minLength=8;
+    password.type="password";password.autocomplete="new-password";
+    form.append(field(name,"اسم الموظف","Employee name"),field(username,"اسم المستخدم","Username"),
+      field(code,"كود الموظف","Employee code"),field(password,"كلمة المرور الأولية","Initial password"),submit,notice);
+    card.append(heading,form);panel.append(card);
+    creation={card,form,name,username,code,password,submit,notice};
+  }
+  section.append(panel);
   let scope=null,rows=[],page=0,version=0,stopped=false,selected=null,saving=false;
   const visible=()=>!section.hidden&&!section.classList.contains("hidden")&&doc.body?.dataset?.preview!=="1";
   const live=ticket=>!stopped&&ticket===version&&visible()&&panel.open&&scope?.secure.isCurrent();
@@ -49,6 +68,7 @@ export function installCompanyStaffRoster({windowRef=globalThis.window,provider,
   }
   function clear(){
     version++;rows=[];page=0;saving=false;items.replaceChildren();closeEditor();
+    if(creation){creation.form.reset();creation.card.open=false;creation.submit.disabled=false;creation.notice.textContent="";}
     status.textContent="";refresh.disabled=false;next.hidden=previous.hidden=true;
   }
   function sync(){
@@ -154,6 +174,49 @@ export function installCompanyStaffRoster({windowRef=globalThis.window,provider,
         tr("مقدرناش نأكد الحفظ. حدّث القائمة قبل أي محاولة.","Could not confirm the save. Refresh the roster before trying again.");
     }finally{
       if(editing()){saving=false;refresh.disabled=save.disabled=cancel.disabled=false;}
+    }
+  }
+  if(creation){
+    creation.card.addEventListener("toggle",()=>{if(!creation.card.open){creation.form.reset();if(!saving)creation.submit.disabled=false;}});
+    creation.form.addEventListener("submit",event=>{event.preventDefault();void createMember();});
+  }
+  async function createMember(){
+    if(!creation||!creation.card.open||creation.submit.disabled||saving||!live(version))return;
+    const captured=scope,ticket=version;
+    const current=()=>live(ticket)&&scope===captured&&creation.card.open;
+    let password=creation.password.value;
+    creation.password.value="";
+    const details=staffCreateDetails({name:creation.name.value,username:creation.username.value,code:creation.code.value,password});
+    if(!details){
+      password="";creation.notice.textContent=tr("راجع البيانات. كلمة المرور ٨ أحرف على الأقل وفيها حرف إنجليزي كبير ورقم.",
+        "Check the details. Use at least 8 password characters, with an uppercase letter and a number.");return;
+    }
+    const label=[captured.name,details.name,details.username,details.code].join(" · ");
+    if(!windowRef.confirm(tr("تأكيد إنشاء حساب: ","Confirm new employee account: ")+label)||!current()){password="";return;}
+    saving=true;creation.submit.disabled=refresh.disabled=true;
+    creation.notice.textContent=tr("جارٍ إنشاء الحساب…","Creating account…");
+    try{
+      const bearer=await verifiedSession(current,captured);
+      if(!bearer||!current())return;
+      const pending=createCompanyStaffAccount({supabase,scope:captured.secure,current,details,password,bearer});
+      password="";
+      const receipt=await pending;
+      if(!receipt||!current()||!await verifiedSession(current,captured)||!current())return;
+      clear();
+      await load(tr("تم إنشاء حساب الموظف.","Employee account created."));
+    }catch{
+      if(!current())return;
+      creation.form.reset();
+      // If the server response or cleanup is ambiguous, do not offer a
+      // one-click repeat with the same credentials.
+      creation.notice.textContent=tr("مقدرناش نأكد الإنشاء. راجع الحساب قبل ما تحاول تاني.",
+        "Account creation was not confirmed. Review the account before trying again.");
+    }finally{
+      password="";
+      if(live(ticket)&&scope===captured){
+        saving=false;refresh.disabled=false;
+        if(!creation.card.open)creation.submit.disabled=false;
+      }
     }
   }
   panel.addEventListener("toggle",()=>panel.open?void load():clear());
