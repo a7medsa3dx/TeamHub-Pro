@@ -16697,6 +16697,9 @@ async function renderCompanyCustomerOverview(section,version) {
     '<section class="card"><h3>'+tr('العمليات المنفذة المرتبطة بالعملاء','Completed sales linked to customers')+
     '</h3><label for="companyCustomerExecutionMonth">'+tr('الشهر','Month')+
     '</label><input type="month" id="companyCustomerExecutionMonth" min="2026-01" max="2027-12" required>'+
+    '<label for="companyCustomerExecutionApp">'+tr('أبلكيشن التنفيذ','Completed sales app')+
+    '</label><select id="companyCustomerExecutionApp" disabled><option value="">'+tr('كل الأبلكيشنات','All apps')+
+    '</option></select><div id="companyCustomerExecutionFilterStatus" role="status"></div>'+
     '<div id="companyCustomerExecutionResult" aria-live="polite"></div></section>';
   const result=$('companyCustomerOverviewResult');
   const make=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e;};
@@ -16750,11 +16753,43 @@ async function renderCompanyCustomerOverview(section,version) {
     }
   };
   const executionInput=$('companyCustomerExecutionMonth'), executions=$('companyCustomerExecutionResult');
-  let executionToken=0;
+  const appSelect=$('companyCustomerExecutionApp'), filterStatus=$('companyCustomerExecutionFilterStatus');
+  let executionToken=0, optionToken=0, availableApps=new Map();
+  async function loadExecutionOptions(){
+    const token=++optionToken, month=executionInput.value;
+    const current=()=>currentView()&&appSelect.isConnected&&token===optionToken&&executionInput.value===month;
+    availableApps=new Map();
+    const all=make('option',tr('كل الأبلكيشنات','All apps'));
+    all.value='';appSelect.replaceChildren(all);appSelect.disabled=true;filterStatus.textContent='';
+    if(!executionInput.validity.valid||!month)return;
+    try {
+      const provider=window.teamHubCompanyContextProviderReady
+        ? await window.teamHubCompanyContextProviderReady : window.teamHubCompanyContextProvider;
+      if(!current())return;
+      const {loadCompanyCustomerExecutionApps}=await import("./platform/company-customer-catalog-client.mjs");
+      if(!current())return;
+      const options=await loadCompanyCustomerExecutionApps({supabase:db,contextProvider:provider,month});
+      if(!current()||!options?.isCurrent())return;
+      for(const app of options.apps){
+        const option=make('option',app??tr('غير مصنّف','Unclassified'));
+        option.value=String(availableApps.size+1);
+        availableApps.set(option.value,app);
+        appSelect.append(option);
+      }
+      appSelect.disabled=availableApps.size===0;
+    } catch {
+      if(current()) filterStatus.textContent=tr('تعذّر تحميل فلتر الأبلكيشنات.','Could not load the app filter.');
+    }
+  }
   async function loadExecutions(page=0) {
     if (!currentView() || !executionInput.isConnected) return;
-    const token=++executionToken, month=executionInput.value;
-    const current=()=>currentView()&&executionInput.isConnected&&token===executionToken&&executionInput.value===month;
+    const token=++executionToken, month=executionInput.value, selected=appSelect.value;
+    const current=()=>currentView()&&executionInput.isConnected&&token===executionToken&&
+      executionInput.value===month&&appSelect.value===selected;
+    if(selected&&!availableApps.has(selected)){
+      executions.textContent=tr('اختار أبلكيشن من القائمة.','Choose an app from this list.');return;
+    }
+    const app=availableApps.get(selected);
     if (!executionInput.validity.valid || !month) {
       executions.textContent=tr('اختار شهر من ٢٠٢٦ أو ٢٠٢٧.','Choose a month in 2026 or 2027.');
       return;
@@ -16766,7 +16801,7 @@ async function renderCompanyCustomerOverview(section,version) {
       if (!current()) return;
       const {loadCompanyCustomerExecutions}=await import("./platform/company-customer-catalog-client.mjs");
       if (!current()) return;
-      const data=await loadCompanyCustomerExecutions({supabase:db,contextProvider:provider,month,page});
+      const data=await loadCompanyCustomerExecutions({supabase:db,contextProvider:provider,month,page,app});
       if (!current() || !data?.isCurrent()) return;
       executions.replaceChildren();
       if (data.items.length) {
@@ -16802,8 +16837,10 @@ async function renderCompanyCustomerOverview(section,version) {
   const currentMonth=cairoToday().slice(0,7);
   executionInput.value=currentMonth>='2026-01'&&currentMonth<='2027-12' ? currentMonth :
     (currentMonth<'2026-01'?'2026-01':'2027-12');
-  executionInput.onchange=()=>void loadExecutions();
-  await Promise.all([load(),loadExecutions()]);
+  const refreshMonth=()=>Promise.all([loadExecutionOptions(),loadExecutions()]);
+  executionInput.onchange=()=>void refreshMonth();
+  appSelect.onchange=()=>void loadExecutions();
+  await Promise.all([load(),refreshMonth()]);
 }
 
 Owner.renderCustomers = async function () {

@@ -10,8 +10,9 @@ function fixture(){
   const options={contextProvider:{enabled:true,getSnapshot:()=>state},supabase:{from(table){
     log.push(table);
     const q={};
-    for(const f of ["select","eq","order"])q[f]=(...args)=>(log.push([f,...args]),q);
+    for(const f of ["select","eq","is","order"])q[f]=(...args)=>(log.push([f,...args]),q);
     q.range=async(...args)=>(log.push(["range",...args]),settings);
+    q.limit=async(...args)=>(log.push(["limit",...args]),settings);
     return q;
   }}};
   return {state,settings,options,log};
@@ -92,4 +93,41 @@ test("execution draft verifies all linked rows and exposes approved catalog labe
   assert.match(sql,/left join supported_apps a on a\.app_key = lower\(btrim\(e\.application\)\)/);
   assert.match(sql,/sum\(e\.amount\) as executed_amount/);
   assert.doesNotMatch(sql,/customer_phone|username|notes|registered_amount/);
+});
+
+test("completed sales app choices use scoped canonical execution labels only",async()=>{
+  const {settings,options,log,state}=fixture();
+  const {loadCompanyCustomerExecutionApps}=await import("../platform/company-customer-catalog-client.mjs");
+  const row={company_id:companyId,month_start:"2026-12-01",app_name:"Klivvr"};
+  const input={...options,month:"2026-12"};
+  settings.data=[row,{...row,app_name:null}];
+  assert.deepEqual((await loadCompanyCustomerExecutionApps(input)).apps,["Klivvr",null]);
+  assert.deepEqual(log,["company_customer_execution_metrics",["select","company_id,month_start,app_name"],
+    ["eq","company_id",companyId],["eq","month_start","2026-12-01"],["order","app_name",{nullsFirst:false}],["limit",201]]);
+  for(const patch of [{company_id:userId},{month_start:"2026-11-01"},{app_name:"  "},{}]){
+    settings.data=[row,{...row,...patch}];
+    await assert.rejects(loadCompanyCustomerExecutionApps(input),/Invalid execution apps response/);
+  }
+  settings.data=Array.from({length:201},(_,i)=>({...row,app_name:"App "+i}));
+  assert.deepEqual((await loadCompanyCustomerExecutionApps(input)).apps,[]);
+  const pending=loadCompanyCustomerExecutionApps(input);
+  state.company.active={id:"different"};
+  assert.equal(await pending,null);
+});
+
+test("completed sales app filter is exact, supports null, and rejects mismatched results",async()=>{
+  const {settings,options,log}=fixture();
+  const {loadCompanyCustomerExecutions}=await import("../platform/company-customer-catalog-client.mjs");
+  const row={company_id:companyId,month_start:"2026-12-01",app_name:"Aman",execution_count:1,executed_amount:850};
+  settings.data=[row];
+  const input={...options,month:"2026-12"};
+  assert.deepEqual((await loadCompanyCustomerExecutions({...input,app:"Aman"})).items,[row]);
+  assert.ok(log.some(x=>Array.isArray(x)&&x[0]==="eq"&&x[1]==="app_name"&&x[2]==="Aman"));
+  await assert.rejects(loadCompanyCustomerExecutions({...input,app:"Klivvr"}),/Invalid company customer execution response/);
+  settings.data=[{...row,app_name:null}];
+  assert.equal((await loadCompanyCustomerExecutions({...input,app:null})).items[0].app_name,null);
+  assert.ok(log.some(x=>Array.isArray(x)&&x[0]==="is"&&x[1]==="app_name"&&x[2]===null));
+  const count=log.length;
+  await assert.rejects(loadCompanyCustomerExecutions({...input,app:""}),/Invalid executions filter/);
+  assert.equal(log.length,count);
 });
