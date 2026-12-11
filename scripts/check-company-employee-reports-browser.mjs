@@ -31,12 +31,13 @@ const staticPreview=async(req,res)=>{
       if(html.split(marker).length!==2)throw new Error("Company bootstrap test anchor missing");
       // Enable only in this temporary, loopback-served browser fixture.
       file=html.replace(marker,
-        "window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; window.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED = true; window.TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED = true; window.TEAMHUB_PRIVATE_EMPLOYEE_RATINGS_ENABLED = true; "+(badgeFixture?"window.TEAMHUB_EMPLOYEE_RATING_BADGE_PUBLICATION_ENABLED = true; ":"")+marker.replace("false","true"));
+        "window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; window.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED = true; window.TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED = true; window.TEAMHUB_PRIVATE_EMPLOYEE_RATINGS_ENABLED = true; "+(badgeFixture?"window.TEAMHUB_EMPLOYEE_RATING_BADGE_PUBLICATION_ENABLED = true; ":"")+(leaveRequestFixture?"window.TEAMHUB_EMPLOYEE_LEAVE_REQUESTS_ENABLED = true; ":"")+marker.replace("false","true"));
     }
     const mime={".mjs":"text/javascript",".html":"text/html; charset=utf-8",".png":"image/png",".ico":"image/x-icon"};
     res.writeHead(200,{"Content-Type":mime[extname(name)]??"application/octet-stream","Cache-Control":"no-store"}).end(file);
   }catch{res.writeHead(404).end();}
 };
+const leaveRequestFixture=process.env.TEAMHUB_TEST_EMPLOYEE_LEAVE_REQUESTS==="1";
 const badgeFixture=process.env.TEAMHUB_TEST_RATING_BADGE_PUBLICATION==="1";
 const employee="00000000-0000-4000-8000-000000000001";
 const companies=[
@@ -52,7 +53,7 @@ const now=Math.floor(Date.now()/1000),parts=b64({alg:"HS256",typ:"JWT"})+"."+b64
   aud:"authenticated",role:"authenticated",iat:now,exp:now+3600});
 const token=parts+"."+createHmac("sha256","local-fixture-signature-only").update(parts).digest("base64url");
 let attendanceMode="normal",releaseAttendance=()=>{},onAttendanceHeld=()=>{};
-const attendanceWrites=[],attendanceReads=[],leaveCalls=[];
+const attendanceWrites=[],attendanceReads=[],leaveCalls=[],submitLeaveCalls=[],recordedLeave=new Map();
 let holdLeave=false,releaseLeave=()=>{},onLeaveHeld=()=>{};
 const cairoDay=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const later=days=>new Date(Date.parse(cairoDay+"T12:00:00Z")+days*86400000).toISOString().slice(0,10);
@@ -91,6 +92,27 @@ try{
         id:company.id,company_id:company.id,employee_id:employee,score:4,relationship:"received",
         feedback:company.name+" private feedback",created_at:"2026-12-11T10:00:00Z",
       }]});
+    }
+    if(url.pathname==="/functions/v1/company-employee-leave-requests"){
+      const chunks=[];for await(const chunk of req)chunks.push(chunk);
+      const body=JSON.parse(Buffer.concat(chunks).toString()),company=companies.find(row=>row.id===body.company_id);
+      if(!company||method!=="POST"||auth!=="Bearer "+token)return reply(403,{code:"UNAVAILABLE"});
+      if(body.action==="list"&&body.page===0){
+        return reply(200,{success:true,company_id:company.id,page:0,has_next:false,
+          requests:[...recordedLeave.values()].filter(row=>row.company===company.id).map(row=>row.receipt)});
+      }
+      if(body.action!=="submit"||body.leave_type!=="annual_leave"||body.leave_date!==cairoDay||
+        !/^[0-9a-f-]{36}$/i.test(body.request_id)||Object.hasOwn(body,"employee_id"))return reply(400,{code:"INVALID_REQUEST"});
+      submitLeaveCalls.push(body);
+      if(!recordedLeave.has(body.request_id)){
+        const receipt={request_id:"00000000-0000-4000-8000-000000000031",leave_date:body.leave_date,leave_type:body.leave_type,
+          status:"pending",created_at:"2026-12-11T13:00:00Z",note:"Fixture note not shown in own history"};
+        recordedLeave.set(body.request_id,{company:company.id,receipt});
+        return reply(503,{code:"UNCONFIRMED"});
+      }
+      const row=recordedLeave.get(body.request_id);
+      if(row.company!==company.id)return reply(409,{code:"CONFLICT"});
+      return reply(200,{success:true,company_id:company.id,request:row.receipt});
     }
     if(url.pathname==="/functions/v1/employee-attendance"){
       const chunks=[];for await(const chunk of req)chunks.push(chunk);
@@ -343,6 +365,32 @@ try{
   assert.deepEqual(new Set(leaveCalls.map(row=>row.scope)),new Set(companies.map(company=>company.id)));
   assert.ok(leaveCalls.every(row=>row.method==="GET"&&row.employeeFilter==="eq."+employee&&
     row.date==="gte."+cairoDay&&row.auth==="Bearer "+token));
+  const requestPanel=page.locator("[data-employee-company-leave-requests]");
+  if(leaveRequestFixture){
+    await requestPanel.locator("summary").click();
+    await requestPanel.getByText("No requests on this page.").waitFor();
+    await requestPanel.getByLabel("Leave date").fill(cairoDay);
+    await requestPanel.getByLabel("Leave type").selectOption("annual_leave");
+    await requestPanel.getByLabel("Optional note").fill("Fixture employee note");
+    await requestPanel.getByRole("button",{name:"Review request",exact:true}).click();
+    await requestPanel.getByText(/Fixture South.*pending request/).waitFor();
+    assert.equal(submitLeaveCalls.length,0);
+    await requestPanel.getByRole("button",{name:"Confirm request",exact:true}).click();
+    await requestPanel.getByText(/Could not confirm submission/).waitFor();
+    assert.equal(submitLeaveCalls.length,1);
+    await requestPanel.getByRole("button",{name:"Retry the same request",exact:true}).click();
+    await requestPanel.getByText("Request recorded: Pending review",{exact:true}).waitFor();
+    await requestPanel.getByRole("listitem").filter({hasText:"Pending review"}).waitFor();
+    assert.equal(submitLeaveCalls.length,2);
+    assert.deepEqual(submitLeaveCalls[0],submitLeaveCalls[1]);
+    assert.equal(recordedLeave.size,1);
+    assert.doesNotMatch(await requestPanel.textContent(),/Fixture note not shown/);
+    await reportsNav.click();await choose(companies[0].name);
+    await box.getByText("Fixture North report",{exact:true}).waitFor();
+    await attendanceNav.click();await requestPanel.locator("summary").click();
+    await requestPanel.getByText("No requests on this page.").waitFor();
+    assert.doesNotMatch(await requestPanel.textContent(),/Fixture South|Fixture employee note|Pending review/);
+  }else assert.equal(await requestPanel.count(),0);
   await page.evaluate(async()=>{await window.db.auth.signOut({scope:"local"});});
   await selector.waitFor({state:"hidden"});
   assert.equal(await box.isHidden(),true);
@@ -350,6 +398,7 @@ try{
   assert.equal((await customers.textContent())?.trim(),"");
   assert.doesNotMatch(await ratings.textContent(),/private feedback/);
   assert.equal((await leaves.textContent())?.trim(),"");
+  if(leaveRequestFixture)await requestPanel.waitFor({state:"hidden"});
   assert.ok(intercepted.every(url=>!url.includes(".supabase.co")));
   console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company and sign-out. All Auth/API responses are synthetic.");
 }finally{

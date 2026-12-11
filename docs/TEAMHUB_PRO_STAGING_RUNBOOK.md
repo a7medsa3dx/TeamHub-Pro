@@ -656,3 +656,12 @@ For isolated tests, exercise two companies with different employee
 settings, a disabled account, an exact duplicate, and a conflict.
 No approval action, note in the history response, or UI is exposed
 by this service.
+
+The Today tab's separate leave request panel stays off unless
+`TEAMHUB_EMPLOYEE_LEAVE_REQUESTS_ENABLED` is enabled in the browser and
+the existing company context is active. It reviews the exact workspace,
+date, type and note before submission. A user-confirmed retry after a
+missing receipt reuses the identical request key. The loopback browser
+fixture tests disabled and enabled modes, an ambiguous first receipt,
+a single pending entry, and clearing the old workspace on switch/sign-out.
+The approved leave calendar is unchanged by a pending submission.
