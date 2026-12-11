@@ -1,3 +1,4 @@
+import { mountPublicProfileRatingBadge } from "./public-profile-rating-badge-view.mjs";
 import { mountOwnProfileCommentsView } from "./own-profile-comments-view.mjs";
 import { mountPublicProfileTextPostsView } from "./public-profile-text-posts-view.mjs";
 import { mountProfileTextPostsView } from "./profile-text-posts-view.mjs";
@@ -21,6 +22,7 @@ export function installLegacyGlobalSocialBridge({
   textPostPublicationEnabled = windowRef?.TEAMHUB_PROFILE_TEXT_POST_PUBLICATION_ENABLED === true,
   textPostEditingEnabled = windowRef?.TEAMHUB_PROFILE_TEXT_POST_EDITING_ENABLED === true,
   textPostRemovalEnabled = windowRef?.TEAMHUB_PROFILE_TEXT_POST_REMOVAL_ENABLED === true,
+  publicRatingBadgeEnabled = windowRef?.TEAMHUB_PUBLIC_PROFILE_RATING_BADGE_ENABLED === true,
   publicTextPostsEnabled = windowRef?.TEAMHUB_PUBLIC_PROFILE_TEXT_POSTS_ENABLED === true,
   publicTextPostCommentsEnabled = windowRef?.TEAMHUB_PROFILE_TEXT_POST_COMMENTS_ENABLED === true,
   publicTextPostReactionsEnabled = windowRef?.TEAMHUB_PROFILE_TEXT_POST_REACTIONS_ENABLED === true,
@@ -59,7 +61,7 @@ export function installLegacyGlobalSocialBridge({
   };
   const unmount = () => {
     clearConversation();
-    clearPublicPosts();
+    clearProfile();
     ownCommentsView?.destroy();
     ownCommentsView = null;
     textPostsView?.destroy();
@@ -74,12 +76,16 @@ export function installLegacyGlobalSocialBridge({
   };
   let profileRoot = null;
   let publicPostsView = null;
-  const clearPublicPosts = () => { publicPostsView?.destroy(); publicPostsView = null; };
+  let publicRatingBadge = null;
+  function clearProfile(){
+    publicPostsView?.destroy();publicPostsView=null;
+    publicRatingBadge?.destroy();publicRatingBadge=null;
+    if(profileRoot){profileRoot.hidden=true;profileRoot.replaceChildren();}
+  }
   const openProfile = (userId, profile) => {
     if (!profileRoot || typeof userId !== "string" ||
         !profile || profile.userId !== userId) return;
-    clearPublicPosts();
-    profileRoot.replaceChildren();
+    clearProfile();
     const card = documentRef.createElement("section");
     card.setAttribute("aria-label", locale() === "en" ? "Public profile preview" : "معاينة الملف الشخصي العام");
     const heading = documentRef.createElement("h3");
@@ -93,9 +99,7 @@ export function installLegacyGlobalSocialBridge({
     close.textContent = locale() === "en" ? "Close profile" : "إغلاق الملف الشخصي";
     close.addEventListener("click", () => {
       if(!profileRoot || card.parentNode!==profileRoot)return;
-      clearPublicPosts();
-      profileRoot.hidden = true;
-      profileRoot.replaceChildren();
+      clearProfile();
     });
     card.append(heading, username, headline, close);
     if (publicTextPostsEnabled === true && userId.toLowerCase() !== sessionUserId?.toLowerCase() &&
@@ -109,6 +113,14 @@ export function installLegacyGlobalSocialBridge({
     }
     profileRoot.append(card);
     profileRoot.hidden = false;
+    if(publicRatingBadgeEnabled===true){
+      const pinnedAccount=sessionUserId,pinnedShell=shell,pinnedRoot=profileRoot;
+      publicRatingBadge=mountPublicProfileRatingBadge({
+        enabled:true,root:card,profileId:userId,sessionUserId:pinnedAccount,supabase:db,documentRef,locale:locale(),
+        isProfileOpen:()=>!destroyed&&sessionUserId===pinnedAccount&&shell===pinnedShell&&shell?.open===true&&
+          profileRoot===pinnedRoot&&!pinnedRoot.hidden&&card.parentNode===pinnedRoot,
+      });
+    }
   };
   const mount = () => {
     if (destroyed || runtime || !documentRef.body) return;
@@ -129,6 +141,8 @@ export function installLegacyGlobalSocialBridge({
     profileRoot.hidden = true;
     shell.append(summary, discoveryRoot, inboxRoot, profileRoot, conversationRoot);
     documentRef.body.append(shell);
+    const currentShell=shell;
+    currentShell.addEventListener("toggle",()=>{if(shell===currentShell&&!currentShell.open)clearProfile();});
     if (privacyEnabled === true) {
       const privacyRoot = documentRef.createElement("div");
       shell.append(privacyRoot);

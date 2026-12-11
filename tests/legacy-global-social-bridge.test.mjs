@@ -84,3 +84,11 @@ test("My Comments management is independently off and cleared with the signed-in
   assert.match(bridge, /ownCommentsView\?\.destroy\(\)/);
   assert.doesNotMatch(html, /TEAMHUB_PROFILE_TEXT_POST_COMMENT_REMOVAL_ENABLED\s*=\s*true/);
 });
+
+test("public rating badge is independently off and scoped to the opened preview", () => {
+  assert.match(bridge, /TEAMHUB_PUBLIC_PROFILE_RATING_BADGE_ENABLED === true/);
+  assert.match(bridge, /profileRoot\.append\(card\);[\s\S]*mountPublicProfileRatingBadge\(/);
+  assert.match(bridge, /publicRatingBadge\?\.destroy\(\)/);
+  assert.match(bridge, /card\.parentNode===pinnedRoot/);
+  assert.doesNotMatch(html, /TEAMHUB_PUBLIC_PROFILE_RATING_BADGE_ENABLED\s*=\s*true/);
+});

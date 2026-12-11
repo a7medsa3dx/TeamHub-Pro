@@ -558,3 +558,11 @@ settings panel and base ratings service are available. Verify an owner/admin
 in two synthetic companies reads each policy independently and managers or
 members cannot see or change it. Turning on company permission is never
 employee consent.
+
+The public profile browser display has its own default-off
+`TEAMHUB_PUBLIC_PROFILE_RATING_BADGE_ENABLED` flag. It requests one exact
+profile only when explicitly opened by a signed-in viewer; it does not
+request or show scores in search results. Confirm a score-only badge for an
+eligible profile and no badge for unavailable, private, blocked or revoked
+profiles. Close or switch the profile, or sign out, while a lookup is
+pending, and confirm no late badge appears. Test before enabling any flag.
