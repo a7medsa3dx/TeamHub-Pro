@@ -235,7 +235,7 @@ The branch now includes company-scoped versions of `employee-attendance`, `send-
 
 ### Local SQL smoke (no hosted project)
 
-Run the same six synthetic suites used by the CI job from the repository root:
+Run the same synthetic suites used by the CI job from the repository root:
 
 ```sh
 deps="$(mktemp -d)"
@@ -257,6 +257,7 @@ with the same local module override:
 | `check-company-report-controls-local.mjs` | Deferral/exemption draft RPCs: tenant and actor checks, Cairo dates, and idempotent writes and removal |
 | `check-company-report-customers-local.mjs` | Exact report/customer links, linked manager alerts, campaign report counts, and employee report write context |
 | `check-company-sales-months-local.mjs` | Scoped monthly sales/targets, including months missing one type of row |
+| `check-profile-text-posts-local.mjs` | Private-by-default text posts; owner access; public profile opt-in; bilateral blocks; no anonymous access or browser writes |
 
 The fixtures use a minimal synthetic legacy schema and simulate identity. Passing
 is pre-Staging evidence, not a release gate: full operational backfill and
@@ -301,3 +302,19 @@ writes, recover the current insert/update trigger definitions and edit
 window, verify deadline and deferral handling against tenant schedules, and
 validate atomic storage of the report and its customer/application rows
 against isolated Staging. Company-mode employee reports remain read-only.
+
+
+### Personal text posts
+
+`20261211_profile_text_posts_foundation.sql.draft` is separate from the
+company notebook and follows the workspace profile and global privacy/block
+drafts. Posts default to private and are visible to their active author.
+A post marked public is visible to other signed-in active users only while
+the author is active, discoverable, has a public profile, and neither side
+has blocked the other. There is no anonymous read or direct client write.
+The draft is unapplied with no UI, media, custom audiences, or reactions.
+
+Before activation, verify actual signed-in profile visibility, feature gate
+behavior, write validation and moderation in isolated Staging. Do not import
+employee notes, customer records, or other internal operational data as
+social posts.
