@@ -1,4 +1,5 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
+import { allowStagingPreviewOrigin } from "../_shared/staging-preview-origin.mjs";
 import { readLimitedRequestBody } from "../../../platform/read-limited-request-body.mjs";
 import {
   getPlatformOversightNextCursor,
@@ -13,10 +14,13 @@ const ALLOWED_ORIGINS = new Set([
   "https://teamhub-pro.pages.dev",
   "https://el-lithy-group.pages.dev",
 ]);
+const stagingOrigin=allowStagingPreviewOrigin(name=>Deno.env.get(name));
+if(stagingOrigin)ALLOWED_ORIGINS.add(stagingOrigin);
 
 function corsHeaders(req: Request) {
   const origin = req.headers.get("Origin") ?? "";
   const headers: Record<string, string> = {
+    "X-Content-Type-Options": "nosniff",
     "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-supabase-api-version",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Vary": "Origin",
@@ -27,6 +31,7 @@ function corsHeaders(req: Request) {
 
 Deno.serve(async (req) => {
   const cors = corsHeaders(req);
+  const origin = req.headers.get("Origin");
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const respond = (data: unknown, status = 200) => new Response(JSON.stringify(data), {
     status,
@@ -39,8 +44,9 @@ Deno.serve(async (req) => {
       return respond({ code: "PLATFORM_OVERSIGHT_NOT_ENABLED", error: "Platform oversight is not enabled." }, 403);
     }
 
-    const authorization = req.headers.get("Authorization") ?? "";
-    if (!authorization.startsWith("Bearer ")) {
+    if (origin !== null && !ALLOWED_ORIGINS.has(origin)) return respond({ code: "PLATFORM_ACCESS_DENIED" }, 403);
+    const authorization = /^Bearer ([^\s,]+)$/.exec(req.headers.get("Authorization") ?? "");
+    if (!authorization) {
       return respond({ code: "AUTH_REQUIRED", error: "Sign in is required." }, 401);
     }
 
@@ -55,8 +61,8 @@ Deno.serve(async (req) => {
     const authClient = createClient(url, anonKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { data: authData, error: authError } = await authClient.auth.getUser(authorization.slice(7));
-    if (authError || !authData.user) {
+    const { data: authData, error: authError } = await authClient.auth.getUser(authorization[1]);
+    if (authError || !authData.user || authData.user.is_anonymous === true) {
       return respond({ code: "AUTH_REQUIRED", error: "Session is invalid." }, 401);
     }
 
@@ -80,7 +86,7 @@ Deno.serve(async (req) => {
       .eq("status", "active")
       .maybeSingle();
     if (platformAdminError) throw new Error("Unable to verify platform administrator identity");
-    if (!platformAdmin || platformAdmin.user_id !== authData.user.id) {
+    if (!platformAdmin || platformAdmin.user_id !== authData.user.id || platformAdmin.status !== "active") {
       return respond({ code: "PLATFORM_ACCESS_DENIED", error: "Platform administrator access is required." }, 403);
     }
 
@@ -150,13 +156,24 @@ Deno.serve(async (req) => {
       oversight.push(...batchResults);
     }
 
+    // A queued page should not outlive a revoked actor. Recheck both
+    // protected records after the read, before releasing registry rows.
+    const [currentProfile,currentAdmin] = await Promise.all([
+      admin.from("profiles").select("active, account_status").eq("id", authData.user.id).maybeSingle(),
+      admin.from("platform_admins").select("user_id, status").eq("user_id", authData.user.id).eq("status", "active").maybeSingle(),
+    ]);
+    if(currentProfile.error||currentAdmin.error)throw new Error("Unable to recheck platform access");
+    if(currentProfile.data?.active!==true||currentProfile.data.account_status!=="active"||
+      currentAdmin.data?.user_id!==authData.user.id||currentAdmin.data.status!=="active")
+      return respond({code:"PLATFORM_ACCESS_DENIED"},403);
+
     return respond({
       success: true,
       companies: oversight,
       next_cursor: getPlatformOversightNextCursor(page.at(-1), page.length),
     });
-  } catch (error) {
-    console.error("platform-oversight error", error);
+  } catch {
+    console.error("platform-oversight request failed");
     return respond({ error: "Unexpected server error." }, 500);
   }
 });

@@ -12,6 +12,8 @@ export function parsePlatformOversightCursor(body) {
     return { ok: false, code: "INVALID_PAGE" };
   }
 
+  if (Object.keys(body).some(key => key !== "cursor")) return { ok: false, code: "INVALID_BODY" };
+
   if (body.cursor === undefined || body.cursor === null) {
     return { ok: true, cursor: null };
   }

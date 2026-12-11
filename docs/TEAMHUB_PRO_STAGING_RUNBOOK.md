@@ -155,6 +155,14 @@ No execution grant is included. The isolated roster dashboard is off unless
 It does not mount the employee or administrator shell. Verify real team
 membership and role lifecycle in isolated staging before exposing it.
 
+Platform oversight remains separate from tenant dashboards. The registry
+client is default off, does not trust a tenant role or JWT metadata, and
+projects only company lifecycle metadata. The existing Edge endpoint
+rechecks the active account and platform registry grant before returning
+a page; it does not expose employee or tenant records. Verify suspended
+platform grants, ordinary company owners and credential/session changes
+with synthetic users on the isolated backend before any route is opened.
+
 ## 3. Baseline and recovery checkpoint
 
 Record before each migration batch:
