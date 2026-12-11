@@ -15,7 +15,11 @@ try{
     create table public.companies(id uuid primary key,status text);
     create table public.profiles(id uuid primary key,active boolean,account_status text);
     create table public.company_memberships(company_id uuid,user_id uuid,role text,status text,unique(company_id,user_id));
-    create table public.employee_days_off(company_id uuid,employee_id uuid,leave_date date);
+    create table public.employee_days_off(company_id uuid,employee_id uuid,leave_date date,
+      id uuid primary key default gen_random_uuid(),leave_type text default 'annual_leave',reason text,created_by uuid,
+      unique(company_id,employee_id,leave_date));
+    create table public.employee_leave_settings(company_id uuid,employee_id uuid,monthly_leave_limit integer,
+      annual_leave_allowance integer,max_consecutive_annual_days integer,unique(company_id,employee_id));
     create table public.employee_task_settings(company_id uuid,employee_id uuid,setting_key text,setting_value jsonb,
       effective_from date,updated_at timestamptz default now());
     insert into public.companies values ('${north}','active'),('${south}','active');
@@ -171,5 +175,60 @@ try{
   assert.equal((await query("select reviewed_by from private.company_employee_leave_requests where id=$1",[receipt]))[0].reviewed_by,reviewer);
   assert.equal((await query("select count(*)::int as count from public.employee_days_off"))[0].count,2);
   console.log("Leave review: company owner/admin only, pending projection, exact reject and immutable reviewer audit, no approved leave writes.");
+  const approvalDraft=await draft("20261211_company_employee_leave_request_approval");
+  await db.exec(approvalDraft);await db.exec(approvalDraft);
+  const approveSql="select * from public.approve_company_employee_leave_request($1,$2,$3,$4,$5,$6)";
+  const onBehalf=(actor,company,key,who,date,type)=>query(approveSql,[actor,company,key,who,date,type]);
+  await query("update public.employee_task_settings set setting_value='true'::jsonb where company_id=$1 and employee_id=$2",[north,peer]);
+  const approveDate=await day(40),annualType="annual_leave";
+  const target=(await submit({actor:peer,key:id(89),date:approveDate,type:annualType}))[0].request_id;
+  const approval=({actor=owner,company=north,key=target,who=peer,date=approveDate,type=annualType}={})=>
+    onBehalf(actor,company,key,who,date,type);
+  await assert.rejects(as("service_role",approveSql,[owner,north,target,peer,approveDate,annualType]),{code:"42501"});
+  await assert.rejects(as("authenticated",approveSql,[owner,north,target,peer,approveDate,annualType]),{code:"42501"});
+  await assert.rejects(as("service_role","select private.record_company_approved_leave_day($1,$2,$3,$4,$5)",
+    [owner,north,peer,approveDate,annualType]),{code:"42501"});
+  for(const change of [{actor:leader},{actor:platformAdmin},{actor:southAdmin,company:south},{actor:employee}]){
+    await assert.rejects(approval(change),{code:"42501"});
+  }
+  for(const change of [{who:employee},{type:"weekly_day_off"},{date:await day(41)}]){
+    await assert.rejects(approval(change),{code:"PT409"});
+  }
+
+  await query("insert into public.employee_leave_settings values ($1,$2,0,0,3)",[north,peer]);
+  await assert.rejects(approval(),/Annual leave allowance reached/);
+  const weeklyDate=await day(35),weeklyType="weekly_day_off";
+  const weekly=(await submit({actor:peer,key:id(90),date:weeklyDate,type:weeklyType}))[0].request_id;
+  await assert.rejects(approval({key:weekly,date:weeklyDate,type:weeklyType}),/Weekly leave allowance reached/);
+  await query("update public.employee_leave_settings set annual_leave_allowance=5,monthly_leave_limit=2 where company_id=$1 and employee_id=$2",[north,peer]);
+  await query("insert into public.employee_days_off(company_id,employee_id,leave_date,leave_type) values ($1,$2,$3,'annual_leave'),($1,$2,$4,'annual_leave'),($1,$2,$5,'annual_leave'),($6,$2,$7,'annual_leave')",
+    [north,peer,await day(38),await day(39),await day(41),south,approveDate]);
+  await assert.rejects(approval(),/Consecutive annual leave limit reached/);
+  await query("delete from public.employee_days_off where company_id=$1 and employee_id=$2 and leave_date=$3",[north,peer,await day(41)]);
+  await query("update public.company_memberships set status='suspended' where company_id=$1 and user_id=$2",[north,peer]);
+  await assert.rejects(approval(),{code:"42501"});
+  await query("update public.company_memberships set status='active' where company_id=$1 and user_id=$2",[north,peer]);
+
+  await db.exec(`create function private.fixture_prevent_approval() returns trigger language plpgsql as $$
+    begin if new.status='approved' then raise exception 'Fixture failed status write'; end if; return new; end $$;
+    create trigger fixture_prevent_approval before update on private.company_employee_leave_requests
+      for each row execute function private.fixture_prevent_approval();`);
+  await assert.rejects(approval(),/Fixture failed status write/);
+  const lookupDay=()=>query("select id,created_by from public.employee_days_off where company_id=$1 and employee_id=$2 and leave_date=$3",[north,peer,approveDate]);
+  assert.deepEqual(await lookupDay(),[]);
+  assert.equal((await list(peer)).find(row=>row.request_id===target).status,"pending");
+  await db.exec("drop trigger fixture_prevent_approval on private.company_employee_leave_requests");
+  const approved=[{request_id:target,status:"approved"}];
+  assert.deepEqual(await approval(),approved);
+  assert.deepEqual(await approval(),approved);
+  await assert.rejects(approval({actor:reviewer}),{code:"PT409"});
+  const saved=await lookupDay();
+  assert.equal(saved.length,1);assert.equal(saved[0].created_by,owner);
+  assert.equal((await list(peer)).find(row=>row.request_id===target).status,"approved");
+  assert.ok(!(await queue()).some(row=>row.request_id===target));
+  assert.equal((await query("select approved_day_id from private.company_employee_leave_requests where id=$1",[target]))[0].approved_day_id,saved[0].id);
+  await query("delete from public.employee_days_off where id=$1",[saved[0].id]);
+  await assert.rejects(approval(),/Approved leave no longer matches/);
+  console.log("Leave approval: no service grant, scoped yearly/monthly/consecutive limits, duplicate-safe receipts and atomic rollback.");
   console.log("Employee leave request queue: authentic scope, effective setting, pending-only dates, exact retry, duplicate/pending caps and minimal histories.");
 }finally{await db.close();}

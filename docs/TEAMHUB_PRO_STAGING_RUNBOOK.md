@@ -674,3 +674,12 @@ exposing it, reconcile the existing administrative day-off writer with one
 transaction that enforces approved-day uniqueness, the current employee
 allowance and consecutive-days rule in the same company. Do not enable
 overlapping writers that can bypass or race the allowance check.
+
+The separate approval transaction draft is not callable by the Edge service.
+It locks the exact company membership, validates current per-employee
+monthly weekly-day-off, annual and consecutive-day limits, and atomically
+records the approved day and request receipt. A failed receipt write rolls
+back the calendar row. Before that approval is granted or enabled, route
+the existing tenant manual add/cancel operations through the same locked
+boundary and verify they cannot bypass balances or leave stale receipts.
+Do not use the tenant draft against production or enable one writer alone.
