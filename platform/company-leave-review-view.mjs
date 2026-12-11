@@ -114,7 +114,8 @@ export function installCompanyLeaveReview({windowRef=globalThis.window,provider,
     if(!current(revision)||busy)return;
     const ticket=++revision,pinned=client,active=()=>current(ticket)&&client===pinned;
     displayed=[];rows.replaceChildren();previous.hidden=next.hidden=true;refresh.disabled=true;
-    status.textContent=tr("جارٍ تحميل الطلبات…","Loading leave requests…");
+    const updateStatus=message=>{status.textContent=[notice,message].filter(Boolean).join(" ");};
+    updateStatus(tr("جارٍ تحميل الطلبات…","Loading leave requests…"));
     try{
       const data=await pinned.list(target,active);
       if(!active()||!data)return;
@@ -131,7 +132,9 @@ export function installCompanyLeaveReview({windowRef=globalThis.window,provider,
       }
       status.textContent=[notice,data.missing?tr("بعض الطلبات تحتاج تحديث قائمة الموظفين.","Some requests need the employee roster refreshed."):
         data.items.length?"":tr("مفيش طلبات قيد المراجعة هنا.","No pending requests here.")].filter(Boolean).join(" ");
-    }catch{if(active())status.textContent=tr("تعذر تحميل الطلبات.","Could not load leave requests.");}
+    }catch{
+      if(active())updateStatus(tr("تعذر تحميل الطلبات. حدّث القائمة وحاول تاني.","Could not load leave requests. Refresh the list to try again."));
+    }
     finally{if(active())refresh.disabled=false;}
   }
   async function decide(action,row,ticket){

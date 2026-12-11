@@ -20,7 +20,7 @@ set();
 window.choose=where=>{chosen=where==="South"?south:north;set();};
 window.roleAs=value=>{role=value;set();};
 window.signOut=()=>{authStatus="signed_out";set();};
-window.calls=[];window.hold=false;
+window.calls=[];window.hold=false;window.refreshFails=false;
 const supabase={auth:{async getSession(){return {data:{session:authStatus==="authenticated"?{user:{id:actor},access_token:"review-fixture"}:null}};}},
   functions:{async invoke(name,opts){
     const body=opts.body;
@@ -30,6 +30,7 @@ const supabase={auth:{async getSession(){return {data:{session:authStatus==="aut
       {id:chosen===north?uuid(41):uuid(42),full_name:company()+" employee",active:true},
     ]}};
     const target=rows[body.company_id];
+    if(body.action==="list"&&window.refreshFails)return {error:{context:new Response(null,{status:503})}};
     if(body.action==="list")return {data:{success:true,company_id:body.company_id,page:body.page,has_next:false,requests:target?[target]:[]}};
     if(!target||body.request_id!==target.request_id||body.employee_id!==target.employee_id||body.leave_type!==target.leave_type||
       body.leave_date!==target.leave_date)throw new Error("Wrong reviewed row");
@@ -71,8 +72,16 @@ try{
   await approver.click();
   assert.match(confirmText,/Fixture North · Fixture North employee · 2026-12-13 · Annual leave/);
   assert.equal(await p.evaluate(()=>window.calls.filter(c=>c.body.action==="approve").length),0);
+  await p.evaluate(()=>{window.refreshFails=true;});
   p.once("dialog",d=>d.accept());await approver.click();
-  await panel.getByRole("status").filter({hasText:"Request approved."}).waitFor();
+  const status=panel.getByRole("status");
+  await status.getByText(/Could not load leave requests/).waitFor();
+  assert.match(await status.textContent(),/Request approved\./);
+  assert.equal(await approver.count(),0);
+  assert.equal(await p.evaluate(()=>window.calls.filter(c=>c.body.action==="approve").length),1);
+  await p.evaluate(()=>{window.refreshFails=false;});
+  await panel.getByRole("button",{name:"Refresh requests"}).click();
+  await status.getByText("No pending requests here.",{exact:true}).waitFor();
   assert.deepEqual(await p.evaluate(()=>window.calls.find(c=>c.body.action==="approve").body),{
     action:"approve",request_id:"00000000-0000-4000-8000-000000000031",employee_id:"00000000-0000-4000-8000-000000000041",
     leave_date:"2026-12-13",leave_type:"annual_leave",company_id:"00000000-0000-4000-8000-000000000011",
@@ -86,5 +95,5 @@ try{
   await panel.locator("summary").waitFor();
   assert.doesNotMatch(await panel.textContent(),/Fixture South employee|Request rejected/);
   await p.evaluate(()=>window.signOut());await panel.waitFor({state:"hidden"});
-  console.log("Chromium company leave review: default off, owner-only scope, exact confirmed approve, reject switch and sign-out passed.");
+  console.log("Chromium company leave review: default off, owner-only scope, exact confirmed approve across refresh failure, reject switch and sign-out passed.");
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
