@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { normalizeCompanyLeaveDays } from "../_shared/company-leave-record-input.mjs";
 import { readLimitedRequestBody } from "../_shared/read-limited-request-body.mjs";
 import { requireTenantRole, resolveTenantActor } from "../_shared/tenant-auth.ts";
 
@@ -71,13 +72,20 @@ Deno.serve(async (req) => {
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return respond({ error: "Invalid JSON body." }, 400);
       body = parsed as Record<string, unknown>;
     } catch { return respond({ error: "Invalid JSON body." }, 400); }
-    const { action, company_id, employee_id, settings } = body;
-    if (action !== "read" && action !== "save") {
+    const { action, company_id, employee_id, settings, leave_id, days } = body;
+    if (action !== "read" && action !== "save" && action !== "approve_days" && action !== "cancel_day") {
       return respond({ error: "Invalid company, employee, action or leave settings." }, 400);
     }
+    const isMutation = action === "approve_days" || action === "cancel_day";
+    if (isMutation && Deno.env.get("TENANT_LEAVE_RECORD_MUTATIONS_ENABLED") !== "true") {
+      return respond({ code: "TENANT_LEAVE_RECORD_MUTATIONS_NOT_ENABLED", error: "Company leave record changes are not enabled yet." }, 403);
+    }
+    const leaveDays = action === "approve_days" ? normalizeCompanyLeaveDays(days) : null;
     if (
       typeof company_id !== "string" || !UUID.test(company_id) ||
-      typeof employee_id !== "string" || !UUID.test(employee_id) ||
+      (action !== "cancel_day" && (typeof employee_id !== "string" || !UUID.test(employee_id))) ||
+      (action === "cancel_day" && (typeof leave_id !== "string" || !UUID.test(leave_id))) ||
+      (action === "approve_days" && !leaveDays) ||
       (action === "save" && !validSettings(settings))
     ) return respond({ error: "Invalid company, employee, action or leave settings." }, 400);
     const leaveSettings = settings as {
@@ -107,6 +115,22 @@ Deno.serve(async (req) => {
       return respond({ error: "Only a company owner/admin can manage employee leave settings." }, 403);
     }
 
+    if (action === "cancel_day") {
+      const { data, error } = await admin.from("employee_days_off")
+        .delete()
+        .eq("company_id", actor.companyId)
+        .eq("id", leave_id)
+        .select("id")
+        .maybeSingle();
+      if (error) {
+        console.error("company-member-leave-settings cancel failed", error.code);
+        return respond({ error: "Unable to cancel company leave." }, 500);
+      }
+      if (!data) return respond({ code: "LEAVE_NOT_FOUND", error: "Leave record not found." }, 404);
+      return respond({ success: true, company_id: actor.companyId, leave_id: data.id });
+    }
+    if (typeof employee_id !== "string") return respond({ error: "Invalid employee." }, 400);
+
     const { data: target, error: targetError } = await admin.from("company_memberships")
       .select("company_id,user_id,role,status")
       .eq("company_id", actor.companyId)
@@ -119,6 +143,28 @@ Deno.serve(async (req) => {
     if (!target || target.company_id !== actor.companyId ||
       target.role !== "member" || !["active", "suspended"].includes(target.status)) {
       return respond({ error: "Employee is not a member of this company." }, 404);
+    }
+
+    if (action === "approve_days" && leaveDays) {
+      if (target.status !== "active") return respond({ error: "Employee membership is not active." }, 409);
+      const { error } = await admin.from("employee_days_off").insert(
+        leaveDays.map(({ date, type }) => ({
+          company_id: actor.companyId,
+          employee_id,
+          leave_date: date,
+          leave_type: type,
+          reason: type,
+          created_by: actor.userId,
+        })),
+      );
+      if (error?.code === "23505") {
+        return respond({ code: "LEAVE_ALREADY_RECORDED", error: "At least one date is already recorded. No dates were added." }, 409);
+      }
+      if (error) {
+        console.error("company-member-leave-settings approve failed", error.code);
+        return respond({ error: "Unable to approve company leave." }, 500);
+      }
+      return respond({ success: true, company_id: actor.companyId, employee_id, approved_count: leaveDays.length });
     }
 
     if (action === "read") {
@@ -143,6 +189,7 @@ Deno.serve(async (req) => {
       });
     }
 
+    if (action !== "save") return respond({ error: "Invalid action." }, 400);
     const { data, error } = await admin.from("employee_leave_settings").upsert({
       company_id: actor.companyId,
       employee_id,

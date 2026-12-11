@@ -49,3 +49,25 @@ test("leave settings validates action and narrows the validated settings payload
   assert.match(source, /annual_leave_allowance: leaveSettings\.annual_leave_allowance/);
   assert.match(source, /max_consecutive_annual_days: leaveSettings\.max_consecutive_annual_days/);
 });
+
+test("company leave mutations have a separate gate and are addressed within the active company", () => {
+  assert.ok(source.indexOf('TENANT_LEAVE_RECORD_MUTATIONS_ENABLED') < source.indexOf('createClient(url, serviceKey'));
+  const cancel = source.slice(source.indexOf('    if (action === "cancel_day") {'), source.indexOf('    const { data: target'));
+  assert.match(cancel, /\.delete\(\)[\s\S]*\.eq\("company_id", actor\.companyId\)[\s\S]*\.eq\("id", leave_id\)/);
+  const approve = source.slice(source.indexOf('    if (action === "approve_days" && leaveDays) {'), source.indexOf('    if (action === "read")'));
+  assert.match(approve, /target\.status !== "active"/);
+  assert.match(approve, /\.insert\([\s\S]*leaveDays\.map\([\s\S]*company_id: actor\.companyId[\s\S]*created_by: actor\.userId/);
+  assert.match(approve, /LEAVE_ALREADY_RECORDED/);
+});
+
+test("leave input validates real calendar dates, unique dates and supported types", async () => {
+  const { normalizeCompanyLeaveDays } = await import("../supabase/functions/_shared/company-leave-record-input.mjs");
+  const row = (date, type = "weekly_day_off") => ({ date, type });
+  assert.deepEqual(normalizeCompanyLeaveDays([row("2028-05-01"), row("2028-02-29", "annual_leave")]),
+    [row("2028-02-29", "annual_leave"), row("2028-05-01")]);
+  assert.equal(normalizeCompanyLeaveDays([row("2026-02-29")]), null);
+  assert.equal(normalizeCompanyLeaveDays([row("2026-04-31")]), null);
+  assert.equal(normalizeCompanyLeaveDays([row("2026-01-01", "other")]), null);
+  assert.equal(normalizeCompanyLeaveDays([row("2026-01-01"), row("2026-01-01", "annual_leave")]), null);
+  assert.equal(normalizeCompanyLeaveDays(Array(32).fill(row("2026-01-01"))), null);
+});
