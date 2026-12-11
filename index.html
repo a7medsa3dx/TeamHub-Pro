@@ -15608,14 +15608,86 @@ function alertGo(key, refId) {
   const it = BUILTIN.find(b => b.key === key);
   if (it) { if (key === 'customers') Owner.cTab = 'inbox'; it.go(); }
 }
-Owner.refreshBell = async function () {
-  const alertsCount = await safe(db.from('manager_alerts').select('id', { count: 'exact', head: true }).eq('is_read', false).in('kind', REPORT_ALERT_KINDS));
-  const n = alertsCount.count || 0;
+let companyBellLoad = 0, companyAlertView = 0;
+function setOwnerAlertBadges(n) {
   const d = $('bellDot'); if (d) { d.textContent = n > 99 ? '99+' : n; d.classList.toggle('hide-me', !n); }
   const s = $('sbAlertBadge'); if (s) { s.textContent = n > 99 ? '99+' : n; s.classList.toggle('hide-me', !n); }
+}
+const ownerAlertContext = async () => window.teamHubCompanyContextProviderReady ?
+  await window.teamHubCompanyContextProviderReady : window.teamHubCompanyContextProvider;
+const inCompanyAlertMode = provider => provider?.enabled === true || window.teamHubCompanyContextBootstrapEnabled === true;
+window.addEventListener('teamhub:company-context-change', event => {
+  if (event.detail?.enabled !== true) return;
+  ++companyBellLoad;
+  ++companyAlertView;
+  setOwnerAlertBadges(0);
+  const sec = $('alertsSection');
+  if (sec) { sec.onclick = null; sec.replaceChildren(); }
+  if (event.detail.gate?.decision === 'open_dashboard' && ['owner','admin'].includes(event.detail.gate.role)) {
+    if (A.activeNav === 'alerts') void Owner.renderAlerts();
+    else void Owner.refreshBell();
+  }
+});
+
+Owner.refreshBell = async function () {
+  const serial = ++companyBellLoad;
+  let provider;
+  try { provider = await ownerAlertContext(); }
+  catch (error) { if (serial === companyBellLoad) setOwnerAlertBadges(0); return; }
+  if (serial !== companyBellLoad) return;
+  if (inCompanyAlertMode(provider)) {
+    const active = provider?.getSnapshot?.()?.company?.active;
+    const current = () => serial === companyBellLoad && provider?.getSnapshot?.()?.company?.active === active;
+    try {
+      const { loadCompanyReportAlerts } = await import("./platform/company-report-alerts-client.mjs");
+      if (!current()) return;
+      const result = await loadCompanyReportAlerts({supabase:db,contextProvider:provider,countOnly:true});
+      if (current() && result?.isCurrent()) setOwnerAlertBadges(result.count);
+    } catch (error) {
+      if (current()) setOwnerAlertBadges(0);
+    }
+    return;
+  }
+  const alertsCount = await safe(db.from('manager_alerts').select('id', { count: 'exact', head: true }).eq('is_read', false).in('kind', REPORT_ALERT_KINDS));
+  if (serial === companyBellLoad) setOwnerAlertBadges(alertsCount.count || 0);
 };
 Owner.renderAlerts = async function () {
   const sec = $('alertsSection');
+  if (!sec) return;
+  const view = ++companyAlertView;
+  let provider;
+  try { provider = await ownerAlertContext(); }
+  catch (error) {
+    if (view === companyAlertView) sec.textContent = 'تعذر تحميل تنبيهات الشركة.';
+    return;
+  }
+  if (view !== companyAlertView) return;
+  if (inCompanyAlertMode(provider)) {
+    const en = getAppLocale() === 'en';
+    const title = en ? 'Company report alerts' : 'تنبيهات تقارير الشركة';
+    const readOnly = en ? 'Shared company alerts. Read status cannot be changed here yet.' : 'تنبيهات مشتركة لإدارة الشركة. تغيير حالة القراءة لسه مش متاح.';
+    const active = provider?.getSnapshot?.()?.company?.active;
+    const current = () => view === companyAlertView && provider?.getSnapshot?.()?.company?.active === active;
+    sec.onclick = null;
+    sec.innerHTML = pageHead(title,readOnly) + '<div class="card" id="companyAlertsFeed" aria-live="polite">' +
+      (en ? 'Loading alerts…' : 'جارٍ تحميل التنبيهات…') + '</div>';
+    const box = $('companyAlertsFeed');
+    try {
+      const { loadCompanyReportAlerts } = await import("./platform/company-report-alerts-client.mjs");
+      if (!current()) return;
+      const result = await loadCompanyReportAlerts({supabase:db,contextProvider:provider});
+      if (!current() || !result?.isCurrent()) return;
+      box.innerHTML = result.alerts.length ? result.alerts.map(row => {
+        const label = row.kind === 'new_report' ? (en ? 'New report' : 'تقرير جديد') : (en ? 'Report edited' : 'تقرير معدّل');
+        return '<article class="alert-item' + (row.is_read ? '' : ' unread') + '"><b>' + label +
+          '</b><span class="muted">' + esc(fmtDT(row.created_at)) + '</span></article>';
+      }).join('') : '<div class="empty">' + (en ? 'No company report alerts.' : 'لا توجد تنبيهات تقارير للشركة.') + '</div>';
+      void Owner.refreshBell();
+    } catch (error) {
+      if (current()) box.textContent = en ? 'Company alerts could not load.' : 'تعذر تحميل تنبيهات الشركة.';
+    }
+    return;
+  }
   sec.innerHTML = pageHead(lab('nav.alerts'), 'كل إشعارات الشركة في قائمة واحدة مرتبة من الأحدث إلى الأقدم.', '<button class="btn sec" id="alReadAll">تمت قراءة الكل</button>') +
     '<div class="card"><div id="alList" class="stack" style="gap:10px"><div class="empty">جارٍ تحميل التنبيهات...</div></div></div>';
   const load = async () => {
