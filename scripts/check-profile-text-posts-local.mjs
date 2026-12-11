@@ -68,5 +68,24 @@ try{
   assert.deepEqual(await list(author),[]);
   await assert.rejects(as(null,createSql,[suspended,"Synthetic suspended post"],"service_role"),{code:"42501"});
   await assert.rejects(as(null,createSql,[reader," "],"service_role"),{code:"22023"});
-  console.log("Profile text post SQL: default private, author only, public opt-in, blocks, active accounts, and service-only creation.");
+  await db.exec(await draft("20261211_set_profile_text_post_visibility"));
+  const visibilitySql="select visibility from public.set_profile_text_post_visibility($1,$2,$3)";
+  const draftId=(await db.query("select id from profile_text_posts where body='Synthetic private post'")).rows[0].id;
+  const change=(who,value)=>as(null,visibilitySql,[who,draftId,value],"service_role");
+  await assert.rejects(as(reader,visibilitySql,[reader,draftId,"public"]),{code:"42501"});
+  await assert.rejects(change(privateProfile,"private"),{code:"42501"});
+  await assert.rejects(change(reader,"public"),{code:"PT409"});
+  await db.query("update profiles set profile_visibility='public' where id=$1",[reader]);
+  await assert.rejects(change(reader,"public"),{code:"PT409"});
+  await db.query("update profiles set discoverable=true where id=$1",[reader]);
+  assert.deepEqual(await change(reader,"public"),[{visibility:"public"}]);
+  assert.deepEqual(await change(reader,"public"),[{visibility:"public"}]);
+  assert.deepEqual(await list(blocked),[{body:"Synthetic private post",visibility:"public"}]);
+  await db.query("insert into user_blocks(blocker_id,blocked_id) values ($1,$2)",[reader,blocked]);
+  assert.deepEqual(await list(blocked),[]);
+  await db.query("update profiles set profile_visibility='private' where id=$1",[reader]);
+  assert.deepEqual(await list(blocker),[]);
+  assert.deepEqual(await change(reader,"private"),[{visibility:"private"}]);
+  assert.deepEqual(await list(reader),[{body:"Synthetic private post",visibility:"private"}]);
+  console.log("Profile text post SQL: private default, block rules, service-only creation and owner-only explicit transitions.");
 }finally{await db.close();}

@@ -2,6 +2,7 @@ import {readLimitedRequestBody} from "../_shared/read-limited-request-body.mjs";
 
 const PAGE_SIZE=20;
 const MAX_PAGE=99;
+const POST_ID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const PROJECTION="id,body,visibility,created_at";
 const ORIGINS=new Set(["https://teamhub-pro.pages.dev","https://el-lithy-group.pages.dev"]);
 
@@ -15,7 +16,7 @@ function cors(req){
   return headers;
 }
 
-export function buildProfileTextPostsHandler({enabled,getUserClient,getServiceClient}) {
+export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>false,getUserClient,getServiceClient}) {
   return async req=>{
     const headers={...cors(req),"Cache-Control":"no-store"};
     if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
@@ -36,10 +37,14 @@ export function buildProfileTextPostsHandler({enabled,getUserClient,getServiceCl
       const keys=Object.keys(input);
       const listing=input.action==="list" && keys.every(key=>key==="action" || key==="page");
       const creating=input.action==="create_private" && keys.length===2 && keys.includes("body");
+      const changing=input.action==="set_visibility" && keys.length===3 &&
+        keys.includes("post_id") && keys.includes("visibility");
       const page=Object.hasOwn(input,"page")?input.page:0;
       const body=creating && typeof input.body==="string" ? input.body.trim():"";
-      if((!listing&&!creating) || (listing&&(!Number.isInteger(page)||page<0||page>MAX_PAGE)) ||
-        (creating&&(!body||[...body].length>3000||body.includes("\u0000"))))return send({error:"Invalid post or page."},400);
+      if((!listing&&!creating&&!changing) || (listing&&(!Number.isInteger(page)||page<0||page>MAX_PAGE)) ||
+        (creating&&(!body||[...body].length>3000||body.includes("\u0000"))) ||
+        (changing&&(typeof input.post_id!=="string"||!POST_ID.test(input.post_id)||
+          !["private","public"].includes(input.visibility))))return send({error:"Invalid post or page."},400);
 
       const viewer=getUserClient(authorization);
       const {data:auth,error:authError}=await viewer.auth.getUser(authorization.slice(7));
@@ -52,6 +57,19 @@ export function buildProfileTextPostsHandler({enabled,getUserClient,getServiceCl
           .range(start,start+PAGE_SIZE);
         if(error||!Array.isArray(data))return send({error:"Could not load your posts."},500);
         return send({success:true,posts:data.slice(0,PAGE_SIZE),page,has_next:data.length>PAGE_SIZE&&page<MAX_PAGE});
+      }
+
+      if(changing){
+        // Pausing publication must not prevent an author from going private.
+        if(input.visibility==="public"&&!publicationEnabled())return send({error:"Public publishing is not enabled."},403);
+        const {data,error}=await getServiceClient().rpc("set_profile_text_post_visibility",{
+          p_actor_id:actor,p_post_id:input.post_id,p_visibility:input.visibility,
+        }).single();
+        if(error?.code==="42501")return send({error:"Post change not allowed."},403);
+        if(error?.code==="PT409")return send({error:"A public, discoverable profile is required."},409);
+        if(error?.code==="22023")return send({error:"Invalid post or visibility."},400);
+        if(error||data?.id!==input.post_id.toLowerCase()||data.visibility!==input.visibility)return send({error:"Could not change post visibility."},500);
+        return send({success:true,post:data});
       }
 
       const {data,error}=await getServiceClient().rpc("create_private_profile_text_post",{p_actor_id:actor,p_body:body}).single();

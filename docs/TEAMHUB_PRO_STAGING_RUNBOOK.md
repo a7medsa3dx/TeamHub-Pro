@@ -316,13 +316,19 @@ The drafts are unapplied. The actual social shell contains a separate
 signed-in own-posts panel for reading and explicitly saving private drafts.
 It remains off unless both global social and `TEAMHUB_PROFILE_TEXT_POSTS_ENABLED`
 are enabled, and the service retains its default-off server gate
-`TENANT_PROFILE_TEXT_POSTS_ENABLED`. There are no public publishing controls,
+`TENANT_PROFILE_TEXT_POSTS_ENABLED`. There are no public publishing controls in the UI,
 media, custom audiences, or reactions.
 The disabled-by-default `profile-text-posts` Edge Function can list the
 signed-in person's own posts under RLS and call the service-only
 `20261211_create_private_profile_text_post.sql.draft` function to create a
-private text post. It does not accept an author, audience or publish action.
-The database rechecks active account state in the write transaction.
+private text post. The database rechecks active account state in the write
+transaction. After reviewing the foundation, the service-only
+`20261211_set_profile_text_post_visibility.sql.draft` can support an explicit
+owner-only visibility change. Public publishing also requires the separate
+default-off `TENANT_PROFILE_TEXT_POST_PUBLICATION_ENABLED` flag and a currently
+public, discoverable profile at the time of the change. Switching back to
+private remains allowed when the publication flag is off or the profile
+is no longer public. These operations never accept a caller-supplied actor.
 
 Before activation, verify actual signed-in profile visibility, feature gate
 behavior, write validation and moderation in isolated Staging. Do not import

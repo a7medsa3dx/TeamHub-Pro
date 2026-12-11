@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {buildProfileTextPostsHandler} from "../supabase/functions/profile-text-posts/handler.mjs";
 const post={id:"fixture-post",body:"First post",visibility:"private",created_at:"2026-12-11T09:00:00Z"};
-function fixture({enabled=true,actor="fixture-user",rows=[post],createError}={}){
+function fixture({enabled=true,canPublish=false,actor="fixture-user",rows=[post],createError}={}){
   const calls=[];
-  const handler=buildProfileTextPostsHandler({enabled:()=>enabled,getUserClient:authorization=>{
+  const handler=buildProfileTextPostsHandler({enabled:()=>enabled,publicationEnabled:()=>canPublish,getUserClient:authorization=>{
     calls.push(["viewer header",authorization]);
     return {auth:{async getUser(token){calls.push(["validate token",token]);return {data:{user:actor?{id:actor}:null}};}},
       from(table){calls.push(["from",table]);const q={};
@@ -12,7 +12,7 @@ function fixture({enabled=true,actor="fixture-user",rows=[post],createError}={})
         q.range=async(...args)=>(calls.push(["range",...args]),{data:rows});return q;}};
     },getServiceClient:()=>{
       calls.push(["service"]);return {rpc(name,args){
-        calls.push(["rpc",name,args]);return {async single(){return createError?{error:{code:createError}}:{data:{...post,body:args.p_body}};}};
+        calls.push(["rpc",name,args]);return {async single(){return createError?{error:{code:createError}}:{data:name==="set_profile_text_post_visibility"?{...post,id:args.p_post_id,visibility:args.p_visibility}:{...post,body:args.p_body}};}};
       }};
     }});
   const send=(body,token="Bearer fixture-token")=>handler(new Request("https://fixture.invalid",{
@@ -57,4 +57,27 @@ test("the draft API accepts neither publication nor other account identifiers",a
     assert.equal((await h.send(body)).status,400);
   }
   assert.deepEqual(h.calls,[]);
+});
+
+test("public visibility stays off by default, while making an own post private remains available",async()=>{
+  const h=fixture();
+  const post_id="11111111-1111-4111-8111-111111111111";
+  assert.equal((await h.send({action:"set_visibility",post_id,visibility:"public"})).status,403);
+  assert.ok(!h.calls.some(v=>v[0]==="service"));
+  const result=await h.send({action:"set_visibility",post_id,visibility:"private"});
+  assert.equal(result.status,200);
+  assert.deepEqual(h.calls.at(-1),["rpc","set_profile_text_post_visibility",{
+    p_actor_id:"fixture-user",p_post_id:post_id,p_visibility:"private"}]);
+});
+test("explicit publication uses trusted actor, and reports ineligible profile or denied own-post change",async()=>{
+  const post_id="11111111-1111-4111-8111-111111111111",payload={action:"set_visibility",post_id,visibility:"public"};
+  const h=fixture({canPublish:true});
+  const result=await h.send(payload);
+  assert.equal(result.status,200);
+  assert.equal((await result.json()).post.visibility,"public");
+  assert.deepEqual(h.calls.at(-1),["rpc","set_profile_text_post_visibility",{
+    p_actor_id:"fixture-user",p_post_id:post_id,p_visibility:"public"}]);
+  assert.equal((await fixture({canPublish:true,createError:"PT409"}).send(payload)).status,409);
+  assert.equal((await fixture({canPublish:true,createError:"42501"}).send(payload)).status,403);
+  assert.equal((await h.send({...payload,author_id:"someone"})).status,400);
 });
