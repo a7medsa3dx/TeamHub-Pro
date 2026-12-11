@@ -886,11 +886,28 @@ try{
       await linkedRows.locator("[data-add-linked-customer]").click();
       await linkedRows.locator('option[value="1"]').waitFor({state:"attached"});
       await linkedRows.getByLabel("Customer phone").fill("01000000009");
+      await first.locator('[data-report-count="interested"]').fill("19");
     }
     await choose(companies[1].name);
     await box.getByText("No report submitted today.").waitFor();
     await first.locator("summary").click();
     await first.getByText(/Campaign: Fixture South campaign/).waitFor();
+    const unsent=first.locator('[data-report-count="interested"]');
+    assert.equal(await unsent.inputValue(),"0");
+    await unsent.fill("31");
+    await first.getByLabel("Notes",{exact:true}).fill("Unsaved sensitive text");
+    await first.locator("[data-refresh-initial-report]").click();
+    const restored=first.locator("[data-report-counts-restored]");
+    await restored.getByText(/Unsaved counts restored/).waitFor();
+    assert.equal(await unsent.inputValue(),"31");
+    assert.equal(await first.getByLabel("Notes",{exact:true}).inputValue(),"");
+    await attendanceNav.click();await reportsNav.click();
+    await first.locator("summary").click();
+    await restored.getByText(/Unsaved counts restored/).waitFor();
+    assert.equal(await unsent.inputValue(),"31");
+    assert.equal(await first.getByLabel("Notes",{exact:true}).inputValue(),"");
+    const savedDraft=await page.evaluate(()=>Object.keys(localStorage).some(key=>(localStorage.getItem(key)??"").includes("Unsaved sensitive text")));
+    assert.equal(savedDraft,false);
     const fill=async()=>{
       await first.locator('[data-report-count="interested"]').fill("3");
       await first.locator('[data-report-count="no_reply"]').fill("2");
@@ -939,6 +956,10 @@ try{
       await linkedRows.waitFor({state:"hidden"});
       const field=first.locator('[data-report-count="interested"]');
       assert.equal(await field.inputValue(),"3");
+      await field.fill("13");
+      await refresh.click();
+      await restored.getByText(/Unsaved counts restored/).waitFor();
+      assert.equal(await field.inputValue(),"13");
       await field.fill("4");page.once("dialog",d=>d.accept());await send.click();
       await first.getByRole("status").filter({hasText:"Edit unconfirmed."}).waitFor();
       await send.waitFor({state:"hidden"});
@@ -1202,7 +1223,7 @@ try{
   assert.equal(await employeeShell.isHidden(),true);
   await clean.close();
 
-  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503, and a scoped offsite shift from start to checkout"+(editReportFixture?", plus revision-conflict refresh and same-day edit":linkedReportFixture?", plus scoped linked report and refresh after unconfirmed":initialReportFixture?", plus a confirmed first daily report":"")+(directCustomerFixture?", plus direct registration, exact retry, conflict review and stale catalog isolation":"")+(assignmentReplyFixture?", plus assignment response, conflict refresh and stale company response isolation":"")+(employeeSalesFixture?", plus scoped employee sales, separate zero/missing/disabled states and old month isolation":"")+(inviteLinkFixture?", plus invite URL scrubbing, explicit acceptance, refreshed membership and expiry":"")+(firstInviteFixture?", plus isolated first-company Auth, MFA denial and no persisted session":"")+(notebookFixture?", plus read-only notebook scope and late-company response isolation":"")+(leadDashboardFixture?", plus isolated lead shell with two teams, company switch and role revocation":", plus team leader shell off by default")+(platformRegistryFixture?", plus separate platform registry authorization, MFA and revocation":", plus platform registry off by default")+". Account-bound device preferences and local employee sign-out/reload passed. All Auth/API responses are synthetic.");
+  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503, and a scoped offsite shift from start to checkout"+(editReportFixture?", plus session-only count recovery, revision-conflict refresh and same-day edit":linkedReportFixture?", plus scoped linked report and refresh after unconfirmed":initialReportFixture?", plus a confirmed first daily report":"")+(directCustomerFixture?", plus direct registration, exact retry, conflict review and stale catalog isolation":"")+(assignmentReplyFixture?", plus assignment response, conflict refresh and stale company response isolation":"")+(employeeSalesFixture?", plus scoped employee sales, separate zero/missing/disabled states and old month isolation":"")+(inviteLinkFixture?", plus invite URL scrubbing, explicit acceptance, refreshed membership and expiry":"")+(firstInviteFixture?", plus isolated first-company Auth, MFA denial and no persisted session":"")+(notebookFixture?", plus read-only notebook scope and late-company response isolation":"")+(leadDashboardFixture?", plus isolated lead shell with two teams, company switch and role revocation":", plus team leader shell off by default")+(platformRegistryFixture?", plus separate platform registry authorization, MFA and revocation":", plus platform registry off by default")+". Account-bound device preferences and local employee sign-out/reload passed. All Auth/API responses are synthetic.");
 }finally{
   releaseNorth();releaseAttendance();releaseLeave();releaseDirect();releaseAssignmentReply();releaseSales();releaseNote();releaseLead();
   await browser?.close();
