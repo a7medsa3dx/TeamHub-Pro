@@ -500,3 +500,11 @@ activation, validate membership
 retention, role scope, real Auth/RLS and staging use with synthetic accounts. In the
 isolated ratings function, explicitly configure the staging app origin via
 `TEAMHUB_STAGING_PREVIEW_ORIGIN`; wildcard origins are not allowed.
+
+The separate `TEAMHUB_PRIVATE_EMPLOYEE_RATINGS_AUTHORING_ENABLED` browser
+flag adds an explicit private rating form to employee management. The form
+is restricted to owner/admin for now because it reuses their trusted roster.
+Although the server can authorize the manager role, the browser does not
+substitute the global directory or a legacy roster for that role. The
+review step shows exact employee, company, score and feedback, and an
+explicit uncertain-save retry reuses the same request ID.
