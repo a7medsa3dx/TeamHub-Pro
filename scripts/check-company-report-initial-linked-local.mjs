@@ -130,4 +130,41 @@ try{
   assert.deepEqual(await totals(),{reports:3,customers:3,apps:3});
   console.log("Linked report Edge: default-off switches, company-only active catalog, authenticated actor, verified count and no contact echo.");
   console.log("Linked report/local SQL: validated counts/permissions, exact per-company app approval, both tenant links, retry conflicts and rollback of report/customers/apps.");
+  const directDraft=await draft("20261211_company_employee_direct_customer_registration");
+  await db.exec(directDraft);await db.exec(directDraft);
+  const directSig="public.register_company_employee_direct_customer(uuid,uuid,uuid,date,jsonb)";
+  for(const role of ["anon","authenticated","service_role"])
+    assert.equal((await q("select has_function_privilege($1,$2,'execute') as allowed",[role,directSig]))[0].allowed,false);
+  await db.exec(`grant execute on function ${directSig} to service_role`); // This fixture only.
+  const firstKey=id(71),secondKey=id(72);
+  async function direct({actor=staff,company=north,key=firstKey,registrationDay=today,customer=raw(),role="service_role"}={}){
+    await db.exec("set role "+role);
+    try{return await q("select customer_id,company_id,registration_date::text,request_id,replayed from "+
+      "public.register_company_employee_direct_customer($1,$2,$3,$4,$5)",[actor,company,key,registrationDay,JSON.stringify(customer)]);}
+    finally{await db.exec("reset role");}
+  }
+  for(const role of ["anon","authenticated"])await assert.rejects(direct({role}),{code:"42501"});
+  await assert.rejects(direct({actor:manager}),{code:"42501"});
+  await assert.rejects(direct({actor:peer,company:south,customer:raw(2)}),{code:"42501"});
+  await assert.rejects(direct({customer:raw(2)}),{code:"42501"});
+  await assert.rejects(direct({customer:raw(1,777)}),{code:"23514"});
+  await assert.rejects(direct({registrationDay:"2020-01-01"}),{code:"PT409"});
+  assert.equal((await q("select count(*)::int as n from private.company_employee_direct_customer_receipts"))[0].n,0);
+  assert.deepEqual(await totals(),{reports:3,customers:3,apps:3});
+  const [firstDirect]=await direct();
+  assert.deepEqual(firstDirect,{customer_id:firstDirect.customer_id,company_id:north,registration_date:today,request_id:firstKey,replayed:false});
+  assert.deepEqual(await direct({customer:{...raw(),whatsapp_username:"@fixtureuser",notes:"synthetic"}}),
+    [{...firstDirect,replayed:true}]);
+  await assert.rejects(direct({customer:{...raw(),notes:"changed"}}),{code:"PT409"});
+  const [otherDirect]=await direct({company:south,customer:raw(2)});
+  assert.notEqual(otherDirect.customer_id,firstDirect.customer_id);
+  assert.equal(otherDirect.company_id,south);
+  const [another]=await direct({key:secondKey}); // A separately confirmed registration is not silently merged.
+  assert.notEqual(another.customer_id,firstDirect.customer_id);
+  const matches=await q("select company_id,source_report_id,campaign_id from public.employee_customers where source_kind='direct' order by company_id");
+  assert.deepEqual(matches,[north,north,south].map(company_id=>({company_id,source_report_id:null,campaign_id:null})));
+  assert.deepEqual(await totals(),{reports:3,customers:6,apps:6});
+  await q("update public.employee_customers set source_kind='manual' where company_id=$1 and id::text=$2",[north,firstDirect.customer_id]);
+  await assert.rejects(direct(),{code:"PT409"}); // A stale receipt must not recreate a different row.
+  console.log("Direct customer SQL draft: scoped registration and app rows, exact replay, different company/key isolation, no report or master writes, atomic rollback.");
 }finally{await db.close();}

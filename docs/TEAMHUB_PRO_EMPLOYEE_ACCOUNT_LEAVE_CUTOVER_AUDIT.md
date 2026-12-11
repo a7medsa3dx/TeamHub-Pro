@@ -214,3 +214,15 @@ linked customer count, and rechecks the signed-in employee and workspace
 before accepting a write receipt. Old or unconfirmed edits clear the form
 until refreshed. The customer editor and previously submitted dates are
 not available while editing an existing report.
+
+### Direct employee customer registration
+
+The unapplied draft creates a company-scoped contact and its approved
+application amounts in one transaction without a source report or campaign.
+An exact retry returns the same scoped receipt; a changed payload using the
+same key conflicts. A deliberate new registration using a fresh key is not
+silently merged, even for a previously used contact. No global master
+customer is searched or changed. The private receipt contains only a
+digest and scoped identifiers; service and browser execution grants remain
+revoked. Select the approved company catalog and verify live column types
+and triggers on isolated staging before enabling the separate service/UI.
