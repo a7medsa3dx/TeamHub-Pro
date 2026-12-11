@@ -16888,16 +16888,20 @@ async function renderCompanyCampaigns(section, version) {
       const provider = window.teamHubCompanyContextProviderReady
         ? await window.teamHubCompanyContextProviderReady : window.teamHubCompanyContextProvider;
       if (!current()) return;
-      const {loadCompanyCampaigns} = await import("./platform/company-campaigns-client.mjs");
+      const {loadCompanyCampaigns,loadCompanyCampaignReportMetrics} = await import("./platform/company-campaigns-client.mjs");
       if (!current()) return;
       const data = await loadCompanyCampaigns({supabase:db,contextProvider:provider,category,page});
       if (!current() || !data?.isCurrent()) return;
       result.replaceChildren();
+      const metricNodes = new Map();
       for (const c of data.campaigns) {
         const card=make('article','','alert-item'), detail=make('div','','sp');
         detail.append(make('b',c.title),make('p',tr('البداية: ','Starts: ')+fmtDate(c.starts_on),'muted'));
         if (c.ends_on) detail.append(make('p',tr('النهاية: ','Ends: ')+fmtDate(c.ends_on),'muted'));
         if (c.archived_at) detail.append(make('p',tr('الأرشفة: ','Archived: ')+fmtDT(c.archived_at),'muted'));
+        const stats=make('p',tr('جارٍ تحميل إحصائيات التقارير…','Loading report stats…'),'muted');
+        metricNodes.set(c.campaign_id,stats);
+        detail.append(stats);
         card.append(detail);result.append(card);
       }
       if (!data.campaigns.length) result.append(make('p',tr('مفيش حملات في الصفحة دي.','No campaigns on this page.'),'empty'));
@@ -16911,6 +16915,28 @@ async function renderCompanyCampaigns(section, version) {
           make('span',tr('صفحة ','Page ')+num(page+1)),
           button(tr('التالي','Next'),page+1,!data.hasNext));
         result.append(nav);
+      }
+      if (metricNodes.size) {
+        const unavailable = () => {
+          for (const node of metricNodes.values()) node.textContent=tr('إحصائيات التقارير غير متاحة.','Report stats unavailable.');
+        };
+        try {
+          const stats=await loadCompanyCampaignReportMetrics({supabase:db,contextProvider:provider,
+            companyId:data.companyId,campaignIds:[...metricNodes.keys()]});
+          if (!current() || !data.isCurrent()) return;
+          if (!stats?.isCurrent()) { unavailable(); return; }
+          for (const [campaignId,node] of metricNodes) {
+            const r=stats.byId.get(campaignId);
+            node.textContent=r ? [
+              [tr('التقارير المرئية','Visible reports'),r.reports_count],[tr('الرسائل','Messages'),r.total_messages],
+              [tr('مهتم','Interested'),r.interested],[tr('لم يرد','No reply'),r.no_reply],
+              [tr('غير مهتم','Not interested'),r.not_interested],[tr('معاهم','With them'),r.with_them]
+            ].map(([label,value])=>label+': '+num(value)).join(' · ') :
+              tr('إحصائيات التقارير غير متاحة.','Report stats unavailable.');
+          }
+        } catch (error) {
+          if (current() && data.isCurrent()) unavailable();
+        }
       }
     } catch (error) {
       if (!current()) return;

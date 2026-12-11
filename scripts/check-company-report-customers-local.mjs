@@ -133,7 +133,53 @@ try {
     ($1,$2,'daily_reports_required','false'::jsonb,'${prior}',now())`,[company,employee]);
   assert.equal((await context(employee,company)).daily_reports_required,false);
   assert.equal((await db.query("select count(*)::int as n from public.daily_reports")).rows[0].n,3);
-  console.log("Report context, customer links and alerts SQL smoke passed (two synthetic companies).");
+  const northEmpty="00000000-0000-4000-8000-000000000030", southCampaign="00000000-0000-4000-8000-000000000031";
+  await db.exec(`
+    alter table public.daily_reports add column total_messages integer, add column interested integer,
+      add column no_reply integer, add column not_interested integer, add column with_them integer;
+    alter table public.ad_campaigns enable row level security;
+    grant select on public.ad_campaigns,public.profiles to authenticated;
+    create policy fixture_campaign_read on public.ad_campaigns for select to authenticated
+      using (private.has_active_company_membership(company_id));
+    insert into public.ad_campaigns values
+      ('${northEmpty}','${company}','closed','${prior}','${today}',now()),
+      ('${southCampaign}','${otherCompany}','open','${prior}',null,null);
+    update public.daily_reports set total_messages=8,interested=2,no_reply=3,not_interested=2,with_them=1
+      where id='${report}';
+    update public.daily_reports set campaign_id='${southCampaign}',total_messages=100,interested=20,no_reply=10,
+      not_interested=40,with_them=30 where id='${otherReport}';
+    insert into public.daily_reports values
+      ('00000000-0000-4000-8000-000000000032','${otherCompany}','${otherEmployee}','${today}','${campaign}',600,600,0,0,0),
+      ('00000000-0000-4000-8000-000000000033','${company}','${employee}','${tomorrow}','${campaign}',999,999,0,0,0),
+      ('00000000-0000-4000-8000-000000000034','${company}','${employee}',date '${prior}'-1,'${campaign}',999,999,0,0,0);
+  `);
+  await db.exec(await draft("20261211_company_campaign_report_metrics"));
+  const stats=async (user,role="authenticated")=>{
+    await db.exec(`set role ${role}`);
+    try {
+      await db.query("select set_config('request.jwt.claim.sub',$1,false)",[user??""]);
+      return (await db.query(`select campaign_id,reports_count::int as reports,total_messages::int as messages,
+        interested::int,no_reply::int,not_interested::int,with_them::int
+        from public.company_campaign_report_metrics order by campaign_id`)).rows;
+    } finally {
+      await db.exec('reset role; reset "request.jwt.claim.sub"');
+    }
+  };
+  const noReports=id=>({campaign_id:id,reports:0,messages:0,interested:0,no_reply:0,not_interested:0,with_them:0});
+  assert.deepEqual(await stats(owner),[noReports(campaign),noReports(northEmpty)]);
+  assert.deepEqual(await stats(otherOwner),[{
+    campaign_id:southCampaign,reports:1,messages:100,interested:20,no_reply:10,not_interested:40,with_them:30
+  }]);
+  // Only the current effective visibility value is used; a future flip is ignored.
+  await db.query(`insert into public.employee_task_settings values
+    ($1,$2,'reports_visible_to_manager','true'::jsonb,'${today}',now()),
+    ($1,$2,'reports_visible_to_manager','false'::jsonb,'${tomorrow}',now())`,[company,employee]);
+  assert.deepEqual(await stats(owner),[{
+    campaign_id:campaign,reports:1,messages:8,interested:2,no_reply:3,not_interested:2,with_them:1
+  },noReports(northEmpty)]);
+  assert.deepEqual(await stats(employee),[]);
+  await assert.rejects(()=>stats(null,"anon"),error=>error?.code==="42501");
+  console.log("Report context, customer links, alerts and campaign stats SQL smoke passed (two synthetic companies).");
 } finally {
   await db.close();
 }

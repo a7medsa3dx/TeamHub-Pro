@@ -68,3 +68,44 @@ test("company manager navigation renders a distinct read-only view without globa
   assert.doesNotMatch(ui,/A\.campaign\s*=|campaignStatsWithoutExcludedEmployee|\.insert\(|\.update\(|\.delete\(/);
   assert.match(html,/if \(companyCampaignMode\(\)\) return renderCompanyCampaigns\(sec, version\);[^]*?db\.from\('campaign_summary'\)/);
 });
+
+test("campaign metrics requests only IDs on the visible page, preserves hidden and missing stats",async()=>{
+  const {options,state}=fixture();
+  const id="33333333-3333-4333-8333-333333333333",other="44444444-4444-4444-8444-444444444444";
+  const metric={company_id:company,campaign_id:id,reports_count:"0",total_messages:0,interested:0,no_reply:0,not_interested:0,with_them:0};
+  let rows=[metric];
+  const log=[];
+  options.supabase={from(table) {
+    log.push(table);
+    const q={select:s=>(log.push(s),q),eq:(...args)=>(log.push(args),q),
+      in:async(...args)=>(log.push(args),{data:rows})};
+    return q;
+  }};
+  const {loadCompanyCampaignReportMetrics}=await import("../platform/company-campaigns-client.mjs");
+  const filters={...options,companyId:company,campaignIds:[id,other,id]};
+  const r=await loadCompanyCampaignReportMetrics(filters);
+  assert.deepEqual(log,["company_campaign_report_metrics",
+    "company_id,campaign_id,reports_count,total_messages,interested,no_reply,not_interested,with_them",
+    ["company_id",company],["campaign_id",[id,other]]]);
+  assert.equal(r.byId.get(id),metric);
+  assert.equal(r.byId.has(other),false);
+  rows=[{...metric,total_messages:null}];
+  await assert.rejects(loadCompanyCampaignReportMetrics(filters),/Invalid campaign metrics/);
+  rows=[{...metric,company_id:user}];
+  await assert.rejects(loadCompanyCampaignReportMetrics(filters),/Invalid campaign metrics/);
+  rows=[{...metric,campaign_id:company}];
+  await assert.rejects(loadCompanyCampaignReportMetrics(filters),/Invalid campaign metrics/);
+  const pending=loadCompanyCampaignReportMetrics(filters);
+  state.company.active={id:"changed"};
+  assert.equal(await pending,null);
+});
+test("metrics view keeps exact company/campaign joins, current visibility and minimal aggregate projection",()=>{
+  const sql=readFileSync(new URL("../supabase/drafts/20261211_company_campaign_report_metrics.sql.draft",import.meta.url),"utf8");
+  assert.match(sql,/with \(security_invoker = true\)/);
+  assert.match(sql,/where r\.company_id = c\.company_id and r\.campaign_id = c\.id/);
+  assert.match(sql,/r\.report_date >= c\.starts_on/);
+  assert.match(sql,/m\.company_id = r\.company_id and m\.user_id = r\.employee_id/);
+  assert.match(sql,/r\.company_id,r\.employee_id,'reports_visible_to_manager',\s*\(now\(\) at time zone 'Africa\/Cairo'\)::date/);
+  assert.match(sql,/private\.has_company_role\(c\.company_id,array\['owner','admin'\]::text\[\]\)/);
+  assert.doesNotMatch(sql,/customer_id|employee_customers|phone|\br\.notes\b/);
+});
