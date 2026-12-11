@@ -257,6 +257,8 @@ jobs:
           deno-version: v2.x
       - name: Test server-side tenant authorization contracts
         run: deno test tests/tenant-auth-edge.test.ts
+      - name: Test bounded profile post PNG normalization
+        run: deno test tests/profile-post-png-edge.test.ts
       - name: Type-check _shared/tenant-auth Edge Function
         run: deno check supabase/functions/_shared/tenant-auth.ts
       - name: Type-check company-context Edge Function

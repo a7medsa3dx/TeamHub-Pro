@@ -597,3 +597,12 @@ The Edge function streams with an exact byte cap, checks the type
 signature, rechecks access before returning bytes and does not cache
 or return storage links. Upload validation and object cleanup must be
 verified separately before release.
+
+The upload normalizer is initially PNG-only, separate from any network
+or Storage operation. It accepts non-interlaced, 8-bit grayscale and
+truecolor PNGs (with optional transparency), at most 5 MiB, 2,048 pixels
+per side and 2 million pixels total. It rejects animation and unsupported
+encodings, checks the bounded compressed scanlines before decoding, and
+re-encodes from pixels, stripping original metadata and invisible RGB.
+JPEG/WebP normalization and the authenticated upload path are not yet
+enabled.
