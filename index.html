@@ -15098,9 +15098,11 @@ async function afterLogin() {
         if (salesHistoryBox) salesHistoryBox.style.display = employeeTaskEnabled(A.profile.id, 'sales_history_visible', true) ? '' : 'none';
         if (window.Emp) {
           Emp.buildNav();
-          const reportPanel = document.querySelector('.emp-tab[data-tab="report"]');
-          if (reportPanel) reportPanel.style.display = employeeTaskEnabled(A.profile.id, 'daily_reports_required', A.true) ? '' : 'none';
-          if (!employeeTaskEnabled(A.profile.id, 'daily_reports_required', A.true) && A.empTab === 'report') Emp.tab('today', true);
+          if (window.teamHubCompanyContextBootstrapEnabled !== true && window.teamHubCompanyContextProvider?.enabled !== true) {
+            const reportPanel = document.querySelector('.emp-tab[data-tab="report"]');
+            if (reportPanel) reportPanel.style.display = employeeTaskEnabled(A.profile.id, 'daily_reports_required', A.true) ? '' : 'none';
+            if (!employeeTaskEnabled(A.profile.id, 'daily_reports_required', A.true) && A.empTab === 'report') Emp.tab('today', true);
+          }
           const customerBox = $('empCustomersBox');
           if (customerBox) { customerBox.dataset.ready = '0'; if (A.empTab === 'customers') await Emp.renderCustomers(); }
           // Sales is fetched once by the background dashboard loader.
@@ -17498,6 +17500,8 @@ const me = $('manageEmployeesButton'); if (me) me.addEventListener('click', () =
 'use strict';
 const { A, $, q, qa, esc, num, cairoToday, toEn, fmtDate, fmtDT, EGY, icon, lab, toast, guard, safe, modal, typeName, appChip, employeeTaskEnabled, employeeTaskValue, languagePickerHtml, bindLanguagePicker } = EL;
 const Emp = window.Emp = { repDate: null, loaded: {} };
+const companyEmployeeReportsEnabled = () =>
+  window.teamHubCompanyContextBootstrapEnabled === true || window.teamHubCompanyContextProvider?.enabled === true;
 const isPreview = () => document.body.dataset.preview === '1';
 const me = () => (A.profile && A.profile.id) || null;
 const yesterday = () => new Date(Date.now() - 864e5).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
@@ -17506,7 +17510,7 @@ const TABS = [['today', 'clock'], ['report', 'doc'], ['sales', 'trend'], ['custo
 
 Emp.buildNav = function () {
   const nav = $('empNav'); if (!nav) return;
-  const excluded = !employeeTaskEnabled(A.profile?.id, 'daily_reports_required', true);
+  const excluded = !companyEmployeeReportsEnabled() && !employeeTaskEnabled(A.profile?.id, 'daily_reports_required', true);
   const reportPanel = document.querySelector('.emp-tab[data-tab="report"]');
   if (reportPanel) reportPanel.style.display = excluded ? 'none' : '';
   const visibleTabs = TABS.filter(t => !excluded || t[0] !== 'report');
@@ -17529,7 +17533,7 @@ Emp.paintHero = function () {
 Emp.onShow = function () {
   Emp.paintHero();
   const reportPanel = document.querySelector('.emp-tab[data-tab="report"]');
-  if (reportPanel) reportPanel.style.display = (!isPreview() && !employeeTaskEnabled(A.profile?.id, 'daily_reports_required', true)) ? 'none' : '';
+  if (reportPanel) reportPanel.style.display = (!isPreview() && !companyEmployeeReportsEnabled() && !employeeTaskEnabled(A.profile?.id, 'daily_reports_required', true)) ? 'none' : '';
   if (isPreview()) {
     // معاينة المدير: كل الأقسام القديمة ظاهرة، وأقسام النظام الجديد مخفية
     qa('.emp-tab').forEach(t => t.classList.add('on'));
@@ -17606,7 +17610,7 @@ Emp.checkForgottenCheckout = async function(){
 
 Emp.tab = function (name, silent) {
   const previousTab = A.empTab;
-  if (name === 'report' && !employeeTaskEnabled(A.profile?.id, 'daily_reports_required', true)) name = 'today';
+  if (name === 'report' && !companyEmployeeReportsEnabled() && !employeeTaskEnabled(A.profile?.id, 'daily_reports_required', true)) name = 'today';
   if (previousTab === 'chat' && name !== 'chat') window.ELChat?.close();
   A.empTab = name;
   try {
@@ -17905,8 +17909,81 @@ function createReportWithThemCards(host, initialCount, employeeId, reportDate, o
 // ---------------------------------------------------------------------
 // التقرير اليومي
 // ---------------------------------------------------------------------
+let employeeCompanyReportView = 0;
+window.addEventListener('teamhub:company-context-change', event => {
+  if (event.detail?.enabled !== true) return;
+  ++employeeCompanyReportView;
+  const box = $('empReportBox');
+  if (box) { box.onclick = null; box.replaceChildren(); }
+  if (!isPreview() && A.empTab === 'report' && event.detail.gate?.decision === 'open_dashboard' &&
+      event.detail.gate.role === 'member') void Emp.renderReport();
+});
+
+async function renderEmployeeCompanyReports(box,provider,view) {
+  const en = getAppLocale() === 'en';
+  const tr = (ar,eng) => en ? eng : ar;
+  const today = cairoToday(), employeeId = me(), active = provider?.getSnapshot?.()?.company?.active;
+  const current = () => employeeCompanyReportView === view && !isPreview() && me() === employeeId &&
+    provider?.getSnapshot?.()?.company?.active === active;
+  box.onclick = null;
+  box.textContent = tr('جارٍ تحميل تقاريرك…', 'Loading your reports…');
+  try {
+    const {loadCompanyEmployeeReports} = await import("./platform/company-employee-reports-client.mjs");
+    if (!current()) return;
+    const data = await loadCompanyEmployeeReports({supabase:db,contextProvider:provider,employeeId,today});
+    if (!current() || !data?.isCurrent()) return;
+    if (!data.required) {
+      box.textContent = tr('التقرير اليومي مش مطلوب منك في الشركة دي.', 'Daily reporting is not required for you in this company.');
+      return;
+    }
+    const reports = new Map([[today,data.todayReport],...data.history.map(row => [row.report_date,row])]);
+    function show(date) {
+      if (!current() || !data.isCurrent() || !reports.has(date)) return;
+      const row = reports.get(date);
+      const labels = [tr('إجمالي الرسائل','Total messages'),tr('مهتم','Interested'),tr('لم يرد','No reply'),
+        tr('غير مهتم','Not interested'),tr('معاهم','With them')];
+      const summary = row ? '<p>' + esc(row.campaign_title_snapshot || '—') + '</p><ul>' +
+        ['total_messages','interested','no_reply','not_interested','with_them'].map((key,i) =>
+          '<li>' + labels[i] + ': ' + num(row[key] ?? 0) + '</li>').join('') + '</ul>' +
+        (row.notes ? '<p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(row.notes) + '</p>' : '')
+        : '<p>' + (data.campaign ? tr('لسه مفيش تقرير ليك النهارده.', 'No report submitted today.')
+          : tr('مفيش حملة مفتوحة النهارده.', 'No open campaign today.')) + '</p>';
+      box.innerHTML = '<h3>' + (date === today ? tr('تقرير اليوم','Today’s report') : esc(date)) + '</h3>' +
+        (date === today && data.campaign ? '<p>' + tr('الحملة المفتوحة: ', 'Open campaign: ') + esc(data.campaign.title || '—') + '</p>' : '') +
+        summary + '<p class="muted">' + tr('عرض فقط. الإرسال والتعديل لسه مش متاحين في وضع الشركات.', 'Read only. Submitting and editing are not available in company mode yet.') + '</p>' +
+        '<div class="row">' + (date !== today ? '<button class="btn sec" type="button" data-company-report-day="' + today + '">' + tr('النهارده','Today') + '</button>' : '') +
+        data.history.filter(report => report.report_date !== date).map(report =>
+          '<button class="btn sec" type="button" data-company-report-day="' + esc(report.report_date) + '">' +
+            esc(report.report_date) + '</button>').join('') + '</div>';
+    }
+    box.onclick = event => {
+      const button = event.target.closest('[data-company-report-day]');
+      if (button) show(button.dataset.companyReportDay);
+    };
+    show(today);
+  } catch (error) {
+    if (!current()) return;
+    console.warn('[TEAMHUB] Employee company reports failed:', error);
+    box.textContent = tr('تعذر تحميل تقارير الشركة.', 'Company reports could not load.');
+  }
+}
+
 Emp.renderReport = async function () {
   const box = $('empReportBox'); if (!box) return;
+  const view = ++employeeCompanyReportView;
+  let provider;
+  try {
+    provider = window.teamHubCompanyContextProviderReady
+      ? await window.teamHubCompanyContextProviderReady : window.teamHubCompanyContextProvider;
+  } catch (error) {
+    if (view === employeeCompanyReportView) box.textContent = 'تعذر تحميل بيانات الشركة.';
+    return;
+  }
+  if (view !== employeeCompanyReportView) return;
+  if (companyEmployeeReportsEnabled() || provider?.enabled === true) {
+    if (isPreview()) { box.replaceChildren(); return; }
+    return renderEmployeeCompanyReports(box,provider,view);
+  }
   if (!employeeTaskEnabled(A.profile?.id, 'daily_reports_required', true)) { box.innerHTML = ''; return; }
   const today = cairoToday(), date = Emp.repDate || today;
   const list = await safe(db.from('daily_reports').select('*').eq('employee_id', me()).order('report_date', { ascending: false }).limit(8));
