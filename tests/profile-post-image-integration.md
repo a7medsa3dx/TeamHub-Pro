@@ -30,16 +30,11 @@ Set `TEAMHUB_DENO` or `TEAMHUB_CHROMIUM` to override the executables
 (defaults are `deno` and `/usr/bin/chromium`). To point both the cache command
 and the test to a specific Deno cache, export `DENO_DIR` first.
 
-## Observed integration gaps
+## Expected results
 
-- **Saved attachment display** (`platform/profile-post-editor.mjs` and
-  `platform/profile-post-image-upload.mjs`). Saving the post text and reopening
-  the editor in the same page retains the successful upload status. After a
-  full reload, the editor shows the saved text but does not load the uploaded
-  image or mark the occupied slot. The Edge list and download still return
-  the attachment.
-- **Invalid PNG handling** (`platform/profile-post-image-upload.mjs`). A
-  corrupt file declared as PNG passes the UI type/size check. Edge responds
-  with HTTP 400 and `Invalid PNG.`; the editor displays the generic
-  unconfirmed-upload message and offers a retry with the same bytes. The
-  request creates no reservation or object.
+- After reloading, the owner sees the occupied slot and a preview from the
+  authenticated Edge download. The UI uses a temporary browser blob URL.
+  If Edge denies the download, the slot remains occupied without a preview.
+- HTTP 400 for a corrupt PNG clears the file and asks for a replacement,
+  without a same-file retry or Storage write. The simulated lost receipt
+  still uses the original request ID and file on retry.

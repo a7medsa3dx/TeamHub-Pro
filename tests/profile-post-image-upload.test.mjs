@@ -37,6 +37,7 @@ async function fixture({enabled,visibility="private",reply}={}){
         return {data:{success:true,post:{...row,content_revision:revision}}};
       }
       assert.equal(name,"profile-post-images");
+      if(options.body.action==="list")return {data:{images:[]}};
       requests.push(options);
       return state.reply?.(options,stored)??{data:{image_id:imageId,ordinal:Number(options.headers["X-TeamHub-Image-Slot"]),mime_type:"image/png"}};
     }},
@@ -148,5 +149,28 @@ test("a changed signed-in account prevents an upload request",async()=>{
   await f.findText("Upload image").fire("click");
   assert.deepEqual(f.requests,[]);
   assert.equal(f.findText("Retry upload").disabled,false);
+  f.view.destroy();
+});
+
+test("a definitive PNG rejection requires replacement and uses a new upload ID",async()=>{
+  let submissions=0;
+  const f=await fixture({enabled:true,reply:()=>{
+    if(++submissions===1)return {error:{context:{status:400}}};
+    return {data:{image_id:imageId,ordinal:1,mime_type:"image/png"}};
+  }});
+  const rejected=new Blob(["invalid"],{type:"image/png"});
+  const input=await f.choose(rejected);
+  await f.findText("Upload image").fire("click");
+  assert.ok(f.findText("Invalid PNG. Choose another file."));
+  assert.equal(f.findText("Retry upload"),undefined);
+  assert.equal(input.value,"");
+  assert.equal(f.findTag("img").hidden,true);
+  await f.choose(png);
+  await f.findText("Upload image").fire("click");
+  assert.ok(f.findText("Image uploaded."));
+  const [first,replacement]=f.requests;
+  assert.equal(first.body,rejected);
+  assert.equal(replacement.body,png);
+  assert.notEqual(first.headers["X-TeamHub-Upload-Id"],replacement.headers["X-TeamHub-Upload-Id"]);
   f.view.destroy();
 });

@@ -1,11 +1,12 @@
 import {mountProfilePostRemoval} from "./profile-post-removal.mjs";
-import {createProfilePostImageUploader} from "./profile-post-image-upload.mjs";
+import {createProfilePostImageReader,createProfilePostImageUploader} from "./profile-post-image-upload.mjs";
 import {mountProfilePostEditor} from "./profile-post-editor.mjs";
 import {createProfileTextPostsClient} from "./profile-text-posts-client.mjs";
 
 export function mountProfileTextPostsView({root,supabase,sessionUserId,documentRef=globalThis.document,locale="ar",publicationEnabled=false,editingEnabled=false,removalEnabled=false,imageUploadEnabled=false}={}) {
   const client=createProfileTextPostsClient({supabase,sessionUserId});
   const upload=imageUploadEnabled===true?createProfilePostImageUploader({supabase,sessionUserId}):null;
+  const reader=upload?createProfilePostImageReader({supabase,sessionUserId}):null;
   const imageAttempts=new Map();
   const tr=(ar,en)=>locale==="en"?en:ar;
   const element=(tag,text)=>{
@@ -62,7 +63,7 @@ export function mountProfileTextPostsView({root,supabase,sessionUserId,documentR
           let imageUpload;
           if(upload&&post.visibility==="private"){
             if(!imageAttempts.has(post.id))imageAttempts.set(post.id,new Map());
-            imageUpload={upload,attempts:imageAttempts.get(post.id)};
+            imageUpload={upload,reader,attempts:imageAttempts.get(post.id)};
           }
           rowAction=mountProfilePostEditor({root:slot,element,tr,client,post,imageUpload,
             isCurrent:()=>!destroyed&&details.open&&currentData===data,

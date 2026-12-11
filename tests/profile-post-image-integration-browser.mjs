@@ -19,7 +19,7 @@ const ownerToken="owner-fixture-token",serviceKey="service-fixture-token";
 const edgeBrowserOrigin="https://teamhub-staging.pages.dev"; // Origin header only, never contacted.
 const bucket="teamhub-profile-post-images";
 const postRow={id:post,body:"Synthetic private draft",visibility:"private",created_at:"2026-12-11T09:00:00Z",content_revision:revision};
-const state={reservations:new Map(),objects:new Map(),requests:[],receipts:[],writes:0,finalizations:0};
+const state={reservations:new Map(),objects:new Map(),requests:[],receipts:[],writes:0,finalizations:0,denyPreview:false};
 
 function chunk(type,bytes){
   const output=Buffer.alloc(12+bytes.length);
@@ -43,7 +43,7 @@ const html=`<!doctype html><html lang="en"><meta charset="utf-8">
 import {mountProfileTextPostsView} from "/platform/profile-text-posts-view.mjs";
 const client=supabase.createClient(location.origin,"anon-fixture-key",{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
 const db={auth:{async getSession(){return {data:{session:{user:{id:${JSON.stringify(author)}},access_token:${JSON.stringify(ownerToken)}}}};}},
-  functions:client.functions};
+  functions:client.functions,supabaseUrl:client.supabaseUrl,supabaseKey:client.supabaseKey};
 mountProfileTextPostsView({root:document.querySelector("#posts"),supabase:db,sessionUserId:${JSON.stringify(author)},
   locale:"en",editingEnabled:true,imageUploadEnabled:true});
 </script></body></html>`;
@@ -84,7 +84,7 @@ function rpc(name,args){
   }
   if(name==="resolve_profile_post_image"){
     const row=[...state.reservations.values()].find(value=>value.finalized);
-    if(!row||args.p_viewer!==author||args.p_post!==post||args.p_image!==image)return [200,[]];
+    if(state.denyPreview||!row||args.p_viewer!==author||args.p_post!==post||args.p_image!==image)return [200,[]];
     return [200,[{object_name:[author,post,image].join("/"),mime_type:"image/png",byte_length:row.args.p_bytes}]];
   }
   if(name==="list_profile_post_images"){
@@ -270,11 +270,17 @@ try{
   const invalid=await rejected;
   assert.equal(invalid.status(),400);
   assert.deepEqual(await invalid.json(),{error:"Invalid PNG."});
-  await page.waitForFunction(()=>![...document.querySelectorAll("article [role=status]")]
-    .some(status=>status.textContent==="Uploading image…"));
-  if(await editor.getByText("Could not confirm the upload. Retry with the same image.").isVisible()){
-    console.log("GAP: invalid PNG is rejected definitively by Edge; the editor offers a generic retry with the same bytes.");
-  }
+  await editor.getByText("Invalid PNG. Choose another file.",{exact:true}).waitFor();
+  await file.waitFor({state:"visible"});
+  assert.equal(await file.inputValue(),"");
+  assert.equal(await editor.getByRole("button",{name:"Retry upload",exact:true}).count(),0);
+  assert.equal(await editor.getByRole("button",{name:"Upload image",exact:true}).isDisabled(),true);
+  assert.equal(state.requests.length,3);
+  await selectFile();
+  await preview.waitFor();
+  assert.equal(await editor.getByRole("button",{name:"Upload image",exact:true}).isEnabled(),true);
+  await editor.getByRole("button",{name:"Cancel image selection"}).click();
+  assert.equal(state.requests.length,3);
   assert.equal(state.reservations.size,1);
   assert.equal(state.writes,1);
 
@@ -283,12 +289,28 @@ try{
   await page.getByRole("button",{name:"Edit text…",exact:true}).click();
   await editor.getByRole("textbox",{name:"Post text"}).waitFor();
   assert.equal(await editor.getByRole("textbox",{name:"Post text"}).inputValue(),"Saved synthetic draft");
-  if(!await editor.getByText("Image uploaded.",{exact:true}).isVisible()&&!await preview.isVisible()){
-    console.log("GAP: after reload, the editor does not display the saved image or occupied slot even though Edge lists and downloads it.");
-  }
+  await editor.getByRole("option",{name:"1 — Occupied",exact:true}).waitFor({state:"attached"});
+  await editor.getByText("Image slot occupied.",{exact:true}).waitFor();
+  const savedPreview=editor.getByRole("img",{name:"Saved image"});
+  await savedPreview.waitFor();
+  await page.waitForFunction(()=>document.querySelector('article img[alt="Saved image"]')?.naturalWidth===1);
+  assert.match(await savedPreview.getAttribute("src"),/^blob:/);
+  assert.equal(await editor.getByRole("button",{name:"Upload image",exact:true}).isDisabled(),true);
+  const savedUrl=await savedPreview.getAttribute("src");
+  await editor.getByRole("button",{name:"Close editor",exact:true}).click();
+  assert.equal(await page.evaluate(url=>fetch(url).then(()=>true,()=>false),savedUrl),false);
+
+  state.denyPreview=true;
+  const denied=page.waitForResponse(result=>result.url().endsWith("/functions/v1/profile-post-images")&&
+    result.request().postDataJSON()?.action==="download");
+  await editor.getByRole("button",{name:"Edit text…",exact:true}).click();
+  assert.equal((await denied).status(),404);
+  await editor.getByText("Image slot occupied.",{exact:true}).waitFor();
+  assert.equal(await savedPreview.isVisible(),false);
+  assert.equal(await editor.getByRole("button",{name:"Upload image",exact:true}).isDisabled(),true);
 
   assert.deepEqual(errors,[]);
-  console.log("PASS: preview and cancel, raw PNG upload, lost receipt and identical retry, text save and editor reopen, Edge attachment list and download.");
+  console.log("PASS: preview and cancel, raw PNG upload, lost receipt and identical retry, text save and editor reopen, Edge attachment list and download, saved image and occupied slot after reload, denied preview, and invalid PNG replacement.");
 }finally{
   await browser?.close();
   lines.close();child.kill();

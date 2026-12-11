@@ -27,7 +27,7 @@ export function mountProfilePostEditor({root,element,tr,client,post,isCurrent,on
       imageRoot.hidden=!current||needsReload;
       if(!imageRoot.hidden&&!imageView){
         imageView=mountProfilePostImageUpload({root:imageRoot,element,tr,post,
-          attempts:imageUpload.attempts,upload:imageUpload.upload,isCurrent:()=>alive()&&Boolean(current)&&!needsReload});
+          attempts:imageUpload.attempts,upload:imageUpload.upload,reader:imageUpload.reader,isCurrent:()=>alive()&&Boolean(current)&&!needsReload});
       }
     }
   };
