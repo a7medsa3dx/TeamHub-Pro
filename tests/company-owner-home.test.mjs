@@ -13,7 +13,7 @@ function harness(load, loadCompanyHomeSales = async () => ({
   const active = {id:"company-a"};
   const gate = {decision:"open_dashboard",role:"owner"};
   const box = {innerHTML:"",replaceChildren(){this.innerHTML="";}};
-  const sales = {innerHTML:""};
+  const sales = {innerHTML:""}, reports = {innerHTML:""};
   const listeners = {};
   const queries = [];
   const snapshot = {enabled:true,company:{active},gate};
@@ -23,15 +23,18 @@ function harness(load, loadCompanyHomeSales = async () => ({
     addEventListener(type, cb){listeners[type] = cb;}
   };
   const scope = {
-    window, Owner:{}, A:{activeNav:"home"}, $: id => id === "homeWidgets" ? box : id === "homeCompanySales" ? sales : null,
+    window, Owner:{}, A:{activeNav:"home"}, $: id => id === "homeWidgets" ? box : id === "homeCompanySales" ? sales : id === "homeCompanyReports" ? reports : null,
     db:{from: table => {queries.push(table); throw Error("Unexpected legacy query");}},
     document:{documentElement:{lang:"en"}}, cairoToday:() => "2026-12-11",
     getAppLocale:() => "en", num:String, esc: String, console:{warn(){}}
   };
   vm.runInNewContext(controller.replace('import("./platform/company-attendance-report-client.mjs")',
     'Promise.resolve({loadCompanyAttendanceReport: load})').replace('import("./platform/company-home-sales-client.mjs")',
-    'Promise.resolve({loadCompanyHomeSales: salesLoad})'), {...scope,load,salesLoad:loadCompanyHomeSales,loadCompanyAdminEmployeeChoices(){}});
-  return {box, sales, snapshot, queries, render:scope.Owner.renderHome,
+     'Promise.resolve({loadCompanyHomeSales: salesLoad})').replace('import("./platform/company-home-reports-client.mjs")',
+    'Promise.resolve({loadCompanyHomeReports: reportsLoad})'), {...scope,load,salesLoad:loadCompanyHomeSales,
+    reportsLoad:async () => ({campaign:{title:"Campaign B"},sent:[{full_name:"Submitted staff"}],pending:[],isCurrent:() => true}),
+    loadCompanyAdminEmployeeChoices(){}});
+  return {box, sales, reports, snapshot, queries, render:scope.Owner.renderHome,
     change: () => listeners["teamhub:company-context-change"]({detail:snapshot})};
 }
 const result = name => ({
@@ -45,7 +48,10 @@ test("company home displays actual company attendance and shows scoped sales and
   await h.render();
   assert.match(h.box.innerHTML,/Company A staff/);
   assert.match(h.box.innerHTML,/Offsite Mission/);
-  assert.match(h.box.innerHTML,/Campaigns and daily reports are not available/);
+  assert.match(h.box.innerHTML,/Campaign and daily reports/);
+  assert.match(h.reports.innerHTML,/Campaign B/);
+  assert.match(h.reports.innerHTML,/Submitted staff/);
+  assert.match(h.reports.innerHTML,/Not yet submitted \(0\)/);
   assert.match(h.sales.innerHTML,/Total sales: 140/);
   assert.match(h.sales.innerHTML,/Target achievement: 50%/);
   assert.match(h.sales.innerHTML,/—/);

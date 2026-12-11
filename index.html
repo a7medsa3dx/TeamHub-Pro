@@ -15361,6 +15361,30 @@ async function loadOwnerCompanyHomeSales({provider, monthStart, current, save}) 
   }
 }
 
+function ownerCompanyReportsCard(result) {
+  const en = getAppLocale() === 'en';
+  const tr = (ar, english) => en ? english : ar;
+  if (!result.campaign) return '<div class="empty">' + tr('لا توجد حملة مفتوحة لليوم.', 'No open campaign for today.') + '</div>';
+  const rows = (label, people) => '<p class="muted">' + label + ' (' + people.length + ')</p>' +
+    '<div class="chips">' + people.map(person => '<span class="pill p-gray">' +
+      esc(person.full_name || tr('موظف', 'Employee')) + '</span>').join('') + '</div>';
+  return '<h4>' + esc(result.campaign.title || tr('الحملة الحالية', 'Current campaign')) + '</h4>' +
+    rows(tr('تم الإرسال', 'Submitted'), result.sent) + rows(tr('لم يتم الإرسال بعد', 'Not yet submitted'), result.pending);
+}
+
+async function loadOwnerCompanyHomeReports({provider, workDate, employees, current, save}) {
+  try {
+    const { loadCompanyHomeReports } = await import("./platform/company-home-reports-client.mjs");
+    if (!current()) return;
+    const result = await loadCompanyHomeReports({supabase:db, contextProvider:provider, workDate, employees});
+    if (current() && result?.isCurrent()) save(ownerCompanyReportsCard(result));
+  } catch (error) {
+    if (!current()) return;
+    console.warn('[TEAMHUB] Company home reporting failed:', error);
+    save('<div class="empty">' + (getAppLocale() === 'en' ? 'Company report status could not load.' : 'تعذر تحميل حالة تقارير الشركة.') + '</div>');
+  }
+}
+
 // Clear old tenant output synchronously when the workspace context changes.
 let ownerHomeLoadId = 0;
 window.addEventListener('teamhub:company-context-change', event => {
@@ -15398,13 +15422,20 @@ Owner.renderHome = async function () {
       box.innerHTML = ownerHomeHeader() + ownerHomeAttendanceBoard(today, result.employees, result.records, result.daysOff) +
         '<section class="card"><h3>' + (english ? 'Monthly sales' : 'مبيعات الشهر') +
         '</h3><div id="homeCompanySales" aria-live="polite">' + (english ? 'Loading sales…' : 'جارٍ تحميل المبيعات…') +
-        '</div></section><div class="card"><p class="muted">' + (english
-          ? 'Campaigns and daily reports are not available in this company view yet.'
-          : 'الحملات والتقارير اليومية لسه مش متاحة في لوحة الشركة.') + '</p></div>';
-      await loadOwnerCompanyHomeSales({
-        provider, monthStart:ms, current:() => current() && result.isCurrent(),
-        save:html => { const panel = $('homeCompanySales'); if (panel) panel.innerHTML = html; }
-      });
+        '</div></section><section class="card"><h3>' + (english ? 'Campaign and daily reports' : 'الحملة والتقارير اليومية') +
+        '</h3><div id="homeCompanyReports" aria-live="polite">' + (english ? 'Loading reports…' : 'جارٍ تحميل حالة التقارير…') +
+        '</div></section>';
+      const canRender = () => current() && result.isCurrent();
+      await Promise.all([
+        loadOwnerCompanyHomeSales({
+          provider, monthStart:ms, current:canRender,
+          save:html => { const panel = $('homeCompanySales'); if (panel) panel.innerHTML = html; }
+        }),
+        loadOwnerCompanyHomeReports({
+          provider, workDate:today, employees:result.employees, current:canRender,
+          save:html => { const panel = $('homeCompanyReports'); if (panel) panel.innerHTML = html; }
+        })
+      ]);
     } catch (error) {
       if (!current()) return;
       console.warn('[TEAMHUB] Company home attendance failed:', error);
