@@ -94,7 +94,7 @@ node --test tests/company-sales-history-client.test.mjs \
 | Source revision | What was verified | Scope |
 | --- | --- | --- |
 | `363e87b` | Employee sales and request isolation, manager workspace isolation, and authorized/denied private image downloads passed | Windows Docker run reported by the operator. Actual local Supabase Auth, PostgREST and Storage. The fixture seeded the image through Storage and the older attachment RPC. |
-| `a32f65d` | 941 Node tests, isolated SQL suites for platform lifecycle, initial-owner handoff, projects, sales preflight, and profile posts and images, plus Chromium checks for images, employee sale history and assigned projects | Latest development commit reviewed for this update. The Chromium image smoke used the real editor and Edge entry point with synthetic Auth, RPC and Storage responses on loopback. |
+| `a32f65d` | GitHub quality workflow, 941 Node tests, staff rollout 7/7 (including 17/17 SQL fixture suites), and separate Chromium checks for images, employee sale history and assigned projects | Latest development commit reviewed for this update. The Chromium image smoke used the real editor and Edge entry point with synthetic Auth, RPC and Storage responses on loopback. |
 | `a32f65d` plus this verification branch | Extended disposable-stack test for the employee's sale-history RPC and Edge upload, retry and download | Pending with actual local Supabase services. The Codex Docker filesystem had insufficient space for the PostgreSQL image. |
 
 The previous Windows run used the original test kit on `363e87b`. Its
