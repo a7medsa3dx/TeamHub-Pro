@@ -7895,12 +7895,51 @@ async function loadEmployeeEmploymentTerms(profile) {
 }
 
     
+    function closeTenantDashboardAccess(message, signOut, expectedUser) {
+      if (window.EL?.A) {
+        window.EL.A.profile = null;
+        window.EL.A.authUser = null;
+        window.EL.A.isOwner = false;
+      }
+      if (employeeDeductionNotificationTimer) clearInterval(employeeDeductionNotificationTimer);
+      employeeDeductionNotificationTimer = null;
+      if (typeof stopEmployeeTargetMonitor === "function") stopEmployeeTargetMonitor();
+      for (const field of ["staffName","staffCode","staffJobTitle","attendanceStatus","attendanceLocationStatus"]) {
+        const element = $(field);
+        if (element) element.textContent = "";
+      }
+      showSection("loginSection");
+      document.body.classList.add("el-app-ready");
+      showMessage(message);
+      if (signOut && expectedUser) setTimeout(() => {
+        void db.auth.getSession().then(({data}) => {
+          if (data.session?.user?.id === expectedUser) return db.auth.signOut({scope:"local"});
+        }).catch(() => {});
+      },0);
+    }
+
     async function showDashboard() {
       const { data: userData, error: userError } =
         await db.auth.getUser();
 
       if (userError || !userData.user) {
         throw new Error("تعذر التحقق من حساب المستخدم.");
+      }
+
+      const mustVerifyCompany = window.teamHubCompanyContextBootstrapEnabled === true ||
+        window.teamHubCompanyContextProvider?.enabled === true;
+      let entry = null;
+      if (mustVerifyCompany) {
+        try {
+          await window.teamHubCompanyContextProviderReady;
+          entry = window.teamHubCompanyDashboardEntry;
+          if (!entry) throw new Error("Workspace access could not be verified.");
+          showSection("loginSection");
+          await entry.awaitAccess(userData.user.id);
+        } catch (error) {
+          closeTenantDashboardAccess(error.message || "Workspace access could not be verified.", true, userData.user.id);
+          return;
+        }
       }
 
       const { data: profile, error } = await db
@@ -7932,6 +7971,10 @@ async function loadEmployeeEmploymentTerms(profile) {
         showMessage(savedLocale === "en"
           ? "Your access to TEAMHUB is currently suspended."
           : "تم إيقاف حسابك عن استخدام TEAMHUB حاليًا.");
+        return;
+      }
+      if (entry && !entry.enter(userData.user.id)) {
+        closeTenantDashboardAccess("Workspace access could not be verified.", true, userData.user.id);
         return;
       }
       // Share the verified identity with the post-login initializer.
@@ -22885,7 +22928,8 @@ button:disabled{opacity:.56;cursor:not-allowed;}
       .then(({ bootLegacyCompanyContext }) => bootLegacyCompanyContext({
         windowRef: window,
         supabase: window.db,
-        enabled: teamHubCompanyContextEnabled
+        enabled: teamHubCompanyContextEnabled,
+        onAccessRevoked: closeTenantDashboardAccess
       }))
       .catch(error => {
         console.error("TEAMHUB company context bootstrap could not load", error);

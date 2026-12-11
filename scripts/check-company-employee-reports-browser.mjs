@@ -58,6 +58,7 @@ let holdLeave=false,releaseLeave=()=>{},onLeaveHeld=()=>{};
 const cairoDay=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const later=days=>new Date(Date.parse(cairoDay+"T12:00:00Z")+days*86400000).toISOString().slice(0,10);
 const northLeave=later(1),southLeave=later(2),lateLeave=later(3);
+let loginBlocked=false,contextDenied=false;
 let browser,holdNorth=false,releaseNorth=()=>{},onNorthHeld=()=>{};
 const intercepted=[],contextCalls=[],reportCalls=[],customerCalls=[],assignmentCalls=[],ratingCalls=[];
 try{
@@ -73,6 +74,7 @@ try{
       const parts=[];for await(const chunk of req)parts.push(chunk);
       const payload=JSON.parse(Buffer.concat(parts).toString());
       if(payload.username!=="fixture"||payload.password!=="FixtureOnly123")return reply(401,{error:"Fixture login denied"});
+      if(loginBlocked)return reply(403,{code:"ACCOUNT_SUSPENDED",error:"Fixture account suspended"});
       return reply(200,{success:true,session:{access_token:token,refresh_token:"fixture-refresh"}});
     }
     if(url.pathname==="/auth/v1/logout"){res.writeHead(204,headers).end();return;}
@@ -133,6 +135,7 @@ try{
       const choice=JSON.parse(Buffer.concat(parts).toString()).company_id??null;
       contextCalls.push(choice);
       if(auth!=="Bearer "+token)return reply(401,{code:"AUTH_REQUIRED"});
+      if(contextDenied)return reply(403,{code:"ACCOUNT_INACTIVE",error:"Fixture account revoked"});
       if(choice===null)return reply(409,{code:"COMPANY_SELECTION_REQUIRED",requires_company_selection:true,companies});
       const company=companies.find(row=>row.id===choice);
       if(!company)return reply(403,{code:"COMPANY_ACCESS_DENIED"});
@@ -218,18 +221,35 @@ try{
   const page=await context.newPage();
   page.setDefaultTimeout(8000);
   await page.goto(appOrigin,{waitUntil:"domcontentloaded"});
-  await page.locator("#username").fill("fixture");
-  await page.locator("#password").fill("FixtureOnly123");
-  await page.locator("#loginButton").click();
-  await page.waitForFunction(()=>window.teamHubCompanyContextProvider?.getSnapshot().gate.decision==="select_company");
+  const login=page.locator("#loginSection"),dashboard=page.locator("#employeeDashboardSection");
+  const loginWith=async password=>{
+    await page.locator("#username").fill("fixture");
+    await page.locator("#password").fill(password);
+    await page.locator("#loginButton").click();
+  };
+  const message=page.locator("#message");
+  await loginWith("WrongPassword");
+  await message.getByText("Fixture login denied").waitFor();
+  assert.equal(await dashboard.isHidden(),true);
+  loginBlocked=true;
+  await loginWith("FixtureOnly123");
+  await message.getByText("Fixture account suspended").waitFor();
+  assert.equal(await dashboard.isHidden(),true);
+  assert.deepEqual(contextCalls,[]);
+  loginBlocked=false;
+  await loginWith("FixtureOnly123");
+  const entry=page.locator("[data-company-dashboard-entry]");
+  await entry.getByRole("button",{name:companies[0].name,exact:true}).waitFor();
+  assert.equal(await dashboard.isHidden(),true);
+  assert.equal(reportCalls.filter(row=>row.table==="daily_reports").length,0);
+  assert.equal(attendanceWrites.length,0);
+  await entry.getByRole("button",{name:companies[0].name,exact:true}).click();
+  await dashboard.waitFor();
   await page.waitForFunction(()=>window.APP?.profile?.username==="fixture");
   await page.locator('[data-etab="report"]').click();
-  assert.equal(reportCalls.filter(row=>row.table==="daily_reports").length,0);
   const selector=page.locator("[data-employee-report-company-selector]");
   const choose=name=>selector.getByRole("button",{name,exact:true}).click();
   const box=page.locator("#empReportBox");
-  assert.equal(await box.isHidden(),true);
-  await choose(companies[0].name);
   await box.getByText("Fixture North report",{exact:true}).waitFor();
   assert.equal(await selector.getByRole("button",{name:companies[0].name}).getAttribute("aria-pressed"),"true");
   holdNorth=true;
@@ -391,7 +411,14 @@ try{
     await requestPanel.getByText("No requests on this page.").waitFor();
     assert.doesNotMatch(await requestPanel.textContent(),/Fixture South|Fixture employee note|Pending review/);
   }else assert.equal(await requestPanel.count(),0);
-  await page.evaluate(async()=>{await window.db.auth.signOut({scope:"local"});});
+  contextDenied=true;
+  const activeCompany=await page.evaluate(()=>window.teamHubCompanyContextProvider.getSnapshot().gate.companyId);
+  await page.evaluate(company=>window.teamHubCompanyContextProvider.selectCompany(company),activeCompany);
+  await login.waitFor();
+  await page.waitForFunction(async()=>!(await window.db.auth.getSession()).data.session);
+  await page.waitForFunction(()=>window.APP?.profile===null);
+  assert.equal(await dashboard.isHidden(),true);
+  assert.match((await message.textContent())??"",/suspended|تم إيقاف/);
   await selector.waitFor({state:"hidden"});
   assert.equal(await box.isHidden(),true);
   assert.equal((await box.textContent())?.trim(),"");
@@ -400,7 +427,7 @@ try{
   assert.equal((await leaves.textContent())?.trim(),"");
   if(leaveRequestFixture)await requestPanel.waitFor({state:"hidden"});
   assert.ok(intercepted.every(url=>!url.includes(".supabase.co")));
-  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company and sign-out. All Auth/API responses are synthetic.");
+  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and authoritative revocation. All Auth/API responses are synthetic.");
 }finally{
   releaseNorth();releaseAttendance();releaseLeave();
   await browser?.close();

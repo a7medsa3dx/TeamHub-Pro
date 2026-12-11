@@ -11,6 +11,7 @@ import { installEmployeePrivateRatings } from "./employee-private-ratings-view.m
 import { installEmployeeCompanyUpcomingLeaves } from "./employee-company-upcoming-leaves.mjs";
 import { installEmployeeCompanyLeaveRequests } from "./employee-company-leave-requests-view.mjs";
 import { installCompanyLeaveReview } from "./company-leave-review-view.mjs";
+import { installCompanyDashboardEntry } from "./company-dashboard-entry.mjs";
 import { installCompanyPrivateRatingAuthor } from "./company-private-rating-author-view.mjs";
 import { installCompanyRatingBadgePermission } from "./company-rating-badge-permission-view.mjs";
 import { createCompanyContextProvider } from "./company-context-provider.mjs";
@@ -19,6 +20,7 @@ export function bootLegacyCompanyContext({
   windowRef = globalThis.window,
   supabase = windowRef?.db,
   enabled = false,
+  onAccessRevoked = () => {},
   onError = error => windowRef?.console?.error?.("TEAMHUB company context bootstrap failed", error)
 } = {}) {
   if (!windowRef || typeof windowRef !== "object") {
@@ -51,6 +53,7 @@ export function bootLegacyCompanyContext({
     onChange: emit
   });
   windowRef.teamHubCompanyContextProvider = provider;
+  if (provider.enabled) windowRef.teamHubCompanyDashboardEntry = installCompanyDashboardEntry({windowRef,provider,onAccessRevoked});
   installEmployeeReportCompanySelector({windowRef,provider});
   installEmployeeCompanyCustomers({windowRef,provider,supabase});
   installEmployeePrivateRatings({windowRef,provider,supabase});

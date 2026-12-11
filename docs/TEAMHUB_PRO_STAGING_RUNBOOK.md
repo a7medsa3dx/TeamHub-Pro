@@ -709,3 +709,14 @@ with its pending list, displays the exact employee, date and type at
 confirmation, and clears results on workspace or account change. The
 synthetic Chromium component smoke verifies these controls and a delayed
 decision. Hosted staging is still required for end-to-end approval.
+
+In enabled company mode, employee/admin dashboard entry waits for the
+server-resolved workspace before loading the legacy profile or opening a
+dashboard. If the account belongs to multiple companies, selection appears
+at sign-in, not inside the employee dashboard. An authoritative suspension
+or loss of global company access closes the protected session and clears the
+matching local sign-in; it does not change the user's server account or any
+other session. The loopback full-app smoke covers denied credentials,
+suspended login, reactivation, no protected panels before selection, and
+revocation after successful sign-in. This does not prove deployment-wide
+revocation latency (a server recheck is required) or real Auth/RLS behavior.
