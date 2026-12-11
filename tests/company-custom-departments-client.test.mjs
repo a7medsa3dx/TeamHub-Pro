@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {loadCompanyCustomDepartments} from "../platform/company-custom-departments-client.mjs";
+import {loadCompanyCustomDepartments,loadCompanyCustomDepartmentFields} from "../platform/company-custom-departments-client.mjs";
 
 const id=i=>"01111111-1111-4111-8111-"+String(i).padStart(12,"0");
 const company=id(1),user=id(2);
@@ -45,4 +45,29 @@ test("legacy department editor, records, and cached entries are not used in comp
   assert.doesNotMatch(companyUi,/stCustom\(|db\.from|custom_records/);
   assert.match(html,/Owner\.renderCustom = async function \(id, editRec\) \{\s*if \(companyCustomMode\(\)\) return;/);
   assert.match(html,/if \(!companyCustomMode\(\)\) A\.customSections\.filter/);
+});
+
+test("field definitions are read by selected tenant and department, in configured order",async()=>{
+  const {args,log,result}=fixture();
+  const sectionId=id(25);
+  const field={company_id:company,section_id:sectionId,id:id(26),label:"Reference",field_type:"text",required:true,show_in_table:false};
+  result.data=[field];
+  const out=await loadCompanyCustomDepartmentFields({...args,companyId:company,sectionId,page:1});
+  assert.deepEqual(out.rows,[field]);
+  assert.deepEqual(log,["company_custom_department_fields",
+    ["select","company_id,section_id,id,label,field_type,required,show_in_table"],
+    ["eq","company_id",company],["eq","section_id",sectionId],["order","sort_order",{ascending:true}],
+    ["order","id",{ascending:true}],["range",30,60]]);
+});
+test("field definitions do not load for a previous company or mismatched section response",async()=>{
+  const {args,log,result,state}=fixture(),sectionId=id(25);
+  assert.equal(await loadCompanyCustomDepartmentFields({...args,companyId:id(5),sectionId}),null);
+  assert.deepEqual(log,[]);
+  const field={company_id:company,section_id:sectionId,id:id(26),label:"Reference",field_type:"text",required:true,show_in_table:false};
+  result.data=[{...field,section_id:id(27)}];
+  const request={...args,companyId:company,sectionId};
+  await assert.rejects(loadCompanyCustomDepartmentFields(request),/Invalid company department fields response/);
+  result.data=[field];
+  const pending=loadCompanyCustomDepartmentFields(request);state.gate.allowed=false;
+  assert.equal(await pending,null);
 });

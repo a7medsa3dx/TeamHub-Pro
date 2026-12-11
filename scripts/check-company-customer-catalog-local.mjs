@@ -166,10 +166,14 @@ try {
   await assert.rejects(companyNotes(null,"anon"),{code:"42501"});
   await db.exec(`
     create table custom_sections(company_id uuid,id int primary key,title text,description text,active boolean,sort_order int);
-    create table custom_fields(company_id uuid,section_id int,label text);
+    create table custom_fields(company_id uuid,section_id int,id int primary key,label text,
+      field_type text,required boolean,show_in_table boolean,sort_order int,options text[]);
     insert into custom_sections values ('${a}',10,'North returns',null,true,1),('${a}',11,'North archived',null,false,2),
       ('${b}',12,'South intake',null,true,1);
-    insert into custom_fields values ('${a}',10,'One'),('${a}',10,'Two'),('${b}',12,'South one');
+    insert into custom_fields values
+      ('${a}',10,1,'One','select',true,false,2,array['Choice']),
+      ('${a}',10,2,'Two','text',false,true,1,null),
+      ('${b}',12,3,'South one','text',true,true,1,null);
     grant select on custom_fields,custom_sections to authenticated;
   `);
   for(const table of ["custom_fields","custom_sections"]){
@@ -191,5 +195,26 @@ try {
   assert.deepEqual(await departmentSettings(bAdmin),[{title:"South intake",active:true,fields:1}]);
   assert.deepEqual(await departmentSettings(member),[]);
   await assert.rejects(departmentSettings(null,"anon"),{code:"42501"});
-  console.log("Verified customer, sales, notes and custom department read models across two synthetic companies.");
+  await db.exec(await readDraft("20261211_company_custom_department_fields"));
+  async function departmentFields(actor,section,role="authenticated"){
+    await db.exec(`set role ${role}`);
+    try {
+      await db.query("select set_config('fixture.actor',$1,false)",[actor??""]);
+      return (await db.query(`select label,field_type,required,show_in_table from company_custom_department_fields
+        where section_id=$1 order by sort_order,id`,[section])).rows;
+    } finally { await db.exec("reset role; reset fixture.actor"); }
+  }
+  assert.deepEqual(await departmentFields(aOwner,10),[
+    {label:"Two",field_type:"text",required:false,show_in_table:true},
+    {label:"One",field_type:"select",required:true,show_in_table:false}]);
+  assert.deepEqual(await departmentFields(bAdmin,12),[
+    {label:"South one",field_type:"text",required:true,show_in_table:true}]);
+  assert.deepEqual(await departmentFields(aOwner,12),[]);
+  assert.deepEqual(await departmentFields(bAdmin,10),[]);
+  assert.deepEqual(await departmentFields(member,10),[]);
+  await assert.rejects(departmentFields(null,10,"anon"),{code:"42501"});
+  const fieldsProjection=(await db.query(`select column_name from information_schema.columns
+    where table_name='company_custom_department_fields' order by ordinal_position`)).rows.map(x=>x.column_name);
+  assert.deepEqual(fieldsProjection,["company_id","section_id","id","label","field_type","required","show_in_table","sort_order"]);
+  console.log("Verified customer, sales, notes, custom departments and field definitions across two synthetic companies.");
 } finally { await db.close(); }
