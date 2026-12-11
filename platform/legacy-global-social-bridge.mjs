@@ -20,6 +20,7 @@ export function installLegacyGlobalSocialBridge({
   textPostEditingEnabled = windowRef?.TEAMHUB_PROFILE_TEXT_POST_EDITING_ENABLED === true,
   textPostRemovalEnabled = windowRef?.TEAMHUB_PROFILE_TEXT_POST_REMOVAL_ENABLED === true,
   publicTextPostsEnabled = windowRef?.TEAMHUB_PUBLIC_PROFILE_TEXT_POSTS_ENABLED === true,
+  publicTextPostCommentsEnabled = windowRef?.TEAMHUB_PROFILE_TEXT_POST_COMMENTS_ENABLED === true,
   publicTextPostReactionsEnabled = windowRef?.TEAMHUB_PROFILE_TEXT_POST_REACTIONS_ENABLED === true,
   privacyEnabled = windowRef?.TEAMHUB_PROFILE_PRIVACY_ENABLED === true,
   messagingEnabled = windowRef?.TEAMHUB_CONNECTION_MESSAGING_ENABLED === true,
@@ -98,7 +99,7 @@ export function installLegacyGlobalSocialBridge({
       card.append(posts);
       publicPostsView = mountPublicProfileTextPostsView({
         root:posts,profileId:userId,supabase:db,sessionUserId,documentRef,locale:locale(),
-        reactionsEnabled:publicTextPostReactionsEnabled === true,
+        reactionsEnabled:publicTextPostReactionsEnabled === true,commentsEnabled:publicTextPostCommentsEnabled === true,
       });
     }
     profileRoot.append(card);

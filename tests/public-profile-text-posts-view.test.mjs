@@ -8,16 +8,16 @@ class Element{
   replaceChildren(...items){this.children=items;}
   setAttribute(key,value){this.attrs[key]=value;}
   addEventListener(event,fn){this.handlers[event]=fn;}
-  fire(event){return this.handlers[event]?.();}
+  fire(event){return this.handlers[event]?.({preventDefault(){}});}
 }
 const profileId="22222222-2222-4222-8222-222222222222",sessionUserId="11111111-1111-4111-8111-111111111111";
 const post={id:"77777777-7777-4777-8777-777777777777",body:"<b>literal</b>",visibility:"public",created_at:"2026-12-11T09:00:00Z"};
 const reply=(body,posts=[post])=>({data:{success:true,profile_id:profileId,page:body.page,posts,has_next:false}});
-function fixture(handler=reply,reactionsEnabled=false){
+function fixture(handler=reply,reactionsEnabled=false,commentsEnabled=false){
   const root=new Element("root"),calls=[],session={id:sessionUserId};
   const supabase={auth:{async getSession(){return {data:{session:{user:session,access_token:"signed-fixture"}}};}},
     functions:{async invoke(name,opts){calls.push([name,opts]);return handler(opts.body);}}};
-  const view=mountPublicProfileTextPostsView({root,profileId,sessionUserId,supabase,locale:"en",reactionsEnabled,documentRef:{createElement:tag=>new Element(tag)}});
+  const view=mountPublicProfileTextPostsView({root,profileId,sessionUserId,supabase,locale:"en",reactionsEnabled,commentsEnabled,documentRef:{createElement:tag=>new Element(tag)}});
   const panel=root.children[0],[,status,items]=panel.children;
   return {root,panel,status,items,session,view,calls};
 }
@@ -121,4 +121,75 @@ test("an account switch invalidates a pending reaction mutation",async()=>{
   h.session.id="not-the-viewer";
   release(reactionResponse("like"));await p;
   assert.equal(controls.hidden,true);
+});
+
+const commentId="33333333-3333-4333-8333-333333333333";
+const commentFixture={id:commentId,post_id:post.id,body:"<b>Comment</b>",author_username:"<name>",created_at:post.created_at};
+const commentPage=(body,comments=[commentFixture])=>({data:{success:true,post_id:body.post_id,page:body.page,has_next:false,comments}});
+test("comments load only on the opened post and publish literal text after explicit submit",async()=>{
+  const h=fixture(body=>{
+    if(body.action==="list_public")return reply(body);
+    if(body.action==="list_comments")return commentPage(body);
+    return {data:{success:true,comment:{...commentFixture,body:body.body}}};
+  },false,true);
+  h.panel.open=true;await h.panel.fire("toggle");
+  const [,panel]=h.items.children[0].children;
+  assert.equal(h.calls.length,1);
+  panel.open=true;await panel.fire("toggle");
+  const [,status,items,form]=panel.children,[audience,label]=form.children;
+  assert.equal(items.children[0].children[0].textContent,"@<name>");
+  assert.equal(items.children[0].children[1].textContent,"<b>Comment</b>");
+  assert.match(audience.textContent,/visible to people who can see this public post/);
+  label.children[0].value="   نص تجريبي  ";
+  assert.equal(h.calls.length,2);
+  await form.fire("submit");
+  assert.equal(label.children[0].value,"");
+  assert.equal(status.textContent,"Comment posted.");
+  assert.deepEqual(h.calls.slice(1).map(([,opts])=>opts.body),[
+    {action:"list_comments",post_id:post.id,page:0},{action:"create_comment",post_id:post.id,body:"نص تجريبي"},
+    {action:"list_comments",post_id:post.id,page:0},
+  ]);
+});
+
+test("failed posting retains the draft and requires refreshing before another explicit submit",async()=>{
+  const h=fixture(body=>{
+    if(body.action==="list_public")return reply(body);
+    if(body.action==="list_comments")return commentPage(body,[]);
+    return {error:new Error("timeout")};
+  },false,true);
+  h.panel.open=true;await h.panel.fire("toggle");
+  const [,panel]=h.items.children[0].children;
+  panel.open=true;await panel.fire("toggle");
+  const [,status,,form,,,refresh]=panel.children;
+  const input=form.children[1].children[0];
+  input.value="Keep my draft";
+  await form.fire("submit");await form.fire("submit");
+  assert.match(status.textContent,/Your text is still here/);
+  assert.equal(h.calls.filter(([,opts])=>opts.body.action==="create_comment").length,1);
+  await refresh.fire("click");
+  assert.equal(input.value,"Keep my draft");
+  panel.open=false;panel.fire("toggle");
+  assert.equal(input.value,"");
+});
+
+test("comments for another row or a late list after switching profile are never shown",async()=>{
+  const bad=fixture(body=>body.action==="list_public"?reply(body):
+    commentPage(body,[{...commentFixture,post_id:profileId}]),false,true);
+  bad.panel.open=true;await bad.panel.fire("toggle");
+  const [,panel]=bad.items.children[0].children;
+  panel.open=true;await panel.fire("toggle");
+  assert.deepEqual(panel.children[2].children,[]);
+  assert.match(panel.children[1].textContent,/Could not load/);
+  let release,started;
+  const requested=new Promise(resolve=>{started=resolve;});
+  const h=fixture(body=>body.action==="list_public"?reply(body):new Promise(resolve=>{
+    release=()=>resolve(commentPage(body));started();
+  }),false,true);
+  h.panel.open=true;await h.panel.fire("toggle");
+  const [,current]=h.items.children[0].children;
+  current.open=true;const pending=current.fire("toggle");
+  await requested;h.view.destroy();
+  release();await pending;
+  assert.deepEqual(current.children[2].children,[]);
+  assert.deepEqual(h.root.children,[]);
 });

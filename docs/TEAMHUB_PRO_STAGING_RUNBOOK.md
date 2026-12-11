@@ -455,8 +455,11 @@ exposes only bounded pages or an explicit text submission, uses the
 authenticated actor, checks the parent visibility and bilateral blocks,
 and returns only text, time, row identifiers and the eligible public
 username. Comment authors must keep an active, public discoverable profile
-for their comment to appear. There is no UI in this batch, and no direct
-database grant to the browser. Test effective privacy, rate limiting, and
+for their comment to appear. The profile preview exposes a lazy per-post
+comments panel only when `TEAMHUB_PROFILE_TEXT_POST_COMMENTS_ENABLED` is
+explicitly enabled. It shows the audience before a user submits, renders
+literal text, and requires refresh after an uncertain save. There is no
+direct database grant to the browser. Test effective privacy, rate limiting, and
 moderation separately before release.
 
 Before activation, verify actual signed-in profile visibility, feature gate

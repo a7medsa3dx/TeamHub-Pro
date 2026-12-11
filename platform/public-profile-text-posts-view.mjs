@@ -1,7 +1,8 @@
+import {mountPublicPostComments} from "./public-post-comments-view.mjs";
 import {mountPublicPostReactions} from "./public-post-reactions-view.mjs";
 import {createProfileTextPostsClient} from "./profile-text-posts-client.mjs";
 
-export function mountPublicProfileTextPostsView({root,profileId,sessionUserId,supabase,documentRef,locale,reactionsEnabled=false}){
+export function mountPublicProfileTextPostsView({root,profileId,sessionUserId,supabase,documentRef,locale,reactionsEnabled=false,commentsEnabled=false}){
   const client=createProfileTextPostsClient({supabase,sessionUserId});
   const tr=(ar,en)=>locale==="en"?en:ar;
   const el=(tag,copy)=>{
@@ -17,10 +18,10 @@ export function mountPublicProfileTextPostsView({root,profileId,sessionUserId,su
   prev.hidden=next.hidden=refresh.hidden=true;
   panel.append(summary,status,items,prev,next,refresh);root.replaceChildren(panel);
   let request=0,page=0;
-  let destroyed=false,reactions=[];
+  let destroyed=false,postPanels=[];
   function clearItems(){
-    for(const view of reactions)view.destroy();
-    reactions=[];
+    for(const view of postPanels)view.destroy();
+    postPanels=[];
     items.replaceChildren();
   }
   async function load(target){
@@ -35,10 +36,12 @@ export function mountPublicProfileTextPostsView({root,profileId,sessionUserId,su
       for(const post of data.posts){
         const body=el("p",post.body);
         body.setAttribute("dir","auto");body.style.whiteSpace="pre-wrap";
-        if(reactionsEnabled===true){
+        if(reactionsEnabled===true||commentsEnabled===true){
           const card=el("article");card.append(body);items.append(card);
-          reactions.push(mountPublicPostReactions({root:card,postId:post.id,client,documentRef,locale,
-            isProfileOpen:()=>!destroyed&&panel.open&&current===request}));
+          const options={root:card,postId:post.id,client,documentRef,locale,
+            isProfileOpen:()=>!destroyed&&panel.open&&current===request};
+          if(reactionsEnabled===true)postPanels.push(mountPublicPostReactions(options));
+          if(commentsEnabled===true)postPanels.push(mountPublicPostComments(options));
         }else items.append(body);
       }
       status.textContent=data.posts.length?"":tr("مفيش منشورات عامة هنا.","No public posts here.");

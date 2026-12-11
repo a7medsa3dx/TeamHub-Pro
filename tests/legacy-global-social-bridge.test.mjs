@@ -71,3 +71,9 @@ test("post removal requires its separate default-off browser flag", () => {
   assert.match(bridge, /removalEnabled:textPostRemovalEnabled === true/);
   assert.doesNotMatch(html, /TEAMHUB_PROFILE_TEXT_POST_REMOVAL_ENABLED\s*=\s*true/);
 });
+
+test("post comments require a separate browser opt-in", () => {
+  assert.match(bridge, /TEAMHUB_PROFILE_TEXT_POST_COMMENTS_ENABLED === true/);
+  assert.match(bridge, /commentsEnabled:publicTextPostCommentsEnabled === true/);
+  assert.doesNotMatch(html, /TEAMHUB_PROFILE_TEXT_POST_COMMENTS_ENABLED\s*=\s*true/);
+});

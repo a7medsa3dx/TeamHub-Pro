@@ -10,6 +10,17 @@ function normalizePost(value) {
   return Object.freeze({id:value.id,body:value.body,visibility:value.visibility,created_at:value.created_at});
 }
 
+function normalizeComment(value,postId){
+  if(value?.post_id!==postId||typeof value.id!=="string"||!ID.test(value.id)||
+    typeof value.body!=="string"||!value.body.trim()||[...value.body].length>1000||
+    typeof value.created_at!=="string"||!Number.isFinite(Date.parse(value.created_at))||
+    (value.author_username!==null&&(typeof value.author_username!=="string"||[...value.author_username].length>64))){
+    throw new Error("Invalid public comment");
+  }
+  const {id,body,created_at,author_username}=value;
+  return Object.freeze({id,body,created_at,author_username});
+}
+
 function normalizeEditPost(value,postId){
   const post=normalizePost(value);
   if(post.id!==postId||typeof value.content_revision!=="string"||!ID.test(value.content_revision)){
@@ -80,6 +91,31 @@ export function createProfileTextPostsClient({supabase,sessionUserId}={}) {
         throw new Error("Invalid public posts");
       }
       return Object.freeze({posts,page,hasNext:data.has_next});
+    },
+    async listComments(postId,page=0){
+      if(typeof postId!=="string"||!ID.test(postId)||!Number.isInteger(page)||page<0||page>MAX_PAGE){
+        throw new Error("Invalid public comments page");
+      }
+      const post_id=postId.toLowerCase();
+      const data=await invoke({action:"list_comments",post_id,page});
+      if(data.post_id!==post_id||data.page!==page||typeof data.has_next!=="boolean"||
+        !Array.isArray(data.comments)||data.comments.length>20||(data.has_next&&(page>=MAX_PAGE||data.comments.length<20))){
+        throw new Error("Invalid public comments response");
+      }
+      const comments=data.comments.map(comment=>normalizeComment(comment,post_id));
+      if(new Set(comments.map(comment=>comment.id)).size!==comments.length)throw new Error("Invalid public comments page");
+      return Object.freeze({comments,page,hasNext:data.has_next});
+    },
+    async createComment(postId,rawBody){
+      const body=typeof rawBody==="string"?rawBody.trim():"";
+      if(typeof postId!=="string"||!ID.test(postId)||!body||[...body].length>1000||body.includes("\u0000")){
+        throw new Error("Invalid public comment");
+      }
+      const post_id=postId.toLowerCase();
+      const data=await invoke({action:"create_comment",post_id,body});
+      const comment=normalizeComment(data.comment,post_id);
+      if(comment.body!==body)throw new Error("Unexpected public comment response");
+      return comment;
     },
     async getRemovalState(postId){
       if(typeof postId!=="string"||!ID.test(postId))throw new Error("Invalid profile post");
