@@ -46,3 +46,27 @@ fixtures for SQL at this stage:
 ```sh
 node scripts/check-company-platform-lifecycle-local.mjs
 ```
+
+## Deferred initial-owner handoff
+
+The separate `20261211_platform_company_owner_handoff.sql.draft` models a
+24-hour offer for a selected, existing verified identity. Issuing offers does
+not create workspaces, memberships, accounts or emails. On explicit acceptance
+by that exact active identity, it rechecks both accounts and atomically creates
+the company, conservative settings, and one owner membership. It records issuer,
+recipient, acceptance time and company ID in the private handoff row. The
+platform operator receives no company membership. The self-service workflow
+and regular staff invitation flow are unchanged.
+
+Before exposing this, define recipient selection and an authenticated review
+screen showing the exact workspace, issuer and role; require step-up for
+issue/accept, derive actors from verified sessions, and design cancel/resend,
+request rate limits, audit retention, and reconciliation of concurrent slug
+claims. Verify the mapping between Auth and profile email on isolated Supabase.
+The draft uses a lock and one-time acceptance but does not reserve slugs on issue
+and does not deliver an invitation. All functions are security invoker with no
+API-role grant. The separate owner handoff can be exercised only in fixtures:
+
+```sh
+node scripts/check-company-platform-owner-handoff-local.mjs
+```
