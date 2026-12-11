@@ -6,6 +6,8 @@ import {crc32,deflateSync} from "node:zlib";
 const profile = Deno.env.get("TEAMHUB_LOCAL_RELEASE_PROFILE") ?? "original";
 assert.ok(["original","acceptance"].includes(profile),"Unknown local test stack");
 const alternate = profile === "acceptance";
+const resume = Deno.args[0] === "--employee-only";
+assert.ok(Deno.args.length===0||(alternate&&resume&&Deno.args.length===1),"Employee-only mode requires the acceptance stack");
 const origin = alternate ? "http://127.0.0.1:55321" : "http://127.0.0.1:54321";
 const project = alternate ? "supabase_db_teamhub-release-acceptance" : "supabase_db_teamhub-release-stack";
 function required(name) {
@@ -80,6 +82,37 @@ async function account(name) {
   return {id:user.id, token:session.access_token};
 }
 
+async function signInExistingFixture(name) {
+  const email=name+"@example.invalid";
+  const link=await json(await api("/auth/v1/admin/generate_link",{
+    key:serviceKey,body:{type:"magiclink",email},
+  }),"create local fixture sign-in token");
+  assert.equal(link.email,email);
+  assert.equal(link.verification_type,"magiclink");
+  assert.ok(typeof link.hashed_token==="string"&&link.hashed_token.length>0,"Missing local sign-in token");
+  const session=await json(await api("/auth/v1/verify",{
+    body:{type:"magiclink",token_hash:link.hashed_token},
+  }),"verify local fixture sign-in");
+  assert.equal(session.user.id,link.id);
+  uuid(session.user.id);
+  return {id:session.user.id,token:session.access_token};
+}
+
+async function resumeEmployeeCheck() {
+  await sql(`do $$ begin
+    if (select count(*) from auth.users where email in
+      ('fixture-north-employee@example.invalid','fixture-south-employee@example.invalid')) <> 2
+      or not exists (select 1 from public.employee_sale_requests where id=111 and company_id='${north}')
+      or not exists (select 1 from public.employee_sale_requests where id=222 and company_id='${south}')
+    then raise exception 'Employee acceptance fixtures are not present'; end if;
+  end $$;
+  notify pgrst, 'reload schema';`);
+  const [employee,outsider]=await Promise.all(
+    ["fixture-north-employee","fixture-south-employee"].map(signInExistingFixture),
+  );
+  await checkEmployee({employee,outsider});
+}
+
 async function setup() {
   await sql(`do $$ begin
     if to_regclass('public.profiles') is not null or to_regclass('auth.users') is null
@@ -139,7 +172,13 @@ async function checkEmployee({employee, outsider}) {
   const history=(actor,company)=>api("/rest/v1/rpc/get_company_employee_sale_request_history",{
     token:actor.token,body:{p_company_id:company,p_page:0},
   });
-  assert.deepEqual((await json(await history(employee,north),"own request history"))
+  let ownHistory;
+  for(let attempt=0;attempt<20;attempt++){
+    ownHistory=await history(employee,north);
+    if(ownHistory.status!==404||(await ownHistory.clone().json()).code!=="PGRST202")break;
+    if(attempt<19)await new Promise(resolve=>setTimeout(resolve,500));
+  }
+  assert.deepEqual((await json(ownHistory,"own request history"))
     .map(row=>[row.request_id,row.status]),[["111","pending"]]);
   assert.equal((await history(employee,south)).status,403);
   assert.deepEqual((await json(await history(outsider,south),"other employee's own history"))
@@ -225,6 +264,10 @@ async function checkImage({employee,outsider}) {
   }
 }
 
+if(resume){
+  await resumeEmployeeCheck();
+  Deno.exit(0);
+}
 const actors=await setup();
 let failed=false;
 for (const [label,check] of [["employee sales and requests",checkEmployee],["manager workspace",checkManager],["private image",checkImage]]) {
