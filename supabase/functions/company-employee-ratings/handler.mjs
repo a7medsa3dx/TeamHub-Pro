@@ -17,6 +17,10 @@ const exact=(input,...fields)=>Object.keys(input).length===fields.length+1&&fiel
 
 function badgeAction(input,actor){
   switch(input.action){
+    case "get_badge_permission":
+      if(exact(input,"company_id")&&id(input.company_id))
+        return {name:"get_company_rating_badge_permission",args:{p_actor_id:actor,p_company_id:input.company_id.toLowerCase()}};
+      break;
     case "set_badge_permission":
       if(exact(input,"company_id","allowed")&&id(input.company_id)&&typeof input.allowed==="boolean")
         return {name:"set_company_rating_badge_permission",args:{p_actor_id:actor,
@@ -38,7 +42,7 @@ function badgeAction(input,actor){
   return null;
 }
 
-const BADGE_ACTIONS=new Set(["set_badge_permission","share_badge","revoke_badge","get_public_badge"]);
+const BADGE_ACTIONS=new Set(["get_badge_permission","set_badge_permission","share_badge","revoke_badge","get_public_badge"]);
 
 /** @param {{enabled?: () => boolean, badgePublicationEnabled?: () => boolean, badgeReadEnabled?: () => boolean, getUserClient?: Function, getServiceClient?: Function, allowedOrigins?: string[]}} options */
 export function buildCompanyEmployeeRatingsHandler({enabled=()=>false,badgePublicationEnabled=()=>false,
@@ -86,6 +90,7 @@ export function buildCompanyEmployeeRatingsHandler({enabled=()=>false,badgePubli
           if(data===null||(Number.isInteger(data)&&data>=1&&data<=5))return send({score:data});
           return failed();
         }
+        if(input.action==="get_badge_permission")return typeof data==="boolean"?send({allowed:data}):failed();
         if(input.action==="set_badge_permission"){
           return data===input.allowed?send({allowed:data}):failed();
         }

@@ -549,3 +549,12 @@ confirmation must send nothing, confirming sends only the selected company
 and rating, and account-wide withdrawal remains available in either case.
 The confirmation is not proof of current public visibility; the public
 profile display is a separate surface.
+
+Company owners/admins can inspect the current permission in Employees only
+with the separately default-off `TEAMHUB_COMPANY_RATING_BADGE_SETTINGS_ENABLED`
+client flag. Allowing requires the publication flags on client and service.
+Turning it off remains available if publication is paused, as long as the
+settings panel and base ratings service are available. Verify an owner/admin
+in two synthetic companies reads each policy independently and managers or
+members cannot see or change it. Turning on company permission is never
+employee consent.

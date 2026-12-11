@@ -20,6 +20,30 @@ alter table private.employee_rating_badge_consents enable row level security;
 revoke all on private.company_rating_badge_policies,private.employee_rating_badge_consents
   from public,anon,authenticated,service_role;
 
+-- Minimal current policy for the exact active company administrator; no ratings read.
+create or replace function public.get_company_rating_badge_permission(p_actor_id uuid,p_company_id uuid)
+returns boolean
+language plpgsql stable security definer
+set search_path = ''
+set row_security = off
+as $fn$
+begin
+  if p_actor_id is null or p_company_id is null then
+    raise exception using errcode='22023',message='Invalid badge permission lookup';
+  end if;
+  if not exists(
+    select 1 from public.companies c
+    join public.company_memberships m on m.company_id=c.id
+    join public.profiles p on p.id=m.user_id
+    where c.id=p_company_id and c.status='active' and m.user_id=p_actor_id
+      and m.role in ('owner','admin') and m.status='active'
+      and p.active is true and p.account_status='active'
+  ) then raise exception using errcode='42501',message='Badge permission not allowed'; end if;
+  return coalesce((select policy.allowed from private.company_rating_badge_policies policy
+    where policy.company_id=p_company_id),false);
+end;
+$fn$;
+
 create or replace function public.set_company_rating_badge_permission(p_actor_id uuid,p_company_id uuid,p_allowed boolean)
 returns boolean
 language plpgsql security definer
@@ -156,6 +180,8 @@ as $fn$
          or (b.blocker_id=p_profile_id and b.blocked_id=p_viewer_id));
 $fn$;
 
+revoke all on function public.get_company_rating_badge_permission(uuid,uuid) from public,anon,authenticated,service_role;
+grant execute on function public.get_company_rating_badge_permission(uuid,uuid) to service_role;
 revoke all on function public.set_company_rating_badge_permission(uuid,uuid,boolean) from public,anon,authenticated,service_role;
 revoke all on function public.share_own_rating_badge(uuid,uuid,uuid) from public,anon,authenticated,service_role;
 revoke all on function public.revoke_own_rating_badge(uuid) from public,anon,authenticated,service_role;

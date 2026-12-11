@@ -68,6 +68,14 @@ try{
     create table public.user_blocks(blocker_id uuid,blocked_id uuid,primary key(blocker_id,blocked_id));
   `);
   await db.exec(await readFile(new URL("../supabase/drafts/20261211_employee_rating_public_badge_policy.sql.draft",import.meta.url),"utf8"));
+  const getPolicy=(who,company,role="service_role")=>as(role,"select public.get_company_rating_badge_permission($1,$2) as allowed",[who,company]);
+  assert.deepEqual(await getPolicy(otherAdmin,north),[{allowed:false}]);
+  assert.deepEqual(await getPolicy(southManager,south),[{allowed:false}]);
+  for(const who of [manager,leader,employee,southManager])await assert.rejects(getPolicy(who,north),{code:"42501"});
+  await assert.rejects(getPolicy(otherAdmin,north,"authenticated"),{code:"42501"});
+  await db.query("update public.company_memberships set status='suspended' where company_id=$1 and user_id=$2",[north,otherAdmin]);
+  await assert.rejects(getPolicy(otherAdmin,north),{code:"42501"});
+  await db.query("update public.company_memberships set status='active' where company_id=$1 and user_id=$2",[north,otherAdmin]);
   const setPolicy=(who,company,allowed)=>as("service_role","select public.set_company_rating_badge_permission($1,$2,$3) as allowed",[who,company,allowed]);
   const share=(who,company,rating)=>as("service_role","select public.share_own_rating_badge($1,$2,$3) as shared",[who,company,rating]);
   const revoke=who=>as("service_role","select public.revoke_own_rating_badge($1) as revoked",[who]);
@@ -81,6 +89,8 @@ try{
   await assert.rejects(as("authenticated","select public.get_shared_employee_rating_score($1,$2)",[peer,employee]),{code:"42501"});
   await assert.rejects(as("authenticated","select * from private.employee_rating_badge_consents"),{code:"42501"});
   assert.deepEqual(await setPolicy(otherAdmin,north,true),[{allowed:true}]);
+  assert.deepEqual(await getPolicy(otherAdmin,north),[{allowed:true}]);
+  assert.deepEqual(await getPolicy(southManager,south),[{allowed:false}]);
   assert.deepEqual(await badge(peer),[{score:null}]); // company permission is not employee consent
   await assert.rejects(share(manager,north,a.id),{code:"42501"});
   await assert.rejects(share(employee,north,b.id),{code:"42501"});

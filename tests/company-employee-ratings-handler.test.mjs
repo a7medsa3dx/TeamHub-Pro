@@ -113,3 +113,15 @@ test("badge requests accept only exact expected fields and reject unverified or 
     assert.deepEqual(denied.calls,[["auth","Bearer fixture-token","fixture-token"]]);
   }
 });
+
+test("company badge permission exposes only the authorized boolean, even when publication is paused",async()=>{
+  const request={action:"get_badge_permission",company_id};
+  const f=fixture({data:false});
+  const response=await f.request(request);
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{allowed:false});
+  assert.deepEqual(f.calls.at(-1),["get_company_rating_badge_permission",{p_actor_id:actor,p_company_id:company_id}]);
+  assert.equal((await f.request({...request,allowed:true})).status,400);
+  assert.equal((await fixture({data:{allowed:true,feedback:"private"}}).request(request)).status,500);
+  assert.equal((await fixture({error:{code:"42501"}}).request(request)).status,403);
+});

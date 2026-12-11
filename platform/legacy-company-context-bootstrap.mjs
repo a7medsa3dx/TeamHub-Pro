@@ -9,6 +9,7 @@ import { installEmployeeReportCompanySelector } from "./employee-report-company-
 import { installEmployeeCompanyCustomers } from "./employee-company-customers-view.mjs";
 import { installEmployeePrivateRatings } from "./employee-private-ratings-view.mjs";
 import { installCompanyPrivateRatingAuthor } from "./company-private-rating-author-view.mjs";
+import { installCompanyRatingBadgePermission } from "./company-rating-badge-permission-view.mjs";
 import { createCompanyContextProvider } from "./company-context-provider.mjs";
 
 export function bootLegacyCompanyContext({
@@ -51,6 +52,7 @@ export function bootLegacyCompanyContext({
   installEmployeeCompanyCustomers({windowRef,provider,supabase});
   installEmployeePrivateRatings({windowRef,provider,supabase});
   installCompanyPrivateRatingAuthor({windowRef,provider,supabase});
+  installCompanyRatingBadgePermission({windowRef,provider,supabase});
 
   Promise.resolve()
     .then(() => provider.start())
