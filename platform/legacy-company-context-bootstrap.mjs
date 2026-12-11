@@ -8,6 +8,7 @@
 import { consumeCompanyInviteLink, installCompanyInviteLink } from "./company-invite-link.mjs";
 import { installEmployeeReportCompanySelector } from "./employee-report-company-selector.mjs";
 import { installCompanyEmployeeMonthlySales } from "./company-employee-monthly-sales-view.mjs";
+import { installEmployeeSaleRequestHistory } from "./company-employee-sale-request-history-view.mjs";
 import { installCompanyEmployeeInitialReport } from "./company-employee-initial-report-view.mjs";
 import { installEmployeeCompanyCustomers } from "./employee-company-customers-view.mjs";
 import { installEmployeePrivateRatings } from "./employee-private-ratings-view.mjs";
@@ -65,6 +66,7 @@ export function bootLegacyCompanyContext({
   installCompanyInviteLink({windowRef,provider,supabase,invite});
   installEmployeeReportCompanySelector({windowRef,provider});
   installCompanyEmployeeMonthlySales({windowRef,provider,supabase});
+  installEmployeeSaleRequestHistory({windowRef,provider,supabase});
   installCompanyEmployeeInitialReport({windowRef,provider,supabase});
   installEmployeeCompanyCustomers({windowRef,provider,supabase});
   installEmployeePrivateRatings({windowRef,provider,supabase});
