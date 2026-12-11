@@ -291,3 +291,19 @@ Do not guess links for older or partially populated rows. Confirm
 authorization and visibility against the real Data API before enabling
 the company mode; the fixture check alone does not verify production
 schemas, operational triggers or API integration.
+
+### Employee report submission prerequisites
+
+`20261211_company_employee_report_write_context.sql.draft` is internal and
+does not authorize or implement writes. It resolves the authenticated member,
+company, existing report and original campaign, current open campaign,
+reporting requirement, explicit exemption and deferral fields. The local
+report/customer smoke script tests this context with two synthetic companies.
+
+Do not use an exemption or an elapsed deadline as an inferred submission
+lock. The legacy UI describes those rules in terms of deductions; the
+deployed SQL trigger policy is not present in this checkout. Before wiring
+writes, recover the current insert/update trigger definitions and edit
+window, verify deadline and deferral handling against tenant schedules, and
+validate atomic storage of the report and its customer/application rows
+against isolated Staging. Company-mode employee reports remain read-only.
