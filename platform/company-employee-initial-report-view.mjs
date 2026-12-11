@@ -1,0 +1,147 @@
+import {captureCompanyAttendanceScope} from "./company-attendance-client.mjs";
+import {loadCompanyEmployeeReports} from "./company-employee-reports-client.mjs";
+import {checkCompanyEmployeeReportCounts} from "./company-employee-report-payload.mjs";
+import {resolveTenantDashboardRoute} from "./company-dashboard-entry.mjs";
+
+const ID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const day=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+
+export async function submitCompanyInitialReport({supabase,scope,current,token,report}){
+  if(!current()||!scope.isCurrent())return null;
+  const counts=checkCompanyEmployeeReportCounts(report);
+  const company=scope.companyId,campaign=report.campaign_id,date=report.report_date;
+  if(typeof token!=="string"||!token.trim()||!ID.test(campaign??"")||!ID.test(company??"")||
+    counts.with_them!==0||typeof date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("Check the report context.");
+  const {data,error}=await supabase.functions.invoke("company-employee-daily-report",{
+    headers:{Authorization:"Bearer "+token},
+    body:{company_id:company,campaign_id:campaign,report_date:date,...counts,notes:report.notes},
+  });
+  if(!current()||!scope.isCurrent())return null;
+  if(error||data?.success!==true||!ID.test(data.report_id??"")||data.company_id!==company||
+    data.campaign_id!==campaign||data.report_date!==date)throw new Error("Report was not confirmed.");
+  return data.report_id;
+}
+
+export function installCompanyEmployeeInitialReport({windowRef=globalThis.window,provider,supabase,
+  enabled=windowRef?.TEAMHUB_COMPANY_EMPLOYEE_INITIAL_REPORT_ENABLED===true}={}){
+  if(enabled!==true||provider?.enabled!==true||!supabase?.auth?.getSession)return null;
+  const doc=windowRef.document,dashboard=doc?.getElementById("employeeDashboardSection"),
+    pane=dashboard?.querySelector('.emp-tab[data-tab="report"]');
+  if(!pane)return null;
+  const tr=(ar,en)=>(windowRef.getAppLocale?.()??doc.documentElement.lang)==="en"?en:ar;
+  const el=tag=>doc.createElement(tag);
+  const panel=el("details"),title=el("summary"),status=el("p"),campaignLabel=el("p"),form=el("form"),total=el("p"),notes=el("textarea");
+  const refresh=el("button"),submit=el("button");
+  refresh.type="button";submit.type="submit";submit.setAttribute("data-confirm-initial-report","");refresh.className=submit.className="btn sec";
+  panel.className="card";panel.setAttribute("data-company-employee-initial-report","");
+  title.textContent=tr("إرسال تقرير اليوم الأول","Submit first daily report");status.setAttribute("role","status");
+  submit.textContent=tr("راجع وأرسل","Review and submit");refresh.textContent=tr("حدّث التقرير","Refresh report");
+  const field=(input,ar,en)=>{const label=el("label");label.textContent=tr(ar,en)+" ";label.append(input);return label;};
+  notes.maxLength=4000;
+  const definitions=[["interested","مهتم","Interested"],["no_reply","لم يرد","No reply"],["not_interested","غير مهتم","Not interested"]];
+  const counts=definitions.map(([key,ar,en])=>{
+    const input=el("input");input.type="number";input.min="0";input.max="2147483647";input.step="1";input.dataset.reportCount=key;input.value="0";input.required=true;
+    form.append(field(input,ar,en));return {key,input};
+  });
+  form.append(total,field(notes,"ملاحظات","Notes"),submit);
+  panel.append(title,campaignLabel,status,form,refresh);pane.append(panel);
+  let scope=null,active=null,openCampaign=null,revision=0,busy=false,closed=false;
+  const visible=()=>!dashboard.hidden&&!dashboard.classList.contains("hidden")&&pane.classList.contains("on")&&doc.body?.dataset?.preview!=="1";
+  const current=ticket=>!closed&&ticket===revision&&visible()&&panel.open&&scope?.isCurrent();
+  function countValues(){return Object.fromEntries(counts.map(({key,input})=>[key,input.valueAsNumber]));}
+  function showTotal(){
+    const n=Object.values(countValues()).reduce((sum,value)=>sum+value,0);
+    total.textContent=tr("إجمالي الرسائل: ","Total messages: ")+(Number.isSafeInteger(n)?n:"—");
+  }
+  function clear(){
+    revision++;openCampaign=null;busy=false;form.hidden=true;notes.value="";
+    for(const {input} of counts)input.value="0";
+    showTotal();campaignLabel.textContent="";status.textContent="";refresh.disabled=submit.disabled=false;
+  }
+  function sync(){
+    if(closed)return;
+    const snap=provider.getSnapshot(),next=snap.company?.active;
+    const route=visible()?resolveTenantDashboardRoute(snap,snap.userId):null;
+    if(route?.shell!=="employee"||next!==active){
+      panel.open=false;clear();scope=null;active=null;
+      if(route?.shell==="employee"){
+        try{scope=captureCompanyAttendanceScope(provider,snap.userId);active=next;}catch{ /* Remain closed. */ }
+      }
+    }
+    panel.hidden=!scope||!visible();
+  }
+  async function session(still,employeeId){
+    const {data,error}=await supabase.auth.getSession();
+    if(!still())return null;
+    const session=data?.session;
+    if(error||session?.user?.id!==employeeId||session.user.is_anonymous===true||
+      typeof session.access_token!=="string"||!session.access_token)throw new Error("Verify employee session.");
+    return session.access_token;
+  }
+  async function load(notice=""){
+    if(!current(revision)||busy)return;
+    clear();const ticket=revision,captured=scope,date=day();
+    const still=()=>current(ticket)&&scope===captured&&day()===date;
+    busy=true;refresh.disabled=true;status.textContent=tr("جارٍ مراجعة تقرير اليوم…","Checking today’s report…");
+    try{
+      if(!await session(still,captured.employeeId)||!still())return;
+      const info=await loadCompanyEmployeeReports({supabase,contextProvider:provider,employeeId:captured.employeeId,today:date});
+      if(!still()||!info?.isCurrent()||!await session(still,captured.employeeId)||!still())return;
+      if(notice){status.textContent=notice;return;}
+      if(!info.required||info.todayReport||!ID.test(info.campaign?.id??"")||!info.campaign.title?.trim()){
+        status.textContent=!info.required?tr("التقرير مش مطلوب.","Report not required."):
+          info.todayReport?tr("تقرير اليوم متسجل بالفعل.","Today’s report was already recorded."):
+          tr("مفيش حملة مفتوحة ممكن تبعت عليها.","No verified open campaign for submission.");
+        return;
+      }
+      openCampaign={id:info.campaign.id,name:info.campaign.title.trim().slice(0,120),date};
+      campaignLabel.textContent=tr("الحملة: ","Campaign: ")+openCampaign.name+" · "+date;
+      status.textContent=tr("النموذج ده للتقارير اللي مفيهاش عملاء مرتبطين.","Use this form for reports without linked customers.");
+      form.hidden=false;
+    }catch{if(still())status.textContent=tr("مقدرناش نحمّل تقرير اليوم. حدّث التقرير.","Could not load today’s report. Refresh and try again.");}
+    finally{if(current(ticket)){busy=false;refresh.disabled=false;}}
+  }
+  async function send(){
+    if(!current(revision)||busy||form.hidden||!openCampaign||openCampaign.date!==day())return;
+    const captured=scope,chosen=openCampaign,ticket=revision;
+    const still=()=>current(ticket)&&scope===captured&&openCampaign===chosen&&day()===chosen.date;
+    const values=countValues(),n=Object.values(values).reduce((sum,value)=>sum+value,0);
+    let report;
+    try{report={...checkCompanyEmployeeReportCounts({...values,total_messages:n,with_them:0}),
+      campaign_id:chosen.id,report_date:chosen.date,notes:notes.value.trim()||null};}
+    catch{status.textContent=tr("اكتب أعداد صحيحة وإجمالي أكبر من صفر.","Enter whole numbers with a positive total.");return;}
+    const name=active?.company?.name??"";
+    const detail=[name,chosen.name,chosen.date,tr("الإجمالي: ","Total: ")+n].join(" · ");
+    if(!windowRef.confirm(tr("تأكيد إرسال: ","Confirm report submission: ")+detail)||!still())return;
+    busy=true;submit.disabled=refresh.disabled=true;
+    status.textContent=tr("جارٍ إرسال التقرير…","Submitting report…");
+    try{
+      const token=await session(still,captured.employeeId);
+      if(!token||!still())return;
+      const receipt=await submitCompanyInitialReport({supabase,scope:captured,current:still,token,report});
+      if(!receipt||!still()||!await session(still,captured.employeeId)||!still())return;
+      clear();
+      void windowRef.Emp?.renderReport?.();
+      await load(tr("تم إرسال تقرير اليوم.","Today’s report was submitted."));
+    }catch{
+      if(!still())return;
+      clear();status.textContent=tr("مقدرناش نأكد الإرسال. حدّث التقرير قبل أي محاولة.","Submission unconfirmed. Refresh the report before trying again.");
+    }finally{
+      if(current(ticket)){
+        busy=false;submit.disabled=refresh.disabled=false;
+        if(day()!==chosen.date){clear();status.textContent=tr("التاريخ اتغيّر. حدّث التقرير.","The date changed. Refresh the report.");}
+      }
+    }
+  }
+  panel.addEventListener("toggle",()=>panel.open?void load():clear());
+  form.addEventListener("submit",event=>{event.preventDefault();void send();});
+  form.addEventListener("input",showTotal);refresh.addEventListener("click",()=>void load());
+  windowRef.addEventListener("teamhub:company-context-change",sync);
+  const observer=typeof windowRef.MutationObserver==="function"?new windowRef.MutationObserver(sync):null;
+  observer?.observe(pane,{attributes:true,attributeFilter:["class"]});
+  observer?.observe(dashboard,{attributes:true,attributeFilter:["class","hidden"]});
+  if(doc.body)observer?.observe(doc.body,{attributes:true,attributeFilter:["data-preview"]});
+  sync();
+  return Object.freeze({destroy(){closed=true;clear();observer?.disconnect();panel.remove();
+    windowRef.removeEventListener("teamhub:company-context-change",sync);}});
+}

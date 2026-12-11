@@ -19,7 +19,7 @@ export async function loadCompanyEmployeeReports({supabase,contextProvider,emplo
   const [current, history, campaign] = await Promise.all([
     reports().eq("report_date",today).maybeSingle(),
     reports().lt("report_date",today).order("report_date",{ascending:false}).order("id").limit(8),
-    read("ad_campaigns","company_id,title,starts_on,ends_on")
+    read("ad_campaigns","id,company_id,title,starts_on,ends_on")
       .eq("status","open").is("archived_at",null).lte("starts_on",today).maybeSingle()
   ]);
   if (!scope.isCurrent()) return null;

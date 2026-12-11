@@ -31,19 +31,23 @@ const staticPreview=async(req,res)=>{
       if(html.split(marker).length!==2)throw new Error("Company bootstrap test anchor missing");
       // Enable only in this temporary, loopback-served browser fixture.
       file=html.replace(marker,
-        "window.TEAMHUB_COMPANY_OFFSITE_ATTENDANCE_ENABLED = true; window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; window.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED = true; window.TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED = true; window.TEAMHUB_PRIVATE_EMPLOYEE_RATINGS_ENABLED = true; "+(badgeFixture?"window.TEAMHUB_EMPLOYEE_RATING_BADGE_PUBLICATION_ENABLED = true; ":"")+(leaveRequestFixture?"window.TEAMHUB_EMPLOYEE_LEAVE_REQUESTS_ENABLED = true; ":"")+marker.replace("false","true"));
+        "window.TEAMHUB_COMPANY_OFFSITE_ATTENDANCE_ENABLED = true; window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; window.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED = true; window.TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED = true; window.TEAMHUB_PRIVATE_EMPLOYEE_RATINGS_ENABLED = true; "+(initialReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_INITIAL_REPORT_ENABLED = true; ":"")+(badgeFixture?"window.TEAMHUB_EMPLOYEE_RATING_BADGE_PUBLICATION_ENABLED = true; ":"")+(leaveRequestFixture?"window.TEAMHUB_EMPLOYEE_LEAVE_REQUESTS_ENABLED = true; ":"")+marker.replace("false","true"));
     }
     const mime={".mjs":"text/javascript",".html":"text/html; charset=utf-8",".png":"image/png",".ico":"image/x-icon"};
     res.writeHead(200,{"Content-Type":mime[extname(name)]??"application/octet-stream","Cache-Control":"no-store"}).end(file);
   }catch{res.writeHead(404).end();}
 };
 const leaveRequestFixture=process.env.TEAMHUB_TEST_EMPLOYEE_LEAVE_REQUESTS==="1";
+const initialReportFixture=process.env.TEAMHUB_TEST_EMPLOYEE_INITIAL_REPORT==="1";
 const badgeFixture=process.env.TEAMHUB_TEST_RATING_BADGE_PUBLICATION==="1";
 const employee="00000000-0000-4000-8000-000000000001";
 const companies=[
   {id:"00000000-0000-4000-8000-000000000011",name:"Fixture North",role:"member"},
   {id:"00000000-0000-4000-8000-000000000022",name:"Fixture South",role:"member"},
 ];
+const campaigns=companies.map((_,i)=>"00000000-0000-4000-8000-0000000002"+String(i+1).padStart(2,"0"));
+const firstReportId="00000000-0000-4000-8000-000000000042";
+const firstReportCalls=[];let firstReportMode=false,submittedFirstReport=null;
 const profile={id:employee,full_name:"Synthetic employee",username:"fixture",employee_code:"TEST001",
   role:"owner",job_title:"Test only",active:true,avatar_url:null};
 const user={id:employee,aud:"authenticated",role:"authenticated",email:"fixture@example.invalid",app_metadata:{},
@@ -118,6 +122,16 @@ try{
       const row=recordedLeave.get(body.request_id);
       if(row.company!==company.id)return reply(409,{code:"CONFLICT"});
       return reply(200,{success:true,company_id:company.id,request:row.receipt});
+    }
+    if(url.pathname==="/functions/v1/company-employee-daily-report"){
+      const chunks=[];for await(const chunk of req)chunks.push(chunk);
+      const body=JSON.parse(Buffer.concat(chunks).toString());firstReportCalls.push(body);
+      if(!firstReportMode||method!=="POST"||auth!=="Bearer "+token||body.company_id!==companies[1].id||
+         body.campaign_id!==campaigns[1]||body.report_date!==cairoDay||body.with_them!==0||"employee_id" in body)
+        return reply(403,{code:"FIXTURE_SCOPE_MISMATCH"});
+      if(submittedFirstReport)return reply(409,{code:"REPORT_RELOAD_REQUIRED"});
+      submittedFirstReport=body;
+      return reply(201,{success:true,company_id:body.company_id,campaign_id:body.campaign_id,report_date:body.report_date,report_id:firstReportId});
     }
     if(url.pathname==="/functions/v1/employee-attendance"){
       const chunks=[];for await(const chunk of req)chunks.push(chunk);
@@ -199,9 +213,13 @@ try{
         if(!company||auth!=="Bearer "+token||method!=="GET"||
           (table!=="ad_campaigns"&&q.get("employee_id")!=="eq."+employee))return reply(403,{message:"Fixture scope mismatch"});
         if(table==="employee_task_settings")return rows([{setting_value:true}]);
-        if(table==="ad_campaigns")return rows([{company_id:scope,title:company.name+" campaign",starts_on:"2026-01-01",ends_on:null}]);
+        if(table==="ad_campaigns")return rows([{id:campaigns[companies.indexOf(company)],company_id:scope,title:company.name+" campaign",starts_on:"2026-01-01",ends_on:null}]);
         const day=q.get("report_date");
         if(!day?.startsWith("eq."))return rows([]);
+        if(firstReportMode&&scope===companies[1].id){
+          if(!submittedFirstReport)return rows([]);
+          return rows([{...submittedFirstReport,employee_id:employee,campaign_title_snapshot:company.name}]);
+        }
         let note=company.name+" report";
         if(holdNorth&&scope===companies[0].id){
           holdNorth=false;note="Late North response";
@@ -461,6 +479,35 @@ try{
   // Move back before checking that THIS workspace's role change closes its shell.
   await reportsNav.click();await choose(companies[0].name);
   await box.getByText("Fixture North report",{exact:true}).waitFor();
+  if(initialReportFixture){
+    firstReportMode=true;
+    await choose(companies[1].name);
+    await box.getByText("No report submitted today.").waitFor();
+    const first=page.locator("[data-company-employee-initial-report]");
+    await first.locator("summary").click();
+    await first.getByText(/Campaign: Fixture South campaign/).waitFor();
+    await first.locator('[data-report-count="interested"]').fill("3");
+    await first.locator('[data-report-count="no_reply"]').fill("2");
+    await first.locator('[data-report-count="not_interested"]').fill("1");
+    await first.getByLabel("Notes",{exact:true}).fill("Fixture first report note");
+    assert.equal(firstReportCalls.length,0);
+    const send=first.locator("[data-confirm-initial-report]");
+    page.once("dialog",dialog=>dialog.dismiss());await send.click();
+    assert.equal(firstReportCalls.length,0);
+    page.once("dialog",async dialog=>{
+      assert.match(dialog.message(),/Fixture South · Fixture South campaign/);
+      await dialog.accept();
+    });
+    await send.click();
+    await first.getByRole("status").filter({hasText:"Today’s report was submitted."}).waitFor();
+    await box.getByText("Fixture first report note",{exact:true}).waitFor();
+    assert.deepEqual(firstReportCalls,[{company_id:companies[1].id,campaign_id:campaigns[1],report_date:cairoDay,
+      total_messages:6,interested:3,no_reply:2,not_interested:1,with_them:0,notes:"Fixture first report note"}]);
+    await send.waitFor({state:"hidden"});
+    await choose(companies[0].name);
+    await box.getByText("Fixture North report",{exact:true}).waitFor();
+    assert.doesNotMatch(await first.textContent(),/Today’s report was submitted/);
+  }
   // If the selected tenant role changes, the prior role's shell and data
   // must close, even when this identity is a legacy global owner.
   northRole="admin";
@@ -506,7 +553,7 @@ try{
   assert.equal((await leaves.textContent())?.trim(),"");
   if(leaveRequestFixture)await requestPanel.waitFor({state:"hidden"});
   assert.ok(intercepted.every(url=>!url.includes(".supabase.co")));
-  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503, and a scoped offsite shift from start to checkout. All Auth/API responses are synthetic.");
+  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503, and a scoped offsite shift from start to checkout"+(initialReportFixture?", plus a confirmed first daily report":"")+". All Auth/API responses are synthetic.");
 }finally{
   releaseNorth();releaseAttendance();releaseLeave();
   await browser?.close();

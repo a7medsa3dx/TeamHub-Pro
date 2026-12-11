@@ -18879,7 +18879,7 @@ async function renderEmployeeCompanyReports(box,provider,view) {
           : tr('مفيش حملة مفتوحة النهارده.', 'No open campaign today.')) + '</p>';
       box.innerHTML = '<h3>' + (date === today ? tr('تقرير اليوم','Today’s report') : esc(date)) + '</h3>' +
         (date === today && data.campaign ? '<p>' + tr('الحملة المفتوحة: ', 'Open campaign: ') + esc(data.campaign.title || '—') + '</p>' : '') +
-        summary + '<p class="muted">' + tr('عرض فقط. الإرسال والتعديل لسه مش متاحين في وضع الشركات.', 'Read only. Submitting and editing are not available in company mode yet.') + '</p>' +
+        summary + '<p class="muted">' + tr('القسم ده لعرض تقاريرك فقط.', 'This section shows your report history.') + '</p>' +
         '<div class="row">' + (date !== today ? '<button class="btn sec" type="button" data-company-report-day="' + today + '">' + tr('النهارده','Today') + '</button>' : '') +
         data.history.filter(report => report.report_date !== date).map(report =>
           '<button class="btn sec" type="button" data-company-report-day="' + esc(report.report_date) + '">' +

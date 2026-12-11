@@ -6,6 +6,7 @@
  * event-driven seam and never rewrites the legacy profile or data access.
  */
 import { installEmployeeReportCompanySelector } from "./employee-report-company-selector.mjs";
+import { installCompanyEmployeeInitialReport } from "./company-employee-initial-report-view.mjs";
 import { installEmployeeCompanyCustomers } from "./employee-company-customers-view.mjs";
 import { installEmployeePrivateRatings } from "./employee-private-ratings-view.mjs";
 import { installEmployeeCompanyUpcomingLeaves } from "./employee-company-upcoming-leaves.mjs";
@@ -59,6 +60,7 @@ export function bootLegacyCompanyContext({
   windowRef.teamHubCompanyContextProvider = provider;
   if (provider.enabled) windowRef.teamHubCompanyDashboardEntry = installCompanyDashboardEntry({windowRef,provider,onAccessRevoked,onWorkspaceChanged});
   installEmployeeReportCompanySelector({windowRef,provider});
+  installCompanyEmployeeInitialReport({windowRef,provider,supabase});
   installEmployeeCompanyCustomers({windowRef,provider,supabase});
   installEmployeePrivateRatings({windowRef,provider,supabase});
   installEmployeeCompanyUpcomingLeaves({windowRef,provider,supabase});

@@ -149,3 +149,11 @@ deductions and deferrals remain separate. The new RPC has no execution
 grants, including service role, in the draft. A future isolated staging
 procedure must verify prerequisites and explicitly approve enabling the
 service; the local fixture grants service execution only in disposable SQL.
+
+The employee's Reports tab has a separately default-off initial submission
+form (`TEAMHUB_COMPANY_EMPLOYEE_INITIAL_REPORT_ENABLED`). It pins the company,
+employee session, campaign and Cairo date, computes total messages from the
+three supported categories, and confirms exact scope before sending. It only
+offers a new report when no report is recorded for that day. A doubtful or
+conflicting receipt clears the form until the employee refreshes. Later
+edits and reports with linked customers remain disabled in this form.
