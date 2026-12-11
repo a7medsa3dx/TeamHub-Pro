@@ -40,3 +40,30 @@ export async function loadCompanyManagerReports({supabase,contextProvider,date,p
   results.sort((a,b) => String(a.employeeName ?? "").localeCompare(String(b.employeeName ?? "")) || String(a.id).localeCompare(String(b.id)));
   return {rows:results,isCurrent:scope.isCurrent};
 }
+
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+export async function loadCompanyManagerReportDetail({supabase,contextProvider,date,policyDate,reportId,employeeId,loadEmployeeChoices}) {
+  if (!validDay(date) || !validDay(policyDate) || date > policyDate ||
+      ![reportId,employeeId].every(id => typeof id === "string" && UUID.test(id))) throw new Error("Invalid report selection.");
+  const scope = captureCompanyAdminScope(contextProvider);
+  const read = (table,columns) => supabase.from(table).select(columns).eq("company_id",scope.companyId);
+  const [employees,setting] = await Promise.all([
+    loadEmployeeChoices({activeOnly:false}),
+    read("employee_task_settings","setting_value").eq("employee_id",employeeId)
+      .eq("setting_key","reports_visible_to_manager").lte("effective_from",policyDate)
+      .order("effective_from",{ascending:false}).order("updated_at",{ascending:false}).limit(1).maybeSingle()
+  ]);
+  if (!scope.isCurrent()) return null;
+  if (setting.error) throw setting.error;
+  const employee = employees?.find(person => person.id === employeeId);
+  if (!employee || (setting.data?.setting_value ?? true) !== true) {
+    return {report:null,isCurrent:scope.isCurrent};
+  }
+  const {data,error} = await read("daily_reports",fieldList + ",company_id,notes")
+    .eq("id",reportId).eq("employee_id",employeeId).eq("report_date",date).maybeSingle();
+  if (!scope.isCurrent()) return null;
+  if (error) throw error;
+  if (data && (data.company_id !== scope.companyId || data.id !== reportId || data.employee_id !== employeeId ||
+    data.report_date !== date)) throw new Error("Invalid company report detail.");
+  return {report:data ? {...data,employeeName:employee.full_name} : null,isCurrent:scope.isCurrent};
+}

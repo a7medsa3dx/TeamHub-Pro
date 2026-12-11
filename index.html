@@ -15668,14 +15668,25 @@ window.addEventListener('teamhub:company-context-change', event => {
 });
 
 function ownerCompanyReportRows(rows, en) {
-  const labels = en ? ['Employee','Campaign','Total','Interested','No reply','Not interested','With them'] :
-    ['الموظف','الحملة','الإجمالي','مهتم','لم يرد','غير مهتم','معاهم'];
+  const labels = en ? ['Employee','Campaign','Total','Interested','No reply','Not interested','With them','Details'] :
+    ['الموظف','الحملة','الإجمالي','مهتم','لم يرد','غير مهتم','معاهم','التفاصيل'];
   if (!rows.length) return '<div class="empty">' + (en ? 'No visible reports for this date.' : 'لا توجد تقارير ظاهرة في التاريخ ده.') + '</div>';
   const metrics = ['total_messages','interested','no_reply','not_interested','with_them'];
   return '<div class="home-attendance-table-wrap"><table class="home-attendance-table"><thead><tr>' +
     labels.map(label => '<th>' + label + '</th>').join('') + '</tr></thead><tbody>' + rows.map(row =>
       '<tr><td><b>' + esc(row.employeeName || '—') + '</b></td><td>' + esc(row.campaign_title_snapshot || '—') + '</td>' +
-      metrics.map(key => '<td>' + num(row[key] ?? 0) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
+      metrics.map(key => '<td>' + num(row[key] ?? 0) + '</td>').join('') +
+      (row.id ? '<td><button type="button" class="btn sec" data-company-report="' + esc(row.id) + '">' +
+        (en ? 'Open' : 'فتح') + '</button></td>' : '<td></td>') + '</tr>').join('') + '</tbody></table></div>';
+}
+
+function ownerCompanyReportDetail(report, en) {
+  if (!report) return '<p>' + (en ? 'Report is no longer available.' : 'التقرير مش متاح دلوقتي.') + '</p>';
+  return '<h4>' + esc(report.employeeName || '—') + '</h4><p class="muted">' +
+    esc(report.campaign_title_snapshot || '—') + ' · ' + esc(report.report_date) + '</p><p>' +
+    (en ? 'Total messages: ' : 'إجمالي الرسائل: ') + num(report.total_messages ?? 0) + '</p>' +
+    '<h5>' + (en ? 'Report notes' : 'ملاحظات التقرير') + '</h5><p style="white-space:pre-wrap;overflow-wrap:anywhere">' +
+    esc(report.notes || (en ? 'No notes.' : 'لا توجد ملاحظات.')) + '</p>';
 }
 
 async function renderOwnerCompanyReports(sec, provider, viewId) {
@@ -15685,11 +15696,26 @@ async function renderOwnerCompanyReports(sec, provider, viewId) {
     en ? 'Read-only daily summary for the selected company.' : 'ملخص يومي للعرض فقط للشركة المختارة.') +
     '<div class="card"><label for="rpCompanyDate">' + (en ? 'Report date' : 'تاريخ التقرير') +
     '</label><input type="date" id="rpCompanyDate" value="' + today + '" max="' + today + '"></div>' +
-    '<div id="rpCompanyResults" class="card" aria-live="polite"></div>';
+    '<div id="rpCompanyResults" class="card" aria-live="polite"></div>' +
+    '<section id="rpCompanyDetail" class="card" aria-live="polite" hidden></section>';
   const input = $('rpCompanyDate'), box = $('rpCompanyResults');
-  let requestId = 0;
+  const detail = $('rpCompanyDetail');
+  let requestId = 0, detailId = 0, openReport = null;
+  if (detail) detail.onclick = event => {
+    if (!event.target.closest('[data-close-company-report]')) return;
+    ++detailId;
+    detail.hidden = true;
+    detail.replaceChildren();
+  };
+  box.onclick = event => {
+    const button = event.target.closest('[data-company-report]');
+    if (button && openReport) void openReport(button.dataset.companyReport);
+  };
   const load = async () => {
     const id = ++requestId, date = input.value;
+    ++detailId;
+    openReport = null;
+    if (detail) { detail.hidden = true; detail.replaceChildren(); }
     const active = provider?.getSnapshot?.()?.company?.active;
     const current = () => ownerReportsLoadId === viewId && input.isConnected && requestId === id &&
       input.value === date && provider?.getSnapshot?.()?.company?.active === active;
@@ -15699,13 +15725,35 @@ async function renderOwnerCompanyReports(sec, provider, viewId) {
     }
     box.textContent = en ? 'Loading reports…' : 'جارٍ تحميل التقارير…';
     try {
-      const { loadCompanyManagerReports } = await import("./platform/company-manager-reports-client.mjs");
+      const { loadCompanyManagerReports, loadCompanyManagerReportDetail } = await import("./platform/company-manager-reports-client.mjs");
       if (!current()) return;
       const result = await loadCompanyManagerReports({
         supabase:db, contextProvider:provider, date, policyDate:cairoToday(),
         loadEmployeeChoices:loadCompanyAdminEmployeeChoices
       });
-      if (current() && result?.isCurrent()) box.innerHTML = ownerCompanyReportRows(result.rows,en);
+      if (!current() || !result?.isCurrent()) return;
+      box.innerHTML = ownerCompanyReportRows(result.rows,en);
+      const visibleRows = new Map(result.rows.map(row => [row.id,row]));
+      openReport = async reportId => {
+        const row = visibleRows.get(reportId);
+        if (!detail || !row || !current() || !result.isCurrent()) return;
+        const selected = ++detailId;
+        const canRender = () => current() && result.isCurrent() && selected === detailId;
+        const close = '<button type="button" class="btn sec" data-close-company-report>' + (en ? 'Close' : 'إغلاق') + '</button>';
+        detail.hidden = false;
+        detail.innerHTML = close + '<p>' + (en ? 'Opening report…' : 'جارٍ فتح التقرير…') + '</p>';
+        try {
+          const response = await loadCompanyManagerReportDetail({
+            supabase:db, contextProvider:provider, date, policyDate:cairoToday(),
+            reportId, employeeId:row.employee_id, loadEmployeeChoices:loadCompanyAdminEmployeeChoices
+          });
+          if (canRender() && response?.isCurrent()) detail.innerHTML = close + ownerCompanyReportDetail(response.report,en);
+        } catch (error) {
+          if (!canRender()) return;
+          console.warn('[TEAMHUB] Company report detail failed:', error);
+          detail.innerHTML = close + '<p>' + (en ? 'Report could not open.' : 'تعذر فتح التقرير.') + '</p>';
+        }
+      };
     } catch (error) {
       if (!current()) return;
       console.warn('[TEAMHUB] Company daily reports failed:', error);

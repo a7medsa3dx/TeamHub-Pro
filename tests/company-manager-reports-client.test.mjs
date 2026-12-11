@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import {readFileSync} from "node:fs";
-import {loadCompanyManagerReports} from "../platform/company-manager-reports-client.mjs";
+import {loadCompanyManagerReports,loadCompanyManagerReportDetail} from "../platform/company-manager-reports-client.mjs";
 
 const companyId="11111111-1111-4111-8111-111111111111", userId="22222222-2222-4222-8222-222222222222";
 const day="2026-12-10", today="2026-12-11";
@@ -20,7 +20,8 @@ function setup() {
     supabase:{from(table){
       const c={table,args:[]};calls.push(c);
       const q={};
-      for(const name of ["select","eq","lte","in","order"]) q[name]=(...args)=>(c.args.push([name,...args]),q);
+      for(const name of ["select","eq","lte","in","order","limit"]) q[name]=(...args)=>(c.args.push([name,...args]),q);
+      q.maybeSingle=async()=>({data:rows[table][0]??null});
       q.range=async(start,end)=>({data:rows[table].slice(start,end+1)});
       return q;
     }}};
@@ -78,4 +79,73 @@ test("selected company report navigation renders read-only summaries and drops e
   assert.match(results.innerHTML,/New date/);
   assert.doesNotMatch(results.innerHTML,/Old date|data-open-report/);
   assert.doesNotMatch(sec.innerHTML,/rpExport/);
+});
+
+
+const reportId="33333333-3333-4333-8333-333333333333", employeeId="44444444-4444-4444-8444-444444444444";
+function detailSetup() {
+  const state=setup();
+  state.options={...state.options,reportId,employeeId,loadEmployeeChoices:async()=>[{id:employeeId,full_name:"Staff"}]};
+  state.rows.daily_reports=[{company_id:companyId,employee_id:employeeId,id:reportId,report_date:day,notes:"Private report notes"}];
+  state.rows.employee_task_settings=[{setting_value:true}];
+  return state;
+}
+test("detail rechecks visibility and scopes notes to the exact company, report, employee and day",async()=>{
+  const {options,calls}=detailSetup();
+  const result=await loadCompanyManagerReportDetail(options);
+  assert.equal(result.report.notes,"Private report notes");
+  assert.equal(result.report.employeeName,"Staff");
+  assert.deepEqual(calls[1].args.filter(a=>a[0]==="eq"),[
+    ["eq","company_id",companyId],["eq","id",reportId],["eq","employee_id",employeeId],["eq","report_date",day]
+  ]);
+  assert.doesNotMatch(calls[1].args[0][1],/\*|phone/);
+});
+test("hidden member, departed scope and unavailable roster cannot trigger a detail read",async()=>{
+  const hidden=detailSetup();
+  hidden.rows.employee_task_settings=[{setting_value:false}];
+  assert.equal((await loadCompanyManagerReportDetail(hidden.options)).report,null);
+  assert.deepEqual(hidden.calls.map(c=>c.table),["employee_task_settings"]);
+  const stale=detailSetup();
+  const pending=loadCompanyManagerReportDetail(stale.options);
+  stale.snapshot.company.active={id:"different"};
+  assert.equal(await pending,null);
+  assert.deepEqual(stale.calls.map(c=>c.table),["employee_task_settings"]);
+  const missing=detailSetup();
+  assert.equal((await loadCompanyManagerReportDetail({...missing.options,loadEmployeeChoices:async()=>[]})).report,null);
+  assert.equal(missing.calls.length,1);
+});
+test("detail UI opens only a listed report and clears notes when a different date is selected",async()=>{
+  const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+  const block=html.slice(html.indexOf("let ownerReportsLoadId = 0;"),html.indexOf("async function loadReports()"));
+  const input={isConnected:true,value:today}, list={textContent:"",innerHTML:""};
+  const detail={innerHTML:"",hidden:true,replaceChildren(){this.innerHTML="";}};
+  const els={reportsSection:{},rpCompanyDate:input,rpCompanyResults:list,rpCompanyDetail:detail};
+  let resolveDetail;
+  const requests=[];
+  const snapshot={company:{active:{id:companyId}}};
+  const ctx={window:{addEventListener(){},teamHubCompanyContextProvider:{enabled:true,getSnapshot:()=>snapshot}},
+    Owner:{},$:id=>els[id],db:{from(){throw Error("Legacy read");}},cairoToday:()=>today,
+    getAppLocale:()=>"en",esc:String,num:String,pageHead:(title)=>title,console:{warn(){}},
+    loadCompanyAdminEmployeeChoices(){},
+    mockList:async()=>({rows:[{id:reportId,employee_id:employeeId,employeeName:"Staff"}],isCurrent:()=>true}),
+    mockDetail:args=>{requests.push(args);return new Promise(resolve=>{resolveDetail=resolve;});}};
+  vm.runInNewContext(block.replace('import("./platform/company-manager-reports-client.mjs")',
+    'Promise.resolve({loadCompanyManagerReports:mockList,loadCompanyManagerReportDetail:mockDetail})'),ctx);
+  await ctx.Owner.renderReports();
+  const click=id=>list.onclick({target:{closest:()=>({dataset:{companyReport:id}})}});
+  click("not-listed");
+  assert.equal(requests.length,0);
+  click(reportId);
+  assert.equal(requests.length,1);
+  assert.equal(requests[0].date,today);
+  resolveDetail({report:{notes:"Visible notes",report_date:today},isCurrent:()=>true});
+  await new Promise(setImmediate);
+  assert.match(detail.innerHTML,/Visible notes/);
+  click(reportId);
+  input.value=day;
+  await input.onchange();
+  resolveDetail({report:{notes:"Stale notes",report_date:today},isCurrent:()=>true});
+  await new Promise(setImmediate);
+  assert.equal(detail.hidden,true);
+  assert.equal(detail.innerHTML,"");
 });
