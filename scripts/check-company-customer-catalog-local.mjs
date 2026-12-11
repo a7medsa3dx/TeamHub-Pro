@@ -1,0 +1,66 @@
+/** Check the actual aggregate view in an isolated synthetic PostgreSQL database. */
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {pathToFileURL} from "node:url";
+const {PGlite}=await import(process.env.TEAMHUB_PGLITE_MODULE ?
+  pathToFileURL(process.env.TEAMHUB_PGLITE_MODULE).href : "@electric-sql/pglite");
+const readDraft=name=>readFile(new URL("../supabase/drafts/"+name+".sql.draft",import.meta.url),"utf8");
+const [a,b,aOwner,bAdmin,member]=Array.from({length:5},(_,i)=>`00000000-0000-4000-8000-${String(i+1).padStart(12,"0")}`);
+const db=new PGlite();
+try {
+  await db.exec(`
+    create role anon; create role authenticated;
+    create schema auth; create schema private;
+    grant usage on schema auth,private to authenticated;
+    create function auth.uid() returns uuid language sql stable as
+      $$ select nullif(current_setting('fixture.actor',true),'')::uuid $$;
+    create table companies (id uuid primary key,status text);
+    create table profiles (id uuid primary key,account_status text);
+    create table company_memberships (company_id uuid,user_id uuid,status text,role text);
+    create table master_customers (company_id uuid,id integer primary key,phone text, notes text);
+    create table application_types (id integer primary key,name text);
+    create table master_customer_apps (company_id uuid,master_customer_id integer,application_type_id integer,amount numeric);
+    insert into companies values ('${a}','active'),('${b}','active');
+    insert into profiles values ('${aOwner}','active'),('${bAdmin}','active'),('${member}','active');
+    insert into company_memberships values ('${a}','${aOwner}','active','owner'),('${b}','${bAdmin}','active','admin'),
+      ('${a}','${member}','active','member');
+    insert into master_customers values ('${a}',1,'demo0001','private'),('${a}',2,'demo0002','private'),
+      ('${b}',3,'demo0003','private');
+    insert into application_types values (10,'Offer X'),(11,'Offer Y'),(12,'Unused');
+    insert into master_customer_apps values
+      ('${a}',1,10,100),('${a}',1,10,20),('${a}',2,10,80),('${a}',1,11,40),
+      ('${b}',3,10,510),('${a}',3,10,4000),('${a}',77,10,8000),('${a}',1,77,8000);
+  `);
+  const rls=await readDraft("20261205_workspace_membership_rls");
+  const start=rls.indexOf("create or replace function private.has_active_company_membership");
+  const end=rls.indexOf("drop policy if exists companies_select_active_members",start);
+  assert.ok(start>=0&&end>start);
+  await db.exec(rls.slice(start,end));
+  await db.exec(`grant select on master_customers,master_customer_apps,application_types to authenticated;`);
+  for(const table of ["master_customers","master_customer_apps"]){
+    await db.exec(`alter table ${table} enable row level security;
+      create policy fixture_read on ${table} for select to authenticated using (true);`);
+    const guards=await readDraft("20261206_operational_tenant_rls_guards");
+    const policy=guards.match(new RegExp(`create policy tenant_guard_${table}\\b[\\s\\S]*?;`))?.[0];
+    assert.ok(policy);
+    await db.exec(policy);
+  }
+  await db.exec(await readDraft("20261211_company_customer_catalog_metrics"));
+  async function overview(actor,role="authenticated") {
+    await db.exec(`set role ${role}`);
+    try {
+      await db.query("select set_config('fixture.actor',$1,false)",[actor??""]);
+      return (await db.query(`select app_name,customers_count::int as customers,application_rows_count::int as records,
+        registered_amount::float8 as amount from company_customer_catalog_metrics order by application_type_id`)).rows;
+    } finally { await db.exec("reset role; reset fixture.actor"); }
+  }
+  assert.deepEqual(await overview(aOwner),[{app_name:"Offer X",customers:2,records:3,amount:200},
+    {app_name:"Offer Y",customers:1,records:1,amount:40}]);
+  assert.deepEqual(await overview(bAdmin),[{app_name:"Offer X",customers:1,records:1,amount:510}]);
+  assert.deepEqual(await overview(member),[]);
+  await assert.rejects(overview(null,"anon"),{code:"42501"});
+  const fields=(await db.query(`select column_name from information_schema.columns where
+    table_name='company_customer_catalog_metrics' order by ordinal_position`)).rows.map(x=>x.column_name);
+  assert.deepEqual(fields,["company_id","application_type_id","app_name","customers_count","application_rows_count","registered_amount"]);
+  console.log("Verified actual customer catalog rollup for two synthetic companies, including parent linkage and read-only projections.");
+} finally { await db.close(); }

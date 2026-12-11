@@ -16390,9 +16390,91 @@ async function loadDailyReportControlsHistory() {
 // =====================================================================
 // لوحة العملاء
 // =====================================================================
+let companyCustomerView = 0;
+const companyCustomerMode = () =>
+  window.teamHubCompanyContextBootstrapEnabled === true || window.teamHubCompanyContextProvider?.enabled === true;
+const legacyCustomerBody = () => !companyCustomerMode() && $('cuBody');
+window.addEventListener('teamhub:company-context-change', event => {
+  if (event.detail?.enabled !== true) return;
+  ++companyCustomerView;
+  const section = $('customersSection');
+  if (section) section.replaceChildren();
+  Owner.master=[]; Owner.inbox=[]; Owner.follow=[];
+  Owner.mSel=new Set(); Owner.iSel=new Set(); Owner.iDelSel=new Set(); Owner.fDelSel=new Set();
+  Owner.mQuery='';
+  if (A.activeNav === 'customers' && event.detail.gate?.decision === 'open_dashboard' &&
+      ['owner','admin'].includes(event.detail.gate.role)) void Owner.renderCustomers();
+});
+
+async function renderCompanyCustomerOverview(section,version) {
+  const en=getAppLocale()==='en', tr=(ar,english)=>en?english:ar;
+  const currentView=()=>version===companyCustomerView && section.isConnected &&
+    A.activeNav==='customers' && companyCustomerMode();
+  section.innerHTML=pageHead(lab('nav.customers'),
+    tr('ملخص لوحة العملاء للشركة المختارة. المبالغ المسجلة مش مبيعات منفذة.',
+      'Customer board summary for the selected company. Registered amounts are not completed sales.')) +
+    '<section class="card"><div id="companyCustomerOverviewResult" aria-live="polite"></div></section>';
+  const result=$('companyCustomerOverviewResult');
+  const make=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e;};
+  let request=0;
+  const load=async(page=0)=>{
+    if (!currentView() || !result.isConnected) return;
+    const token=++request, current=()=>currentView()&&result.isConnected&&token===request;
+    result.textContent=tr('جارٍ تحميل الملخص…','Loading overview…');
+    try {
+      const provider=window.teamHubCompanyContextProviderReady
+        ? await window.teamHubCompanyContextProviderReady : window.teamHubCompanyContextProvider;
+      if (!current()) return;
+      const {loadCompanyCustomerCatalog}=await import("./platform/company-customer-catalog-client.mjs");
+      if (!current()) return;
+      const data=await loadCompanyCustomerCatalog({supabase:db,contextProvider:provider,page});
+      if (!current() || !data?.isCurrent()) return;
+      result.replaceChildren();
+      if (!data.items.length) result.append(make('p',tr('مفيش أبلكيشنات مسجلة في الصفحة دي.','No registered applications on this page.'),'empty'));
+      else {
+        const wrap=make('div','','home-attendance-table-wrap'), table=make('table','','home-attendance-table');
+        const th=table.createTHead().insertRow();
+        for (const title of en ? ['App','Customers','Registrations','Registered amount']
+            : ['الأبلكيشن','العملاء','التسجيلات','إجمالي المبالغ المسجلة']) {
+          const cell=make('th',title);cell.scope='col';th.append(cell);
+        }
+        const tbody=table.createTBody();
+        for (const row of data.items) {
+          const trRow=tbody.insertRow();
+          for (const v of [row.app_name,num(row.customers_count),num(row.application_rows_count),money(row.registered_amount)]) {
+            trRow.insertCell().textContent=v;
+          }
+        }
+        wrap.append(table);result.append(wrap);
+      }
+      if (page>0 || data.hasNext) {
+        const nav=make('div','','monthly-report-actions');
+        const button=(title,next,disabled)=>{
+          const b=make('button',title,'btn sec');b.type='button';b.disabled=disabled;
+          b.onclick=()=>{if(!b.disabled&&current()&&data.isCurrent())void load(next);};return b;
+        };
+        nav.append(button(tr('السابق','Previous'),page-1,page===0),make('span',tr('صفحة ','Page ')+num(page+1)),
+          button(tr('التالي','Next'),page+1,!data.hasNext));
+        result.append(nav);
+      }
+    } catch (error) {
+      if (!current()) return;
+      console.warn('[TEAMHUB] Company customer overview failed:',error);
+      result.textContent=tr('تعذر تحميل ملخص العملاء.','Customer overview could not load.');
+      const b=make('button',tr('حاول تاني','Retry'),'btn sec');b.type='button';
+      b.onclick=()=>{if(current())void load(page);};result.append(b);
+    }
+  };
+  await load();
+}
+
 Owner.renderCustomers = async function () {
   const sec = $('customersSection');
+  if (!sec) return;
+  const version=++companyCustomerView;
+  if (companyCustomerMode()) return renderCompanyCustomerOverview(sec,version);
   await Promise.all([loadTypes(), loadEmployees()]);
+  if (version!==companyCustomerView || companyCustomerMode()) return;
   sec.innerHTML = pageHead(lab('nav.customers'), 'كل أبلكيشن له مبلغه الخاص ويُعرض منفصلاً.', '<button class="btn sec" id="cuAdd">' + icon('plus', 18) + 'إضافة عميل يدوياً</button>') +
     tabsHtml([['inbox', 'وارد الموظفين'], ['master', 'لوحة العملاء'], ['follow', 'المتابعة']], Owner.cTab, 'data-ctab') + '<div id="cuBody"><div class="empty">جارٍ التحميل...</div></div>';
   qa('[data-ctab]', sec).forEach(b => b.onclick = () => { Owner.cTab = b.dataset.ctab; Owner.renderCustomers(); });
@@ -16402,9 +16484,13 @@ Owner.renderCustomers = async function () {
 
 // ---- وارد الموظفين ----
 async function inboxTab() {
+  const legacyBody=legacyCustomerBody();
+  if (!legacyBody) return;
+  const stillLegacy=()=>legacyCustomerBody()===legacyBody;
   const r = await safe(db.from('owner_customer_overview').select('*').order('created_at', { ascending: false }).limit(600));
+  if (!stillLegacy()) return;
   if (r.error) { $('cuBody').innerHTML = sqlWarn; return; }
-  const base=await safe(db.from('employee_customers').select('id,whatsapp_username,whatsapp_username_normalized,phone')); const extra=new Map((base.data||[]).map(x=>[x.id,x])); Owner.inbox=(r.data||[]).map(x=>Object.assign({},x,extra.get(x.id)||{})); Owner.iSel = new Set();
+  const base=await safe(db.from('employee_customers').select('id,whatsapp_username,whatsapp_username_normalized,phone')); if (!stillLegacy()) return; const extra=new Map((base.data||[]).map(x=>[x.id,x])); Owner.inbox=(r.data||[]).map(x=>Object.assign({},x,extra.get(x.id)||{})); Owner.iSel = new Set();
   $('cuBody').innerHTML = '<div class="card" style="margin-bottom:14px"><div class="form-grid">' +
     field('الموظف', '<select id="ibEmp">' + empOptions('', true) + '</select>') +
     field('الحالة', '<select id="ibStatus"><option value="all">كل السجلات</option><option value="pending">لم تُضف للوحتي</option><option value="foreign">رقم غير مصري</option><option value="dup">مكرر عند موظف آخر</option></select>') +
@@ -16414,6 +16500,7 @@ async function inboxTab() {
   paintInbox();
 }
 function paintInbox() {
+  if (!legacyCustomerBody()) return;
   const emp = $('ibEmp').value, st = $('ibStatus').value, source = $('ibSource').value, qs = toEn($('ibQ').value.trim());
   const usernameQuery = qs.replace(/[\u200B\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g,'').replace(/^@+/,'').toLowerCase();
   let rows = Owner.inbox.filter(x => (!emp || x.employee_id === emp) && (!source || x.source_kind === source) && (!qs || String(x.canonical_phone || x.phone || '').includes(qs) || String(x.whatsapp_username_normalized || '').includes(usernameQuery)));
@@ -16528,14 +16615,21 @@ function paintInbox() {
 
 // ---- لوحة العملاء الرئيسية ----
 async function masterTab() {
+  const legacyBody=legacyCustomerBody();
+  if (!legacyBody) return;
+  const stillLegacy=()=>legacyCustomerBody()===legacyBody;
   const r = await safe(db.from('master_customers').select('*,master_customer_apps(id,amount,application_type_id)').limit(3000));
+  if (!stillLegacy()) return;
   if (r.error) { $('cuBody').innerHTML = sqlWarn; return; }
   const employeeAppsResult = await safe(db.from('master_customer_employee_apps').select('*'));
+  if (!stillLegacy()) return;
   if (employeeAppsResult.error) { $('cuBody').innerHTML = sqlWarn; return; }
   const executionResult = await safe(db.from('customer_sale_executions').select('*').order('sale_date',{ascending:false}).limit(10000));
+  if (!stillLegacy()) return;
   if (executionResult.error) { $('cuBody').innerHTML = sqlWarn; return; }
   const executionEmployeeIds = [...new Set((executionResult.data||[]).map(x=>x.employee_id).filter(Boolean))];
   const executionProfiles = executionEmployeeIds.length ? await safe(db.from('profiles').select('id,full_name').in('id',executionEmployeeIds)) : {data:[],error:null};
+  if (!stillLegacy()) return;
   if (executionProfiles.error) { $('cuBody').innerHTML = sqlWarn; return; }
   const executionNames = new Map((executionProfiles.data||[]).map(p=>[p.id,p.full_name]));
   const executionsByCustomer = new Map();
@@ -16546,6 +16640,7 @@ async function masterTab() {
     .not('master_customer_id', 'is', null)
     .order('created_at', { ascending: true })
     .limit(5000));
+  if (!stillLegacy()) return;
   if (employeeSourcesResult.error) { $('cuBody').innerHTML = sqlWarn; return; }
   const sourcesByMaster = new Map();
   (employeeSourcesResult.data || []).forEach(x => {
@@ -16584,12 +16679,14 @@ async function masterTab() {
   });
   const editorIds = [...new Set((r.data || []).map(mc => mc.last_updated_by).filter(Boolean))];
   const editorProfiles = editorIds.length ? await safe(db.from('profiles').select('id,full_name').in('id', editorIds)) : {data:[],error:null};
+  if (!stillLegacy()) return;
   if (editorProfiles.error) { $('cuBody').innerHTML = sqlWarn; return; }
   const editorNames = new Map((editorProfiles.data || []).map(p => [p.id,p.full_name]));
   (r.data || []).forEach(mc => { mc.last_updated_name = editorNames.get(mc.last_updated_by) || ''; });
   const conflictResult = await safe(db.from('customer_identity_conflicts')
     .select('id,employee_customer_id,normalized_phone,normalized_username,created_at')
     .is('resolved_at', null).order('created_at', {ascending:false}).limit(50));
+  if (!stillLegacy()) return;
   const identityConflicts = conflictResult.error ? [] : (conflictResult.data || []);
   Owner.master = r.data || []; Owner.mSel = new Set();
   $('cuBody').innerHTML =
@@ -16603,6 +16700,7 @@ async function masterTab() {
     '<button class="btn sec" id="mtExport">' + icon('download', 18) + 'تصدير</button><button class="btn" id="mtAssign">' + icon('send', 18) + 'توزيع المحدد على موظف</button></div><div id="mtList"></div>';
   $('mtQ').oninput = () => { Owner.mQuery = $('mtQ').value; paintMaster(); };
   $('mtHistorySearch').onclick = e => guard(e.currentTarget, async () => {
+    if (!legacyCustomerBody()) return;
     const rawQuery = ($('mtHistoryQ').value || '').trim();
     let phone = toEn(rawQuery).replace(/[^0-9]/g, '');
     if (phone.startsWith('0020')) phone = '0' + phone.slice(4);
@@ -16683,6 +16781,7 @@ function masterRows() {
   return {rows,all};
 }
 function paintMaster() {
+  if (!legacyCustomerBody()) return;
   const { rows, all } = masterRows(), type = Owner.mType;
   const cnt = t => all.filter(r => r.apps.some(a => a.type === t)).length;
   const executedCustomers = all.filter(r => (r.m.customer_sale_executions||[]).length > 0).length;
@@ -16738,6 +16837,7 @@ function paintMaster() {
   };
 }
 function masterModal(mc) {
+  if (!legacyCustomerBody()) return;
   const apps = mc ? (mc.master_customer_apps || []).map(a => ({ id: a.id, type: a.application_type_id, amount: a.amount })) : [];
   const m = modal('<h3>' + (mc ? 'تعديل عميل' : 'إضافة عميل للوحتك') + '</h3><div class="stack">' +
     field('رقم الهاتف (اختياري)', '<input id="mmPhone" type="text" inputmode="tel" dir="ltr" style="text-align:start" value="' + esc(mc ? mc.phone || '' : '') + '" placeholder="01012345678 أو +971..."', '', 'اتركه فارغاً إذا كان العميل مسجلاً باسم واتساب فقط.') +
@@ -16750,6 +16850,7 @@ function masterModal(mc) {
   $('mmCancel').onclick = () => m.close();
   $('mmPhone').oninput = e => { e.target.value = toEn(e.target.value).replace(/[^0-9+]/g, ''); };
   $('mmSave').onclick = e => guard(e.currentTarget, async () => {
+    if (!legacyCustomerBody()) return;
     const phone = $('mmPhone').value.trim(), whatsapp=$('mmWhatsApp').value.trim().replace(/^@+/, ''); if (phone && !/^\+?[0-9]{7,15}$/.test(phone)) throw new Error('الرقم غير صالح.'); if(!phone&&!whatsapp)throw new Error('اكتب رقم الهاتف أو اسم مستخدم واتساب على الأقل.');
     const list = ed.get(false);
     let id = mc && mc.id;
@@ -16772,6 +16873,7 @@ function masterModal(mc) {
   });
 }
 function assignModal() {
+  if (!legacyCustomerBody()) return;
   const ids = Array.from(Owner.mSel); if (!ids.length) return toast('حدد عملاء من الجدول أولاً.', 'err');
   const m = modal('<h3>توزيع ' + ids.length + ' عميل على موظف</h3><div class="stack">' +
     field('الموظف', '<select id="asEmp">' + empOptions('', false) + '</select>') +
@@ -16780,6 +16882,7 @@ function assignModal() {
     '<div class="row"><button class="btn sp" id="asGo">تأكيد التوزيع</button><button class="btn sec" id="asCancel">إلغاء</button></div></div>');
   $('asCancel').onclick = () => m.close();
   $('asGo').onclick = e => guard(e.currentTarget, async () => {
+    if (!legacyCustomerBody()) return;
     const emp = $('asEmp').value; if (!emp) throw new Error('اختر الموظف.');
     const rows=Owner.master.filter(x=>ids.includes(x.id));const payload=rows.map(x=>({assigned_to:emp,assigned_by:A.profile.id,master_customer_id:x.id,phone:x.phone||null,whatsapp_username:x.whatsapp_username||null,customer_name:x.name||null,manager_note:$('asNote').value.trim()||null,apps_snapshot:(x.master_customer_apps||[]).map(a=>({app:typeName(a.application_type_id),amount:a.amount,application_type_id:a.application_type_id}))}));const ins=await db.from('customer_assignments').insert(payload);if(ins.error)throw ins.error;
     m.close(); Owner.mSel = new Set(); toast('تم توزيع ' + payload.length + ' عميل على ' + empName(emp) + '.', 'ok');
@@ -16790,7 +16893,11 @@ function assignModal() {
 const RESULTS = { accepted: ['وافق', 'green'], refused: ['رفض', 'red'], no_answer: ['لا يرد', 'gray'], needs_time: ['محتاج وقت', 'amber'], wrong_number: ['رقم خاطئ', 'violet'] };
 EL.RESULTS = RESULTS;
 async function followTab() {
+  const legacyBody=legacyCustomerBody();
+  if (!legacyBody) return;
+  const stillLegacy=()=>legacyCustomerBody()===legacyBody;
   const r = await safe(db.from('customer_assignments').select('*').order('assigned_at', { ascending: false }).limit(400));
+  if (!stillLegacy()) return;
   if (r.error) { $('cuBody').innerHTML = sqlWarn; return; }
   Owner.follow = r.data || [];
   $('cuBody').innerHTML = '<div class="card" style="margin-bottom:14px"><div class="form-grid">' + field('الموظف', '<select id="fwEmp">' + empOptions('', true) + '</select>') +
@@ -16798,6 +16905,7 @@ async function followTab() {
   ['fwEmp', 'fwRes'].forEach(id => $(id).addEventListener('input', paintFollow)); paintFollow();
 }
 function paintFollow() {
+  if (!legacyCustomerBody()) return;
   const emp = $('fwEmp').value, res = $('fwRes').value;
   const rows = Owner.follow.filter(x => (!emp || x.assigned_to === emp) && (!res || (res === 'pending' ? !x.result : x.result === res)));
   if (!(Owner.fDelSel instanceof Set)) Owner.fDelSel = new Set();
@@ -21464,7 +21572,7 @@ async function refreshManager(){
 }
 function setupRealtime(){
  if(!uid()||channel)return;
- channel=db.channel('el-notebook-'+uid()).on('postgres_changes',{event:'*',schema:'public',table:'employee_daily_notes'},p=>{if(owner())refreshManager();else if(p.new?.employee_id===uid()||p.old?.employee_id===uid())renderEmployee();}).on('postgres_changes',{event:'*',schema:'public',table:'employee_note_replies'},p=>{if(owner())refreshManager();else if(p.new?.employee_id===uid()||p.old?.employee_id===uid())renderEmployee();}).on('postgres_changes',{event:'*',schema:'public',table:'employee_sale_requests'},p=>{if(owner())refreshManager();else if(p.new?.employee_id===uid()||p.old?.employee_id===uid())renderEmployee();}).on('postgres_changes',{event:'*',schema:'public',table:'customer_sale_executions'},()=>{if(owner()&&Owner.cTab==='master')masterTab();}).subscribe();
+ channel=db.channel('el-notebook-'+uid()).on('postgres_changes',{event:'*',schema:'public',table:'employee_daily_notes'},p=>{if(owner())refreshManager();else if(p.new?.employee_id===uid()||p.old?.employee_id===uid())renderEmployee();}).on('postgres_changes',{event:'*',schema:'public',table:'employee_note_replies'},p=>{if(owner())refreshManager();else if(p.new?.employee_id===uid()||p.old?.employee_id===uid())renderEmployee();}).on('postgres_changes',{event:'*',schema:'public',table:'employee_sale_requests'},p=>{if(owner())refreshManager();else if(p.new?.employee_id===uid()||p.old?.employee_id===uid())renderEmployee();}).on('postgres_changes',{event:'*',schema:'public',table:'customer_sale_executions'},()=>{if(owner()&&Owner.cTab==='master'&&window.teamHubCompanyContextBootstrapEnabled!==true&&window.teamHubCompanyContextProvider?.enabled!==true)masterTab();}).subscribe();
 }
 function initEmployee(){if(!owner()&&document.body.dataset.preview!=='1'){renderEmployee().then(()=>{if(new URLSearchParams(location.search).get('open')==='notes'){const t=$('elNbNotesToggle');if(t&&!t.classList.contains('is-active'))t.click();}}).catch(e=>console.warn('[EL Notebook] employee load',e));setupRealtime();}}
 const oldOnShow=window.Emp?.onShow;if(oldOnShow)window.Emp.onShow=function(){oldOnShow.apply(this,arguments);initEmployee();};
