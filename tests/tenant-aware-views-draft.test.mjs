@@ -46,3 +46,12 @@ test("view grants deny anonymous access and retain authenticated read access", (
   assert.match(sql, /revoke all on public\.monthly_employee_sales_performance,[\s\S]*?from public, anon, authenticated/i);
   assert.match(sql, /grant select on public\.monthly_employee_sales_performance,[\s\S]*?to authenticated/i);
 });
+
+test("recorded sales and personal targets keep months visible without inventing a company target", () => {
+  assert.match(sql, /employee_months as \([\s\S]*?select company_id, employee_id, month_start from public\.monthly_employee_targets[\s\S]*?select company_id, employee_id, month_start from sales_summary/);
+  assert.match(sql, /join employee_months m on m\.company_id = cm\.company_id and m\.employee_id = cm\.user_id/);
+  assert.match(sql, /company_months as \([\s\S]*?select company_id, month_start from company_sales[\s\S]*?from public\.monthly_employee_targets e/);
+  assert.match(sql, /from company_months c\s*left join public\.monthly_company_targets ct\s*on ct\.company_id = c\.company_id and ct\.month_start = c\.month_start/);
+  assert.match(sql, /nullif\(ct\.target_amount, 0::numeric\)/);
+  assert.match(sql, /ct\.target_amount - coalesce\(t\.eligible_total_sales, 0::numeric\) as remaining_target/);
+});

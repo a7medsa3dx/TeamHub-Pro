@@ -51,6 +51,18 @@ with sales_summary as (
     count(*) filter (where st.sale_type = 'triple_zero') as triple_zero_count
   from public.sales_transactions st
   group by st.company_id, st.employee_id, date_trunc('month', st.sale_date::timestamp with time zone)::date
+),
+employee_months as (
+  -- Keep all active employees in months with a company target. Otherwise an
+  -- employee gets a row only for their own visible target or recorded sales.
+  select m.company_id, roster.user_id as employee_id, m.month_start
+  from public.monthly_company_targets m
+  join public.company_memberships roster on roster.company_id = m.company_id
+    and roster.status = 'active' and roster.role = 'member'
+  union
+  select company_id, employee_id, month_start from public.monthly_employee_targets
+  union
+  select company_id, employee_id, month_start from sales_summary
 )
 select
   cm.user_id as employee_id,
@@ -114,7 +126,7 @@ select
   cm.company_id
 from public.company_memberships cm
 join public.profiles p on p.id = cm.user_id
-join public.monthly_company_targets m on m.company_id = cm.company_id
+join employee_months m on m.company_id = cm.company_id and m.employee_id = cm.user_id
 left join public.monthly_employee_targets t
   on t.company_id = cm.company_id and t.employee_id = cm.user_id and t.month_start = m.month_start
 left join sales_summary s
@@ -166,19 +178,33 @@ target_eligible_sales as (
     'true'::jsonb
   ) #>> '{}')::boolean, true)
   group by a.company_id, a.month_start
+),
+company_months as (
+  -- Sales and individual targets are valid activity even before a company target exists.
+  select company_id, month_start from public.monthly_company_targets
+  union
+  select company_id, month_start from company_sales
+  union
+  select e.company_id, e.month_start
+  from public.monthly_employee_targets e
+  join public.company_memberships cm on cm.company_id = e.company_id
+    and cm.user_id = e.employee_id and cm.status = 'active' and cm.role = 'member'
+  join public.profiles p on p.id = cm.user_id and p.account_status = 'active'
 )
 select
   c.month_start,
-  c.target_amount as company_target,
+  ct.target_amount as company_target,
   coalesce(s.plus_sales, 0::numeric) as plus_sales,
   coalesce(s.triple_zero_sales, 0::numeric) as triple_zero_sales,
   coalesce(s.plus_sales, 0::numeric) + coalesce(s.triple_zero_sales, 0::numeric) as total_sales,
   coalesce(s.transaction_count, 0::numeric) as transaction_count,
-  round(coalesce(t.eligible_total_sales, 0::numeric) / nullif(c.target_amount, 0::numeric) * 100::numeric, 2) as achievement_percentage,
-  c.target_amount - coalesce(t.eligible_total_sales, 0::numeric) as remaining_target,
+  round(coalesce(t.eligible_total_sales, 0::numeric) / nullif(ct.target_amount, 0::numeric) * 100::numeric, 2) as achievement_percentage,
+  ct.target_amount - coalesce(t.eligible_total_sales, 0::numeric) as remaining_target,
   coalesce(t.eligible_total_sales, 0::numeric) as eligible_total_sales,
   c.company_id
-from public.monthly_company_targets c
+from company_months c
+left join public.monthly_company_targets ct
+  on ct.company_id = c.company_id and ct.month_start = c.month_start
 left join company_sales s on s.company_id = c.company_id and s.month_start = c.month_start
 left join target_eligible_sales t on t.company_id = c.company_id and t.month_start = c.month_start
 where private.has_company_role(c.company_id, array['owner','admin']::text[]);
