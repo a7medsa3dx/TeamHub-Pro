@@ -31,12 +31,13 @@ const staticPreview=async(req,res)=>{
       if(html.split(marker).length!==2)throw new Error("Company bootstrap test anchor missing");
       // Enable only in this temporary, loopback-served browser fixture.
       file=html.replace(marker,
-        "window.TEAMHUB_COMPANY_OFFSITE_ATTENDANCE_ENABLED = true; window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; window.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED = true; window.TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED = true; window.TEAMHUB_PRIVATE_EMPLOYEE_RATINGS_ENABLED = true; "+(editReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_SAME_DAY_EDIT_ENABLED = true; ":"")+(linkedReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_LINKED_REPORT_ENABLED = true; ":"")+(initialReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_INITIAL_REPORT_ENABLED = true; ":"")+(badgeFixture?"window.TEAMHUB_EMPLOYEE_RATING_BADGE_PUBLICATION_ENABLED = true; ":"")+(leaveRequestFixture?"window.TEAMHUB_EMPLOYEE_LEAVE_REQUESTS_ENABLED = true; ":"")+marker.replace("false","true"));
+        "window.TEAMHUB_COMPANY_OFFSITE_ATTENDANCE_ENABLED = true; window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; window.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED = true; window.TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED = true; window.TEAMHUB_PRIVATE_EMPLOYEE_RATINGS_ENABLED = true; "+(directCustomerFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_DIRECT_CUSTOMER_ENABLED = true; ":"")+(editReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_SAME_DAY_EDIT_ENABLED = true; ":"")+(linkedReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_LINKED_REPORT_ENABLED = true; ":"")+(initialReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_INITIAL_REPORT_ENABLED = true; ":"")+(badgeFixture?"window.TEAMHUB_EMPLOYEE_RATING_BADGE_PUBLICATION_ENABLED = true; ":"")+(leaveRequestFixture?"window.TEAMHUB_EMPLOYEE_LEAVE_REQUESTS_ENABLED = true; ":"")+marker.replace("false","true"));
     }
     const mime={".mjs":"text/javascript",".html":"text/html; charset=utf-8",".png":"image/png",".ico":"image/x-icon"};
     res.writeHead(200,{"Content-Type":mime[extname(name)]??"application/octet-stream","Cache-Control":"no-store"}).end(file);
   }catch{res.writeHead(404).end();}
 };
+const directCustomerFixture=process.env.TEAMHUB_TEST_EMPLOYEE_DIRECT_CUSTOMER==="1";
 const leaveRequestFixture=process.env.TEAMHUB_TEST_EMPLOYEE_LEAVE_REQUESTS==="1";
 const editReportFixture=process.env.TEAMHUB_TEST_EMPLOYEE_REPORT_EDIT==="1";
 const linkedReportFixture=editReportFixture||process.env.TEAMHUB_TEST_EMPLOYEE_LINKED_REPORT==="1";
@@ -70,6 +71,8 @@ const northLeave=later(1),southLeave=later(2),lateLeave=later(3);
 let loginBlocked=false,contextDenied=false,contextUnavailable=false,northRole="member";
 const unscopedStartup=[];
 let browser,holdNorth=false,releaseNorth=()=>{},onNorthHeld=()=>{};
+const directCalls=[],directRows=new Map();
+let directMode="unconfirmed",holdDirect=false,releaseDirect=()=>{},onDirectHeld=()=>{};
 const intercepted=[],contextCalls=[],reportCalls=[],customerCalls=[],assignmentCalls=[],ratingCalls=[];
 try{
   const appOrigin=await start(staticPreview);
@@ -89,6 +92,29 @@ try{
     }
     if(url.pathname==="/auth/v1/logout"){res.writeHead(204,headers).end();return;}
     if(url.pathname==="/auth/v1/user")return auth==="Bearer "+token?reply(200,user):reply(401,{message:"Fixture session missing"});
+    if(url.pathname==="/functions/v1/company-employee-direct-customer"){
+      const parts=[];for await(const chunk of req)parts.push(chunk);
+      const body=JSON.parse(Buffer.concat(parts).toString());
+      const company=companies.find(row=>row.id===body.company_id);
+      directCalls.push(body);
+      if(!directCustomerFixture||auth!=="Bearer "+token||method!=="POST"||!company)return reply(403,{code:"DIRECT_CUSTOMER_UNAVAILABLE"});
+      const id=company===companies[0]?"1":"2";
+      if(body.action==="catalog"){
+        if(holdDirect){holdDirect=false;await new Promise(resolve=>{releaseDirect=resolve;onDirectHeld();});}
+        return reply(200,{success:true,company_id:company.id,applications:[{id,label:company.name+" standalone app"}]});
+      }
+      if(body.action!=="register"||body.registration_date!==cairoDay||body.customer?.apps?.[0]?.application_type_id!==id)
+        return reply(409,{code:"DIRECT_CUSTOMER_RELOAD_REQUIRED"});
+      if(directMode==="conflict")return reply(409,{code:"DIRECT_CUSTOMER_RELOAD_REQUIRED"});
+      const before=directRows.get(body.request_id);
+      if(before&&JSON.stringify(before)!==JSON.stringify(body))return reply(409,{code:"DIRECT_CUSTOMER_RELOAD_REQUIRED"});
+      directRows.set(body.request_id,body);
+      if(directMode==="unconfirmed"){
+        directMode="normal";return reply(503,{code:"DIRECT_CUSTOMER_UNCONFIRMED"});
+      }
+      return reply(before?200:201,{success:true,company_id:company.id,customer_id:"21",registration_date:body.registration_date,
+        request_id:body.request_id,replayed:Boolean(before)});
+    }
     if(url.pathname==="/functions/v1/company-employee-ratings"){
       const parts=[];for await(const chunk of req)parts.push(chunk);
       const body=JSON.parse(Buffer.concat(parts).toString());
@@ -285,7 +311,7 @@ try{
     publishableKey:"sb_publishable_local_employee_fixture_abcdefghijklmnopqrstuvwxyz"});
   browser=await chromium.launch({headless:true,executablePath:process.env.TEAMHUB_CHROMIUM??"/usr/bin/chromium",
     args:["--no-sandbox","--disable-background-networking"]});
-  const context=await browser.newContext({geolocation:{latitude:31.2,longitude:29.9,accuracy:7},permissions:["geolocation"]});
+  const context=await browser.newContext({serviceWorkers:"block",geolocation:{latitude:31.2,longitude:29.9,accuracy:7},permissions:["geolocation"]});
   await context.route("**/*",async route=>{
     const url=route.request().url();
     if(url==="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2")return route.fulfill({body:sdk,contentType:"text/javascript"});
@@ -366,6 +392,64 @@ try{
   assert.ok(customerCalls.length>=2);
   assert.deepEqual(new Set(customerCalls.map(row=>row.scope)),new Set(companies.map(company=>company.id)));
   assert.ok(customerCalls.every(row=>row.table==="employee_customers"&&row.method==="GET"&&row.employee==="eq."+employee));
+  const directPanel=customers.locator("[data-employee-direct-customer]");
+  if(!directCustomerFixture)assert.equal(await directPanel.count(),0);
+  if(directCustomerFixture){
+    assert.deepEqual(directCalls,[]);
+    const openDirect=()=>directPanel.getByRole("button",{name:"Register a customer",exact:true}).click();
+    const selectApp=directPanel.locator("select");
+    const chooseApp=async(id,label)=>{
+      await selectApp.locator(`option[value="${id}"]`).waitFor({state:"attached"});
+      assert.deepEqual(await selectApp.locator("option").allTextContents(),["Select application",label]);
+      await selectApp.selectOption(id);
+    };
+    const fillDirect=async(id,label)=>{
+      await chooseApp(id,label);
+      await directPanel.getByLabel("Customer phone").fill("01000000011");
+      await directPanel.getByLabel("Amount").fill("432.10");
+      await directPanel.getByLabel("Customer notes").fill("Synthetic direct customer");
+    };
+    const confirmDirect=async()=>{
+      page.once("dialog",dialog=>dialog.accept());
+      await directPanel.getByRole("button",{name:"Review and register",exact:true}).click();
+    };
+    await openDirect();
+    await fillDirect("1","Fixture North standalone app");
+    await confirmDirect();
+    await directPanel.getByText(/Registration is not confirmed/).waitFor();
+    await customers.getByRole("button",{name:"Refresh",exact:true}).click();
+    await directPanel.getByRole("button",{name:"Retry the same request"}).click();
+    await directPanel.getByText(/Customer registered/).waitFor();
+    const sent=directCalls.filter(x=>x.action==="register");
+    assert.equal(sent.length,2);assert.deepEqual(sent[0],sent[1]);
+    assert.equal(directRows.size,1);
+    assert.deepEqual(sent[0].customer.apps,[{application_type_id:"1",amount:432.1}]);
+    assert.ok(!Object.hasOwn(sent[0],"report_id")&&!Object.hasOwn(sent[0],"campaign_id"));
+    directMode="conflict";
+    await openDirect();await fillDirect("1","Fixture North standalone app");await confirmDirect();
+    await directPanel.getByText(/Review this request in customer history/).waitFor();
+    assert.equal(await directPanel.getByRole("button",{name:"Retry the same request"}).isVisible(),false);
+    assert.equal(await directPanel.getByRole("button",{name:/I checked the history/}).isVisible(),false);
+    await directPanel.getByRole("button",{name:"Review customer history"}).click();
+    await directPanel.getByRole("button",{name:/I checked the history/}).waitFor();
+    assert.equal(directCalls.filter(x=>x.action==="register").length,3);
+    page.once("dialog",dialog=>dialog.accept());
+    await directPanel.getByRole("button",{name:/I checked the history/}).click();
+    directMode="normal";holdDirect=true;
+    const catalogHeld=new Promise(resolve=>{onDirectHeld=resolve;});
+    await openDirect();
+    await Promise.race([catalogHeld,new Promise((_,reject)=>setTimeout(()=>reject(new Error("Direct catalog was not held")),5000))]);
+    await customerSelector.getByRole("button",{name:companies[1].name,exact:true}).click();
+    await customers.getByText(/Fixture South customer/).waitFor();
+    await openDirect();
+    await chooseApp("2","Fixture South standalone app");
+    releaseDirect();
+    assert.doesNotMatch(await directPanel.textContent(),/North standalone app|Synthetic direct customer/);
+    // Return to the workspace expected by the existing account/attendance fixtures.
+    await customerSelector.getByRole("button",{name:companies[0].name,exact:true}).click();
+    await customers.getByText(/Fixture North customer/).waitFor();
+    assert.equal(await directPanel.getByRole("button",{name:"Retry the same request"}).isVisible(),false);
+  }
   const accountNav=page.locator('[data-etab="account"]');
   const customersNav=page.locator('[data-etab="customers"]');
   const ratings=page.locator("[data-employee-private-ratings]");
@@ -646,9 +730,9 @@ try{
   assert.equal((await leaves.textContent())?.trim(),"");
   if(leaveRequestFixture)await requestPanel.waitFor({state:"hidden"});
   assert.ok(intercepted.every(url=>!url.includes(".supabase.co")));
-  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503, and a scoped offsite shift from start to checkout"+(editReportFixture?", plus revision-conflict refresh and same-day edit":linkedReportFixture?", plus scoped linked report and refresh after unconfirmed":initialReportFixture?", plus a confirmed first daily report":"")+". All Auth/API responses are synthetic.");
+  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503, and a scoped offsite shift from start to checkout"+(editReportFixture?", plus revision-conflict refresh and same-day edit":linkedReportFixture?", plus scoped linked report and refresh after unconfirmed":initialReportFixture?", plus a confirmed first daily report":"")+(directCustomerFixture?", plus direct registration, exact retry, conflict review and stale catalog isolation":"")+". All Auth/API responses are synthetic.");
 }finally{
-  releaseNorth();releaseAttendance();releaseLeave();
+  releaseNorth();releaseAttendance();releaseLeave();releaseDirect();
   await browser?.close();
   await Promise.all(servers.map(server=>new Promise(resolve=>server.close(resolve))));
   await rm(root,{force:true,recursive:true});

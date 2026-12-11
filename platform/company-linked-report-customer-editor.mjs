@@ -17,24 +17,24 @@ export async function loadCompanyReportCatalog({supabase,scope,current,token}){
   return Object.freeze(result);
 }
 
-export function createLinkedReportCustomerEditor({doc,tr,onChange}){
+export function createLinkedReportCustomerEditor({doc,tr,onChange,standalone=false}){
   const el=tag=>doc.createElement(tag);
   const host=el("fieldset"),title=el("legend"),list=el("div"),addCustomer=el("button");
   host.hidden=true;host.setAttribute("data-linked-report-customers","");
-  title.textContent=tr("عملاء «معاهم»","Linked customers");
+  title.textContent=standalone?tr("بيانات العميل","Customer details"):tr("عملاء «معاهم»","Linked customers");
   addCustomer.textContent=tr("إضافة عميل للتقرير","Add linked customer");addCustomer.type="button";
   addCustomer.setAttribute("data-add-linked-customer","");
-  host.append(title,list,addCustomer);
+  host.append(title,list);if(!standalone)host.append(addCustomer);
   let rows=[],catalog=[];
   const wrap=(input,ar,en)=>{const label=el("label");label.textContent=tr(ar,en)+" ";label.append(input);return label;};
   const button=(ar,en,fn)=>{const b=el("button");b.type="button";b.textContent=tr(ar,en);b.onclick=fn;return b;};
   const renumber=()=>{
     rows.forEach((row,i)=>{row.caption.textContent=tr("عميل ","Customer ")+(i+1);});
-    addCustomer.disabled=rows.length>=100;
+    addCustomer.disabled=rows.length>=(standalone?1:100);
     onChange();
   };
   addCustomer.onclick=()=>{
-    if(host.hidden||host.disabled||!catalog.length||rows.length>=100)return;
+    if(host.hidden||host.disabled||!catalog.length||rows.length>=(standalone?1:100))return;
     const block=el("fieldset"),caption=el("legend"),phone=el("input"),handle=el("input"),foreign=el("input"),notes=el("textarea"),apps=el("div");
     const appRows=[];
     block.setAttribute("data-linked-report-customer","");
@@ -64,13 +64,13 @@ export function createLinkedReportCustomerEditor({doc,tr,onChange}){
     }
     const additional=button("إضافة أبلكيشن","Add application",addApp);
     block.append(caption,wrap(phone,"تليفون العميل","Customer phone"),wrap(handle,"واتساب","WhatsApp username"),
-      wrap(foreign,"رقم دولي","International phone"),wrap(notes,"ملاحظات العميل","Customer notes"),apps,additional,
-      button("حذف العميل","Remove customer",()=>{rows=rows.filter(value=>value!==row);block.remove();renumber();}));
+      wrap(foreign,"رقم دولي","International phone"),wrap(notes,"ملاحظات العميل","Customer notes"),apps,additional);
+    if(!standalone)block.append(button("حذف العميل","Remove customer",()=>{rows=rows.filter(value=>value!==row);block.remove();renumber();}));
     list.append(block);addApp();renumber();phone.focus();
   };
   const clear=()=>{rows=[];catalog=[];list.replaceChildren();host.hidden=true;host.disabled=false;renumber();};
   return Object.freeze({host,clear,size:()=>rows.length,setBusy:value=>{host.disabled=value;},
-    enable:items=>{clear();catalog=items;host.hidden=!catalog.length;},
+    enable:items=>{clear();catalog=items;host.hidden=!catalog.length;if(standalone&&!host.hidden)addCustomer.onclick();},
     read:()=>{
       if(!rows.length)return [];
       const customers=checkLinkedReportCustomers(rows.map(row=>row.read()),rows.length);

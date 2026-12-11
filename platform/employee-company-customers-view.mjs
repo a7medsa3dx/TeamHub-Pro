@@ -1,3 +1,4 @@
+import {mountEmployeeDirectCustomer} from "./employee-company-direct-customer-view.mjs";
 import {loadCompanyEmployeeCustomers} from "./company-employee-customers-client.mjs";
 import {mountEmployeePendingAssignments} from "./company-employee-pending-assignments.mjs";
 import {installEmployeeReportCompanySelector} from "./employee-report-company-selector.mjs";
@@ -6,6 +7,7 @@ const EVENT="teamhub:company-context-change";
 export function installEmployeeCompanyCustomers({
   windowRef=globalThis.window,provider,supabase,
   enabled=windowRef?.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED===true,
+  registrationEnabled=windowRef?.TEAMHUB_COMPANY_EMPLOYEE_DIRECT_CUSTOMER_ENABLED===true,
   assignmentsEnabled=windowRef?.TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED===true,
 }={}){
   if(provider?.enabled!==true)return null;
@@ -16,6 +18,7 @@ export function installEmployeeCompanyCustomers({
   const selector=installEmployeeReportCompanySelector({windowRef,provider,enabled,pane:"customers"});
   const methodNames=["renderCustomers","renderOwnCustomerHistory","loadAssignments","pendingDot","editOwnCustomer","buildAddForm"];
   const legacy=Object.fromEntries(methodNames.map(name=>[name,emp[name]]));
+  const registration={attempt:null};
   let revision=0,stopped=false,page=0;
   const text=(ar,en)=>(windowRef.getAppLocale?.()??doc.documentElement?.lang)==="en"?en:ar;
   const add=(parent,tag,copy)=>{
@@ -26,6 +29,7 @@ export function installEmployeeCompanyCustomers({
 
   function clear(){
     ++revision;
+    if(registration.attempt&&!registration.attempt.scope.isCurrent())registration.attempt=null;
     host.onclick=null;host.replaceChildren();
     doc.getElementById("empCustDot")?.classList.add("hide-me");
   }
@@ -48,7 +52,12 @@ export function installEmployeeCompanyCustomers({
       if(!current()||!result?.isCurrent())return;
       page=target;host.replaceChildren();
       add(host,"h3",text("العملاء اللي سجلتهم","Customers you registered"));
-      add(host,"p",text("عرض فقط. تسجيل العملاء وتعديلهم مش متاحين هنا لسه.",
+      if(registrationEnabled===true){
+        mountEmployeeDirectCustomer({root:host,doc,tr:text,windowRef,provider,supabase,employeeId,registration,
+          isCurrent:()=>current()&&result.isCurrent()&&windowRef.APP?.empTab==="customers",
+          onReconcile:()=>render(0),
+        });
+      }else add(host,"p",text("عرض فقط. تسجيل العملاء وتعديلهم مش متاحين هنا لسه.",
         "Read only. Customer registration and editing are not available here yet."));
       if(!result.items.length)add(host,"p",text("مفيش عملاء في الصفحة دي.","No customers on this page."));
       const list=add(host,"ul");
@@ -84,7 +93,7 @@ export function installEmployeeCompanyCustomers({
   }
   windowRef.addEventListener(EVENT,onContext);
   return Object.freeze({destroy(){
-    stopped=true;clear();selector?.destroy();
+    stopped=true;registration.attempt=null;clear();selector?.destroy();
     windowRef.removeEventListener(EVENT,onContext);
     for(const name of methodNames)emp[name]=legacy[name];
   }});

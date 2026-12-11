@@ -86,6 +86,18 @@ retire the unscoped legacy write before exposing this route. Other legacy
 sections remain subject to separate review. This test
 does not enable the product's company mode or validate hosted Auth/RLS.
 
+For the direct registration trial, the local rollout runner enables
+`TEAMHUB_TEST_EMPLOYEE_DIRECT_CUSTOMER=1` in the Chromium fixture only. The
+browser UI has its own default-off
+`TEAMHUB_COMPANY_EMPLOYEE_DIRECT_CUSTOMER_ENABLED` gate and the independent
+Edge gate is `TENANT_EMPLOYEE_DIRECT_CUSTOMER_ENABLED`. The customer tab
+requests the current company's approved apps. A missing or mismatched catalog
+does not use legacy apps. An unconfirmed save offers an exact request replay
+for the same verified workspace; a conflict requires reviewing history first.
+No real Auth, Edge invocation, current production history or SQL grant is
+verified by the browser fixture. See the direct customer function README for
+the staged Edge contract.
+
 
 ## 3. Baseline and recovery checkpoint
 
