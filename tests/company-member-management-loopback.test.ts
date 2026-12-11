@@ -54,10 +54,10 @@ Deno.test("actual member endpoint saves company-local status and refuses stale c
       await import("../supabase/functions/admin-update-company-member/index.ts");
     } finally { Object.assign(Deno, { serve: realServe }); }
     assert.ok(captured);
-    const request = (company_id: string | undefined, active: boolean) => captured!(new Request("http://127.0.0.1/member", {
+    const request = (company_id: string | undefined, active: boolean, expected_revision?: string) => captured!(new Request("http://127.0.0.1/member", {
       method: "POST",
       headers: { authorization: "Bearer synthetic-member-admin" },
-      body: JSON.stringify({ company_id, employee_id: employee, display_name: "Fixture", job_title: null, active }),
+      body: JSON.stringify({ company_id, employee_id: employee, display_name: "Fixture", job_title: null, active, expected_revision }),
     }));
     assert.equal((await request(north, false)).status, 403);
     assert.equal(calls, 0);
@@ -67,19 +67,24 @@ Deno.test("actual member endpoint saves company-local status and refuses stale c
     adminRole = "member";
     assert.equal((await request(north, false)).status, 403);
     adminRole = "owner";
-    const savedStatus = await request(north, false);
+    const firstRevision=member.updated_at;
+    const savedStatus = await request(north, false, firstRevision);
     assert.equal(savedStatus.status, 200);
     assert.equal((await savedStatus.json()).employee.status, "suspended");
     assert.equal(other.status, "active");
+    assert.notEqual(member.updated_at,firstRevision);
+    assert.equal((await request(north,true,firstRevision)).status,409);
+    assert.equal(writes,1);
     accountActive = false;
     assert.equal((await request(north, true)).status, 409);
     accountActive = true;
+    const currentRevision=member.updated_at;
     holdVersion = true;
-    assert.equal((await request(north, true)).status, 409);
+    assert.equal((await request(north, true,currentRevision)).status, 409);
     assert.equal(writes, 1);
     assert.equal(member.status, "suspended");
     holdVersion = false;
-    assert.equal((await request(north, true)).status, 200);
+    assert.equal((await request(north, true,currentRevision)).status, 200);
     assert.equal(member.status, "active");
     assert.equal(writes, 2);
   } finally {

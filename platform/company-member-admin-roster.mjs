@@ -3,6 +3,8 @@
  * this includes suspended company memberships and does not depend on profile
  * directory consent. Global account suspension still excludes login-disabled users.
  */
+import { companyMemberRevision } from "./company-member-revision.mjs";
+
 const freeze = value => Object.freeze(value);
 const clean = (value, max = 120) => typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null;
 
@@ -33,6 +35,7 @@ export function buildCompanyMemberAdminRoster({ actor, company, memberships, pro
       employee_code: clean(membership.employee_code, 32),
       job_title: clean(membership.job_title, 100),
       active: membership.status === "active",
+      revision: companyMemberRevision(membership.updated_at),
     }));
   }
   employees.sort((a,b)=>(a.full_name ?? a.username ?? "").localeCompare(b.full_name ?? b.username ?? ""));

@@ -5,7 +5,7 @@ import {installCompanyStaffRoster,projectStaffRoster} from "../platform/company-
 const id="00000000-0000-4000-8000-000000000001";
 test("staff roster shows minimal company fields and retains suspended memberships",()=>{
   assert.deepEqual(projectStaffRoster([{id,full_name:" Fixture ",employee_code:"003",job_title:" Support ",active:false,username:"Not exposed"}]),
-    [{name:"Fixture",code:"003",job:"Support",active:false}]);
+    [{id,revision:null,name:"Fixture",code:"003",job:"Support",active:false}]);
 });
 test("malformed or duplicated identities reject the entire roster",()=>{
   assert.throws(()=>projectStaffRoster([{id,active:true},{id,active:false}]),/Invalid staff/);

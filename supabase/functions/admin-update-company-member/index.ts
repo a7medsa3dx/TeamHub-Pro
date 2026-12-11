@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import { allowStagingPreviewOrigin } from "../_shared/staging-preview-origin.mjs";
 import { requireTenantRole, resolveTenantActor } from "../_shared/tenant-auth.ts";
+import { companyMemberRevision } from "../../../platform/company-member-revision.mjs";
 import { readLimitedRequestBody } from "../_shared/read-limited-request-body.mjs";
 
 const ALLOWED_ORIGINS = new Set([
@@ -68,6 +69,7 @@ Deno.serve(async (req) => {
       return respond({ error: "Invalid JSON body." }, 400);
     }
     const { company_id, employee_id, display_name, job_title, active } = body;
+    const expectedRevision = companyMemberRevision(body.expected_revision);
     if (
       typeof company_id !== "string" ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(company_id) ||
@@ -78,7 +80,8 @@ Deno.serve(async (req) => {
       display_name.trim().length > 100 ||
       (job_title !== null && job_title !== undefined &&
         (typeof job_title !== "string" || job_title.trim().length > 100)) ||
-      typeof active !== "boolean"
+      typeof active !== "boolean" ||
+      (Object.hasOwn(body, "expected_revision") && !expectedRevision)
     ) {
       return respond({ error: "Invalid employee profile details." }, 400);
     }
@@ -112,8 +115,12 @@ Deno.serve(async (req) => {
     }
     if (!target || target.company_id !== actor.companyId || target.user_id !== employee_id ||
         target.role !== "member" || !["active", "suspended"].includes(target.status) ||
-        typeof target.updated_at !== "string") {
+        !companyMemberRevision(target.updated_at)) {
       return respond({ error: "Employee is not an active or suspended member of this company." }, 404);
+    }
+
+    if (expectedRevision && target.updated_at !== expectedRevision) {
+      return respond({ code: "MEMBERSHIP_CHANGED", error: "Employee details changed. Refresh before saving." }, 409);
     }
 
     const { data: targetProfile, error: targetProfileError } = await admin.from("profiles")
@@ -143,14 +150,14 @@ Deno.serve(async (req) => {
         display_name: display_name.trim(),
         job_title: typeof job_title === "string" && job_title.trim() ? job_title.trim() : null,
         status: active ? "active" : "suspended",
-        updated_at: new Date().toISOString(),
+        updated_at: new Date(Math.max(Date.now(), Date.parse(target.updated_at) + 1)).toISOString(),
       })
       .eq("company_id", actor.companyId)
       .eq("user_id", employee_id)
       .eq("status", target.status)
       .eq("role", "member")
       .eq("updated_at", target.updated_at)
-      .select("user_id, company_id, display_name, job_title, status")
+      .select("user_id, company_id, display_name, job_title, status, updated_at")
       .maybeSingle();
 
     if (updateError) {
@@ -159,6 +166,9 @@ Deno.serve(async (req) => {
     }
     if (!updated) return respond({ code: "MEMBERSHIP_CHANGED", error: "Employee membership changed. Reload and try again." }, 409);
 
+    if (!companyMemberRevision(updated.updated_at) || updated.updated_at === target.updated_at) {
+      return respond({ code: "MEMBERSHIP_CONFIRMATION_UNAVAILABLE", error: "Refresh before saving again." }, 500);
+    }
     return respond({ success: true, employee: updated });
   } catch (error) {
     console.error("admin-update-company-member error", error);

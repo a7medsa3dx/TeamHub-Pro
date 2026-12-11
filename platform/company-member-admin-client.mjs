@@ -5,6 +5,8 @@
  * fail-closed dashboard gate. This client never falls back to direct profiles
  * writes and rejects confirmations that no longer match the initiating workspace.
  */
+import { companyMemberRevision } from "./company-member-revision.mjs";
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function updateCompanyMemberProfile({
@@ -13,7 +15,10 @@ export async function updateCompanyMemberProfile({
   employeeId,
   displayName,
   jobTitle = null,
-  active
+  active,
+  expectedRevision,
+  expectedCompanyId,
+  accessToken
 } = {}) {
   if (typeof supabase?.functions?.invoke !== "function") {
     throw new TypeError("A Supabase functions client is required");
@@ -39,18 +44,34 @@ export async function updateCompanyMemberProfile({
     throw new TypeError("Invalid company member profile details");
   }
 
+  const pinned = expectedRevision !== undefined || expectedCompanyId !== undefined || accessToken !== undefined;
+  if (pinned && (!companyMemberRevision(expectedRevision) || gate.companyId !== expectedCompanyId ||
+      typeof accessToken !== "string" || !accessToken.trim())) {
+    throw new Error("Refresh the authorized employee record before saving");
+  }
   const expectedName = displayName.trim();
   const expectedTitle = typeof jobTitle === "string" && jobTitle.trim() ? jobTitle.trim() : null;
   const { data, error } = await supabase.functions.invoke("admin-update-company-member", {
+    ...(pinned ? { headers: { Authorization: "Bearer " + accessToken } } : {}),
     body: {
       company_id: gate.companyId,
       employee_id: employeeId,
       display_name: expectedName,
       job_title: expectedTitle,
-      active
+      active,
+      ...(pinned ? { expected_revision: expectedRevision } : {})
     }
   });
-  if (error) throw error;
+  if (error) {
+    if (pinned && error.context?.status === 409) {
+      let body;
+      try { body = await error.context.clone().json(); } catch (_) {}
+      if (body?.code === "MEMBERSHIP_CHANGED") {
+        throw Object.assign(new Error("Refresh before saving"), { code: body.code });
+      }
+    }
+    throw error;
+  }
   if (data?.success !== true) {
     const failure = new Error(data?.error || "Company member update was rejected");
     failure.code = data?.code || "COMPANY_MEMBER_UPDATE_REJECTED";
@@ -59,7 +80,8 @@ export async function updateCompanyMemberProfile({
   const receipt = data.employee;
   if (receipt?.company_id !== gate.companyId || receipt.user_id !== employeeId ||
       receipt.display_name !== expectedName || receipt.job_title !== expectedTitle ||
-      receipt.status !== (active ? "active" : "suspended")) {
+      receipt.status !== (active ? "active" : "suspended") ||
+      (pinned && (!companyMemberRevision(receipt.updated_at) || receipt.updated_at === expectedRevision))) {
     throw Object.assign(new Error("Company member confirmation did not match this operation"), {
       code: "COMPANY_MEMBER_CONFIRMATION_MISMATCH"
     });
@@ -67,7 +89,8 @@ export async function updateCompanyMemberProfile({
   const current = contextProvider.getSnapshot();
   if (current?.authStatus !== "authenticated" || current.userId !== snapshot.userId ||
       current.gate?.allowed !== true || current.gate.decision !== "open_dashboard" ||
-      current.gate.companyId !== gate.companyId || current.gate.role !== gate.role) {
+      current.gate.companyId !== gate.companyId || current.gate.role !== gate.role ||
+      (pinned && current.company?.active !== snapshot.company?.active)) {
     throw Object.assign(new Error("Company changed while saving employee details"), {
       code: "COMPANY_MEMBER_CONTEXT_CHANGED"
     });

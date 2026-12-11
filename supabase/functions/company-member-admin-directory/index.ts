@@ -15,7 +15,7 @@ async function fetchCompanyMembers(admin:any,companyId:string){
   const rows:any[]=[];
   for(let offset=0;;offset+=500){
     const {data,error}=await admin.from("company_memberships")
-      .select("user_id,company_id,role,status,employee_code,display_name,job_title")
+      .select("user_id,company_id,role,status,employee_code,display_name,job_title,updated_at")
       .eq("company_id",companyId).eq("role","member").in("status",["active","suspended"])
       .order("user_id",{ascending:true}).range(offset,offset+499);
     if(error)return {data:null,error};

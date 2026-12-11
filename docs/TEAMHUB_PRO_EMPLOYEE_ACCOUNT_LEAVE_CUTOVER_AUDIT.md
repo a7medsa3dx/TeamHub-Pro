@@ -63,12 +63,17 @@ Status: implementation audit; all tenant cutovers remain gated and unapplied.
 
 ### Owner/admin workspace staff panel
 
-The tenant bootstrap mounts a read-only staff panel in the manager home only
+The tenant bootstrap mounts a staff panel in the manager home only
 when `TEAMHUB_COMPANY_STAFF_ROSTER_ENABLED === true`. The browser requests the
 company roster only after the user opens the panel, binds the request to the
 verified Auth session and workspace, and clears the old list on workspace
 change, sign-out, role loss or closing the panel. It does not call the
-legacy global profile query or expose account actions. Administrators can see
+legacy global profile query. A separate, default-off
+`TEAMHUB_COMPANY_STAFF_EDITOR_ENABLED` flag shows the workspace name, job
+title and membership status editor. It requires explicit confirmation and
+sends the exact version from the admin roster. A changed row has to be
+reloaded before saving; neither password changes nor global account status
+are exposed in the panel. Administrators can see
 active and suspended company memberships; global account status is governed
 separately by the existing roster endpoint.
 

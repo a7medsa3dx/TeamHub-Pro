@@ -19,26 +19,38 @@ function set(){
 window.choose=name=>{companyId=name==="South"?south:north;set();};
 window.member=()=>{role="member";set();};
 window.signOut=()=>{userId=null;set();};
-window.calls=[];window.hold=false;
+window.calls=[];window.hold=false;window.patch=null;window.conflict=false;
+const firstRevision="2026-12-11T10:00:00.123456+00:00",secondRevision="2026-12-11T10:01:00Z";
 set();
 const supabase={
   auth:{async getSession(){return {data:{session:userId?{user:{id:userId},access_token:"roster-fixture"}:null}};}},
   functions:{async invoke(name,options){
-    if(name!=="company-member-admin-directory"||options.headers.Authorization!=="Bearer roster-fixture"||
+    if(!["company-member-admin-directory","admin-update-company-member"].includes(name)||options.headers.Authorization!=="Bearer roster-fixture"||
        options.body.company_id!==companyId)throw Error("Wrong company or session");
     const scope=companyId,label=company();
     window.calls.push({name,scope});
+    if(name==="admin-update-company-member"){
+      const body=options.body;
+      if(body.expected_revision!==(window.patch?secondRevision:firstRevision)||body.employee_id!==uid(scope===north?31:32))
+        throw Error("Wrong employee revision");
+      if(window.conflict)return {error:{context:new Response(JSON.stringify({code:"MEMBERSHIP_CHANGED"}),{status:409})}};
+      window.patch=body;
+      return {data:{success:true,employee:{company_id:scope,user_id:body.employee_id,display_name:body.display_name,
+        job_title:body.job_title,status:body.active?"active":"suspended",updated_at:secondRevision}}};
+    }
     if(window.hold){window.hold=false;await new Promise(resolve=>window.release=resolve);}
     return {data:{success:true,company_id:scope,employees:[{id:uid(scope===north?31:32),
-      full_name:label+" staff",active:scope===north,job_title:"Support",email:"not-shown@example.invalid"}]}};
+      full_name:window.patch?.display_name??label+" staff",active:window.patch?.active??scope===north,
+      revision:window.patch?secondRevision:firstRevision,job_title:"Support",email:"not-shown@example.invalid"}]}};
   }}
 };
 if(location.search!=="?off")window.TEAMHUB_COMPANY_STAFF_ROSTER_ENABLED=true;
+if(location.search==="?edit")window.TEAMHUB_COMPANY_STAFF_EDITOR_ENABLED=true;
 const provider={enabled:true,getSnapshot:()=>snapshot};
 installCompanyStaffRoster({windowRef:window,provider,supabase});
 </script></body></html>`;
 const server=createServer(async(req,res)=>{
-  if(req.url==="/"||req.url==="/?off")return res.writeHead(200,{"Content-Type":"text/html"}).end(html);
+  if(req.url==="/"||req.url==="/?off"||req.url==="/?edit")return res.writeHead(200,{"Content-Type":"text/html"}).end(html);
   if(!/^\/platform\/[a-z-]+\.mjs$/.test(req.url))return res.writeHead(404).end();
   try{const data=await readFile(new URL(".."+req.url,import.meta.url));res.writeHead(200,{"Content-Type":"text/javascript"}).end(data);}
   catch{res.writeHead(404).end();}
@@ -61,12 +73,32 @@ try{
   await open();
   await panel.getByText("Fixture South staff · Support · Suspended in workspace").waitFor();
   assert.doesNotMatch(await panel.textContent(),/not-shown/);
+  assert.equal(await panel.getByRole("button",{name:/^Edit /}).count(),0);
   await p.evaluate(()=>window.member());await panel.waitFor({state:"hidden"});
   assert.doesNotMatch(await panel.textContent(),/Fixture South staff/);
   await p.goto(origin+"/");await open();await panel.getByText("Fixture North staff · Support · Active").waitFor();
   await p.evaluate(()=>window.signOut());await panel.waitFor({state:"hidden"});
   assert.doesNotMatch(await panel.textContent(),/Fixture North staff/);
-  console.log("Chromium staff roster: default off, two workspaces, late response fenced, minimal fields, role and sign-out cleanup.");
+  await p.goto(origin+"/?edit");await open();
+  await panel.getByRole("button",{name:"Edit Fixture North staff"}).click();
+  await panel.getByLabel("Active in this workspace").uncheck();
+  p.once("dialog",d=>d.dismiss());
+  await panel.getByRole("button",{name:"Save changes"}).click();
+  assert.equal(await p.evaluate(()=>window.calls.filter(c=>c.name==="admin-update-company-member").length),0);
+  p.once("dialog",async d=>{assert.match(d.message(),/Fixture North · Fixture North staff/);await d.accept();});
+  await panel.getByRole("button",{name:"Save changes"}).click();
+  await panel.getByText("Fixture North staff · Support · Suspended in workspace").waitFor();
+  assert.deepEqual(await p.evaluate(()=>window.patch),{company_id:"00000000-0000-4000-8000-000000000010",
+    employee_id:"00000000-0000-4000-8000-000000000031",display_name:"Fixture North staff",job_title:"Support",
+    active:false,expected_revision:"2026-12-11T10:00:00.123456+00:00"});
+  await panel.getByRole("button",{name:"Edit Fixture North staff"}).click();
+  await panel.getByLabel("Active in this workspace").check();
+  await p.evaluate(()=>{window.conflict=true;});
+  p.once("dialog",d=>d.accept());
+  await panel.getByRole("button",{name:"Save changes"}).click();
+  await panel.getByRole("status").getByText(/Staff record changed/).waitFor();
+  assert.equal(await panel.getByRole("button",{name:/^Edit /}).count(),0);
+  console.log("Chromium staff roster: default off, two workspaces, late response fenced, minimal fields, role/sign-out cleanup, explicit confirmation, pinned save and refresh after conflict.");
 }finally{
   await browser?.close();await new Promise(resolve=>server.close(resolve));
 }

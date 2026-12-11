@@ -91,3 +91,31 @@ test("member update rejects mismatched receipts and late responses after switchi
     supabase, contextProvider, employeeId, displayName: "Fixture", active: false
   }), { code: "COMPANY_MEMBER_CONTEXT_CHANGED" });
 });
+
+test("pinned staff edits carry the explicitly opened company and exact record revision", async () => {
+  const revision="2026-12-11T10:00:00.123456+00:00";
+  const args = { contextProvider: readyProvider(), employeeId, displayName:"Fixture", active:false,
+    expectedRevision:revision, expectedCompanyId:companyId, accessToken:"fixture-session" };
+  let calls=0;
+  const supabase={functions:{invoke:async (_name,{body,headers})=>{
+    calls++;
+    assert.equal(body.expected_revision,revision);
+    assert.equal(body.company_id,companyId);
+    assert.equal(headers.Authorization,"Bearer fixture-session");
+    return {data:{success:true,employee:{user_id:employeeId,company_id:companyId,display_name:"Fixture",
+      job_title:null,status:"suspended",updated_at:"2026-12-11T10:00:00.124Z"}}};
+  }}};
+  await assert.rejects(updateCompanyMemberProfile({...args,supabase,expectedCompanyId:userId}),/Refresh/);
+  await assert.rejects(updateCompanyMemberProfile({...args,supabase,expectedRevision:null}),/Refresh/);
+  await updateCompanyMemberProfile({...args,supabase});
+  assert.equal(calls,1);
+});
+
+test("stale record conflict tells the pinned editor to refresh instead of retrying",async()=>{
+  const supabase={functions:{invoke:async()=>({error:{context:new Response(JSON.stringify({
+    code:"MEMBERSHIP_CHANGED"
+  }),{status:409})}})}};
+  await assert.rejects(updateCompanyMemberProfile({supabase,contextProvider:readyProvider(),employeeId,
+    displayName:"Fixture",active:false,expectedRevision:"2026-12-11T10:00:00Z",expectedCompanyId:companyId,accessToken:"fixture"}),
+    {code:"MEMBERSHIP_CHANGED"});
+});
