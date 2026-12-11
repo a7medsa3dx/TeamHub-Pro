@@ -48,6 +48,12 @@ try{
     {body:"Default private",visibility:"private"},{body:"Public text",visibility:"public"}]);
   assert.deepEqual(await list(reader),[{body:"Public text",visibility:"public"}]);
   for(const person of [blocked,blocker,suspended,null]) assert.deepEqual(await list(person),[]);
+  const publicPage=(viewer,target)=>as(viewer,"select body from profile_text_posts where author_id=$1 and visibility='public' order by created_at desc,id desc limit 21",[target]);
+  assert.deepEqual(await publicPage(reader,author),[{body:"Public text"}]);
+  for(const target of [unlisted,privateProfile,suspended,"00000000-0000-4000-8000-000000000099"]){
+    assert.deepEqual(await publicPage(reader,target),[]);
+  }
+  for(const viewer of [blocked,blocker,suspended,null]) assert.deepEqual(await publicPage(viewer,author),[]);
   await assert.rejects(as(null,"select body from profile_text_posts",[],"anon"),{code:"42501"});
   const privileges=(await db.query(`select
     has_table_privilege('authenticated','public.profile_text_posts','INSERT') as can_insert,

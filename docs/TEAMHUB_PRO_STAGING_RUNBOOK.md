@@ -320,8 +320,13 @@ are enabled, and the service retains its default-off server gate
 if the separate default-off browser flag `TEAMHUB_PROFILE_TEXT_POST_PUBLICATION_ENABLED`
 is enabled; publishing requires an explicit row-level confirmation explaining
 the audience. Already-public posts can be made private in the base panel even
-with that browser flag off. The public profile preview does not display posts yet;
-media, custom audiences, and reactions are not part of this panel.
+with that browser flag off. A different member's profile preview offers a
+read-only, paginated text-post panel requiring the independent browser flag
+`TEAMHUB_PUBLIC_PROFILE_TEXT_POSTS_ENABLED` and the server flag
+`TENANT_PUBLIC_PROFILE_TEXT_POSTS_ENABLED` in addition to the base server gate.
+It uses the viewer's signed-in RLS context, queries one profile and public
+posts only, and returns the same empty result for hidden, inactive, blocked,
+or missing profiles. Media, custom audiences, and reactions are not included.
 The disabled-by-default `profile-text-posts` Edge Function can list the
 signed-in person's own posts under RLS and call the service-only
 `20261211_create_private_profile_text_post.sql.draft` function to create a

@@ -46,3 +46,10 @@ test("own profile text posts stay separately off and clear with the main social 
   assert.doesNotMatch(html, /TEAMHUB_PROFILE_TEXT_POST_PUBLICATION_ENABLED\s*=\s*true/);
   assert.doesNotMatch(html, /TEAMHUB_PROFILE_TEXT_POSTS_ENABLED\s*=\s*true/);
 });
+
+test("public profile post viewer has its own opt-in and is cleared with the preview", () => {
+  assert.match(bridge, /TEAMHUB_PUBLIC_PROFILE_TEXT_POSTS_ENABLED === true/);
+  assert.match(bridge, /mountPublicProfileTextPostsView\(/);
+  assert.match(bridge, /publicPostsView\?\.destroy\(\)/);
+  assert.doesNotMatch(html, /TEAMHUB_PUBLIC_PROFILE_TEXT_POSTS_ENABLED\s*=\s*true/);
+});

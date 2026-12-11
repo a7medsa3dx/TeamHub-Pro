@@ -16,7 +16,7 @@ function cors(req){
   return headers;
 }
 
-export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>false,getUserClient,getServiceClient}) {
+export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>false,publicReadingEnabled=()=>false,getUserClient,getServiceClient}) {
   return async req=>{
     const headers={...cors(req),"Cache-Control":"no-store"};
     if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
@@ -36,15 +36,20 @@ export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>fal
       }catch{return send({error:"Invalid request."},400);}
       const keys=Object.keys(input);
       const listing=input.action==="list" && keys.every(key=>key==="action" || key==="page");
+      const readingPublic=input.action==="list_public" && keys.includes("profile_id") &&
+        keys.every(key=>["action","profile_id","page"].includes(key));
       const creating=input.action==="create_private" && keys.length===2 && keys.includes("body");
       const changing=input.action==="set_visibility" && keys.length===3 &&
         keys.includes("post_id") && keys.includes("visibility");
       const page=Object.hasOwn(input,"page")?input.page:0;
       const body=creating && typeof input.body==="string" ? input.body.trim():"";
-      if((!listing&&!creating&&!changing) || (listing&&(!Number.isInteger(page)||page<0||page>MAX_PAGE)) ||
+      if((!listing&&!readingPublic&&!creating&&!changing) || ((listing||readingPublic)&&(!Number.isInteger(page)||page<0||page>MAX_PAGE)) ||
+        (readingPublic&&(typeof input.profile_id!=="string"||!POST_ID.test(input.profile_id))) ||
         (creating&&(!body||[...body].length>3000||body.includes("\u0000"))) ||
         (changing&&(typeof input.post_id!=="string"||!POST_ID.test(input.post_id)||
           !["private","public"].includes(input.visibility))))return send({error:"Invalid post or page."},400);
+
+      if(readingPublic&&!publicReadingEnabled())return send({error:"Public posts are not enabled."},403);
 
       const viewer=getUserClient(authorization);
       const {data:auth,error:authError}=await viewer.auth.getUser(authorization.slice(7));
@@ -57,6 +62,24 @@ export function buildProfileTextPostsHandler({enabled,publicationEnabled=()=>fal
           .range(start,start+PAGE_SIZE);
         if(error||!Array.isArray(data))return send({error:"Could not load your posts."},500);
         return send({success:true,posts:data.slice(0,PAGE_SIZE),page,has_next:data.length>PAGE_SIZE&&page<MAX_PAGE});
+      }
+
+      if(readingPublic){
+        const profile_id=input.profile_id.toLowerCase();
+        const empty=()=>send({success:true,profile_id,posts:[],page,has_next:false});
+        // Own posts use the separate owner path. For another profile the
+        // database RLS checks public/discoverable/active state and both blocks.
+        if(profile_id===actor.toLowerCase())return empty();
+        const start=page*PAGE_SIZE;
+        const {data,error}=await viewer.from("profile_text_posts").select(PROJECTION+",author_id")
+          .eq("author_id",profile_id).eq("visibility","public")
+          .order("created_at",{ascending:false}).order("id",{ascending:false}).range(start,start+PAGE_SIZE);
+        if(error||!Array.isArray(data)||data.length>PAGE_SIZE+1||
+          data.some(row=>row?.author_id!==profile_id||row.visibility!=="public"||
+            typeof row.id!=="string"||!POST_ID.test(row.id)||typeof row.body!=="string"||
+            typeof row.created_at!=="string"))return send({error:"Could not load public posts."},500);
+        return send({success:true,profile_id,page,has_next:data.length>PAGE_SIZE&&page<MAX_PAGE,
+          posts:data.slice(0,PAGE_SIZE).map(({id,body,visibility,created_at})=>({id,body,visibility,created_at}))});
       }
 
       if(changing){

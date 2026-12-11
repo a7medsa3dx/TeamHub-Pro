@@ -1,3 +1,4 @@
+import { mountPublicProfileTextPostsView } from "./public-profile-text-posts-view.mjs";
 import { mountProfileTextPostsView } from "./profile-text-posts-view.mjs";
 import { mountProfilePrivacyView } from "./profile-privacy-view.mjs";
 import { mountGlobalSocialRuntime } from "./global-social-runtime.mjs";
@@ -16,6 +17,7 @@ export function installLegacyGlobalSocialBridge({
   enabled = windowRef?.TEAMHUB_GLOBAL_SOCIAL_ENABLED === true,
   textPostsEnabled = windowRef?.TEAMHUB_PROFILE_TEXT_POSTS_ENABLED === true,
   textPostPublicationEnabled = windowRef?.TEAMHUB_PROFILE_TEXT_POST_PUBLICATION_ENABLED === true,
+  publicTextPostsEnabled = windowRef?.TEAMHUB_PUBLIC_PROFILE_TEXT_POSTS_ENABLED === true,
   privacyEnabled = windowRef?.TEAMHUB_PROFILE_PRIVACY_ENABLED === true,
   messagingEnabled = windowRef?.TEAMHUB_CONNECTION_MESSAGING_ENABLED === true,
 } = {}) {
@@ -50,6 +52,7 @@ export function installLegacyGlobalSocialBridge({
   };
   const unmount = () => {
     clearConversation();
+    clearPublicPosts();
     textPostsView?.destroy();
     textPostsView = null;
     privacyView?.destroy();
@@ -61,9 +64,12 @@ export function installLegacyGlobalSocialBridge({
     profileRoot = null;
   };
   let profileRoot = null;
+  let publicPostsView = null;
+  const clearPublicPosts = () => { publicPostsView?.destroy(); publicPostsView = null; };
   const openProfile = (userId, profile) => {
     if (!profileRoot || typeof userId !== "string" ||
         !profile || profile.userId !== userId) return;
+    clearPublicPosts();
     profileRoot.replaceChildren();
     const card = documentRef.createElement("section");
     card.setAttribute("aria-label", locale() === "en" ? "Public profile preview" : "معاينة الملف الشخصي العام");
@@ -77,10 +83,20 @@ export function installLegacyGlobalSocialBridge({
     close.type = "button";
     close.textContent = locale() === "en" ? "Close profile" : "إغلاق الملف الشخصي";
     close.addEventListener("click", () => {
+      if(!profileRoot || card.parentNode!==profileRoot)return;
+      clearPublicPosts();
       profileRoot.hidden = true;
       profileRoot.replaceChildren();
     });
     card.append(heading, username, headline, close);
+    if (publicTextPostsEnabled === true && userId.toLowerCase() !== sessionUserId?.toLowerCase() &&
+        /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(userId)) {
+      const posts = documentRef.createElement("div");
+      card.append(posts);
+      publicPostsView = mountPublicProfileTextPostsView({
+        root:posts,profileId:userId,supabase:db,sessionUserId,documentRef,locale:locale(),
+      });
+    }
     profileRoot.append(card);
     profileRoot.hidden = false;
   };

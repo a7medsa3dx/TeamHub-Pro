@@ -40,6 +40,21 @@ export function createProfileTextPostsClient({supabase,sessionUserId}={}) {
       if(new Set(posts.map(v=>v.id)).size!==posts.length)throw new Error("Invalid profile posts page");
       return Object.freeze({posts,page,hasNext:data.has_next});
     },
+    async listPublic(profileId,page=0) {
+      if(typeof profileId!=="string"||!ID.test(profileId)||profileId.toLowerCase()===sessionUserId.toLowerCase()||
+        !Number.isInteger(page)||page<0||page>MAX_PAGE)throw new Error("Invalid public posts page");
+      const profile_id=profileId.toLowerCase();
+      const data=await invoke({action:"list_public",profile_id,page});
+      if(data.profile_id!==profile_id||data.page!==page||typeof data.has_next!=="boolean"||
+        !Array.isArray(data.posts)||data.posts.length>20||(data.has_next&&(page>=MAX_PAGE||data.posts.length<20))){
+        throw new Error("Invalid public posts page");
+      }
+      const posts=data.posts.map(normalizePost);
+      if(posts.some(post=>post.visibility!=="public")||new Set(posts.map(post=>post.id)).size!==posts.length){
+        throw new Error("Invalid public posts");
+      }
+      return Object.freeze({posts,page,hasNext:data.has_next});
+    },
     async setVisibility(postId,visibility) {
       if(typeof postId!=="string"||!ID.test(postId)||!["private","public"].includes(visibility)){
         throw new Error("Invalid post visibility change");

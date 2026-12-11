@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {buildProfileTextPostsHandler} from "../supabase/functions/profile-text-posts/handler.mjs";
 const post={id:"fixture-post",body:"First post",visibility:"private",created_at:"2026-12-11T09:00:00Z"};
-function fixture({enabled=true,canPublish=false,actor="fixture-user",rows=[post],createError}={}){
+function fixture({enabled=true,canPublish=false,canReadPublic=false,actor="fixture-user",rows=[post],createError}={}){
   const calls=[];
-  const handler=buildProfileTextPostsHandler({enabled:()=>enabled,publicationEnabled:()=>canPublish,getUserClient:authorization=>{
+  const handler=buildProfileTextPostsHandler({enabled:()=>enabled,publicationEnabled:()=>canPublish,publicReadingEnabled:()=>canReadPublic,getUserClient:authorization=>{
     calls.push(["viewer header",authorization]);
     return {auth:{async getUser(token){calls.push(["validate token",token]);return {data:{user:actor?{id:actor}:null}};}},
       from(table){calls.push(["from",table]);const q={};
@@ -80,4 +80,39 @@ test("explicit publication uses trusted actor, and reports ineligible profile or
   assert.equal((await fixture({canPublish:true,createError:"PT409"}).send(payload)).status,409);
   assert.equal((await fixture({canPublish:true,createError:"42501"}).send(payload)).status,403);
   assert.equal((await h.send({...payload,author_id:"someone"})).status,400);
+});
+
+const profile_id="22222222-2222-4222-8222-222222222222";
+const publicRow={...post,id:"11111111-1111-4111-8111-111111111111",author_id:profile_id,visibility:"public"};
+test("other profile list is off by default, rejects unrelated fields and bounds the page",async()=>{
+  const query={action:"list_public",profile_id};
+  const h=fixture();
+  assert.equal((await h.send(query)).status,403);
+  const enabled=fixture({canReadPublic:true});
+  for(const body of [{...query,actor_id:profile_id},{...query,page:100},{...query,profile_id:"invalid"},{action:"list_public"}]){
+    assert.equal((await enabled.send(body)).status,400);
+  }
+  assert.equal((await fixture({canReadPublic:true,actor:null}).send(query)).status,401);
+  assert.deepEqual(enabled.calls,[]);
+});
+test("public rows use the verified viewer, an exact author and fixed safe projection",async()=>{
+  const h=fixture({canReadPublic:true,rows:[{...publicRow,internal:"not returned"}]});
+  const response=await h.send({action:"list_public",profile_id,page:1});
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{success:true,profile_id,page:1,has_next:false,
+    posts:[{id:publicRow.id,body:publicRow.body,created_at:publicRow.created_at,visibility:"public"}]});
+  assert.deepEqual(h.calls,[["viewer header","Bearer fixture-token"],["validate token","fixture-token"],
+    ["from","profile_text_posts"],["select","id,body,visibility,created_at,author_id"],["eq","author_id",profile_id],
+    ["eq","visibility","public"],["order","created_at",{ascending:false}],["order","id",{ascending:false}],["range",20,40]]);
+});
+test("public preview normalizes own and unavailable profiles to empty and never returns unexpected rows",async()=>{
+  const query={action:"list_public",profile_id};
+  const own=fixture({canReadPublic:true,actor:profile_id});
+  assert.deepEqual(await (await own.send(query)).json(),{success:true,profile_id,page:0,has_next:false,posts:[]});
+  assert.equal(own.calls.length,2);
+  const hidden=fixture({canReadPublic:true,rows:[]});
+  assert.deepEqual(await (await hidden.send(query)).json(),{success:true,profile_id,page:0,has_next:false,posts:[]});
+  for(const row of [{...publicRow,visibility:"private"},{...publicRow,author_id:publicRow.id}]){
+    assert.equal((await fixture({canReadPublic:true,rows:[row]}).send(query)).status,500);
+  }
 });
