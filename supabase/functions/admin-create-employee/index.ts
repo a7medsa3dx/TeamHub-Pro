@@ -1,4 +1,5 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
+import { allowStagingPreviewOrigin } from "../_shared/staging-preview-origin.mjs";
 import { isStrongPassword, requireTenantRole, resolveTenantActor } from "../_shared/tenant-auth.ts";
 import { readLimitedRequestBody } from "../_shared/read-limited-request-body.mjs";
 
@@ -11,12 +12,10 @@ async function rollbackCreatedUser(admin: { from(table: string): any; auth: { ad
   const { error: profileCleanupError } = await admin.from("profiles").delete().eq("id", userId);
   const { error: authCleanupError } = await admin.auth.admin.deleteUser(userId);
   if (profileCleanupError || authCleanupError) {
-    console.error("admin-create-employee rollback incomplete", {
-      profileCleanupError,
-      authCleanupError,
-      userId,
-    });
+    console.error("admin-create-employee rollback incomplete", userId);
+    return false;
   }
+  return true;
 }
 
 function corsHeaders(req: Request) {
@@ -26,7 +25,7 @@ function corsHeaders(req: Request) {
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Vary": "Origin",
   };
-  if (ALLOWED_ORIGINS.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
+  if (ALLOWED_ORIGINS.has(origin) || origin === allowStagingPreviewOrigin(name => Deno.env.get(name))) headers["Access-Control-Allow-Origin"] = origin;
   return headers;
 }
 
@@ -61,7 +60,7 @@ Deno.serve(async (req) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const { data: authData, error: authError } = await authClient.auth.getUser(authorization.slice(7));
-    if (authError || !authData.user) {
+    if (authError || !authData.user || authData.user.is_anonymous === true) {
       return respond({ code: "AUTH_REQUIRED", error: "جلسة الدخول غير صالحة" }, 401);
     }
 
@@ -100,7 +99,7 @@ Deno.serve(async (req) => {
       typeof full_name !== "string" ||
       !full_name.trim() ||
       full_name.trim().length > 100 ||
-      !/^[a-z0-9._-]{3,30}$/.test(String(rawUsername ?? "").trim().toLowerCase()) ||
+      typeof rawUsername !== "string" || !/^[a-z0-9._-]{3,30}$/.test(rawUsername.trim().toLowerCase()) ||
       !isStrongPassword(password)
     ) {
       return respond({ error: "تأكد من كود الموظف والاسم واسم المستخدم وكلمة المرور (8 أحرف على الأقل، وحرف كبير ورقم)" }, 400);
@@ -122,7 +121,8 @@ Deno.serve(async (req) => {
     }
 
     const actor = actorResolution.actor;
-    if (!requireTenantRole(actor, ["owner", "admin"])) {
+    if ((typeof company_id === "string" && actor.companyId !== company_id) ||
+        !requireTenantRole(actor, ["owner", "admin"])) {
       return respond({ error: "غير مسموح إلا لمالك الشركة أو مديرها" }, 403);
     }
 
@@ -143,6 +143,14 @@ Deno.serve(async (req) => {
     }
     if (existingUsername.data) {
       return respond({ error: "اسم المستخدم مستخدم بالفعل، اختر اسمًا آخر" }, 409);
+    }
+
+    // Confirm the same authority again after duplicate checks and before the
+    // first side effect. A stale role must not create an account.
+    const currentActor = await resolveTenantActor(admin, authData.user.id, actor.companyId);
+    if (!currentActor.ok || currentActor.actor.companyId !== actor.companyId ||
+        !requireTenantRole(currentActor.actor, ["owner", "admin"])) {
+      return respond({ code: "COMPANY_ACCESS_DENIED", error: "Company access changed. Refresh and try again." }, 403);
     }
 
     // Auth identity email is stable and independent of a company employee code.
@@ -169,7 +177,9 @@ Deno.serve(async (req) => {
     });
 
     if (profileError) {
-      await rollbackCreatedUser(admin, created.user.id);
+      const cleaned = await rollbackCreatedUser(admin, created.user.id);
+      if (!cleaned) return respond({ code: "EMPLOYEE_CREATION_UNCONFIRMED",
+        error: "Account cleanup could not be confirmed. Review before trying again." }, 500);
       if (profileError.code === "23505") {
         return respond({ error: "اسم المستخدم أو كود الموظف مستخدم بالفعل" }, 409);
       }
@@ -189,7 +199,9 @@ Deno.serve(async (req) => {
     });
 
     if (membershipError) {
-      await rollbackCreatedUser(admin, created.user.id);
+      const cleaned = await rollbackCreatedUser(admin, created.user.id);
+      if (!cleaned) return respond({ code: "EMPLOYEE_CREATION_UNCONFIRMED",
+        error: "Account cleanup could not be confirmed. Review before trying again." }, 500);
       if (membershipError.code === "23505") {
         return respond({ error: "كود الموظف مستخدم بالفعل داخل الشركة" }, 409);
       }
@@ -200,6 +212,7 @@ Deno.serve(async (req) => {
     return respond({
       success: true,
       message: "تم إنشاء حساب الموظف وربطه بالشركة بنجاح",
+      employee_id: created.user.id,
       employee_code,
       username,
       company_id: actor.companyId,

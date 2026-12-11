@@ -100,3 +100,18 @@ and approved leave rows for the selected day. It rejects mismatched row data
 and clears results when the date, company, role or account changes. "No
 record" does not classify an employee as absent. The report does not load
 location history or open the legacy global attendance panel.
+
+### Employee account creation lifecycle
+
+The existing employee-creation service remains disabled by default. It checks
+the same company administrator twice: before collision checks and again just
+before creating the Auth account. If saving the profile or company
+membership fails, it attempts to delete only the new profile and Auth
+identity. If either cleanup fails, it reports an unconfirmed result, not a
+safe automatic retry. The success receipt contains the new employee ID and
+company ID, never credentials.
+
+The local Deno fixture executes the actual endpoint and Supabase SDK against
+loopback Auth and PostgREST responses. It covers role and company checks,
+username/code conflicts, both compensation paths, and failure to confirm
+cleanup. It does not replace hosted Auth, constraints or staging verification.

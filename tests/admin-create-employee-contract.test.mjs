@@ -30,8 +30,8 @@ test("profile and company membership creation are compensated on partial failure
   assert.match(source, /async function rollbackCreatedUser/);
   assert.match(source, /admin\.from\("profiles"\)\.delete\(\)\.eq\("id",\s*userId\)/);
   assert.match(source, /admin\.auth\.admin\.deleteUser\(userId\)/);
-  assert.match(source, /if \(profileError\)\s*\{\s*await rollbackCreatedUser/s);
-  assert.match(source, /if \(membershipError\)\s*\{\s*await rollbackCreatedUser/s);
+  assert.match(source, /if \(profileError\)\s*\{\s*const cleaned = await rollbackCreatedUser/s);
+  assert.match(source, /if \(membershipError\)\s*\{\s*const cleaned = await rollbackCreatedUser/s);
 });
 
 test("new membership is bound to the server-resolved company and ordinary member role", () => {
