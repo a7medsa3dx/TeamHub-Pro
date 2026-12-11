@@ -1,0 +1,71 @@
+-- DRAFT ONLY — NOT APPLIED. Apply after the company catalog and tenant backfill.
+begin;
+
+-- Older rows retain their historical label. Do not infer IDs from labels.
+alter table public.employee_sale_requests add column application_type_id uuid
+  references public.application_types(id) on delete restrict;
+
+create or replace function private.lock_company_sale_application(p_company_id uuid,p_application_id uuid)
+returns text language plpgsql security invoker set search_path = ''
+as $fn$
+declare v_label text;
+begin
+  select pg_catalog.btrim(a.request_label) into v_label
+    from private.company_sale_pending_application_allowlist a
+    join public.application_types t on t.id=p_application_id and t.id::text=a.application_type_key
+      and t.active is true and pg_catalog.lower(pg_catalog.btrim(t.name))=pg_catalog.lower(pg_catalog.btrim(a.request_label))
+    where a.company_id=p_company_id for share of a,t;
+  if not found then
+    raise exception using errcode='42501',message='Sale application is unavailable';
+  end if;
+  return v_label;
+end;
+$fn$;
+revoke all on function private.lock_company_sale_application(uuid,uuid) from public,anon,authenticated,service_role;
+
+-- Invoke inside the future approval transaction, after authorizing the actor
+-- and before any customer writes. It locks the exact request and application.
+create or replace function private.lock_company_sale_approval_input(p_company_id uuid,p_request_id uuid)
+returns jsonb language plpgsql security invoker set search_path = ''
+as $fn$
+declare
+  v_request public.employee_sale_requests%rowtype;
+  v_sale uuid;
+  v_execution uuid;
+  v_label text;
+begin
+  select r.* into v_request from public.employee_sale_requests r
+    where r.company_id=p_company_id and r.id=p_request_id for update;
+  if not found then
+    raise exception using errcode='42501',message='Sale request is unavailable';
+  end if;
+
+  -- Completed requests may be retried after catalog changes. Both sides
+  -- must still refer to the same original sale and employee.
+  if v_request.status='recorded' then
+    select s.id,e.id into v_sale,v_execution
+      from public.sales_transactions s
+      join public.customer_sale_executions e on e.sales_transaction_id=s.id
+        and e.sale_request_id=v_request.id and e.company_id=p_company_id
+        and e.employee_id=v_request.employee_id
+      where s.sale_request_id=v_request.id and s.company_id=p_company_id
+        and s.employee_id=v_request.employee_id
+      for share of s,e;
+    if not found then
+      raise exception using errcode='PT409',message='Recorded sale links require reconciliation';
+    end if;
+    return pg_catalog.jsonb_build_object('status','already_recorded','sales_transaction_id',v_sale,'execution_id',v_execution);
+  end if;
+  if v_request.status is distinct from 'pending' or v_request.application_type_id is null then
+    raise exception using errcode='PT409',message='Sale request is not ready for approval';
+  end if;
+  v_label := private.lock_company_sale_application(p_company_id,v_request.application_type_id);
+  if exists(select 1 from public.sales_transactions where sale_request_id=v_request.id)
+     or exists(select 1 from public.customer_sale_executions where sale_request_id=v_request.id) then
+    raise exception using errcode='PT409',message='Pending sale links require reconciliation';
+  end if;
+  return pg_catalog.jsonb_build_object('status','pending','application_type_id',v_request.application_type_id,'application',v_label);
+end;
+$fn$;
+revoke all on function private.lock_company_sale_approval_input(uuid,uuid) from public,anon,authenticated,service_role;
+commit;

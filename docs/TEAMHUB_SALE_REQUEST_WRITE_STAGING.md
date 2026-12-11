@@ -76,3 +76,24 @@ For approval, the supplied master customer schema references
 `public.normalize_whatsapp_username` in a generated column. Its definition
 and the customer identity uniqueness/index definitions are still needed to
 review the company-aware matching and collision rules.
+
+## Stable application identity and approval input
+
+Apply the company catalog draft, then
+`20261211_company_sale_application_identity.sql.draft`, then the submission
+draft in a disposable fixture. Submission stores the checked application UUID
+and retains the readable label. Existing label-only rows require a reviewed
+mapping before they qualify for approval.
+
+The private approval helper is for a future authorized transaction. It locks
+the exact request and revalidates the saved UUID against the company's current
+catalog. It returns an existing receipt only if the request, sale, execution
+and employee still agree in that company. A pending request with existing
+links, or a recorded request with a missing or mismatched link, requires
+reconciliation. The helper never creates or repairs sale rows.
+
+Full approval remains gated on the company-aware customer matching contract,
+including the definition of `normalize_whatsapp_username` and the deployed
+unique indexes for phone and WhatsApp identity in `master_customers`. No
+component on this branch exposes the drafts to the UI, grants execution or
+extends the original company's commission policy to another company.

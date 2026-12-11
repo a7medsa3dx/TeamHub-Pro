@@ -81,20 +81,13 @@ begin
     return pg_catalog.jsonb_build_object('request_id',v_receipt.request_id);
   end if;
 
-  select pg_catalog.btrim(a.request_label) into v_application
-    from private.company_sale_pending_application_allowlist a
-    join public.application_types t on t.id=p_application_id and t.id::text=a.application_type_key
-      and t.active is true and pg_catalog.lower(pg_catalog.btrim(t.name))=pg_catalog.lower(pg_catalog.btrim(a.request_label))
-    where a.company_id=p_company_id for share of a,t;
-  if not found then
-    raise exception using errcode='42501',message='Sale application is unavailable';
-  end if;
+  v_application := private.lock_company_sale_application(p_company_id,p_application_id);
 
   insert into public.employee_sale_requests(
     company_id,employee_id,customer_phone,whatsapp_username,customer_name,
-    application,amount,note,status,sale_date,sale_type
+    application,application_type_id,amount,note,status,sale_date,sale_type
   ) values(
-    p_company_id,v_actor,v_phone,v_whatsapp,v_name,v_application,p_amount,v_note,'pending',p_sale_date,p_sale_type
+    p_company_id,v_actor,v_phone,v_whatsapp,v_name,v_application,p_application_id,p_amount,v_note,'pending',p_sale_date,p_sale_type
   ) returning id into v_request;
   insert into private.company_sale_submission_receipts
     (company_id,employee_id,submission_id,payload_digest,request_id)

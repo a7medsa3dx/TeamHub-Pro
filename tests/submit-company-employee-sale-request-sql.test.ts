@@ -27,15 +27,15 @@ Deno.test("sale submission is company scoped and exact retries create one pendin
         company_id uuid,employee_id uuid,customer_phone text,whatsapp_username text,customer_name text,
         application text,amount numeric(14,2),note text,status text,sale_date date,sale_type text,
         reviewed_by uuid,reviewed_at timestamptz,manager_comment text default '');
-      create table sales_transactions(id uuid);
-      create table customer_sale_executions(id uuid);
+      create table sales_transactions(id uuid,company_id uuid,employee_id uuid,sale_request_id uuid unique);
+      create table customer_sale_executions(id uuid,company_id uuid,employee_id uuid,sale_request_id uuid unique,sales_transaction_id uuid);
       insert into companies values ('${north}','active'),('${south}','active');
       insert into profiles values ('${employee}',true,'active'),('${other}',true,'active');
       insert into company_memberships values ('${north}','${employee}','member','active'),
         ('${south}','${other}','member','active');
       insert into application_types values ('${app}','North App',true),('${southApp}','South App',true);
     `);
-    for(const name of ["company_sale_pending_catalog","submit_company_employee_sale_request"]){
+    for(const name of ["company_sale_pending_catalog","company_sale_application_identity","submit_company_employee_sale_request"]){
       await db.exec(await Deno.readTextFile(new URL("../supabase/drafts/20261211_"+name+".sql.draft",import.meta.url)));
     }
     await db.query("insert into private.company_sale_pending_application_allowlist values ($1,$2,'North App'),($3,$4,'South App')",
@@ -68,8 +68,34 @@ Deno.test("sale submission is company scoped and exact retries create one pendin
       {company_id:south,employee_id:other,application:"South App",customer_phone:"0123456789",
         status:"pending",reviewed_by:null,reviewed_at:null,manager_comment:""},
     ]);
+    const [{id:request,application_type_id:stored}]=(await db.query(
+      "select id,application_type_id from employee_sale_requests where company_id=$1",[north],
+    )).rows as Array<{id:string;application_type_id:string}>;
+    assert.equal(stored,app);
+    const approval=(company=north)=>db.query(
+      "select private.lock_company_sale_approval_input($1,$2) as receipt",[company,request],
+    );
+    await assert.rejects(approval(south),{code:"42501"});
+    assert.deepEqual((await approval()).rows,[{receipt:{status:"pending",application_type_id:app,application:"North App"}}]);
+    await db.query("update application_types set active=false where id=$1",[app]);
+    await assert.rejects(approval(),{code:"42501"});
+    await db.query("update application_types set active=true where id=$1",[app]);
+    await db.query("delete from private.company_sale_pending_application_allowlist where company_id=$1",[north]);
+    await assert.rejects(approval(),{code:"42501"});
     for(const table of ["sales_transactions","customer_sale_executions"]){
       assert.deepEqual((await db.query("select count(*)::int as count from "+table)).rows,[{count:0}]);
     }
+    const sale=id(20),execution=id(21);
+    await db.query("insert into sales_transactions values ($1,$2,$3,$4)",[sale,north,employee,request]);
+    await db.query("insert into customer_sale_executions values ($1,$2,$3,$4,$5)",[execution,north,employee,request,sale]);
+    await db.query("update employee_sale_requests set status='recorded' where id=$1",[request]);
+    const receipt=[{receipt:{status:"already_recorded",sales_transaction_id:sale,execution_id:execution}}];
+    assert.deepEqual((await approval()).rows,receipt);
+    assert.deepEqual((await approval()).rows,receipt);
+    for(const table of ["sales_transactions","customer_sale_executions"]){
+      assert.deepEqual((await db.query("select count(*)::int as count from "+table)).rows,[{count:1}]);
+    }
+    await db.query("update customer_sale_executions set sales_transaction_id=null where id=$1",[execution]);
+    await assert.rejects(approval(),{code:"PT409"});
   }finally{await db.close();}
 });
