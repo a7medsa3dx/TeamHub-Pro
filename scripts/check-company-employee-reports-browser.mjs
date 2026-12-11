@@ -51,6 +51,8 @@ const b64=value=>Buffer.from(JSON.stringify(value)).toString("base64url");
 const now=Math.floor(Date.now()/1000),parts=b64({alg:"HS256",typ:"JWT"})+"."+b64({sub:employee,
   aud:"authenticated",role:"authenticated",iat:now,exp:now+3600});
 const token=parts+"."+createHmac("sha256","local-fixture-signature-only").update(parts).digest("base64url");
+let attendanceMode="normal",releaseAttendance=()=>{},onAttendanceHeld=()=>{};
+const attendanceWrites=[],attendanceReads=[];
 let browser,holdNorth=false,releaseNorth=()=>{},onNorthHeld=()=>{};
 const intercepted=[],contextCalls=[],reportCalls=[],customerCalls=[],assignmentCalls=[],ratingCalls=[];
 try{
@@ -86,6 +88,20 @@ try{
         feedback:company.name+" private feedback",created_at:"2026-12-11T10:00:00Z",
       }]});
     }
+    if(url.pathname==="/functions/v1/employee-attendance"){
+      const chunks=[];for await(const chunk of req)chunks.push(chunk);
+      const body=JSON.parse(Buffer.concat(chunks).toString()),company=companies.find(row=>row.id===body.company_id);
+      if(body.action==="status")return reply(200,{success:true,company_id:body.company_id,checkout_reminder_due:false,work_date:"2026-12-11"});
+      attendanceWrites.push({body,auth});
+      if(method!=="POST"||auth!=="Bearer "+token||!company||body.action!=="check_in")
+        return reply(403,{error:"Attendance scope was not verified"});
+      const currentMode=attendanceMode;
+      if(currentMode==="delay")await new Promise(resolve=>{releaseAttendance=resolve;onAttendanceHeld();});
+      return reply(200,{success:true,
+        company_id:currentMode==="wrong"?companies[1].id:company.id,
+        message:currentMode==="delay"?"Late North attendance":currentMode==="wrong"?"Wrong workspace confirmation":company.name+" attendance confirmed",
+        distance_meters:3});
+    }
     if(url.pathname==="/functions/v1/company-context"){
       const parts=[];for await(const chunk of req)parts.push(chunk);
       const choice=JSON.parse(Buffer.concat(parts).toString()).company_id??null;
@@ -111,6 +127,12 @@ try{
       const rows=(items)=>reply(200,(req.headers.accept??"").includes("vnd.pgrst.object")?items[0]??null:items);
       const scope=q.get("company_id")?.replace(/^eq\./,"");
       const company=companies.find(row=>row.id===scope);
+      if(table==="attendance"&&scope){
+        attendanceReads.push({scope,employee:q.get("employee_id"),workDate:q.get("work_date"),method,auth});
+        if(!company||auth!=="Bearer "+token||q.get("employee_id")!=="eq."+employee||method!=="GET")
+          return reply(403,{message:"Attendance preflight scope mismatch"});
+        return rows([]);
+      }
       if(table==="profiles")return rows([profile]);
       if(["employee_task_settings","ad_campaigns","daily_reports"].includes(table)&&scope){
         reportCalls.push({table,method,scope,employee:q.get("employee_id"),date:q.get("report_date"),auth});
@@ -147,7 +169,7 @@ try{
     publishableKey:"sb_publishable_local_employee_fixture_abcdefghijklmnopqrstuvwxyz"});
   browser=await chromium.launch({headless:true,executablePath:process.env.TEAMHUB_CHROMIUM??"/usr/bin/chromium",
     args:["--no-sandbox","--disable-background-networking"]});
-  const context=await browser.newContext();
+  const context=await browser.newContext({geolocation:{latitude:31.2,longitude:29.9,accuracy:7},permissions:["geolocation"]});
   await context.route("**/*",async route=>{
     const url=route.request().url();
     if(url==="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2")return route.fulfill({body:sdk,contentType:"text/javascript"});
@@ -244,6 +266,41 @@ try{
   assert.deepEqual(ratingCalls,[{action:"list",company_id:companies[0].id,page:0},
     ...(badgeFixture?[{action:"share_badge",company_id:companies[0].id,rating_id:companies[0].id}]:[]),
     {action:"revoke_badge"},{action:"list",company_id:companies[1].id,page:0}]);
+  const attendanceNav=page.locator('[data-etab="today"]'),reportsNav=page.locator('[data-etab="report"]');
+  const checkIn=page.locator("#checkInButton"),attStatus=page.locator("#attendanceStatus");
+  await attendanceNav.click();
+  await checkIn.click();
+  await attStatus.getByText("Fixture South attendance confirmed",{exact:false}).waitFor();
+  assert.equal(await checkIn.isDisabled(),true);
+
+  await reportsNav.click();await choose(companies[0].name);
+  await box.getByText("Fixture North report",{exact:true}).waitFor();
+  await attendanceNav.click();
+  assert.doesNotMatch(await attStatus.textContent(),/Fixture South attendance/);
+  assert.equal(await checkIn.isDisabled(),false);
+
+  attendanceMode="wrong";
+  await checkIn.click();
+  await attStatus.getByText(/Unable to confirm attendance for this company/).waitFor();
+  assert.equal(await checkIn.isDisabled(),false);
+  assert.doesNotMatch(await attStatus.textContent(),/Wrong workspace confirmation/);
+
+  attendanceMode="delay";
+  const attHeld=new Promise(resolve=>{onAttendanceHeld=resolve;});
+  await checkIn.click();
+  await Promise.race([attHeld,new Promise((_,reject)=>setTimeout(()=>reject(new Error("Attendance fixture not held")),5000))]);
+  await reportsNav.click();await choose(companies[1].name);
+  await box.getByText("Fixture South report",{exact:true}).waitFor();
+  await attendanceNav.click();
+  const delayed=page.waitForResponse(response=>response.url().endsWith("/functions/v1/employee-attendance")&&response.request().method()==="POST");
+  releaseAttendance();await (await delayed).finished();
+  await page.waitForFunction(()=>document.getElementById("checkInButton")?.disabled===false);
+  assert.doesNotMatch(await attStatus.textContent(),/Late North|Wrong workspace|Fixture South attendance/);
+  assert.deepEqual(attendanceWrites.map(({body})=>body.company_id),[companies[1].id,companies[0].id,companies[0].id]);
+  assert.ok(attendanceWrites.every(({body,auth})=>auth==="Bearer "+token&&body.action==="check_in"&&
+    body.latitude===31.2&&body.longitude===29.9&&body.accuracy===7&&!("employee_id" in body)));
+  assert.ok(attendanceReads.length>=3);
+  assert.ok(attendanceReads.every(row=>row.method==="GET"&&row.employee==="eq."+employee&&row.auth==="Bearer "+token&&/^eq\.\d{4}-\d{2}-\d{2}$/.test(row.workDate)));
   await page.evaluate(async()=>{await window.db.auth.signOut({scope:"local"});});
   await selector.waitFor({state:"hidden"});
   assert.equal(await box.isHidden(),true);
@@ -251,9 +308,9 @@ try{
   assert.equal((await customers.textContent())?.trim(),"");
   assert.doesNotMatch(await ratings.textContent(),/private feedback/);
   assert.ok(intercepted.every(url=>!url.includes(".supabase.co")));
-  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two company report/customer/private ratings reads and sign-out, late North response dropped. All Auth/API responses are synthetic.");
+  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, sign-out. All Auth/API responses are synthetic.");
 }finally{
-  releaseNorth();
+  releaseNorth();releaseAttendance();
   await browser?.close();
   await Promise.all(servers.map(server=>new Promise(resolve=>server.close(resolve))));
   await rm(root,{force:true,recursive:true});

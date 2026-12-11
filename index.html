@@ -8812,6 +8812,31 @@ async function loadEmployeeAttendanceSmartMessages(profile) {
 // EMPLOYEE ATTENDANCE ACTION
 // ==========================================
 
+let companyAttendanceView = 0;
+const companyAttendanceButtons = new Map();
+let lastAttendanceContext = null;
+window.addEventListener("teamhub:company-context-change", event => {
+  const snapshot = event.detail;
+  if (snapshot?.enabled !== true) return;
+  const active = snapshot.company?.active ?? null;
+  if (lastAttendanceContext?.active === active && lastAttendanceContext?.userId === snapshot.userId &&
+      lastAttendanceContext?.decision === snapshot.gate?.decision && lastAttendanceContext?.role === snapshot.gate?.role &&
+      lastAttendanceContext?.allowed === snapshot.gate?.allowed) return;
+  lastAttendanceContext = {active,userId:snapshot.userId,decision:snapshot.gate?.decision,role:snapshot.gate?.role,allowed:snapshot.gate?.allowed};
+  ++companyAttendanceView;
+  for (const [button, baseline] of companyAttendanceButtons) {
+    button.textContent = baseline.text;
+    button.style.backgroundColor = baseline.background;
+    button.style.color = baseline.color;
+    button.disabled = baseline.disabled;
+  }
+  companyAttendanceButtons.clear();
+  for (const id of ["attendanceStatus", "attendanceLocationStatus"]) {
+    const element = $(id);
+    if (element) { element.textContent = ""; element.style.color = ""; }
+  }
+});
+
 async function performAttendanceAction(action, buttonId) {
 
   if (employeePreviewMode) {
@@ -8845,7 +8870,12 @@ async function performAttendanceAction(action, buttonId) {
   let succeeded = false;
   let attendanceScope = null;
   let staleCompanyContext = false;
-  const baseline = {text: button.textContent, background: button.style.backgroundColor, color: button.style.color};
+  const scopedMode = window.teamHubCompanyContextBootstrapEnabled === true || window.teamHubCompanyContextProvider?.enabled === true;
+  const view = companyAttendanceView;
+  const stale = () => scopedMode && (companyAttendanceView !== view || staleCompanyContext ||
+    (attendanceScope && !attendanceScope.isCurrent()));
+  const baseline = {text: button.textContent, background: button.style.backgroundColor, color: button.style.color, disabled:button.disabled};
+  if (scopedMode && !companyAttendanceButtons.has(button)) companyAttendanceButtons.set(button, baseline);
 
   button.disabled = true;
   button.textContent = action === "offsite_check_in" ? "⏳ جارٍ تسجيل المأمورية..." : "⏳ جارٍ تحديد الموقع...";
@@ -8862,10 +8892,15 @@ async function performAttendanceAction(action, buttonId) {
     }).format(new Date());
     const companyProvider = window.teamHubCompanyContextProviderReady
       ? await window.teamHubCompanyContextProviderReady : window.teamHubCompanyContextProvider;
+    if (stale()) return;
+    if (scopedMode && companyProvider?.enabled !== true) {
+      throw new Error("اختار الشركة قبل تسجيل الحضور.");
+    }
     const clickedCompany = companyProvider?.getSnapshot?.()?.company?.active;
     // استعادة هوية الموظف من جلسة Supabase عند غياب الملف الشخصي من الذاكرة.
     const { data: authResult, error: authLookupError } = await db.auth.getUser();
     const authUser = authResult?.user;
+    if (stale()) return;
     if (authLookupError || !authUser?.id) {
       throw new Error("انتهت جلسة الدخول أو تعذر التحقق منها. حدّث الصفحة وحاول مرة أخرى.");
     }
@@ -8873,13 +8908,14 @@ async function performAttendanceAction(action, buttonId) {
     let attendanceClient, todayRecord;
     if (companyProvider?.enabled === true) {
       attendanceClient = await import("./platform/company-attendance-client.mjs");
+      if (stale()) return;
       if (companyProvider.getSnapshot()?.company?.active !== clickedCompany) {
         staleCompanyContext = true;
         return;
       }
       attendanceScope = attendanceClient.captureCompanyAttendanceScope(companyProvider, authUser.id);
       const result = await attendanceClient.loadCompanyAttendanceToday({ supabase: db, scope: attendanceScope, workDate: today });
-      if (!result.current) return;
+      if (stale() || !result.current) return;
       todayRecord = result.record;
     } else {
       let employeeProfile = window.EL?.A?.profile;
@@ -8933,7 +8969,7 @@ async function performAttendanceAction(action, buttonId) {
       });
     }
 
-    if (attendanceScope && !attendanceScope.isCurrent()) return;
+    if (stale()) return;
     locationStatus.textContent = actionAlreadyRecorded
       ? "تم العثور على تسجيل العملية مسبقًا، جارٍ تأكيد حالتها..."
       : isOffsiteFlow
@@ -8944,7 +8980,7 @@ async function performAttendanceAction(action, buttonId) {
     let data;
     if (attendanceScope) {
       const result = await attendanceClient.performCompanyAttendanceAction({ supabase: db, scope: attendanceScope, action, position });
-      if (!result.current) return;
+      if (stale() || !result.current) return;
       data = result.data;
     } else {
       const { data: legacyData, error } = await db.functions.invoke("employee-attendance", {
@@ -8986,7 +9022,7 @@ async function performAttendanceAction(action, buttonId) {
   } catch (error) {
 
     console.error("Attendance action error:", error);
-    if (attendanceScope && !attendanceScope.isCurrent()) return;
+    if (stale()) return;
 
     let message = error.message ||
       "حدث خطأ أثناء تسجيل العملية.";
@@ -9003,6 +9039,7 @@ async function performAttendanceAction(action, buttonId) {
 
     }
 
+    if (stale()) return;
     button.textContent =
       "↻ إعادة المحاولة - " + labels[action];
 
@@ -9019,12 +9056,14 @@ async function performAttendanceAction(action, buttonId) {
 
   } finally {
 
-    if (!succeeded) {
+    if (!succeeded && (!scopedMode || companyAttendanceView === view)) {
       button.disabled = false;
-      if (staleCompanyContext || (attendanceScope && !attendanceScope.isCurrent())) {
+      if (stale()) {
         button.textContent = baseline.text;
         button.style.backgroundColor = baseline.background;
         button.style.color = baseline.color;
+        status.textContent = locationStatus.textContent = "";
+        status.style.color = locationStatus.style.color = "";
       }
     }
 

@@ -618,3 +618,11 @@ No attachment is visible until finalization succeeds; exact retries reuse
 the same object. Never delete an object on an ambiguous or concurrent
 failure. Reclamation needs a separate protected workflow; it is not part
 of this draft.
+
+For attendance cutover, the browser smoke also checks the employee's real
+check-in button after signing into a synthetic account with two companies.
+It confirms scoped preflight reads and requests, rejects success from the
+wrong workspace, clears a past success after switching, and drops a delayed
+result while keeping the new company's buttons usable. The fixture never
+writes to hosted Supabase. Still verify real Auth, location/shift policies,
+company switches and session invalidation in isolated staging.
