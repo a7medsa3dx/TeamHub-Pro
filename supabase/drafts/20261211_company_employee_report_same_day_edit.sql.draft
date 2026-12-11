@@ -107,4 +107,49 @@ end;
 $fn$;
 revoke all on function public.update_employee_daily_report_same_day(uuid,uuid,uuid,date,uuid,bigint,integer,integer,integer,integer,text)
   from public, anon, authenticated, service_role;
+-- Minimal projection for the elected company/date. Do not expose customer
+-- identities, manager notes, authorization settings or the global roster.
+create or replace function public.get_employee_daily_report_same_day_edit(
+  p_actor uuid,p_company uuid,p_day date
+)
+returns table(report_id uuid,company_id uuid,report_date date,campaign_id uuid,revision text,
+  total_messages integer,interested integer,no_reply integer,not_interested integer,with_them integer,notes text)
+language plpgsql stable security definer
+set search_path = ''
+set row_security = off
+as $fn$
+declare
+  v_now timestamptz:=pg_catalog.statement_timestamp();
+  v_today date:=(v_now at time zone 'Africa/Cairo')::date;
+begin
+  if p_actor is null or p_company is null or p_day is distinct from v_today then
+    raise exception using errcode='22023',message='Refresh the current Cairo-day report';
+  end if;
+  if not exists(select 1 from public.company_memberships m
+    join public.companies c on c.id=m.company_id join public.profiles p on p.id=m.user_id
+    where m.company_id=p_company and m.user_id=p_actor and m.role='member' and m.status='active'
+      and c.status='active' and p.active is true and p.account_status='active')
+    or public.get_company_employee_task_setting(p_company,p_actor,'daily_reports_required',v_today,'true'::jsonb)
+      is distinct from 'true'::jsonb then
+    raise exception using errcode='42501',message='Report edit unavailable';
+  end if;
+  if exists(select 1 from public.daily_report_exemptions e
+    where e.company_id=p_company and e.employee_id=p_actor and e.report_date=p_day)
+    or exists(select 1 from public.daily_report_deferrals d
+    where d.company_id=p_company and d.employee_id=p_actor and d.report_date=p_day
+      and (d.deadline_at is null or d.deadline_at<=v_now)) then
+    raise exception using errcode='PT409',message='Report edit not within the supported deadline';
+  end if;
+  return query
+    select r.id,r.company_id,r.report_date,r.campaign_id,r.tenant_edit_revision::text,
+      r.total_messages,r.interested,r.no_reply,r.not_interested,r.with_them,r.notes
+    from public.daily_reports r where r.company_id=p_company and r.employee_id=p_actor and r.report_date=p_day
+      and r.campaign_id is not null and r.tenant_edit_revision>=0
+      and r.with_them=(select count(*) from public.employee_customers c
+        where c.company_id=r.company_id and c.employee_id=r.employee_id and c.source_report_id=r.id
+          and c.report_date=r.report_date and c.campaign_id=r.campaign_id and c.source_kind='daily_report');
+end;
+$fn$;
+revoke all on function public.get_employee_daily_report_same_day_edit(uuid,uuid,date)
+  from public, anon, authenticated, service_role;
 commit;

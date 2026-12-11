@@ -198,3 +198,11 @@ outside the new path; a no-op does not fire normal update triggers. The
 draft checks the exact customer links without modifying them and exposes
 no browser or service grant. An isolated implementation must verify
 deployed deadline rules and ordinary update triggers before expansion.
+
+The same-day edit Edge endpoint has an independent default-off flag,
+`TENANT_EMPLOYEE_SAME_DAY_REPORT_EDIT_ENABLED`. Preflight returns only a
+current employee's matching editable report version, counts and notes:
+no customer identities, another employee ID or manager settings. The
+update rechecks scope and revision in SQL; a stale/ambiguous result requires
+a fresh load. Both SQL adapters have no grants in the draft. The browser
+form remains a separate step.

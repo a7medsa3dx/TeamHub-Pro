@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {pathToFileURL} from "node:url";
+import {buildCompanyDailyReportEditHandler} from "../supabase/functions/company-employee-daily-report-edit/handler.mjs";
 const {PGlite}=await import(process.env.TEAMHUB_PGLITE_MODULE?
   pathToFileURL(process.env.TEAMHUB_PGLITE_MODULE).href:"@electric-sql/pglite");
 const db=new PGlite(),id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
@@ -80,5 +81,50 @@ try {
   await q("update public.daily_reports set notes='external accepted update' where id=$1",[northReport]);
   await assert.rejects(edit({revision:1}),{code:"PT409"});
   assert.equal((await summary()).tenant_edit_revision,"2");
+  const preflightFn="public.get_employee_daily_report_same_day_edit(uuid,uuid,date)";
+  for(const role of ["anon","authenticated","service_role"])
+    assert.equal((await q("select has_function_privilege($1,$2,'execute') as allowed",[role,preflightFn]))[0].allowed,false);
+  await db.exec(`grant execute on function ${preflightFn} to service_role`); // Fixture only.
+  let edgeActor=staff,enabled=false,called=0;
+  const edge=buildCompanyDailyReportEditHandler({enabled:()=>enabled,
+    getUserClient:()=>({auth:{async getUser(bearer){assert.equal(bearer,"fixture-token");called++;return {data:{user:{id:edgeActor}}};}}}),
+    getServiceClient:()=>({async rpc(name,params){
+      assert.equal(params.p_actor,edgeActor);
+      const common=[params.p_actor,params.p_company,params.p_day];
+      await db.exec("set role service_role");
+      try{
+        if(name==="get_employee_daily_report_same_day_edit")
+          return {data:await q("select report_id,company_id,report_date::text,campaign_id,revision,total_messages,interested,no_reply,not_interested,with_them,notes from public.get_employee_daily_report_same_day_edit($1,$2,$3)",common)};
+        assert.equal(name,"update_employee_daily_report_same_day");
+        return {data:await q(call,[...common.slice(0,2),params.p_report,params.p_day,params.p_campaign,params.p_revision,
+          params.p_total,params.p_interested,params.p_no_reply,params.p_not_interested,params.p_notes])};
+      }catch(error){return {error};}
+      finally{await db.exec("reset role");}
+    }})
+  });
+  const request=body=>edge(new Request("http://127.0.0.1/report-edit",{
+    method:"POST",headers:{Authorization:"Bearer fixture-token"},body:JSON.stringify(body)
+  }));
+  const read={action:"read",company_id:north,report_date:today};
+  assert.equal((await request(read)).status,403);assert.equal(called,0);
+  enabled=true;edgeActor=peer;
+  const noReport=await request(read);assert.equal(noReport.status,200);assert.equal((await noReport.json()).report,null);
+  assert.equal((await request({...read,company_id:south})).status,403);
+  edgeActor=staff;
+  assert.equal((await request({...read,report_date:yesterday})).status,409);
+  const ready=await request(read);assert.equal(ready.status,200);
+  const opened=(await ready.json()).report;
+  assert.equal(opened.report_id,northReport);assert.equal(opened.revision,"2");assert.equal(opened.with_them,1);
+  assert.ok(!("employee_id" in opened)&&!("customers" in opened));
+  const patch={...read,action:"update",report_id:opened.report_id,campaign_id:opened.campaign_id,revision:opened.revision,
+    total_messages:6,interested:2,no_reply:2,not_interested:1,notes:"From handler"};
+  assert.equal((await request({...patch,employee_id:peer})).status,400);
+  assert.equal((await request({...patch,revision:"1"})).status,409);
+  assert.equal((await request({...patch,company_id:south})).status,403);
+  const saved=await request(patch);assert.equal(saved.status,200);
+  assert.deepEqual(await saved.json(),{success:true,company_id:north,report_date:today,report:{report_id:northReport,campaign_id:campaign,revision:"3"}});
+  assert.equal((await request(patch)).status,409);
+  assert.equal((await summary()).with_them,1);
+  console.log("Same-day Edge: default off, authenticated own-report read, stale conflict and exact update receipt with no customer identities.");
   console.log("Same-day report edit: exact author/company/date/campaign, deadline checks, revision conflict, no-op and links preserved.");
 } finally {await db.close();}
