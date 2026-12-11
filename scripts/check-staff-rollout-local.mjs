@@ -22,7 +22,7 @@ const checks=[
 ];
 
 export function localStaffFixtureEnv(env={}){
-  const safe={PATH:env.PATH??"",TEAMHUB_TEST_EMPLOYEE_LEAVE_REQUESTS:"1"};
+  const safe={PATH:env.PATH??"",TEAMHUB_TEST_EMPLOYEE_LEAVE_REQUESTS:"1",TEAMHUB_TEST_EMPLOYEE_LINKED_REPORT:"1"};
   for(const [key,mode] of Object.entries(localPaths)){
     const value=env[key];
     if(typeof value!=="string"||!isAbsolute(value))throw new Error(key+" must point to an absolute local file.");

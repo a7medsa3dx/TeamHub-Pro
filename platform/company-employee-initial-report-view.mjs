@@ -1,3 +1,5 @@
+import {createLinkedReportCustomerEditor,loadCompanyReportCatalog} from "./company-linked-report-customer-editor.mjs";
+import {checkLinkedReportCustomers} from "./company-linked-report-customer-payload.mjs";
 import {captureCompanyAttendanceScope} from "./company-attendance-client.mjs";
 import {loadCompanyEmployeeReports} from "./company-employee-reports-client.mjs";
 import {checkCompanyEmployeeReportCounts} from "./company-employee-report-payload.mjs";
@@ -10,20 +12,22 @@ export async function submitCompanyInitialReport({supabase,scope,current,token,r
   if(!current()||!scope.isCurrent())return null;
   const counts=checkCompanyEmployeeReportCounts(report);
   const company=scope.companyId,campaign=report.campaign_id,date=report.report_date;
+  const customers=counts.with_them>0?checkLinkedReportCustomers(report.customers,counts.with_them):null;
   if(typeof token!=="string"||!token.trim()||!ID.test(campaign??"")||!ID.test(company??"")||
-    counts.with_them!==0||typeof date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("Check the report context.");
+    (counts.with_them>0&&!customers)||typeof date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("Check the report context.");
   const {data,error}=await supabase.functions.invoke("company-employee-daily-report",{
     headers:{Authorization:"Bearer "+token},
-    body:{company_id:company,campaign_id:campaign,report_date:date,...counts,notes:report.notes},
+    body:{company_id:company,campaign_id:campaign,report_date:date,...counts,notes:report.notes,...(customers?{customers}:{})},
   });
   if(!current()||!scope.isCurrent())return null;
   if(error||data?.success!==true||!ID.test(data.report_id??"")||data.company_id!==company||
-    data.campaign_id!==campaign||data.report_date!==date)throw new Error("Report was not confirmed.");
+    data.campaign_id!==campaign||data.report_date!==date||(customers&&data.customer_count!==customers.length))throw new Error("Report was not confirmed.");
   return data.report_id;
 }
 
 export function installCompanyEmployeeInitialReport({windowRef=globalThis.window,provider,supabase,
-  enabled=windowRef?.TEAMHUB_COMPANY_EMPLOYEE_INITIAL_REPORT_ENABLED===true}={}){
+  enabled=windowRef?.TEAMHUB_COMPANY_EMPLOYEE_INITIAL_REPORT_ENABLED===true,
+  linkedEnabled=windowRef?.TEAMHUB_COMPANY_EMPLOYEE_LINKED_REPORT_ENABLED===true}={}){
   if(enabled!==true||provider?.enabled!==true||!supabase?.auth?.getSession)return null;
   const doc=windowRef.document,dashboard=doc?.getElementById("employeeDashboardSection"),
     pane=dashboard?.querySelector('.emp-tab[data-tab="report"]');
@@ -32,7 +36,7 @@ export function installCompanyEmployeeInitialReport({windowRef=globalThis.window
   const el=tag=>doc.createElement(tag);
   const panel=el("details"),title=el("summary"),status=el("p"),campaignLabel=el("p"),form=el("form"),total=el("p"),notes=el("textarea");
   const refresh=el("button"),submit=el("button");
-  refresh.type="button";submit.type="submit";submit.setAttribute("data-confirm-initial-report","");refresh.className=submit.className="btn sec";
+  refresh.type="button";refresh.setAttribute("data-refresh-initial-report","");submit.type="submit";submit.setAttribute("data-confirm-initial-report","");refresh.className=submit.className="btn sec";
   panel.className="card";panel.setAttribute("data-company-employee-initial-report","");
   title.textContent=tr("إرسال تقرير اليوم الأول","Submit first daily report");status.setAttribute("role","status");
   submit.textContent=tr("راجع وأرسل","Review and submit");refresh.textContent=tr("حدّث التقرير","Refresh report");
@@ -43,19 +47,23 @@ export function installCompanyEmployeeInitialReport({windowRef=globalThis.window
     const input=el("input");input.type="number";input.min="0";input.max="2147483647";input.step="1";input.dataset.reportCount=key;input.value="0";input.required=true;
     form.append(field(input,ar,en));return {key,input};
   });
-  form.append(total,field(notes,"ملاحظات","Notes"),submit);
+  const linked=linkedEnabled===true?createLinkedReportCustomerEditor({doc,tr,onChange:showTotal}):null;
+  form.append(total,field(notes,"ملاحظات","Notes"));
+  if(linked)form.append(linked.host);
+  form.append(submit);
   panel.append(title,campaignLabel,status,form,refresh);pane.append(panel);
   let scope=null,active=null,openCampaign=null,revision=0,busy=false,closed=false;
   const visible=()=>!dashboard.hidden&&!dashboard.classList.contains("hidden")&&pane.classList.contains("on")&&doc.body?.dataset?.preview!=="1";
   const current=ticket=>!closed&&ticket===revision&&visible()&&panel.open&&scope?.isCurrent();
   function countValues(){return Object.fromEntries(counts.map(({key,input})=>[key,input.valueAsNumber]));}
   function showTotal(){
-    const n=Object.values(countValues()).reduce((sum,value)=>sum+value,0);
+    const n=Object.values(countValues()).reduce((sum,value)=>sum+value,linked?.size()??0);
     total.textContent=tr("إجمالي الرسائل: ","Total messages: ")+(Number.isSafeInteger(n)?n:"—");
   }
   function clear(){
     revision++;openCampaign=null;busy=false;form.hidden=true;notes.value="";
     for(const {input} of counts)input.value="0";
+    linked?.clear();
     showTotal();campaignLabel.textContent="";status.textContent="";refresh.disabled=submit.disabled=false;
   }
   function sync(){
@@ -96,7 +104,17 @@ export function installCompanyEmployeeInitialReport({windowRef=globalThis.window
       }
       openCampaign={id:info.campaign.id,name:info.campaign.title.trim().slice(0,120),date};
       campaignLabel.textContent=tr("الحملة: ","Campaign: ")+openCampaign.name+" · "+date;
-      status.textContent=tr("النموذج ده للتقارير اللي مفيهاش عملاء مرتبطين.","Use this form for reports without linked customers.");
+      let applications=null;
+      if(linked){
+        try{
+          const token=await session(still,captured.employeeId);
+          if(!token||!still())return;
+          applications=await loadCompanyReportCatalog({supabase,scope:captured,current:still,token});
+          if(!await session(still,captured.employeeId)||!still())return;
+        }catch{if(!still())return;}
+      }
+      if(applications?.length){linked.enable(applications);status.textContent=tr("أضف العملاء لو موجودين.","Add linked customers if applicable.");}
+      else status.textContent=tr("النموذج متاح للتقارير من غير عملاء مرتبطين.","This form is available for reports without linked customers.");
       form.hidden=false;
     }catch{if(still())status.textContent=tr("مقدرناش نحمّل تقرير اليوم. حدّث التقرير.","Could not load today’s report. Refresh and try again.");}
     finally{if(current(ticket)){busy=false;refresh.disabled=false;}}
@@ -105,15 +123,20 @@ export function installCompanyEmployeeInitialReport({windowRef=globalThis.window
     if(!current(revision)||busy||form.hidden||!openCampaign||openCampaign.date!==day())return;
     const captured=scope,chosen=openCampaign,ticket=revision;
     const still=()=>current(ticket)&&scope===captured&&openCampaign===chosen&&day()===chosen.date;
-    const values=countValues(),n=Object.values(values).reduce((sum,value)=>sum+value,0);
+    const values=countValues(),customers=linked?.read()??(linked?null:[]);
+    if(!customers){
+      status.textContent=tr("راجع بيانات العملاء والأبلكيشنات المعتمدة قبل الإرسال.","Review customer details and approved applications before submitting.");
+      return;
+    }
+    const n=Object.values(values).reduce((sum,value)=>sum+value,customers.length);
     let report;
-    try{report={...checkCompanyEmployeeReportCounts({...values,total_messages:n,with_them:0}),
-      campaign_id:chosen.id,report_date:chosen.date,notes:notes.value.trim()||null};}
+    try{report={...checkCompanyEmployeeReportCounts({...values,total_messages:n,with_them:customers.length}),
+      campaign_id:chosen.id,report_date:chosen.date,notes:notes.value.trim()||null,...(customers.length?{customers}:{})};}
     catch{status.textContent=tr("اكتب أعداد صحيحة وإجمالي أكبر من صفر.","Enter whole numbers with a positive total.");return;}
     const name=active?.company?.name??"";
-    const detail=[name,chosen.name,chosen.date,tr("الإجمالي: ","Total: ")+n].join(" · ");
+    const detail=[name,chosen.name,chosen.date,tr("الإجمالي: ","Total: ")+n,tr("العملاء: ","Customers: ")+customers.length].join(" · ");
     if(!windowRef.confirm(tr("تأكيد إرسال: ","Confirm report submission: ")+detail)||!still())return;
-    busy=true;submit.disabled=refresh.disabled=true;
+    busy=true;submit.disabled=refresh.disabled=true;linked?.setBusy(true);
     status.textContent=tr("جارٍ إرسال التقرير…","Submitting report…");
     try{
       const token=await session(still,captured.employeeId);
@@ -128,7 +151,7 @@ export function installCompanyEmployeeInitialReport({windowRef=globalThis.window
       clear();status.textContent=tr("مقدرناش نأكد الإرسال. حدّث التقرير قبل أي محاولة.","Submission unconfirmed. Refresh the report before trying again.");
     }finally{
       if(current(ticket)){
-        busy=false;submit.disabled=refresh.disabled=false;
+        busy=false;submit.disabled=refresh.disabled=false;linked?.setBusy(false);
         if(day()!==chosen.date){clear();status.textContent=tr("التاريخ اتغيّر. حدّث التقرير.","The date changed. Refresh the report.");}
       }
     }

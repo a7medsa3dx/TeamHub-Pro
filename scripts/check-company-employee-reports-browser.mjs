@@ -31,14 +31,15 @@ const staticPreview=async(req,res)=>{
       if(html.split(marker).length!==2)throw new Error("Company bootstrap test anchor missing");
       // Enable only in this temporary, loopback-served browser fixture.
       file=html.replace(marker,
-        "window.TEAMHUB_COMPANY_OFFSITE_ATTENDANCE_ENABLED = true; window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; window.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED = true; window.TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED = true; window.TEAMHUB_PRIVATE_EMPLOYEE_RATINGS_ENABLED = true; "+(initialReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_INITIAL_REPORT_ENABLED = true; ":"")+(badgeFixture?"window.TEAMHUB_EMPLOYEE_RATING_BADGE_PUBLICATION_ENABLED = true; ":"")+(leaveRequestFixture?"window.TEAMHUB_EMPLOYEE_LEAVE_REQUESTS_ENABLED = true; ":"")+marker.replace("false","true"));
+        "window.TEAMHUB_COMPANY_OFFSITE_ATTENDANCE_ENABLED = true; window.TEAMHUB_EMPLOYEE_REPORT_COMPANY_SELECTOR_ENABLED = true; window.TEAMHUB_EMPLOYEE_COMPANY_CUSTOMERS_ENABLED = true; window.TEAMHUB_EMPLOYEE_PENDING_ASSIGNMENTS_ENABLED = true; window.TEAMHUB_PRIVATE_EMPLOYEE_RATINGS_ENABLED = true; "+(linkedReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_LINKED_REPORT_ENABLED = true; ":"")+(initialReportFixture?"window.TEAMHUB_COMPANY_EMPLOYEE_INITIAL_REPORT_ENABLED = true; ":"")+(badgeFixture?"window.TEAMHUB_EMPLOYEE_RATING_BADGE_PUBLICATION_ENABLED = true; ":"")+(leaveRequestFixture?"window.TEAMHUB_EMPLOYEE_LEAVE_REQUESTS_ENABLED = true; ":"")+marker.replace("false","true"));
     }
     const mime={".mjs":"text/javascript",".html":"text/html; charset=utf-8",".png":"image/png",".ico":"image/x-icon"};
     res.writeHead(200,{"Content-Type":mime[extname(name)]??"application/octet-stream","Cache-Control":"no-store"}).end(file);
   }catch{res.writeHead(404).end();}
 };
 const leaveRequestFixture=process.env.TEAMHUB_TEST_EMPLOYEE_LEAVE_REQUESTS==="1";
-const initialReportFixture=process.env.TEAMHUB_TEST_EMPLOYEE_INITIAL_REPORT==="1";
+const linkedReportFixture=process.env.TEAMHUB_TEST_EMPLOYEE_LINKED_REPORT==="1";
+const initialReportFixture=linkedReportFixture||process.env.TEAMHUB_TEST_EMPLOYEE_INITIAL_REPORT==="1";
 const badgeFixture=process.env.TEAMHUB_TEST_RATING_BADGE_PUBLICATION==="1";
 const employee="00000000-0000-4000-8000-000000000001";
 const companies=[
@@ -47,7 +48,7 @@ const companies=[
 ];
 const campaigns=companies.map((_,i)=>"00000000-0000-4000-8000-0000000002"+String(i+1).padStart(2,"0"));
 const firstReportId="00000000-0000-4000-8000-000000000042";
-const firstReportCalls=[];let firstReportMode=false,submittedFirstReport=null;
+const firstReportCalls=[];let firstReportMode=false,submittedFirstReport=null,reportUnconfirmed=linkedReportFixture;
 const profile={id:employee,full_name:"Synthetic employee",username:"fixture",employee_code:"TEST001",
   role:"owner",job_title:"Test only",active:true,avatar_url:null};
 const user={id:employee,aud:"authenticated",role:"authenticated",email:"fixture@example.invalid",app_metadata:{},
@@ -125,13 +126,24 @@ try{
     }
     if(url.pathname==="/functions/v1/company-employee-daily-report"){
       const chunks=[];for await(const chunk of req)chunks.push(chunk);
-      const body=JSON.parse(Buffer.concat(chunks).toString());firstReportCalls.push(body);
+      const body=JSON.parse(Buffer.concat(chunks).toString());
+      if(body.action==="catalog"){
+        const valid=firstReportMode&&linkedReportFixture&&auth==="Bearer "+token&&method==="POST";
+        if(!valid)return reply(403,{code:"FIXTURE_SCOPE_MISMATCH"});
+        const scope=body.company_id,labels=scope===companies[0].id?[{id:"1",label:"North Application"}]:
+          scope===companies[1].id?[{id:"2",label:"South Application"}]:[];
+        return reply(200,{success:true,company_id:scope,applications:labels});
+      }
+      firstReportCalls.push(body);
       if(!firstReportMode||method!=="POST"||auth!=="Bearer "+token||body.company_id!==companies[1].id||
-         body.campaign_id!==campaigns[1]||body.report_date!==cairoDay||body.with_them!==0||"employee_id" in body)
+         body.campaign_id!==campaigns[1]||body.report_date!==cairoDay||body.with_them!==(linkedReportFixture?1:0)||"employee_id" in body)
         return reply(403,{code:"FIXTURE_SCOPE_MISMATCH"});
+      if(linkedReportFixture&&(body.customers?.length!==1||body.customers[0]?.apps?.[0]?.application_type_id!=="2"))
+        return reply(403,{code:"FIXTURE_CATALOG_MISMATCH"});
+      if(reportUnconfirmed){reportUnconfirmed=false;return reply(500,{code:"REPORT_UNCONFIRMED"});}
       if(submittedFirstReport)return reply(409,{code:"REPORT_RELOAD_REQUIRED"});
       submittedFirstReport=body;
-      return reply(201,{success:true,company_id:body.company_id,campaign_id:body.campaign_id,report_date:body.report_date,report_id:firstReportId});
+      return reply(201,{success:true,company_id:body.company_id,campaign_id:body.campaign_id,report_date:body.report_date,report_id:firstReportId,...(linkedReportFixture?{customer_count:1}:{})});
     }
     if(url.pathname==="/functions/v1/employee-attendance"){
       const chunks=[];for await(const chunk of req)chunks.push(chunk);
@@ -216,6 +228,7 @@ try{
         if(table==="ad_campaigns")return rows([{id:campaigns[companies.indexOf(company)],company_id:scope,title:company.name+" campaign",starts_on:"2026-01-01",ends_on:null}]);
         const day=q.get("report_date");
         if(!day?.startsWith("eq."))return rows([]);
+        if(firstReportMode&&linkedReportFixture&&scope===companies[0].id)return rows([]);
         if(firstReportMode&&scope===companies[1].id){
           if(!submittedFirstReport)return rows([]);
           return rows([{...submittedFirstReport,employee_id:employee,campaign_title_snapshot:company.name}]);
@@ -481,15 +494,36 @@ try{
   await box.getByText("Fixture North report",{exact:true}).waitFor();
   if(initialReportFixture){
     firstReportMode=true;
+    const first=page.locator("[data-company-employee-initial-report]");
+    const linkedRows=first.locator("[data-linked-report-customers]");
+    if(linkedReportFixture){
+      // Rerender the North report tab so it sees the synthetic missing report.
+      await attendanceNav.click();await reportsNav.click();
+      await first.locator("summary").click();
+      await linkedRows.locator("[data-add-linked-customer]").click();
+      await linkedRows.locator('option[value="1"]').waitFor({state:"attached"});
+      await linkedRows.getByLabel("Customer phone").fill("01000000009");
+    }
     await choose(companies[1].name);
     await box.getByText("No report submitted today.").waitFor();
-    const first=page.locator("[data-company-employee-initial-report]");
     await first.locator("summary").click();
     await first.getByText(/Campaign: Fixture South campaign/).waitFor();
-    await first.locator('[data-report-count="interested"]').fill("3");
-    await first.locator('[data-report-count="no_reply"]').fill("2");
-    await first.locator('[data-report-count="not_interested"]').fill("1");
-    await first.getByLabel("Notes",{exact:true}).fill("Fixture first report note");
+    const fill=async()=>{
+      await first.locator('[data-report-count="interested"]').fill("3");
+      await first.locator('[data-report-count="no_reply"]').fill("2");
+      await first.locator('[data-report-count="not_interested"]').fill("1");
+      await first.getByLabel("Notes",{exact:true}).fill("Fixture first report note");
+      if(linkedReportFixture){
+        assert.equal(await linkedRows.locator("[data-linked-report-customer]").count(),0);
+        await linkedRows.locator("[data-add-linked-customer]").click();
+        assert.equal(await linkedRows.locator('option[value="1"]').count(),0);
+        assert.equal(await linkedRows.getByLabel("Customer phone").inputValue(),"");
+        await linkedRows.getByLabel("Customer phone").fill("01000000001");
+        await linkedRows.locator("[data-approved-report-app]").selectOption("2");
+        await linkedRows.locator("[data-approved-report-amount]").fill("25.50");
+      }
+    };
+    await fill();
     assert.equal(firstReportCalls.length,0);
     const send=first.locator("[data-confirm-initial-report]");
     page.once("dialog",dialog=>dialog.dismiss());await send.click();
@@ -499,11 +533,23 @@ try{
       await dialog.accept();
     });
     await send.click();
+    if(linkedReportFixture){
+      await first.getByRole("status").filter({hasText:"Submission unconfirmed."}).waitFor();
+      await send.waitFor({state:"hidden"});
+      assert.equal(firstReportCalls.length,1);
+      await first.locator("[data-refresh-initial-report]").click();
+      await fill();
+      page.once("dialog",d=>d.accept());await send.click();
+    }
     await first.getByRole("status").filter({hasText:"Today’s report was submitted."}).waitFor();
     await box.getByText("Fixture first report note",{exact:true}).waitFor();
-    assert.deepEqual(firstReportCalls,[{company_id:companies[1].id,campaign_id:campaigns[1],report_date:cairoDay,
-      total_messages:6,interested:3,no_reply:2,not_interested:1,with_them:0,notes:"Fixture first report note"}]);
+    const expected={company_id:companies[1].id,campaign_id:campaigns[1],report_date:cairoDay,
+      total_messages:linkedReportFixture?7:6,interested:3,no_reply:2,not_interested:1,with_them:linkedReportFixture?1:0,
+      notes:"Fixture first report note",...(linkedReportFixture?{customers:[{phone:"01000000001",whatsapp_username:null,is_foreign:false,
+        notes:null,apps:[{application_type_id:"2",amount:25.5}]}]}:{})};
+    assert.deepEqual(firstReportCalls,linkedReportFixture?[expected,expected]:[expected]);
     await send.waitFor({state:"hidden"});
+    firstReportMode=false;
     await choose(companies[0].name);
     await box.getByText("Fixture North report",{exact:true}).waitFor();
     assert.doesNotMatch(await first.textContent(),/Today’s report was submitted/);
@@ -553,7 +599,7 @@ try{
   assert.equal((await leaves.textContent())?.trim(),"");
   if(leaveRequestFixture)await requestPanel.waitFor({state:"hidden"});
   assert.ok(intercepted.every(url=>!url.includes(".supabase.co")));
-  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503, and a scoped offsite shift from start to checkout"+(initialReportFixture?", plus a confirmed first daily report":"")+". All Auth/API responses are synthetic.");
+  console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503, and a scoped offsite shift from start to checkout"+(linkedReportFixture?", plus scoped linked report and refresh after unconfirmed":initialReportFixture?", plus a confirmed first daily report":"")+". All Auth/API responses are synthetic.");
 }finally{
   releaseNorth();releaseAttendance();releaseLeave();
   await browser?.close();

@@ -177,3 +177,12 @@ explicitly approved entries for the current company and employee; the
 response contains identifier and name only. Report receipts contain no
 customer information. Both catalog and linked submission SQL functions
 remain without execution grants. Browser wiring is a separate step.
+
+The initial report form has a second, default-off frontend flag
+`TEAMHUB_COMPANY_EMPLOYEE_LINKED_REPORT_ENABLED`. The catalog response must
+match the selected company and the current employee/session. Rows and
+catalog are erased on company change or closing the form. The count in
+«معاهم» is derived from the actual customer rows; the confirm dialog shows
+counts, not contact details. A missing catalog never falls back to the
+global catalog. The synthetic staff rollout fixture exercises both company
+catalogs and the refresh step after an unconfirmed attempt.

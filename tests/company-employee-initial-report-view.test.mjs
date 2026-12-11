@@ -21,3 +21,14 @@ test("scope changes ignore old receipts, and initial reports are disabled by def
   assert.equal(await submitCompanyInitialReport({supabase,scope,current:()=>current,token:"synthetic",report:initial}),null);
   assert.equal(installCompanyEmployeeInitialReport({windowRef:{},provider:{enabled:true},supabase}),null);
 });
+
+test("linked report requires the exact returned customer count",async()=>{
+  const scope={companyId:id(1),isCurrent:()=>true};
+  const report={...initial,total_messages:6,with_them:1,customers:[{phone:"01000000001",whatsapp_username:null,
+    notes:null,is_foreign:false,apps:[{application_type_id:"2",amount:25.5}]}]};
+  const supabase={functions:{async invoke(_name,{body}){
+    assert.deepEqual(body.customers,report.customers);
+    return {data:{success:true,report_id:id(3),company_id:id(1),campaign_id:id(2),report_date:initial.report_date,customer_count:0}};
+  }}};
+  await assert.rejects(submitCompanyInitialReport({supabase,scope,current:()=>true,token:"synthetic",report}),/not confirmed/);
+});
