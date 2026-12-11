@@ -10927,7 +10927,9 @@ $("attendanceReportDate").value =
     day: "2-digit"
   }).format(new Date());
     
+let attendanceReportLoadId = 0;
 async function loadAttendanceReport() {
+  const loadId = ++attendanceReportLoadId;
   const button = $("loadAttendanceReportButton");
   const status = $("attendanceReportStatus");
   const body = $("attendanceReportBody");
@@ -10942,24 +10944,36 @@ async function loadAttendanceReport() {
   status.textContent = "جارٍ تحميل التقرير...";
   body.innerHTML = '<tr><td colspan="8">جارٍ التحميل...</td></tr>';
 
+  const isLatest = () => attendanceReportLoadId === loadId && $("attendanceReportDate").value === selectedDate;
+  let initialCompany, provider;
   try {
-    const employees = await loadCompanyAdminEmployeeChoices({ activeOnly: true });
-
-    
-const { data: records, error: recordsError } = await db
-  .from("attendance")
-  .select("*")
-  .eq("work_date", selectedDate);
-
-if (recordsError) throw recordsError;
-
-// تحميل الإجازات المعتمدة في نفس التاريخ
-const { data: daysOff, error: daysOffError } = await db
-  .from("employee_days_off")
-  .select("employee_id, leave_date")
-  .eq("leave_date", selectedDate);
-
-if (daysOffError) throw daysOffError;
+    provider = window.teamHubCompanyContextProviderReady
+      ? await window.teamHubCompanyContextProviderReady : window.teamHubCompanyContextProvider;
+    if (!isLatest()) return;
+    let employees, records, daysOff;
+    if (provider?.enabled === true) {
+      initialCompany = provider.getSnapshot()?.company?.active;
+      const { loadCompanyAttendanceReport } = await import("./platform/company-attendance-report-client.mjs");
+      if (!isLatest() || provider.getSnapshot()?.company?.active !== initialCompany) return;
+      const result = await loadCompanyAttendanceReport({
+        supabase: db, contextProvider: provider, date: selectedDate,
+        loadEmployeeChoices: loadCompanyAdminEmployeeChoices
+      });
+      if (!result || !result.isCurrent() || !isLatest()) return;
+      ({employees, records, daysOff} = result);
+    } else {
+      employees = await loadCompanyAdminEmployeeChoices({ activeOnly: true });
+      if (!isLatest()) return;
+      const legacyRecords = await db.from("attendance").select("*").eq("work_date", selectedDate);
+      if (legacyRecords.error) throw legacyRecords.error;
+      if (!isLatest()) return;
+      records = legacyRecords.data;
+      const legacyDaysOff = await db.from("employee_days_off")
+        .select("employee_id, leave_date").eq("leave_date", selectedDate);
+      if (legacyDaysOff.error) throw legacyDaysOff.error;
+      if (!isLatest()) return;
+      daysOff = legacyDaysOff.data;
+    }
 
 const recordsByEmployee = new Map(
   (records || []).map(record => [record.employee_id, record])
@@ -11028,10 +11042,11 @@ if (daysOffByEmployee.has(employee.id)) {
 
   } catch (error) {
     console.error("Attendance report error:", error);
+    if (!isLatest() || (provider?.enabled === true && provider.getSnapshot()?.company?.active !== initialCompany)) return;
     status.textContent = "تعذر تحميل التقرير: " + error.message;
     body.innerHTML = '<tr><td colspan="8">حدث خطأ أثناء تحميل البيانات.</td></tr>';
   } finally {
-    button.disabled = false;
+    if (attendanceReportLoadId === loadId) button.disabled = false;
   }
 }
 
