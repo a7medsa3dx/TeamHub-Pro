@@ -108,7 +108,9 @@ export async function buildStagingPreview({outDir,sourceDir=ROOT,...config}={}){
   try{
     await mkdir(join(dest,"platform"));
     await Promise.all([
-      writeFile(join(dest,"index.html"),html),writeFile(join(dest,"_headers"),"/*\n  Cache-Control: no-store\n  X-Robots-Tag: noindex, nofollow\n"),
+      writeFile(join(dest,"index.html"),html),
+      writeFile(join(dest,"_headers"),"/*\n  Cache-Control: no-store\n  Referrer-Policy: no-referrer\n  X-Robots-Tag: noindex, nofollow\n"),
+      writeFile(join(dest,"_redirects"),"/invite /index.html 200\n"),
       ...runtime.map(([name,module])=>writeFile(join(dest,"platform",name),module)),
       ...ASSETS.map(name=>copyFile(join(source,name),join(dest,name))),
     ]);

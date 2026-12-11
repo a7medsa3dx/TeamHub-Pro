@@ -76,6 +76,11 @@ export function createCompanyContextProvider({
       await bridge.revalidate({ force: true });
       return getSnapshot();
     },
+    async reloadCompanyChoices() {
+      if(stopped||!bridge.enabled)return getSnapshot();
+      await bridge.reloadCompanyChoices();
+      return getSnapshot();
+    },
     async selectCompany(companyId) {
       if (stopped) throw new Error("Company context provider has been stopped");
       if (!bridge.enabled) throw new Error("Company context is disabled");

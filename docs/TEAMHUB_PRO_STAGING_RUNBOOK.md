@@ -112,6 +112,18 @@ Before activation, verify the date and numeric column types, the tenant
 keys, privileges, and the two-company Auth checks on isolated staging.
 
 
+The invitation link opens the app at `/invite`. The page removes the
+one-time token from the address, holds it in memory for that page only,
+and requires sign-in with the invited verified account and an explicit
+Accept click. Refreshing loses the in-memory token; reopen the original link
+if needed. Acceptance refreshes server-verified company choices before
+offering to open the company. It does not create a new Auth account.
+Accounts with no existing workspace still need a dedicated invitation-only
+sign-in path once membership enforcement is enabled.
+The UI is default off behind `TEAMHUB_COMPANY_INVITE_LINKS_ENABLED`, separate
+from `TENANT_INVITATIONS_ENABLED`. Before rollout, verify the rewrite,
+referrer and no-store headers, and acceptance on isolated hosting.
+
 ## 3. Baseline and recovery checkpoint
 
 Record before each migration batch:

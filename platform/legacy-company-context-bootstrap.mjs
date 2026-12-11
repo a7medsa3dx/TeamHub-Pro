@@ -5,6 +5,7 @@
  * and resource cutover are verified in staging. This adapter only exposes an
  * event-driven seam and never rewrites the legacy profile or data access.
  */
+import { consumeCompanyInviteLink, installCompanyInviteLink } from "./company-invite-link.mjs";
 import { installEmployeeReportCompanySelector } from "./employee-report-company-selector.mjs";
 import { installCompanyEmployeeMonthlySales } from "./company-employee-monthly-sales-view.mjs";
 import { installCompanyEmployeeInitialReport } from "./company-employee-initial-report-view.mjs";
@@ -35,6 +36,7 @@ export function bootLegacyCompanyContext({
 
   const existing = windowRef.teamHubCompanyContextProvider;
   if (existing) return existing;
+  const invite = consumeCompanyInviteLink(windowRef);
 
   let emittedDuringStart = false;
   const emit = snapshot => {
@@ -60,6 +62,7 @@ export function bootLegacyCompanyContext({
   });
   windowRef.teamHubCompanyContextProvider = provider;
   if (provider.enabled) windowRef.teamHubCompanyDashboardEntry = installCompanyDashboardEntry({windowRef,provider,onAccessRevoked,onWorkspaceChanged});
+  installCompanyInviteLink({windowRef,provider,supabase,invite});
   installEmployeeReportCompanySelector({windowRef,provider});
   installCompanyEmployeeMonthlySales({windowRef,provider,supabase});
   installCompanyEmployeeInitialReport({windowRef,provider,supabase});

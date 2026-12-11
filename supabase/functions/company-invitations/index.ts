@@ -1,4 +1,5 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
+import { allowStagingPreviewOrigin } from "../_shared/staging-preview-origin.mjs";
 import { readLimitedRequestBody } from "../_shared/read-limited-request-body.mjs";
 import {
   canInviteCompanyMember,
@@ -10,6 +11,8 @@ const ALLOWED_ORIGINS = new Set([
   "https://teamhub-pro.pages.dev",
   "https://el-lithy-group.pages.dev",
 ]);
+const stagedOrigin = allowStagingPreviewOrigin(name => Deno.env.get(name));
+if (stagedOrigin) ALLOWED_ORIGINS.add(stagedOrigin);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function corsHeaders(req: Request) {
@@ -84,7 +87,7 @@ Deno.serve(async (req) => {
       const token = typeof body?.token === "string" ? body.token.trim() : "";
       if (!/^[0-9a-f]{64}$/i.test(token)) return respond({ error: "A valid invitation token is required." }, 400);
       const email = authData.user.email?.trim().toLowerCase();
-      if (!email || !authData.user.email_confirmed_at) {
+      if (authData.user.is_anonymous || !email || !authData.user.email_confirmed_at) {
         return respond({ code: "VERIFIED_EMAIL_REQUIRED", error: "Sign in with the verified email address that received the invitation." }, 403);
       }
       const tokenHash = await sha256(token.toLowerCase());

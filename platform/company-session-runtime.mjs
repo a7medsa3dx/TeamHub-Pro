@@ -134,6 +134,12 @@ export function createAuthenticatedCompanySession({ supabase, onChange = () => {
       return companyController.revalidate(options);
     },
 
+    reloadCompanyChoices() {
+      if(stopped||state.authStatus!=="authenticated")return Promise.resolve(getSnapshot().company);
+      const current=companyController.getSnapshot();
+      return current.status==="ready"&&current.active?companyController.revalidate({force:true}):companyController.load();
+    },
+
     selectCompany(companyId) {
       if (stopped) return Promise.reject(new Error("Company session runtime has been stopped"));
       if (state.authStatus !== "authenticated") {

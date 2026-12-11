@@ -58,6 +58,7 @@ export function bootLegacyCompanySession({
     getSnapshot: runtime.getSnapshot,
     start: () => runtime.start(),
     revalidate: options => runtime.revalidate(options),
+    reloadCompanyChoices: () => runtime.reloadCompanyChoices(),
     selectCompany: companyId => runtime.selectCompany(companyId),
     stop: () => {
       if (stopped) return;
