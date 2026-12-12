@@ -100,3 +100,11 @@ test("company context conflicts and suspended accounts show specific localized g
   }, "en");
   assert.match(notReady.text.message, /not fully configured yet/);
 });
+
+test("one remaining verified offer is presented only after a denied choice",()=>{
+  const company={status:"selection_required",companies:[{id:"co-b",name:"Beta",role:"member"}]};
+  assert.equal(buildCompanySelectionViewModel({company},"en").status,"unavailable");
+  const remaining=buildCompanySelectionViewModel({company:{...company,reason:"company_access_denied"}},"en");
+  assert.equal(remaining.status,"selection_required");
+  assert.deepEqual(remaining.companies.map(c=>c.id),["co-b"]);
+});

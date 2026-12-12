@@ -407,6 +407,15 @@ is pre-Staging evidence, not a release gate: full operational backfill and
 compatibility, signed-in Supabase Auth/Data API, deployed Edge Functions,
 Storage, Realtime and browser end-to-end checks remain outstanding.
 
+### Workspace choice during sign-in
+
+With the gated tenant entry and a synthetic account in two companies,
+suspend just one membership after the login chooser loads and before
+selecting it. Confirm the denied workspace never opens. The other
+workspace must not open automatically: explicitly select it and confirm
+the server checks it again. Separately suspend the test account and
+confirm no choices or dashboard remain available.
+
 ### Employee attendance history
 
 Keep `TEAMHUB_COMPANY_EMPLOYEE_ATTENDANCE_HISTORY_ENABLED` off outside

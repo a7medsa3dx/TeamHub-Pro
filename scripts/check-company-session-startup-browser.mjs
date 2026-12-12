@@ -94,7 +94,53 @@ try {
   assert.deepEqual(selection,{rejected:"company_context_mismatch",
     message:"Could not load your available companies. Please try again.",
     opened:"South Fixture",published:["South Fixture"]});
-  console.log("Chromium company session: auth events, closed fallback, mismatched company rejected, retry opens the selected company only.");
+  // Exercise the actual login-entry controls with a real non-2xx Functions response shape.
+  await page.goto(origin);
+  await page.evaluate(async()=>{
+    document.body.innerHTML='<section id="loginSection"><form id="loginForm"><input aria-label="Login"></form></section><output></output>';
+    document.documentElement.lang="en";
+    const {createCompanyContextProvider}=await import("/platform/company-context-provider.mjs");
+    const {installCompanyDashboardEntry}=await import("/platform/company-dashboard-entry.mjs");
+    const user="fixture-user",companies=[{id:"fixture-north",name:"North Fixture",role:"owner"},
+      {id:"fixture-south",name:"South Fixture",role:"member"}];
+    window.pickerCalls=[];window.opened=null;
+    const provider=createCompanyContextProvider({enabled:true,onChange(){
+      window.dispatchEvent(new Event("teamhub:company-context-change"));
+    },supabase:{
+      auth:{async getSession(){return {data:{session:{user:{id:user}}}};},
+        onAuthStateChange(){return {data:{subscription:{unsubscribe(){}}}};}},
+      functions:{async invoke(_name,{body}){
+        window.pickerCalls.push(body.company_id??null);
+        if(!body.company_id)return {error:{context:new Response(JSON.stringify({code:"COMPANY_SELECTION_REQUIRED",
+          requires_company_selection:true,companies}),{status:409})}};
+        if(body.company_id==="fixture-north"){
+          await new Promise(r=>window.releaseChoice=r);
+          return {error:{context:new Response(JSON.stringify({code:"COMPANY_ACCESS_DENIED"}),{status:403})}};
+        }
+        const company=companies[1];
+        return {data:{success:true,actor:{user_id:user,company_id:company.id,role:company.role},company,available_companies:[company]}};
+      }},
+    }});
+    const entry=installCompanyDashboardEntry({provider});
+    await provider.start();
+    void entry.awaitAccess(user).then(()=>{
+      window.opened=entry.enter(user)?.companyId;
+      document.querySelector("output").textContent=window.opened;
+    }).catch(error=>document.querySelector("output").textContent=error.message);
+  });
+  const north=page.getByRole("button",{name:"North Fixture"}), south=page.getByRole("button",{name:"South Fixture"});
+  await north.click();
+  await page.getByRole("status").getByText("Verifying workspace access…").waitFor();
+  assert.equal(await south.isDisabled(),true);
+  await page.evaluate(()=>window.releaseChoice());
+  await page.getByText("That workspace is unavailable. Choose another company.",{exact:true}).waitFor();
+  assert.equal(await north.count(),0);
+  assert.equal(await south.isEnabled(),true);
+  assert.deepEqual(await page.evaluate(()=>({calls:pickerCalls,opened})),{calls:[null,"fixture-north"],opened:null});
+  await south.click();
+  await page.getByText("fixture-south",{exact:true}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>pickerCalls),[null,"fixture-north","fixture-south"]);
+  console.log("Chromium company session: auth events, closed fallback, mismatched company rejected, retry opens the selected company only and an unavailable initial choice leaves only manual alternatives.");
 } finally {
   await browser.close();
 }

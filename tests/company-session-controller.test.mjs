@@ -306,3 +306,36 @@ test("selecting a workspace rejects a mismatched successful response before open
   const recovered=await controller.selectCompany("co-b");
   assert.equal(recovered.active.company.id,"co-b");
 });
+
+test("a denied initial workspace leaves remaining offered companies unselected", async()=>{
+  const calls=[];
+  const controller=createCompanySessionController({invoke:async (_name,{body})=>{
+    calls.push(body);
+    if(!body.company_id)return {data:{code:"COMPANY_SELECTION_REQUIRED",requires_company_selection:true,companies}};
+    if(body.company_id==="co-a")return {error:{context:new Response(JSON.stringify({code:"COMPANY_ACCESS_DENIED"}),{status:403})}};
+    return {data:{...selected(companies[1]),available_companies:[companies[1]]}};
+  }});
+  await controller.load();
+  const unavailable=await controller.selectCompany("co-a");
+  assert.equal(unavailable.active,null);
+  assert.equal(unavailable.status,"selection_required");
+  assert.equal(unavailable.reason,"company_access_denied");
+  assert.deepEqual(unavailable.companies.map(x=>x.id),["co-b"]);
+  assert.deepEqual(calls,[{},{company_id:"co-a"}]);
+  assert.equal((await controller.selectCompany("co-b")).active.company.id,"co-b");
+  assert.deepEqual(calls,[{},{company_id:"co-a"},{company_id:"co-b"}]);
+});
+
+test("workspace choices do not survive a global account suspension or a denied switch from an open company",async()=>{
+  for(const mode of ["ACCOUNT_INACTIVE","COMPANY_ACCESS_DENIED"]){
+    let count=0;
+    const c=createCompanySessionController({invoke:async()=>{
+      if(count++===0)return {data:mode==="ACCOUNT_INACTIVE"?
+        {code:"COMPANY_SELECTION_REQUIRED",requires_company_selection:true,companies}:selected(companies[0])};
+      return {error:{context:new Response(JSON.stringify({code:mode}),{status:403})}};
+    }});
+    await c.load();
+    const r=await c.selectCompany("co-b");
+    assert.equal(r.status,"error");assert.equal(r.active,null);assert.deepEqual(r.companies,[]);
+  }
+});

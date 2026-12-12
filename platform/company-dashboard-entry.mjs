@@ -36,12 +36,17 @@ export function installCompanyDashboardEntry({windowRef=globalThis.window,provid
     reason==="no_active_membership"?tr("لا توجد عضوية شركة نشطة لحسابك.","Your account has no active company access."):
       tr("تعذر التحقق من الشركة. سجّل الدخول وحاول مرة أخرى.","Workspace access could not be verified. Sign in and try again.");
   function renderChoices(snapshot,run){
-    if(run.timer){clearTimeout(run.timer);run.timer=null;}
+    if(!selecting&&run.timer){clearTimeout(run.timer);run.timer=null;}
     box.hidden=false;form.hidden=true;form.inert=true;
     doc.body.classList.add("el-app-ready");
     const title=doc.createElement("h2");
     title.textContent=tr("اختار الشركة","Choose your workspace");
-    box.replaceChildren(title);
+    const status=doc.createElement("p");
+    status.setAttribute("role","status");
+    status.textContent=selecting?tr("جارٍ التحقق من الشركة…","Verifying workspace access…"):
+      ["company_access_denied","company_settings_not_ready"].includes(snapshot.company?.reason)?
+      tr("الشركة دي مش متاحة دلوقتي. اختار شركة تانية.","That workspace is unavailable. Choose another company."):"";
+    box.replaceChildren(title,status);
     for(const offered of snapshot.company?.companies??[]){
       const button=doc.createElement("button");button.type="button";button.textContent=offered.name;
       button.disabled=selecting;
@@ -50,10 +55,15 @@ export function installCompanyDashboardEntry({windowRef=globalThis.window,provid
         if(pending!==run||selecting||current.userId!==run.userId||current.gate.decision!=="select_company"||
           !current.company?.companies?.some(item=>item.id===offered.id))return;
         selecting=true;
-        for(const item of box.querySelectorAll("button"))item.disabled=true;
+        renderChoices(current,run);
         run.timer=setTimeout(()=>settle(new Error(message())),10000);
-        try{await provider.selectCompany(offered.id);}
-        catch{if(pending===run)settle(new Error(message()));}
+        try{
+          await provider.selectCompany(offered.id);
+          if(pending===run&&provider.getSnapshot().gate?.decision==="select_company"){
+            selecting=false;
+            sync();
+          }
+        }catch{if(pending===run)settle(new Error(message()));}
       };
       box.append(button);
     }

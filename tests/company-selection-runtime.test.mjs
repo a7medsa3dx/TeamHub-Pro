@@ -115,8 +115,10 @@ test("server denial during company selection never establishes an active company
   await runtime.start();
   const denied = await runtime.selectCompany("co-b");
 
-  assert.equal(denied.status, "error");
+  assert.equal(denied.status, "selection_required");
   assert.equal(denied.reason, "company_access_denied");
   assert.equal(denied.active, null);
+  assert.deepEqual(denied.companies.map(company => company.id), ["co-a"]);
+  assert.equal(mock.calls.length, 2);
   runtime.stop();
 });

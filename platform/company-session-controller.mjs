@@ -49,6 +49,9 @@ export function createCompanySessionController({ invoke, onChange = () => {} } =
 
   async function resolve(companyId = null) {
     if (disposed) return snapshot(state);
+    // During the initial chooser, other server-offered IDs may still be
+    // offered after one company is denied; none of them grants access.
+    const offered = companyId !== null && state.status === "selection_required" ? state.companies : [];
     const requestRevision = ++revision;
     setState({ status: "loading", active: null, reason: null, error: null });
 
@@ -85,6 +88,19 @@ export function createCompanySessionController({ invoke, onChange = () => {} } =
           reason: result.reason,
           error: null
         });
+      }
+
+      if (["company_access_denied", "company_settings_not_ready"].includes(result.reason)) {
+        const alternatives = offered.filter(company => company.id !== companyId);
+        if (alternatives.length) {
+          return setState({
+            status: "selection_required",
+            active: null,
+            companies: freeze(alternatives),
+            reason: result.reason,
+            error: null
+          });
+        }
       }
 
       return setState({

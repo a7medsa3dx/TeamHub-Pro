@@ -64,7 +64,8 @@ export function buildCompanySelectionViewModel(snapshot, locale = "ar") {
     return freeze({ status, visible: false, language, companies: freeze([]), text });
   }
   if (status === "selection_required") {
-    if (validCompanies.length < 2 ||
+    const afterDeniedChoice = ["company_access_denied", "company_settings_not_ready"].includes(company.reason);
+    if (validCompanies.length < (afterDeniedChoice ? 1 : 2) ||
         validCompanies.some(item => !allowedRoles.has(item.role)) ||
         new Set(validCompanies.map(item => item.id)).size !== validCompanies.length) {
       return unavailable(language, text);
