@@ -21,6 +21,7 @@ const checks=[
   ["Manager attendance (Chromium)","scripts/check-company-manager-attendance-browser.mjs"],
   ["Manager leave decisions (Chromium)","scripts/check-company-leave-review-browser.mjs"],
   ["Manager report CSV and changing access (Chromium)","scripts/check-company-manager-report-export-browser.mjs"],
+  ["Manager report exemptions (Chromium)","scripts/check-company-report-exemption-browser.mjs"],
   ["Manager completed-sales app filter (Chromium)","scripts/check-company-customer-execution-filter-browser.mjs"],
   ["Manager sale request refresh (Chromium)","scripts/check-company-sale-request-refresh-browser.mjs"],
   ["Employee Account username scope (Chromium)","scripts/check-company-employee-account-browser.mjs"],
