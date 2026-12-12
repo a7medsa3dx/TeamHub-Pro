@@ -6140,16 +6140,18 @@ async function loadSelectedSmartMessage() {
 
 
 // تحميل قائمة الموظفين
-async function loadCompanyAdminEmployeeChoices({ activeOnly = false } = {}) {
+async function loadCompanyAdminEmployeeChoices({ activeOnly = false, viewCurrent = () => true } = {}) {
   const companyContextProvider = window.teamHubCompanyContextProviderReady
     ? await window.teamHubCompanyContextProviderReady
     : window.teamHubCompanyContextProvider;
+  if (!viewCurrent()) return [];
   let employees;
   if (companyContextProvider?.enabled === true) {
     const [{ loadCompanyMemberAdminRoster }, { toLegacyCompanyEmployees }] = await Promise.all([
       import("./platform/company-member-admin-directory-client.mjs"),
       import("./platform/company-member-admin-roster-adapter.mjs")
     ]);
+    if (!viewCurrent()) return [];
     const roster = await loadCompanyMemberAdminRoster({
       supabase: db,
       contextProvider: companyContextProvider
@@ -11580,7 +11582,7 @@ function escapeDayOffText(value) {
 // تحميل الموظفين في قائمة الاختيار
 let dayOffEmployeeRosterScope = null;
 let dayOffEmployeesLoadId = 0;
-async function loadDayOffEmployees() {
+async function loadDayOffEmployees(viewCurrent = () => true) {
   const loadId = ++dayOffEmployeesLoadId;
   const select = $("dayOffEmployee");
   if (!select) return;
@@ -11588,15 +11590,16 @@ async function loadDayOffEmployees() {
   const companyContextProvider = window.teamHubCompanyContextProviderReady
     ? await window.teamHubCompanyContextProviderReady
     : window.teamHubCompanyContextProvider;
+  if (!viewCurrent()) return;
   let scope = null;
   if (companyContextProvider?.enabled === true) {
     const { captureCompanyLeaveScope } = await import("./platform/company-member-leave-settings-client.mjs");
-    if (loadId !== dayOffEmployeesLoadId) return;
+    if (!viewCurrent() || loadId !== dayOffEmployeesLoadId) return;
     scope = captureCompanyLeaveScope(companyContextProvider);
     select.innerHTML = '<option value="">اختر الموظف</option>';
   }
-  const data = await loadCompanyAdminEmployeeChoices({ activeOnly: true });
-  if (loadId !== dayOffEmployeesLoadId || (scope && !scope.isCurrent())) return;
+  const data = await loadCompanyAdminEmployeeChoices({ activeOnly: true, viewCurrent });
+  if (!viewCurrent() || loadId !== dayOffEmployeesLoadId || (scope && !scope.isCurrent())) return;
   if (scope) dayOffEmployeeRosterScope = { scope, ids: new Set((data || []).map(employee => employee.id)) };
 
   select.innerHTML = '<option value="">اختر الموظف</option>';
@@ -11695,11 +11698,12 @@ $("saveEmployeeLeaveSettings")?.addEventListener("click", async () => {
 });
 
 // سجل الإجازات المعتمدة التي انتهى يومها فقط
-async function loadDayOffHistory() {
+async function loadDayOffHistory(viewCurrent = () => true) {
   const select = $("dayOffHistoryEmployee");
   if (!select) return;
   const current = select.value;
-  const employees = await loadCompanyAdminEmployeeChoices();
+  const employees = await loadCompanyAdminEmployeeChoices({ viewCurrent });
+  if (!viewCurrent()) return;
   select.innerHTML = '<option value="">اختر الموظف لعرض سجله</option>' + (employees || []).map(e => `<option value="${escapeDayOffText(e.id)}">${escapeDayOffText(e.full_name)} - ${escapeDayOffText(e.employee_code)}</option>`).join("");
   if (current) select.value = current;
   await renderDayOffHistory();
@@ -11845,7 +11849,7 @@ $("dayOffEmployee")?.addEventListener("change", async () => {
 // تحميل الإجازات المسجلة
 let dayOffRecordsLoadId = 0;
 let dayOffRecordsMutationScope = null;
-async function loadDayOffRecords() {
+async function loadDayOffRecords(viewCurrent = () => true) {
   const loadId = ++dayOffRecordsLoadId;
   const body = $("dayOffTableBody");
   dayOffRecordsMutationScope = null;
@@ -11854,27 +11858,27 @@ async function loadDayOffRecords() {
   const companyContextProvider = window.teamHubCompanyContextProviderReady
     ? await window.teamHubCompanyContextProviderReady
     : window.teamHubCompanyContextProvider;
-  if (loadId !== dayOffRecordsLoadId) return;
+  if (!viewCurrent() || loadId !== dayOffRecordsLoadId) return;
 
   let daysOff, tenantList;
   if (companyContextProvider?.enabled === true) {
     const { loadCompanyLeaveList } = await import("./platform/company-member-leave-settings-client.mjs");
-    if (loadId !== dayOffRecordsLoadId) return;
+    if (!viewCurrent() || loadId !== dayOffRecordsLoadId) return;
     tenantList = await loadCompanyLeaveList({ supabase: db, contextProvider: companyContextProvider });
-    if (!tenantList || !tenantList.isCurrent() || loadId !== dayOffRecordsLoadId) return;
+    if (!viewCurrent() || !tenantList || !tenantList.isCurrent() || loadId !== dayOffRecordsLoadId) return;
     daysOff = tenantList.rows;
   } else {
     const { data, error } = await db
       .from("employee_days_off")
       .select("*")
       .order("leave_date", { ascending: false });
-    if (loadId !== dayOffRecordsLoadId) return;
+    if (!viewCurrent() || loadId !== dayOffRecordsLoadId) return;
     if (error) throw error;
     daysOff = data;
   }
 
-  const employees = await loadCompanyAdminEmployeeChoices();
-  if (loadId !== dayOffRecordsLoadId || (tenantList && !tenantList.isCurrent())) return;
+  const employees = await loadCompanyAdminEmployeeChoices({ viewCurrent });
+  if (!viewCurrent() || loadId !== dayOffRecordsLoadId || (tenantList && !tenantList.isCurrent())) return;
 
   const employeesMap = new Map(
     (employees || []).map(employee => [employee.id, employee])
@@ -12038,19 +12042,82 @@ $("dayOffTableBody").addEventListener("click", async event => {
   }
 });
 
-// تحميل بيانات قسم الإجازات
+// Keep the manager's leave view tied to the workspace and the route that opened it.
+let dayOffViewRevision = 0;
+let dayOffViewIdentity = null;
+function dayOffTenantMode() {
+  return window.teamHubCompanyContextBootstrapEnabled === true ||
+    window.teamHubCompanyContextProvider?.enabled === true;
+}
+function activeDayOffSection() {
+  return $("employeeDaysOffSection")?.classList.contains("hidden") === false;
+}
+function resetCompanyDayOffView() {
+  ++dayOffViewRevision;
+  ++dayOffEmployeesLoadId;
+  ++dayOffRecordsLoadId;
+  ++dayOffHistoryLoadId;
+  ++dayOffBalanceLoadId;
+  dayOffEmployeeRosterScope = null;
+  dayOffRecordsMutationScope = null;
+  for (const id of ["dayOffEmployee", "dayOffHistoryEmployee"]) {
+    const select = $(id);
+    select.options.length = 1;
+    select.value = "";
+  }
+  for (const id of ["dayOffTableBody", "dayOffHistoryBody", "dayOffHistorySummary",
+    "dayOffBalanceSummary", "dayOffSettingsStatus", "dayOffStatus"]) $(id).textContent = "";
+  $("dayOffBalanceCard").style.display = "none";
+}
+window.addEventListener("teamhub:company-context-change", event => {
+  const snapshot = event.detail;
+  if (snapshot?.enabled !== true) return;
+  const gate = snapshot.gate;
+  const next = JSON.stringify([snapshot.userId, snapshot.company?.active, gate?.companyId,
+    gate?.allowed, gate?.role, gate?.decision]);
+  if (next === dayOffViewIdentity) return;
+  dayOffViewIdentity = next;
+  resetCompanyDayOffView();
+});
+
 async function initializeDayOffSection() {
+  const tr = (ar, en) => getAppLocale() === "en" ? en : ar;
+  const scoped = dayOffTenantMode();
+  if (scoped && !activeDayOffSection()) return;
+  if (scoped) resetCompanyDayOffView();
+  const revision = dayOffViewRevision;
+  let scope = null;
+  const viewCurrent = () => !scoped || (revision === dayOffViewRevision &&
+    activeDayOffSection() && (!scope || scope.isCurrent()));
   try {
-    await loadDayOffEmployees();
-    await loadDayOffRecords();
-    await loadDayOffHistory();
+    if (scoped) {
+      const provider = window.teamHubCompanyContextProviderReady
+        ? await window.teamHubCompanyContextProviderReady : window.teamHubCompanyContextProvider;
+      const { captureCompanyLeaveScope } = await import("./platform/company-member-leave-settings-client.mjs");
+      if (!viewCurrent()) return;
+      scope = captureCompanyLeaveScope(provider);
+      $("dayOffStatus").textContent = tr("جارٍ تحميل بيانات الإجازات...", "Loading company leave…");
+    }
+    await loadDayOffEmployees(viewCurrent);
+    if (!viewCurrent()) return;
+    await loadDayOffRecords(viewCurrent);
+    if (!viewCurrent()) return;
+    await loadDayOffHistory(viewCurrent);
+    if (!viewCurrent()) return;
     const selectedEmployeeId = $("dayOffEmployee").value;
     if (selectedEmployeeId) await loadDayOffBalance(selectedEmployeeId);
-    $("dayOffStatus").textContent = "يمكنك الآن إدارة إجازات الموظفين.";
+    if (!viewCurrent()) return;
+    $("dayOffStatus").textContent = tr("يمكنك الآن إدارة إجازات الموظفين.", "You can now manage employee leave.");
   } catch (error) {
-    console.error(error);
-    $("dayOffStatus").textContent =
-      "تعذر تحميل بيانات الإجازات: " + error.message;
+    if (!viewCurrent()) return;
+    if (scoped) {
+      resetCompanyDayOffView();
+      $("dayOffStatus").textContent = tr("تعذر تحميل إجازات الشركة. افتح الشاشة من جديد للمحاولة.",
+        "Company leave could not load. Reopen this screen to try again.");
+    } else {
+      console.error(error);
+      $("dayOffStatus").textContent = "تعذر تحميل بيانات الإجازات: " + error.message;
+    }
   }
 }
 
@@ -15482,6 +15549,7 @@ window.showSection = function (id) {
       (!A.isOwner || !["dashboardSection","employeeDaysOffSection","companyStaffSection","reportsSection","monthlyReportSection","customersSection","campaignsSection"].includes(id) ||
        !["owner","admin"].includes(window.teamHubCompanyContextProvider?.getSnapshot().gate?.role))) return;
   if (tenantShellEnabled()) {
+    if (id !== "employeeDaysOffSection" && activeDayOffSection()) resetCompanyDayOffView();
     if (id !== "reportsSection") $("reportsSection")?.replaceChildren();
     if (id !== "monthlyReportSection") $("monthlyReportSection")?.replaceChildren();
     if (id !== "customersSection") $("customersSection")?.replaceChildren();

@@ -100,7 +100,8 @@ const northLeave=later(1),southLeave=later(2),lateLeave=later(3);
 let loginBlocked=false,contextDenied=false,contextUnavailable=false,northRole="member",southTitle=null,staffScenario=false;
 const staffCalls=[],managerReportCalls=[],staffInviteCalls=[];
 let holdManagerDetail=false,releaseManagerDetail=()=>{};
-const monthlyManagerCalls=[],managerPortfolioCalls=[];
+const monthlyManagerCalls=[],managerPortfolioCalls=[],managerLeaveCalls=[];
+let failManagerLeave=false,holdManagerLeave=false,releaseManagerLeave=()=>{},onManagerLeaveHeld=()=>{};
 let holdManagerMonth=false,releaseManagerMonth=()=>{},onManagerMonthHeld=()=>{};
 const monthFixture="2026-10",newerMonthFixture="2026-11";
 const managerReportIds=["00000000-0000-4000-8000-000000000091","00000000-0000-4000-8000-000000000092"];
@@ -493,6 +494,18 @@ try{
         if(table==="attendance"&&month){
           monthlyManagerCalls.push({table,scope,month});
           return rows([{company_id:scope,employee_id:company.id,work_date:month,check_in:month+"T08:00:00Z",check_out:null,late_minutes:7}]);
+        }
+        if(table==="employee_days_off"&&q.get("select")==="id,employee_id,leave_date,leave_type,reason"){
+          managerLeaveCalls.push(scope);
+          if(holdManagerLeave){
+            holdManagerLeave=false;
+            await new Promise(resolve=>{releaseManagerLeave=resolve;onManagerLeaveHeld();});
+            return reply(400,{message:"Private late manager leave fixture detail"});
+          }
+          if(failManagerLeave){
+            failManagerLeave=false;return reply(400,{message:"Private manager leave fixture detail"});
+          }
+          return rows([{id:company.id,employee_id:company.id,leave_date:company===companies[0]?northLeave:southLeave,leave_type:"annual_leave",reason:null}]);
         }
         return rows([]);
       }
@@ -1417,6 +1430,28 @@ try{
   await staffInviteResult.waitFor();
   assert.equal(await staffInviteResult.inputValue(),appOrigin+"/invite?token="+fixtureInvite);
   assert.deepEqual(staffInviteCalls,[companies[0].id]);
+  const dayOffNav=managerPage.locator('#mgrSidebar [data-nav="daysoff"]');
+  const dayOff=managerPage.locator("#employeeDaysOffSection"),dayOffStatus=dayOff.locator("#dayOffStatus");
+  failManagerLeave=true;
+  await dayOffNav.evaluate(button=>button.click());
+  await dayOffStatus.getByText("Company leave could not load. Reopen this screen to try again.",{exact:true}).waitFor();
+  assert.doesNotMatch(await dayOff.textContent(),/Private manager leave fixture detail|Fixture North directory member/);
+  await dayOffNav.evaluate(button=>button.click());
+  await dayOff.locator("#dayOffTableBody").getByText("Fixture North directory member",{exact:true}).waitFor();
+  const managerLeaveHeld=new Promise(resolve=>{onManagerLeaveHeld=resolve;});
+  holdManagerLeave=true;
+  await dayOffNav.evaluate(button=>button.click());
+  await managerLeaveHeld;
+  await managerNav.evaluate(button=>button.click());
+  await dayOff.waitFor({state:"hidden"});
+  const rosterCountAfterLeaving=staffCalls.length;
+  const leaveResponse=managerPage.waitForResponse(r=>r.url().includes("employee_days_off")&&r.status()===400);
+  releaseManagerLeave();
+  await (await leaveResponse).finished();
+  await managerPage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert.equal(staffCalls.length,rosterCountAfterLeaving,"Closed leave view must not continue loading roster/history");
+  assert.equal(await dayOffStatus.textContent(),"");
+  assert.doesNotMatch(await dayOff.textContent(),/Private late manager leave fixture detail|Fixture North directory member/);
   const customerNav=managerPage.locator('#mgrSidebar [data-nav="customers"]'),customerSection=managerPage.locator("#customersSection");
   await customerNav.evaluate(button=>button.click());
   await customerSection.getByText("Fixture North registrations",{exact:true}).waitFor();
@@ -1496,6 +1531,11 @@ try{
   await reportDetail.getByText("Fixture South daily note",{exact:true}).waitFor();
   await reportDetail.getByText("@south_fixture",{exact:true}).waitFor();
   assert.ok(managerReportCalls.every(call=>companies.some(c=>c.id===call.scope)));
+  await dayOffNav.evaluate(button=>button.click());
+  await dayOff.locator("#dayOffTableBody").getByText("Fixture South directory member",{exact:true}).waitFor();
+  assert.doesNotMatch(await dayOff.textContent(),/Fixture North directory member/);
+  assert.deepEqual(managerLeaveCalls,[companies[0].id,companies[0].id,companies[0].id,companies[1].id]);
+  console.log("Manager Days Off: real navigation, local scoped retry, hidden late error discarded, and roster stays in selected workspace.");
   await customerNav.evaluate(button=>button.click());
   await customerSection.getByText("Fixture South registrations",{exact:true}).waitFor();
   assert.doesNotMatch(await customerSection.textContent(),/Fixture North/);
