@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
+import { runInNewContext } from "node:vm";
+import { readLimitedRequestBody } from "../supabase/functions/_shared/read-limited-request-body.mjs";
 
 const source = readFileSync(new URL("../supabase/functions/company-team-manage/index.ts", import.meta.url), "utf8");
 
@@ -92,4 +95,71 @@ test("Edge Function request reader is self-contained in the deployable shared di
   assert.match(boundedReader, /await reader\.cancel\(\)/);
   assert.match(boundedReader, /reader\.releaseLock\(\)/);
   assert.match(boundedReader, /new TextDecoder\(\)\.decode\(body\)/);
+});
+
+test("staff-only removals preserve leadership and company membership", () => {
+  const removal=source.slice(source.indexOf("const staffOnly ="));
+  assert.match(removal,/body\.team_role !== "member" \|\| target\.role !== "member"/);
+  assert.match(removal,/\.update\(\{ status: "left" \}\)\s*\.eq\("company_id", actor\.companyId\)\s*\.eq\("team_id", teamId\)\s*\.eq\("user_id", targetUserId\)\s*\.eq\("status", "active"\)/);
+  assert.match(removal,/removal\.eq\("team_role", "member"\)\.eq\("company_role", "member"\)/);
+  assert.doesNotMatch(removal,/from\("company_memberships"\)|\.delete\(/);
+});
+
+test("runtime staff removal writes only the reviewed ordinary assignment", async () => {
+  const uid = n => "00000000-0000-4000-8000-"+String(n).padStart(12,"0");
+  const [company,team,employee,actor] = [1,2,3,4].map(uid);
+  const module = stripTypeScriptTypes(source.slice(source.indexOf("const ALLOWED_ORIGINS")));
+  async function run({enabled=true,targetRole="member",moved=false}={}) {
+    let handler;
+    const writes=[];
+    const rows={
+      company_teams:{id:team,company_id:company,status:"active"},
+      company_memberships:{user_id:employee,company_id:company,status:"active",role:targetRole},
+      profiles:{id:employee,account_status:"active"},
+      company_team_memberships:{id:uid(5),company_id:company,team_id:team,user_id:employee,
+        status:"active",team_role:moved?"team_leader":"member",company_role:moved?"team_leader":"member"},
+    };
+    const db={from(table){
+      const filters={}; let update;
+      return {select(){return this;},eq(k,v){filters[k]=v;return this;},update(value){update=value;return this;},
+        async maybeSingle(){
+          const row=rows[table];
+          if(update)writes.push({table,filters,update:{...update}});
+          return {data:Object.entries(filters).every(([k,v])=>row[k]===v)?{...row,...update}:null};
+        }
+      };
+    }};
+    runInNewContext(module,{
+      Deno:{serve(fn){handler=fn;},env:{get(k){return k==="TENANT_TEAM_MANAGEMENT_ENABLED"?(enabled?"true":"false"):k;}}},
+      Request,Response,console,readLimitedRequestBody,
+      createClient(_url,key){
+        return key==="SUPABASE_ANON_KEY"?{auth:{async getUser(){return {data:{user:{id:actor}}};}}}:db;
+      },
+      async resolveTenantActor(_db,who,where){
+        assert.equal(who,actor);assert.equal(where,company);
+        return {ok:true,actor:{companyId:company,userId:actor,role:"owner"}};
+      },
+      async resolveActiveCompanyTeamIds(){return [];},canManageCompanyMember(){return true;},
+    });
+    const response=await handler(new Request("http://localhost.invalid/team",{method:"POST",
+      headers:{Authorization:"Bearer fixture"},
+      body:JSON.stringify({action:"remove_member",company_id:company,team_id:team,user_id:employee,team_role:"member"})}));
+    return {status:response.status, data:await response.json(),writes};
+  }
+  const actual=await run();
+  assert.equal(actual.status,200);
+  assert.equal(actual.data.assignment.status,"left");
+  assert.deepEqual(actual.writes,[{table:"company_team_memberships",filters:{
+    company_id:company,team_id:team,user_id:employee,status:"active",team_role:"member",company_role:"member",
+  },update:{status:"left"}}]);
+  const gated=await run({enabled:false});
+  assert.equal(gated.status,403);
+  assert.deepEqual(gated.writes,[]);
+  const leader=await run({targetRole:"team_leader"});
+  assert.equal(leader.status,409);
+  assert.deepEqual(leader.writes,[]);
+  const changed=await run({moved:true});
+  assert.equal(changed.status,409);
+  assert.equal(changed.data.code,"ASSIGNMENT_CHANGED");
+  assert.equal(changed.data.assignment,undefined);
 });

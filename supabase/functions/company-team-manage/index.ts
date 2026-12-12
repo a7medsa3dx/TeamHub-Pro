@@ -222,12 +222,19 @@ Deno.serve(async (req) => {
     if (actor.role === "team_leader" && target.role !== "member") {
       return respond({ error: "Team leaders can remove ordinary members only." }, 403);
     }
-    const { data: removed, error: removeError } = await admin.from("company_team_memberships")
+    // A staff-only removal must not apply to an employee promoted since the roster was read.
+    const staffOnly = body.team_role !== undefined;
+    if (staffOnly && (body.team_role !== "member" || target.role !== "member")) {
+      return respond({ code: "ASSIGNMENT_CHANGED", error: "The active staff assignment changed." }, 409);
+    }
+    let removal = admin.from("company_team_memberships")
       .update({ status: "left" })
       .eq("company_id", actor.companyId)
       .eq("team_id", teamId)
       .eq("user_id", targetUserId)
-      .eq("status", "active")
+      .eq("status", "active");
+    if (staffOnly) removal = removal.eq("team_role", "member").eq("company_role", "member");
+    const { data: removed, error: removeError } = await removal
       .select("id, company_id, team_id, user_id, team_role, status")
       .maybeSingle();
     if (removeError) {
