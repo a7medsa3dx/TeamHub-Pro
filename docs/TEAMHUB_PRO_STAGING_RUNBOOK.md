@@ -414,8 +414,19 @@ after workspace roles, operational tenant columns and constraints. Verify
 the actual table defaults, tenant foreign keys, grants, write policies,
 and reporting deadlines/penalty behavior. Compare the legacy direct path,
 which this draft does not change; retire or constrain that path before
-multi-company activation. Keep the company-mode UI read-only until these
-checks pass; do not apply or deploy this draft against production.
+multi-company activation. The draft adds a row revision maintained on each
+write. With two approved test administrators, verify a cancellation from
+a stale list leaves the newer record intact, even after restoring the
+same deadline or recreating the exemption. Verify a fresh cancellation
+affects only the exact company, employee, date and revision, and does not
+delete a report or rewrite a recorded penalty. Verify that existing
+create/deferral calls still work without a revision argument and that
+authenticated reports can read revisions only through their existing
+access rules.
+Keep the company-mode UI read-only until these checks pass. The separate
+`TEAMHUB_COMPANY_REPORT_CANCEL_ENABLED` switch stays off by default, and
+must not be enabled against production or older SQL without the revision
+guard.
 
 ### Exact report-to-customer links
 

@@ -68,3 +68,21 @@ test("company report controls entry is read-only and ignores old dates",async()=
   assert.doesNotMatch(result.innerHTML,/Old date/);
   assert.doesNotMatch(sec.innerHTML,/drcSave|data-delete/);
 });
+
+test("cancellation projection is opt-in and ambiguous roster names are not actionable",async()=>{
+  const {options,calls,fixtures}=setup();
+  const revision="33333333-3333-4333-8333-333333333333";
+  fixtures.daily_report_exemptions=[{...row,control_revision:revision}];
+  const off=await loadCompanyReportControls(options);
+  assert.equal(off.exemptions[0].revision,undefined);
+  assert.ok(calls.every(c=>!c.args[0][1].includes("control_revision")));
+  const on=await loadCompanyReportControls({...options,includeRevision:true});
+  assert.equal(on.exemptions[0].revision,revision);
+  assert.equal(on.exemptions[0].employeeId,"member");
+  assert.equal(on.exemptions[0].identifiable,true);
+  assert.ok(calls.slice(2).every(c=>c.args[0][1].includes("control_revision")));
+  const ambiguous=await loadCompanyReportControls({...options,includeRevision:true,loadEmployeeChoices:async()=>[
+    {id:"member",full_name:"Company staff"},{id:"other",full_name:" company STAFF "},
+  ]});
+  assert.equal(ambiguous.exemptions[0].identifiable,false);
+});

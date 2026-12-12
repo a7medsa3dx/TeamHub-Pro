@@ -45,7 +45,7 @@ try {
   await db.exec(await draft("20261205_workspace_membership_rls"));
   await db.exec(await draft("20261211_company_report_control_mutations"));
 
-  async function run(user, company, employee, action, deadline=null, daysAgo=0, role="authenticated") {
+  async function run(user, company, employee, action, deadline=null, daysAgo=0, role="authenticated",revision=null) {
     assert.ok(["anon","authenticated"].includes(role));
     await db.exec(`set role ${role}`);
     try {
@@ -53,7 +53,7 @@ try {
       const res=await db.query(`select public.write_company_report_control($1,$2,
         (now() at time zone 'Africa/Cairo')::date-$5::integer,$3,
         case when $4::int is null then null else date_trunc('day',now()) + $4::int * interval '1 day' + interval '23 hours' end
-      ) as changed`,[company,employee,action,deadline,daysAgo]);
+        ${revision===null?"":",$6"}) as changed`,[company,employee,action,deadline,daysAgo,...(revision===null?[]:[revision])]);
       return res.rows[0].changed;
     } finally {
       await db.exec('reset role; reset "request.jwt.claim.sub"');
@@ -74,11 +74,30 @@ try {
   assert.equal(await run(southOwner,south,southMember,"exempt"),true);
   assert.equal((await db.query("select count(*)::int as n from public.daily_report_deferrals")).rows[0].n,1);
   assert.equal((await db.query("select return_date=(deadline_at at time zone 'Africa/Cairo')::date as matches from public.daily_report_deferrals")).rows[0].matches,true);
-  assert.equal(await run(northOwner,north,northMember,"remove_deferral"),true);
-  assert.equal(await run(northOwner,north,northMember,"remove_deferral"),false);
-  assert.equal(await run(northOwner,north,northMember,"remove_exemption"),true);
+  const getRevision = async (table,company) => (await db.query(
+    `select control_revision from public.${table} where company_id=$1`,[company])).rows[0]?.control_revision;
+  const remove = (actor,co,employee,type,rev) => run(actor,co,employee,type,null,0,"authenticated",rev);
+  const initialRevision=await getRevision("daily_report_deferrals",north);
+  assert.equal(await run(northOwner,north,northMember,"defer",5),true);
+  assert.equal(await run(northOwner,north,northMember,"defer",4),true);
+  const confirmedRevision=await getRevision("daily_report_deferrals",north);
+  assert.notEqual(initialRevision,confirmedRevision);
+  assert.equal(await remove(northOwner,north,northMember,"remove_deferral",initialRevision),false);
+  assert.equal(await getRevision("daily_report_deferrals",north),confirmedRevision);
+  await expectDenied(()=>remove(northOwner,north,northMember,"remove_deferral",null),"22023");
+  await expectDenied(()=>remove(northOwner,south,southMember,"remove_deferral",confirmedRevision),"42501");
+  await expectDenied(()=>remove(northMember,north,northMember,"remove_deferral",confirmedRevision),"42501");
+  assert.equal(await remove(northAdmin,north,northMember,"remove_deferral",confirmedRevision),true);
+  assert.equal(await remove(northAdmin,north,northMember,"remove_deferral",confirmedRevision),false);
+  const exemption=await getRevision("daily_report_exemptions",north);
+  assert.equal(await remove(northOwner,north,northMember,"remove_exemption",exemption),true);
+  assert.equal(await run(northOwner,north,northMember,"exempt"),true);
+  assert.notEqual(await getRevision("daily_report_exemptions",north),exemption);
+  assert.equal(await remove(northOwner,north,northMember,"remove_exemption",exemption),false);
+  assert.equal(await remove(northOwner,north,northMember,"remove_exemption",
+    await getRevision("daily_report_exemptions",north)),true);
   assert.deepEqual((await db.query("select company_id from public.daily_report_exemptions")).rows,[{company_id:south}]);
-  console.log("Company report controls SQL smoke passed (two synthetic companies).");
+  console.log("Company report controls SQL smoke passed (two synthetic companies; stale, repeated, cross-company and valid removals).");
 } finally {
   await db.close();
 }

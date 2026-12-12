@@ -14,6 +14,9 @@ const uid=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
 const [north,south,actor]=[1,2,3].map(uid);
 let scope,snap;
 const rows=[],deferrals=[];
+let seq=99;
+const revise=row=>({...row,control_revision:uid(++seq)});
+window.changeRecord=()=>{rows[0]=revise(rows[0]);};
 const staffFor=company=>[{id:uid(company===north?10:20),active:true,full_name:company===north?"North worker":"South worker",employee_code:company===north?"N10":"S20"},
   {id:uid(company===north?11:21),active:false,full_name:"Suspended worker",employee_code:"S00"}];
 const loadCompanyAdminEmployeeChoices=()=>staffFor(scope);
@@ -33,18 +36,23 @@ const db={
     }};
   },
   async rpc(name,input){
-    if(name!=="write_company_report_control"||!["exempt","defer"].includes(input.p_action)||
+    if(name!=="write_company_report_control"||!["exempt","defer","remove_exemption","remove_deferral"].includes(input.p_action)||
        input.p_company_id!==scope||input.p_employee_id!==staffFor(scope)[0].id)throw Error("Wrong report control contract.");
-    const defer=input.p_action==="defer";
-    if(defer ? typeof input.p_deadline_at!=="string" : input.p_deadline_at!==null)throw Error("Wrong report deadline");
+    const remove=input.p_action.startsWith("remove_"),defer=input.p_action==="defer"||input.p_action==="remove_deferral";
+    if(defer&&!remove ? typeof input.p_deadline_at!=="string" : input.p_deadline_at!==null)throw Error("Wrong report deadline");
     window.writes.push(input);
     const target=defer?deferrals:rows;
     const row={company_id:scope,employee_id:input.p_employee_id,report_date:input.p_report_date,
       ...(defer?{deadline_at:input.p_deadline_at}: {})};
     const current=target.findIndex(r=>r.company_id===row.company_id&&r.employee_id===row.employee_id&&r.report_date===row.report_date);
-    const repeated=current>=0&&JSON.stringify(target[current])===JSON.stringify(row);
-    if(!repeated&&current>=0)target[current]=row;
-    else if(!repeated)target.push(row);
+    if(remove){
+      if(current<0||target[current].control_revision!==input.p_expected_revision)return {data:false};
+      target.splice(current,1);
+      return {data:true};
+    }
+    const repeated=current>=0&&target[current].deadline_at===row.deadline_at;
+    if(!repeated&&current>=0)target[current]=revise(row);
+    else if(!repeated)target.push(revise(row));
     if(window.mode==="hold")await new Promise(resolve=>window.release=resolve);
     if(window.mode==="lost")return {error:Error("Fixture response lost")};
     return {data:!repeated};
@@ -52,7 +60,8 @@ const db={
 };
 window.teamHubCompanyContextProvider={enabled:true,getSnapshot:()=>snap};
 window.TEAMHUB_COMPANY_REPORT_EXEMPTION_ENABLED=!["?off","?deferral"].includes(location.search);
-window.TEAMHUB_COMPANY_REPORT_DEFERRAL_ENABLED=location.search==="?deferral";
+window.TEAMHUB_COMPANY_REPORT_DEFERRAL_ENABLED=["?deferral","?cancel"].includes(location.search);
+window.TEAMHUB_COMPANY_REPORT_CANCEL_ENABLED=location.search==="?cancel";
 ${code}
 window.choose=name=>{
   scope=name==="North"?north:south;
@@ -124,5 +133,23 @@ try{
     p_deadline_at:"2027-07-15T13:30:00.000Z"});
   page.once("dialog",d=>d.accept());await saveDeferral.click();
   await page.getByText("This deadline is already recorded.",{exact:true}).waitFor();
-  console.log("Chromium manager exemptions: default off, selected company and date, real confirmation UI, duplicate, uncertain write, stale result discarded, Cairo DST gap blocked and July deadline independent of browser time zone.");
+  assert.equal(await page.getByRole("button",{name:/Cancel deferral/}).count(),0);
+  await page.goto(origin+"/?cancel");await opener.click();
+  await page.locator("#companyReportExemptionEmployee").selectOption({label:"North worker · N10"});
+  page.once("dialog",d=>d.accept());await save.click();
+  const cancel=page.getByRole("button",{name:"Cancel exemption · North worker",exact:true});
+  await cancel.waitFor();
+  await page.evaluate(()=>window.changeRecord());
+  page.once("dialog",async d=>{
+    assert.match(d.message(),/North · North worker · 2026-12-12/);await d.accept();
+  });
+  await cancel.click();
+  await page.getByText(/The record changed/).waitFor();
+  await cancel.waitFor();
+  assert.equal(await page.getByRole("heading",{name:"Exemptions (1)"}).count(),1);
+  page.once("dialog",d=>d.accept());await cancel.click();
+  await page.getByText("Record cancelled.",{exact:true}).waitFor();
+  await page.getByRole("heading",{name:"Exemptions (0)"}).waitFor();
+  assert.notEqual((await writes())[1].p_expected_revision,(await writes())[2].p_expected_revision);
+  console.log("Chromium manager exemptions: default off, selected company and date, real confirmation UI, duplicate, uncertain write, stale result discarded, Cairo DST gap blocked, July deadline independent of browser time zone, stale cancellation refresh and confirmed exact cancellation.");
 }finally{await browser.close();}
