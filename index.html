@@ -11710,7 +11710,7 @@ async function loadDayOffHistory(viewCurrent = () => true) {
 }
 
 let dayOffHistoryLoadId = 0;
-async function renderDayOffHistory() {
+async function renderDayOffHistory(viewCurrent = () => true) {
   const loadId = ++dayOffHistoryLoadId;
   const employeeId = $("dayOffHistoryEmployee")?.value;
   const body = $("dayOffHistoryBody");
@@ -11724,7 +11724,7 @@ async function renderDayOffHistory() {
   const companyContextProvider = window.teamHubCompanyContextProviderReady
     ? await window.teamHubCompanyContextProviderReady
     : window.teamHubCompanyContextProvider;
-  const selectionIsCurrent = () => loadId === dayOffHistoryLoadId && $("dayOffHistoryEmployee")?.value === employeeId;
+  const selectionIsCurrent = () => viewCurrent() && loadId === dayOffHistoryLoadId && $("dayOffHistoryEmployee")?.value === employeeId;
   if (!selectionIsCurrent()) return;
   let rows, settings;
   if (companyContextProvider?.enabled === true) {
@@ -11780,10 +11780,10 @@ async function loadManagerSmartMessageReplies(hostId = "managerSmartMessageRepli
 }
 
 
-$("dayOffHistoryEmployee")?.addEventListener("change", renderDayOffHistory);
+$("dayOffHistoryEmployee")?.addEventListener("change", () => renderDayOffHistory());
 
 let dayOffBalanceLoadId = 0;
-async function loadDayOffBalance(employeeId) {
+async function loadDayOffBalance(employeeId, viewCurrent = () => true) {
   const loadId = ++dayOffBalanceLoadId;
   const card = $("dayOffBalanceCard");
   const summary = $("dayOffBalanceSummary");
@@ -11795,7 +11795,7 @@ async function loadDayOffBalance(employeeId) {
   status.textContent = english ? "Loading leave balance…" : "جارٍ تحميل إعدادات الموظف...";
   const today = cairoToday;
   const year = today.slice(0, 4), month = today.slice(0, 7);
-  const isSelected = () => loadId === dayOffBalanceLoadId && $("dayOffEmployee")?.value === employeeId;
+  const isSelected = () => viewCurrent() && loadId === dayOffBalanceLoadId && $("dayOffEmployee")?.value === employeeId;
   const companyContextProvider = window.teamHubCompanyContextProviderReady
     ? await window.teamHubCompanyContextProviderReady
     : window.teamHubCompanyContextProvider;
@@ -12079,6 +12079,25 @@ window.addEventListener("teamhub:company-context-change", event => {
   dayOffViewIdentity = next;
   resetCompanyDayOffView();
 });
+
+let dayOffApprovalReadRevision = 0;
+async function refreshCompanyDayOffAfterApproval({employeeId,isCurrent}) {
+  if (!dayOffTenantMode() || !activeDayOffSection() || !isCurrent()) return;
+  const viewRevision = dayOffViewRevision;
+  const refreshId = ++dayOffApprovalReadRevision;
+  const current = () => viewRevision === dayOffViewRevision && activeDayOffSection() && isCurrent();
+
+  const reads = [loadDayOffRecords(current)];
+  if ($("dayOffHistoryEmployee")?.value === employeeId) reads.push(renderDayOffHistory(current));
+  if ($("dayOffEmployee")?.value === employeeId) reads.push(loadDayOffBalance(employeeId, current));
+  const results = await Promise.allSettled(reads);
+  if (!current() || refreshId !== dayOffApprovalReadRevision) return;
+  if (results.some(result => result.status === "rejected")) {
+    $("dayOffStatus").textContent = getAppLocale() === "en"
+      ? "Request approved, but the leave calendar could not fully refresh. Reopen this screen for the latest data."
+      : "الطلب اتعمد، بس تحديث سجل الإجازات ما اكتملش. افتح الشاشة تاني لعرض آخر البيانات.";
+  }
+}
 
 async function initializeDayOffSection() {
   const tr = (ar, en) => getAppLocale() === "en" ? en : ar;
@@ -23397,6 +23416,7 @@ button:disabled{opacity:.56;cursor:not-allowed;}
         enabled: teamHubCompanyContextEnabled,
         onAccessRevoked: closeTenantDashboardAccess,
         onWorkspaceChanged: updateTenantWorkspaceIdentity,
+        onLeaveApproved: refreshCompanyDayOffAfterApproval,
         employeeDevicePreferences: {
           readLocale: () => getAppLocale(),
           readTheme: () => window.ELTheme.getChoice(),

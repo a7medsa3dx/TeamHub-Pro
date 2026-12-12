@@ -78,7 +78,7 @@ export function createCompanyLeaveReviewClient({provider,supabase}){
 
 export function installCompanyLeaveReview({windowRef=globalThis.window,provider,supabase,
   enabled=windowRef?.TEAMHUB_COMPANY_LEAVE_REVIEW_ENABLED===true,
-  canApprove=windowRef?.TEAMHUB_COMPANY_LEAVE_APPROVAL_ENABLED===true}={}){
+  canApprove=windowRef?.TEAMHUB_COMPANY_LEAVE_APPROVAL_ENABLED===true,onApproved=()=>{}}={}){
   if(enabled!==true||provider?.enabled!==true)return null;
   const doc=windowRef?.document,section=doc?.getElementById("employeeDaysOffSection");
   if(!section||!doc?.createElement)return null;
@@ -149,6 +149,13 @@ export function installCompanyLeaveReview({windowRef=globalThis.window,provider,
     try{
       const result=await pinned.decide(action,row,active);
       if(!active()||!result)return;
+      if(result==="approved"){
+        const readStillCurrent=()=>!stopped&&visible()&&client===pinned&&pinned.isCurrent();
+        // A confirmed decision is independent from refreshing the read-only calendar.
+        void Promise.resolve().then(()=>{
+          if(readStillCurrent())return onApproved({employeeId:row.employeeId,isCurrent:readStillCurrent});
+        }).catch(()=>{ /* Do not replace the decision receipt with a read error. */ });
+      }
       busy=false;previous.disabled=next.disabled=false;
       await load(0,result==="approved"?tr("تم اعتماد الطلب.","Request approved."):tr("تم رفض الطلب.","Request rejected."));
     }catch{

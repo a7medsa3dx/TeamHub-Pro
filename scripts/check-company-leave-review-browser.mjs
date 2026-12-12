@@ -20,7 +20,7 @@ set();
 window.choose=where=>{chosen=where==="South"?south:north;set();};
 window.roleAs=value=>{role=value;set();};
 window.signOut=()=>{authStatus="signed_out";set();};
-window.calls=[];window.hold=false;window.refreshFails=false;
+window.calls=[];window.approvalRefreshes=[];window.hold=false;window.refreshFails=false;
 const supabase={auth:{async getSession(){return {data:{session:authStatus==="authenticated"?{user:{id:actor},access_token:"review-fixture"}:null}};}},
   functions:{async invoke(name,opts){
     const body=opts.body;
@@ -40,7 +40,10 @@ const supabase={auth:{async getSession(){return {data:{session:authStatus==="aut
   }}};
 const provider={enabled:true,getSnapshot:()=>({userId:authStatus==="authenticated"?actor:null,authStatus,company:{active},
   gate:{allowed:true,role,companyId:chosen,decision:"open_dashboard"}})};
-installCompanyLeaveReview({windowRef:window,supabase,provider,enabled:location.search!=="?off",canApprove:location.search==="?all"});
+installCompanyLeaveReview({windowRef:window,supabase,provider,enabled:location.search!=="?off",canApprove:location.search==="?all",onApproved({employeeId,isCurrent}){
+  window.approvalRefreshes.push({employeeId,current:isCurrent()});
+  throw new Error("Synthetic calendar refresh failure");
+}});
 </script></body></html>`;
 const server=createServer(async(req,res)=>{
   if(req.url==="/"||req.url==="/?all"||req.url==="/?off")return res.writeHead(200,{"Content-Type":"text/html"}).end(html);
@@ -77,6 +80,7 @@ try{
   const status=panel.getByRole("status");
   await status.getByText(/Could not load leave requests/).waitFor();
   assert.match(await status.textContent(),/Request approved\./);
+  assert.deepEqual(await p.evaluate(()=>window.approvalRefreshes),[{employeeId:"00000000-0000-4000-8000-000000000041",current:true}]);
   assert.equal(await approver.count(),0);
   assert.equal(await p.evaluate(()=>window.calls.filter(c=>c.body.action==="approve").length),1);
   await p.evaluate(()=>{window.refreshFails=false;});
@@ -89,11 +93,12 @@ try{
   await p.evaluate(()=>window.choose("South"));await panel.locator("summary").waitFor();
   await open();await panel.getByText(/Fixture South employee/).waitFor();
   await p.evaluate(()=>{window.hold=true;});
-  p.once("dialog",d=>d.accept());await rejector.click();
+  p.once("dialog",d=>d.accept());await approver.click();
   await p.waitForFunction(()=>typeof window.release==="function");
   await p.evaluate(()=>{window.choose("North");window.release();});
   await panel.locator("summary").waitFor();
-  assert.doesNotMatch(await panel.textContent(),/Fixture South employee|Request rejected/);
+  assert.doesNotMatch(await panel.textContent(),/Fixture South employee|Request approved/);
+  assert.equal(await p.evaluate(()=>window.approvalRefreshes.length),1);
   await p.evaluate(()=>window.signOut());await panel.waitFor({state:"hidden"});
-  console.log("Chromium company leave review: default off, owner-only scope, exact confirmed approve across refresh failure, reject switch and sign-out passed.");
+  console.log("Chromium company leave review: default off, owner-only scope, confirmed approval survives read refresh failure; stale approval cannot trigger a refresh after switching or signing out.");
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}

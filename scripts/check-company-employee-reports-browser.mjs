@@ -101,6 +101,8 @@ let loginBlocked=false,contextDenied=false,contextUnavailable=false,northRole="m
 const staffCalls=[],managerReportCalls=[],staffInviteCalls=[];
 let holdManagerDetail=false,releaseManagerDetail=()=>{};
 const monthlyManagerCalls=[],managerPortfolioCalls=[],managerLeaveCalls=[];
+const approvalFixtureId="00000000-0000-4000-8000-000000000062",approvalLeaveDay=cairoDay,managerLeaveDecisions=[];
+let approvalUnconfirmed=true,managerLeaveApproved=false;
 let failManagerLeave=false,holdManagerLeave=false,releaseManagerLeave=()=>{},onManagerLeaveHeld=()=>{};
 let holdManagerMonth=false,releaseManagerMonth=()=>{},onManagerMonthHeld=()=>{};
 const monthFixture="2026-10",newerMonthFixture="2026-11";
@@ -379,6 +381,26 @@ try{
       return reply(200,{success:true,actor:{user_id:employee,company_id:company.id,role,employee_code:company.employee_code},
         company:{...company,role,job_title:company.id===companies[1].id?southTitle:company.job_title},company_settings:{},available_companies:available});
     }
+    if(staffScenario&&["/functions/v1/company-member-leave-settings","/functions/v1/company-leave-request-review"].includes(url.pathname)){
+      const parts=[];for await(const chunk of req)parts.push(chunk);
+      const body=JSON.parse(Buffer.concat(parts).toString());
+      const company=companies.find(candidate=>candidate.id===body.company_id);
+      if(method!=="POST"||auth!=="Bearer "+token||!company)return reply(403,{message:"Synthetic manager leave scope mismatch"});
+      if(url.pathname.endsWith("company-member-leave-settings")){
+        if(body.action!=="read"||body.employee_id!==company.id)return reply(403,{message:"Wrong synthetic employee"});
+        return reply(200,{success:true,company_id:company.id,employee_id:company.id,
+          settings:{monthly_leave_limit:4,annual_leave_allowance:9,max_consecutive_annual_days:3}});
+      }
+      const request={request_id:approvalFixtureId,employee_id:companies[0].id,leave_date:approvalLeaveDay,leave_type:"annual_leave"};
+      if(body.action==="list")return reply(200,{success:true,company_id:company.id,page:body.page,has_next:false,
+        requests:company===companies[0]&&!managerLeaveApproved?[request]:[]});
+      if(company!==companies[0]||body.action!=="approve"||
+        !Object.entries(request).every(([key,value])=>body[key]===value))return reply(403,{message:"Wrong synthetic leave request"});
+      managerLeaveDecisions.push(body.request_id);
+      if(approvalUnconfirmed){approvalUnconfirmed=false;return reply(503,{message:"Synthetic approval unconfirmed"});}
+      managerLeaveApproved=true;
+      return reply(200,{success:true,company_id:company.id,request_id:request.request_id,status:"approved"});
+    }
     if (url.pathname==="/functions/v1/company-member-admin-directory" && staffScenario) {
       const parts=[];for await(const chunk of req)parts.push(chunk);
       const body=JSON.parse(Buffer.concat(parts).toString()),company=companies.find(c=>c.id===body.company_id);
@@ -505,7 +527,13 @@ try{
           if(failManagerLeave){
             failManagerLeave=false;return reply(400,{message:"Private manager leave fixture detail"});
           }
-          return rows([{id:company.id,employee_id:company.id,leave_date:company===companies[0]?northLeave:southLeave,leave_type:"annual_leave",reason:null}]);
+          return rows([{id:company.id,employee_id:company.id,
+            leave_date:company===companies[0]?lateLeave:southLeave,leave_type:"annual_leave",reason:null},
+            ...(company===companies[0]&&managerLeaveApproved?[{id:approvalFixtureId,employee_id:company.id,
+              leave_date:approvalLeaveDay,leave_type:"annual_leave",reason:null}]:[])]);
+        }
+        if(table==="employee_days_off"&&q.get("employee_id")==="eq."+company.id){
+          return rows(company===companies[0]&&managerLeaveApproved?[{leave_date:approvalLeaveDay,leave_type:"annual_leave",reason:null}]:[]);
         }
         return rows([]);
       }
@@ -1387,6 +1415,8 @@ try{
   const managerContext=await browser.newContext({serviceWorkers:"block"});
   await managerContext.addInitScript(()=>{
     window.TEAMHUB_COMPANY_STAFF_ROSTER_ENABLED=true;
+    window.TEAMHUB_COMPANY_LEAVE_REVIEW_ENABLED=true;
+    window.TEAMHUB_COMPANY_LEAVE_APPROVAL_ENABLED=true;
     window.TEAMHUB_COMPANY_STAFF_INVITATION_ENABLED=true;
     window.TEAMHUB_COMPANY_INVITE_LINKS_ENABLED=true;
     window.TEAMHUB_COMPANY_MANAGER_WORKSPACE_PICKER_ENABLED=true;
@@ -1452,6 +1482,33 @@ try{
   assert.equal(staffCalls.length,rosterCountAfterLeaving,"Closed leave view must not continue loading roster/history");
   assert.equal(await dayOffStatus.textContent(),"");
   assert.doesNotMatch(await dayOff.textContent(),/Private late manager leave fixture detail|Fixture North directory member/);
+  // Approve through the actual manager route and keep both selected employee controls.
+  await dayOffNav.evaluate(button=>button.click());
+  await dayOffStatus.getByText("You can now manage employee leave.",{exact:true}).waitFor();
+  const employeeLeaveChoice=dayOff.locator("#dayOffEmployee"),leaveHistoryChoice=dayOff.locator("#dayOffHistoryEmployee");
+  await employeeLeaveChoice.selectOption(companies[0].id);
+  const balance=dayOff.locator("#dayOffBalanceSummary");
+  await balance.getByText(/Annual leave this year: 0\/9/).waitFor();
+  const review=dayOff.locator("[data-company-leave-review]"),reviewStatus=review.getByRole("status");
+  const approve=review.getByRole("button",{name:"Approve",exact:true});
+  await review.locator("summary").click();
+  const calendarCallsBeforeDecision=managerLeaveCalls.length;
+  managerPage.once("dialog",d=>d.accept());
+  await approve.click();
+  await reviewStatus.getByText(/Could not confirm the decision/).waitFor();
+  assert.equal(managerLeaveCalls.length,calendarCallsBeforeDecision);
+  assert.equal(await dayOff.locator("#dayOffTableBody").getByText(approvalLeaveDay,{exact:true}).count(),0);
+  await review.getByRole("button",{name:"Refresh requests"}).click();
+  managerPage.once("dialog",d=>d.accept());
+  await approve.click();
+  await reviewStatus.getByText(/Request approved/).waitFor();
+  await dayOff.locator("#dayOffTableBody").getByText(approvalLeaveDay,{exact:true}).waitFor();
+  await dayOff.locator("#dayOffHistoryBody").getByText(approvalLeaveDay,{exact:true}).waitFor();
+  await balance.getByText(/Annual leave this year: 1\/9/).waitFor();
+  assert.equal(await employeeLeaveChoice.inputValue(),companies[0].id);
+  assert.equal(await leaveHistoryChoice.inputValue(),companies[0].id);
+  assert.deepEqual(managerLeaveDecisions,[approvalFixtureId,approvalFixtureId]);
+  assert.equal(managerLeaveCalls.length,calendarCallsBeforeDecision+1);
   const customerNav=managerPage.locator('#mgrSidebar [data-nav="customers"]'),customerSection=managerPage.locator("#customersSection");
   await customerNav.evaluate(button=>button.click());
   await customerSection.getByText("Fixture North registrations",{exact:true}).waitFor();
@@ -1534,8 +1591,8 @@ try{
   await dayOffNav.evaluate(button=>button.click());
   await dayOff.locator("#dayOffTableBody").getByText("Fixture South directory member",{exact:true}).waitFor();
   assert.doesNotMatch(await dayOff.textContent(),/Fixture North directory member/);
-  assert.deepEqual(managerLeaveCalls,[companies[0].id,companies[0].id,companies[0].id,companies[1].id]);
-  console.log("Manager Days Off: real navigation, local scoped retry, hidden late error discarded, and roster stays in selected workspace.");
+  assert.deepEqual(managerLeaveCalls,[...Array(5).fill(companies[0].id),companies[1].id]);
+  console.log("Manager Days Off: real navigation, local scoped retry, hidden late error discarded, uncertain approval does not refresh, and verified approval refreshes calendar/history/selected balance in place.");
   await customerNav.evaluate(button=>button.click());
   await customerSection.getByText("Fixture South registrations",{exact:true}).waitFor();
   assert.doesNotMatch(await customerSection.textContent(),/Fixture North/);

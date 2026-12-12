@@ -39,6 +39,7 @@ export function bootLegacyCompanyContext({
   employeeDevicePreferences,
   onAccessRevoked = () => {},
   onWorkspaceChanged = () => {},
+  onLeaveApproved,
   onError = error => windowRef?.console?.error?.("TEAMHUB company context bootstrap failed", error)
 } = {}) {
   if (!windowRef || typeof windowRef !== "object") {
@@ -90,7 +91,7 @@ export function bootLegacyCompanyContext({
   installEmployeePrivateRatings({windowRef,provider,supabase});
   installEmployeeCompanyUpcomingLeaves({windowRef,provider,supabase});
   installEmployeeCompanyLeaveRequests({windowRef,provider,supabase});
-  installCompanyLeaveReview({windowRef,provider,supabase});
+  installCompanyLeaveReview({windowRef,provider,supabase,onApproved:onLeaveApproved});
   if (provider.enabled) windowRef.teamHubCompanyStaffRoster = installCompanyStaffRoster({
     windowRef,provider,supabase,sectionId:"companyStaffSection"
   });
