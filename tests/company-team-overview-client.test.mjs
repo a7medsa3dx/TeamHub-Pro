@@ -35,9 +35,10 @@ test("company teams discard stale or malformed results and reject other roles",a
   result.data=[row];const pending=loadCompanyTeamOverview(args);state.gate.allowed=false;
   assert.equal(await pending,null);
 });
-test("company teams are a distinct settings tab with no mutation or fallback",()=>{
+test("company teams reuse a dedicated manager route with no direct mutations or fallback",()=>{
   const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
-  const panel=html.slice(html.indexOf("async function stCompanyTeams"),html.indexOf("function stCustom("));
+  const panel=readFileSync(new URL("../platform/company-teams-view.mjs",import.meta.url),"utf8");
+  assert.match(html,/TEAMHUB_COMPANY_TEAMS_NAV_ENABLED === true && canOpenTenantManagerReportRoute/);
   assert.match(panel,/loadCompanyTeamOverview/);
   assert.match(panel,/!result\?\.isCurrent\(\)/);
   assert.match(panel,/esc\(team\.name\)/);

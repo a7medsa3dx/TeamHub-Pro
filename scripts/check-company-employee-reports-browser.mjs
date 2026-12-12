@@ -98,7 +98,8 @@ const cairoDay=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"nu
 const later=days=>new Date(Date.parse(cairoDay+"T12:00:00Z")+days*86400000).toISOString().slice(0,10);
 const northLeave=later(1),southLeave=later(2),lateLeave=later(3);
 let loginBlocked=false,contextDenied=false,contextUnavailable=false,northRole="member",southTitle=null,staffScenario=false;
-const staffCalls=[],managerReportCalls=[],staffInviteCalls=[];
+const staffCalls=[],managerReportCalls=[],staffInviteCalls=[],managerTeamReads=[],managerTeamCreates=[];
+const managerTeamId="00000000-0000-4000-8000-000000000061",newManagerTeams=[];
 let holdManagerDetail=false,releaseManagerDetail=()=>{};
 const monthlyManagerCalls=[],managerPortfolioCalls=[],managerLeaveCalls=[];
 const approvalFixtureId="00000000-0000-4000-8000-000000000062",approvalLeaveDay=cairoDay,managerLeaveDecisions=[];
@@ -403,6 +404,16 @@ try{
       managerLeaveApproved=true;
       return reply(200,{success:true,company_id:company.id,request_id:request.request_id,status:"approved"});
     }
+    if(staffScenario&&url.pathname==="/functions/v1/company-team-manage"){
+      const parts=[];for await(const chunk of req)parts.push(chunk);
+      const body=JSON.parse(Buffer.concat(parts).toString());
+      if(method!=="POST"||auth!=="Bearer "+token||body.company_id!==companies[0].id||body.action!=="create_team"||
+        body.name!=="North support"||body.description!==null)return reply(403,{message:"Manager team create fixture mismatch"});
+      managerTeamCreates.push(body);
+      const team={id:managerTeamId,company_id:body.company_id,name:body.name,description:body.description,status:"active"};
+      newManagerTeams.push({...team,member_count:0,has_leader:false});
+      return reply(200,{success:true,team});
+    }
     if (url.pathname==="/functions/v1/company-member-admin-directory" && staffScenario) {
       const parts=[];for await(const chunk of req)parts.push(chunk);
       const body=JSON.parse(Buffer.concat(parts).toString()),company=companies.find(c=>c.id===body.company_id);
@@ -464,6 +475,12 @@ try{
       const rows=(items)=>reply(200,(req.headers.accept??"").includes("vnd.pgrst.object")?items[0]??null:items);
       const scope=q.get("company_id")?.replace(/^eq\./,"");
       const company=companies.find(row=>row.id===scope);
+      if(staffScenario&&table==="company_team_overview"){
+        managerTeamReads.push(scope);
+        if(!company||auth!=="Bearer "+token||method!=="GET")return reply(403,{message:"Manager teams fixture scope mismatch"});
+        return rows([{company_id:scope,id:company.id,name:company.name+" Operations",description:null,
+          member_count:company===companies[0]?2:4,has_leader:true},...newManagerTeams.filter(team=>team.company_id===scope)]);
+      }
       if(staffScenario&&["daily_reports","company_report_linked_customers","employee_task_settings"].includes(table)){
         const date=q.get("report_date")?.replace(/^eq\./,""),employeeFilter=q.get("employee_id")??"";
         const reportId=managerReportIds[companies.indexOf(company)],reportFilter=q.get("id")??q.get("report_id");
@@ -1354,7 +1371,10 @@ try{
   leadScenario=leadRevoked=contextDenied=contextUnavailable=loginBlocked=inviteScenario=false;
   northRole="member";
   const clean=await browser.newContext({serviceWorkers:"block"});
-  await clean.addInitScript(()=>{window.TEAMHUB_COMPANY_WORK_SCHEDULE_ENABLED=true;});
+  await clean.addInitScript(()=>{
+    window.TEAMHUB_COMPANY_WORK_SCHEDULE_ENABLED=true;
+    window.TEAMHUB_COMPANY_TEAMS_NAV_ENABLED=true;
+  });
   await clean.route("**/*",route=>{
     const url=route.request().url();
     if(url==="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2")return route.fulfill({body:sdk,contentType:"text/javascript"});
@@ -1373,6 +1393,11 @@ try{
   const employeeDeniedSchedule=employeePage.locator("#companyWorkScheduleSection");
   assert.equal(await employeeDeniedSchedule.isHidden(),true);
   assert.equal(await employeeDeniedSchedule.textContent(),"");
+  await employeePage.evaluate(()=>window.showSection("companyTeamsSection"));
+  const employeeDeniedTeams=employeePage.locator("#companyTeamsSection");
+  assert.equal(await employeeDeniedTeams.isHidden(),true);
+  assert.equal(await employeeDeniedTeams.textContent(),"");
+  assert.equal(await employeePage.locator('[data-nav="companyteams"]').count(),0);
   await employeePage.locator('[data-etab="account"]').click();
   const deviceLocale=employeePage.locator("#employeeDeviceLocale"),deviceTheme=employeePage.locator("#employeeDeviceTheme");
   const beforeDeviceWrites=fixtureMetadataWrites.length;
@@ -1424,6 +1449,8 @@ try{
   await managerContext.addInitScript(()=>{
     window.TEAMHUB_COMPANY_STAFF_ROSTER_ENABLED=true;
     window.TEAMHUB_COMPANY_WORK_SCHEDULE_ENABLED=true;
+    window.TEAMHUB_COMPANY_TEAMS_NAV_ENABLED=true;
+    window.TEAMHUB_COMPANY_TEAM_CREATE_ENABLED=true;
     window.TEAMHUB_COMPANY_LEAVE_REVIEW_ENABLED=true;
     window.TEAMHUB_COMPANY_LEAVE_APPROVAL_ENABLED=true;
     window.TEAMHUB_COMPANY_STAFF_INVITATION_ENABLED=true;
@@ -1469,6 +1496,22 @@ try{
   await staffInviteResult.waitFor();
   assert.equal(await staffInviteResult.inputValue(),appOrigin+"/invite?token="+fixtureInvite);
   assert.deepEqual(staffInviteCalls,[companies[0].id]);
+  const teamNav=managerPage.locator('#mgrSidebar [data-nav="companyteams"]');
+  const teamsSection=managerPage.locator("#companyTeamsSection");
+  await teamNav.evaluate(button=>button.click());
+  await teamsSection.getByRole("heading",{name:"Fixture North Operations"}).waitFor();
+  assert.equal(await managerPage.locator("#settingsSection").isHidden(),true);
+  assert.equal(await teamsSection.getByText("Active staff names").count(),0);
+  await teamsSection.getByLabel("Team name",{exact:true}).fill("North support");
+  await teamsSection.getByRole("button",{name:"Create team",exact:true}).click();
+  await teamsSection.getByText("Team created.",{exact:true}).waitFor();
+  await teamsSection.getByRole("heading",{name:"North support"}).waitFor();
+  assert.deepEqual(managerTeamCreates,[{action:"create_team",company_id:companies[0].id,name:"North support",description:null}]);
+  const preTeamRefresh=managerTeamReads.length,legacyBeforeTeamRefresh=unscopedStartup.length;
+  await managerPage.evaluate(()=>window.ELRefreshCurrentView());
+  await teamsSection.getByRole("heading",{name:"North support"}).waitFor();
+  assert.equal(managerTeamReads.length,preTeamRefresh+1);
+  assert.equal(unscopedStartup.length,legacyBeforeTeamRefresh,"Tenant refresh must not read global legacy settings");
   const dayOffNav=managerPage.locator('#mgrSidebar [data-nav="daysoff"]');
   const dayOff=managerPage.locator("#employeeDaysOffSection"),dayOffStatus=dayOff.locator("#dayOffStatus");
   failManagerLeave=true;
@@ -1576,6 +1619,8 @@ try{
   await managerReports.getByRole("button",{name:"Open",exact:true}).click();
   await managerReports.getByText("Opening report…",{exact:true}).waitFor();
   const switcher=managerPage.locator("[data-manager-workspace-picker]"),managerBody=managerPage.locator("#mgrContent");
+  await teamNav.evaluate(button=>button.click());
+  await teamsSection.getByRole("heading",{name:"Fixture North Operations"}).waitFor();
   const scheduleNav=managerPage.locator('#mgrSidebar [data-nav="workschedule"]');
   const workSchedule=managerPage.locator("#companyWorkScheduleSection");
   await scheduleNav.evaluate(button=>button.click());
@@ -1594,10 +1639,16 @@ try{
   assert.equal(await managerBody.evaluate(node=>node.inert),true);
   assert.doesNotMatch(await switcher.textContent(),/Fixture North/);
   assert.equal(await workSchedule.textContent(),"");
+  assert.equal(await teamsSection.textContent(),"");
   releaseStaffSwitch();
   await managerPage.waitForFunction(()=>window.teamHubCompanyContextProvider.getSnapshot().gate?.companyId==="00000000-0000-4000-8000-000000000022");
   await managerBody.waitFor();
   assert.equal(await managerBody.evaluate(node=>node.inert),false);
+  await teamNav.evaluate(button=>button.click());
+  await teamsSection.getByRole("heading",{name:"Fixture South Operations"}).waitFor();
+  assert.doesNotMatch(await teamsSection.textContent(),/Fixture North|North support/);
+  assert.deepEqual([...new Set(managerTeamReads)],[companies[0].id,companies[1].id]);
+  assert.equal(managerTeamCreates.length,1);
   await scheduleNav.evaluate(button=>button.click());
   await workSchedule.getByText("Fixture South",{exact:true}).waitFor();
   assert.deepEqual(await workSchedule.locator("dd").allTextContents(),["11:30","20:00","Europe/Paris","15","0"]);
@@ -1656,6 +1707,7 @@ try{
   assert.equal(await managerReports.textContent(),"");
   assert.equal(await workSchedule.textContent(),"");
   assert.equal(await workSchedule.isHidden(),true);
+  console.log("Manager work teams: real scoped navigation, requested team created in exact workspace, independent staff gates, old teams clear, employee denied.");
   console.log("Manager work schedule: read-only defaults, zero values, two companies, employee and revoked workspace denied, hidden pending verification.");
   await managerContext.close();staffScenario=false;
   console.log("Manager customers and campaigns navigation: exact company, app/month filters, campaign status and metrics, no legacy actions.");
