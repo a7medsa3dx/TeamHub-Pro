@@ -7930,10 +7930,14 @@ async function loadEmployeeEmploymentTerms(profile) {
 
     function updateTenantWorkspaceIdentity(route) {
       const state = window.EL?.A;
-      if (!state?.profile || !tenantShellEnabled()) return;
+      if (!state?.profile || !tenantShellEnabled() || state.authUser?.id !== state.profile.id) return;
       state.profile.employee_code = route.employeeCode;
+      state.profile.job_title = route.jobTitle;
       $("staffCode").textContent = route.employeeCode;
       $("employeeCode").textContent = route.employeeCode;
+      $("staffJobTitle").textContent = route.jobTitle;
+      $("employeeRole").textContent = route.jobTitle;
+      $("empHeroTitle").textContent = route.jobTitle;
     }
 
     function closeTenantDashboardAccess(message, signOut, expectedUser) {
@@ -7945,7 +7949,7 @@ async function loadEmployeeEmploymentTerms(profile) {
       if (employeeDeductionNotificationTimer) clearInterval(employeeDeductionNotificationTimer);
       employeeDeductionNotificationTimer = null;
       if (typeof stopEmployeeTargetMonitor === "function") stopEmployeeTargetMonitor();
-      for (const field of ["staffName","staffCode","staffJobTitle","attendanceStatus","attendanceLocationStatus"]) {
+      for (const field of ["staffName","staffCode","staffJobTitle","employeeCode","employeeRole","empHeroTitle","attendanceStatus","attendanceLocationStatus"]) {
         const element = $(field);
         if (element) element.textContent = "";
       }
@@ -8046,6 +8050,7 @@ async function loadEmployeeEmploymentTerms(profile) {
       const profile = route ? {...globalProfile,
         role: route.shell === "manager" ? "owner" : "employee",
         employee_code: route.employeeCode,
+        job_title: route.jobTitle,
         tenantRole: route.role
       } : globalProfile;
       // Share the verified identity with the post-login initializer.
@@ -8057,14 +8062,15 @@ async function loadEmployeeEmploymentTerms(profile) {
 
     $("employeeName").textContent = profile.full_name;
 $("employeeCode").textContent = profile.employee_code;
-$("employeeRole").textContent = profile.job_title || "غير محدد";
+$("employeeRole").textContent = route ? route.jobTitle : profile.job_title || "غير محدد";
 
 if (route) {
   if (route.shell === "manager") showSection("dashboardSection");
   else {
     $("staffName").textContent = profile.full_name;
     $("staffCode").textContent = profile.employee_code;
-    $("staffJobTitle").textContent = profile.job_title || "غير محدد";
+    $("staffJobTitle").textContent = route.jobTitle;
+    $("empHeroTitle").textContent = route.jobTitle;
     showSection("employeeDashboardSection");
   }
   showMessage("تم تسجيل الدخول بنجاح.");

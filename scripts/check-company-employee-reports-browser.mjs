@@ -53,8 +53,8 @@ const initialReportFixture=linkedReportFixture||process.env.TEAMHUB_TEST_EMPLOYE
 const badgeFixture=process.env.TEAMHUB_TEST_RATING_BADGE_PUBLICATION==="1";
 const employee="00000000-0000-4000-8000-000000000001";
 const companies=[
-  {id:"00000000-0000-4000-8000-000000000011",name:"Fixture North",role:"member"},
-  {id:"00000000-0000-4000-8000-000000000022",name:"Fixture South",role:"member"},
+  {id:"00000000-0000-4000-8000-000000000011",name:"Fixture North",role:"member",employee_code:"NORTH001",job_title:"North account specialist"},
+  {id:"00000000-0000-4000-8000-000000000022",name:"Fixture South",role:"member",employee_code:"SOUTH001",job_title:null},
 ];
 const campaigns=companies.map((_,i)=>"00000000-0000-4000-8000-0000000002"+String(i+1).padStart(2,"0"));
 const firstReportId="00000000-0000-4000-8000-000000000042";
@@ -97,7 +97,7 @@ let holdLeave=false,releaseLeave=()=>{},onLeaveHeld=()=>{};
 const cairoDay=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const later=days=>new Date(Date.parse(cairoDay+"T12:00:00Z")+days*86400000).toISOString().slice(0,10);
 const northLeave=later(1),southLeave=later(2),lateLeave=later(3);
-let loginBlocked=false,contextDenied=false,contextUnavailable=false,northRole="member";
+let loginBlocked=false,contextDenied=false,contextUnavailable=false,northRole="member",southTitle=null;
 const unscopedStartup=[];
 let browser,holdNorth=false,releaseNorth=()=>{},onNorthHeld=()=>{};
 const directCalls=[],directRows=new Map();
@@ -351,8 +351,8 @@ try{
       const company=available.find(row=>row.id===choice)??(choice===null?available[0]:null);
       if(!company)return reply(403,{code:"COMPANY_ACCESS_DENIED"});
       const role=leadScenario?company.role:(company.id===companies[0].id?northRole:"member");
-      return reply(200,{success:true,actor:{user_id:employee,company_id:company.id,role,employee_code:"TEST001"},
-        company:{...company,role},company_settings:{},available_companies:available});
+      return reply(200,{success:true,actor:{user_id:employee,company_id:company.id,role,employee_code:company.employee_code},
+        company:{...company,role,job_title:company.id===companies[1].id?southTitle:company.job_title},company_settings:{},available_companies:available});
     }
     if(url.pathname==="/functions/v1/company-employee-assignment-response"){
       const parts=[];for await(const chunk of req)parts.push(chunk);
@@ -522,6 +522,15 @@ try{
   assert.equal(await page.evaluate(()=>window.APP.profile.role),"employee");
   assert.equal(await page.locator('[data-etab="chat"],[data-etab="sales"]').count(),0);
   await page.waitForFunction(()=>window.APP?.profile?.username==="fixture");
+  const employeeIdentity=()=>page.evaluate(()=>({
+    title:document.querySelector("#staffJobTitle").textContent,
+    hero:document.querySelector("#empHeroTitle").textContent,
+    label:document.querySelector("#employeeRole").textContent,
+    code:document.querySelector("#staffCode").textContent,
+    accountName:window.APP.profile.full_name
+  }));
+  const expectedIdentity=(title,code)=>({title,hero:title,label:title,code,accountName:profile.full_name});
+  assert.deepEqual(await employeeIdentity(),expectedIdentity(companies[0].job_title,companies[0].employee_code));
   await page.locator('[data-etab="report"]').click();
   const selector=page.locator("[data-employee-report-company-selector]");
   const choose=name=>selector.getByRole("button",{name,exact:true}).click();
@@ -540,6 +549,13 @@ try{
   assert.match(await box.textContent(),/Fixture South report/);
   assert.doesNotMatch(await box.textContent(),/North/);
   assert.deepEqual(contextCalls,[null,companies[0].id,companies[1].id]);
+  assert.deepEqual(await employeeIdentity(),expectedIdentity("",companies[1].employee_code));
+  southTitle="South team specialist";
+  await page.evaluate(()=>window.teamHubCompanyContextProvider.revalidate());
+  assert.deepEqual(await employeeIdentity(),expectedIdentity(southTitle,companies[1].employee_code));
+  southTitle=null;
+  await page.evaluate(()=>window.teamHubCompanyContextProvider.revalidate());
+  assert.deepEqual(await employeeIdentity(),expectedIdentity("",companies[1].employee_code));
   const daily=reportCalls.filter(row=>row.table==="daily_reports");
   assert.ok(daily.length>=6);
   assert.deepEqual(new Set(daily.map(row=>row.scope)),new Set(companies.map(c=>c.id)));
@@ -555,6 +571,7 @@ try{
   await assignmentPanel.getByText("Fixture South assignment",{exact:true}).waitFor();
   await customerSelector.getByRole("button",{name:companies[0].name,exact:true}).click();
   await customers.getByText(/Fixture North customer/).waitFor();
+  assert.deepEqual(await employeeIdentity(),expectedIdentity(companies[0].job_title,companies[0].employee_code));
   assert.doesNotMatch(await customers.textContent(),/Fixture South customer|Fixture South assignment/);
   await assignmentPanel.locator("summary").click();
   await assignmentPanel.getByText("Fixture North assignment",{exact:true}).waitFor();

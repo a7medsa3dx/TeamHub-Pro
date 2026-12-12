@@ -7,7 +7,8 @@ export function resolveTenantDashboardRoute(snapshot,userId,{teamLeaderEnabled=f
     active.actor.company_id!==gate.companyId||active.company?.id!==gate.companyId||active.actor.role!==gate.role)return null;
   const shell=gate.role==="member"?"employee":["owner","admin"].includes(gate.role)?"manager":gate.role==="team_leader"&&teamLeaderEnabled===true?"team_leader":null;
   return shell?Object.freeze({shell,role:gate.role,companyId:gate.companyId,
-    employeeCode:typeof active.actor.employee_code==="string"?active.actor.employee_code:""}):null;
+    employeeCode:typeof active.actor.employee_code==="string"?active.actor.employee_code:"",
+    jobTitle:typeof active.company.job_title==="string"?active.company.job_title.trim():""}):null;
 }
 
 export function installCompanyDashboardEntry({windowRef=globalThis.window,provider,onAccessRevoked=()=>{},onWorkspaceChanged=()=>{},
@@ -83,7 +84,7 @@ export function installCompanyDashboardEntry({windowRef=globalThis.window,provid
         onAccessRevoked(roleChanged?
           tr("اتغيّر دورك في الشركة. سجّل الدخول من جديد.","Your workspace role changed. Sign in again."):message(reason),
           snapshot.userId===previous&&(roleChanged||employeeChanged||REVOKED.has(reason)),previous);
-      }else if(route&&route.companyId!==entered.companyId){
+      }else if(route&&(route.companyId!==entered.companyId||route.jobTitle!==entered.jobTitle)){
         entered={...route,userId:entered.userId};
         onWorkspaceChanged(route);
       }

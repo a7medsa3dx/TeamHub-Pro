@@ -9,7 +9,7 @@ function snapshot(role){
 }
 test("only trusted supported tenant roles route, independently of a global legacy role",()=>{
   assert.deepEqual(resolveTenantDashboardRoute({...snapshot("member"),profile:{role:"owner"}},"fixture-user"),
-    {shell:"employee",role:"member",companyId:"A",employeeCode:"A-001"});
+    {shell:"employee",role:"member",companyId:"A",employeeCode:"A-001",jobTitle:""});
   for(const role of ["owner","admin"])assert.equal(resolveTenantDashboardRoute(snapshot(role),"fixture-user")?.shell,"manager");
   for(const role of ["manager","team_leader","platform_admin","untrusted"])assert.equal(resolveTenantDashboardRoute(snapshot(role),"fixture-user"),null);
 });
@@ -29,4 +29,18 @@ test("optional team leader shell never routes a different role into the leader v
   assert.equal(resolveTenantDashboardRoute(snapshot("manager"),"fixture-user",options),null);
   assert.equal(resolveTenantDashboardRoute(snapshot("owner"),"fixture-user",options)?.shell,"manager");
   assert.equal(resolveTenantDashboardRoute(lead,"different-user",options),null);
+});
+
+test("uses only the job title of the verified active membership",()=>{
+  const state=snapshot("member");
+  state.profile={job_title:"Personal headline",employee_code:"global"};
+  state.company.active.available_companies=[{id:"B",job_title:"Other company"}];
+  state.company.active.company.job_title="  North sales  ";
+  assert.equal(resolveTenantDashboardRoute(state,"fixture-user").jobTitle,"North sales");
+  for(const job_title of [null,undefined,3,"   "]){
+    state.company.active.company.job_title=job_title;
+    assert.equal(resolveTenantDashboardRoute(state,"fixture-user").jobTitle,"");
+  }
+  state.company.active.company={id:"B",job_title:"Other company"};
+  assert.equal(resolveTenantDashboardRoute(state,"fixture-user"),null);
 });
