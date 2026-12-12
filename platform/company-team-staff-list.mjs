@@ -56,7 +56,7 @@ export async function loadCompanyTeamStaff({provider,supabase,companyId,teamId,p
   return result([...assigned].map(userId=>names.get(userId)).filter(Boolean));
 }
 
-export function bindCompanyTeamStaff({details,provider,supabase,team,current,tr}){
+export function bindCompanyTeamStaff({details,provider,supabase,team,current,tr,assignmentEnabled=()=>false}){
   const {company_id:companyId,id:teamId}=team;
   const box=details.querySelector("[data-team-staff-result]");
   let ticket=0;
@@ -87,8 +87,21 @@ export function bindCompanyTeamStaff({details,provider,supabase,team,current,tr}
       button(tr("حاول تاني","Try again"),()=>{if(visible())void load(page);});
     }
   }
+  let assignmentHost=null;
+  if(assignmentEnabled()){
+    assignmentHost=details.ownerDocument.createElement("div");details.append(assignmentHost);
+    void import("./company-team-member-assignment.mjs").then(({mountCompanyTeamMemberAssignment})=>{
+      const visible=()=>current()&&assignmentEnabled()&&assignmentHost.isConnected;
+      if(!visible())return;
+      mountCompanyTeamMemberAssignment({host:assignmentHost,provider,supabase,team,current:visible,
+        canSubmit:()=>details.open,refreshRoster:()=>load(),tr});
+    }).catch(()=>{
+      if(current()&&assignmentEnabled()&&assignmentHost.isConnected)
+        assignmentHost.textContent=tr("إسناد الموظفين مش متاح دلوقتي.","Staff assignment is unavailable right now.");
+    });
+  }
   details.ontoggle=()=>{
     if(details.open)void load();
-    else {++ticket;box.replaceChildren();}
+    else {++ticket;box.replaceChildren();assignmentHost?.querySelector("details")?.removeAttribute("open");}
   };
 }

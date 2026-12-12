@@ -18384,8 +18384,10 @@ async function stCompanyTeams() {
   const en = getAppLocale() === 'en', tr = (ar, english) => en ? english : ar;
   const canCreate = () => window.TEAMHUB_COMPANY_TEAM_CREATE_ENABLED === true;
   const canReadStaff = () => window.TEAMHUB_COMPANY_TEAM_STAFF_ENABLED === true;
+  const canAssign = () => canReadStaff() && window.TEAMHUB_COMPANY_TEAM_STAFF_ASSIGN_ENABLED === true;
   host.innerHTML = '<section class="card"><h3>' + tr('فرق العمل النشطة', 'Active work teams') +
-    '</h3><p class="muted">' + (canReadStaff() ? tr('أسماء الموظفين للعرض بس. تعديل العضويات مش متاح هنا.', 'Staff names are read-only. Assignment changes are unavailable.') :
+    '</h3><p class="muted">' + (canAssign() ? tr('اعرض الموظفين أو اسند موظف نشط لفريق في الشركة دي.', 'View staff or assign an active employee to a team in this workspace.') :
+      canReadStaff() ? tr('أسماء الموظفين للعرض بس. تعديل العضويات مش متاح هنا.', 'Staff names are read-only. Assignment changes are unavailable.') :
       canCreate() ? tr('أسماء الأعضاء وتعديل العضويات مش متاحين هنا.', 'Staff names and assignment changes are unavailable.') :
       tr('عرض فقط، من غير أسماء الأعضاء أو تعديل العضويات.', 'Read-only. Staff names and assignment changes are unavailable.')) +
     '</p><div data-company-team-create></div><div id="companyTeamOverview" aria-live="polite"></div></section>';
@@ -18422,7 +18424,8 @@ async function stCompanyTeams() {
               const {bindCompanyTeamStaff} = await import("./platform/company-team-staff-list.mjs");
               const visible = () => canReadStaff() && current() && result.isCurrent() && details.isConnected;
               if (!visible()) return;
-              bindCompanyTeamStaff({details,provider,supabase:db,team:result.rows[i],current:visible,tr});
+              bindCompanyTeamStaff({details,provider,supabase:db,team:result.rows[i],current:visible,tr,
+                assignmentEnabled:canAssign});
               if (details.open) details.ontoggle();
             } catch {
               if (current() && result.isCurrent() && details.isConnected) {

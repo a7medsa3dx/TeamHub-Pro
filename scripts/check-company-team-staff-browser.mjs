@@ -13,7 +13,7 @@ const Owner={sTab:"teams"}, A={activeNav:"settings"}, getAppLocale=()=>"en", com
 const uid=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
 const north=uid(10),south=uid(20),actor=uid(1);
 let scope,snap;
-window.callCount=0;window.held=false;window.fail=false;
+window.callCount=0;window.held=false;window.fail=false;window.writes=[];window.writeMode="ok";
 const teams={[north]:[uid(11),uid(12)],[south]:[uid(21)]};
 const users={[uid(11)]:Array.from({length:26},(_,i)=>uid(i+100)),[uid(12)]:[uid(126)],[uid(21)]:[uid(200)]};
 const db={
@@ -32,15 +32,30 @@ const db={
     }};
   },
   functions:{async invoke(which,{headers,body}){
-    if(which!=="company-member-admin-directory"||headers.Authorization!=="Bearer fixture"||body.company_id!==scope)
-      throw Error("Wrong directory contract.");
-    const directory=teams[scope].flatMap(team=>users[team]).map((id,i)=>({id,active:true,full_name:(scope===north?"North staff ":"South staff ")+(i+1),employee_code:"hidden-personnel-code"}));
-    directory.push({id:uid(999),active:true,full_name:"Unassigned employee"});
+    if(headers.Authorization!=="Bearer fixture"||body.company_id!==scope)throw Error("Wrong workspace contract.");
+    if(which==="company-team-manage"){
+      if(body.action!=="assign_member"||body.team_role!=="member"||!teams[scope].includes(body.team_id)||body.user_id!==uid(999))
+        throw Error("Wrong staff assignment contract.");
+      window.writes.push(body);
+      const target=users[body.team_id];
+      if(target.includes(body.user_id))
+        return {error:{context:new Response(JSON.stringify({code:"ALREADY_ASSIGNED"}),{status:409})}};
+      target.push(body.user_id);
+      if(window.writeMode==="hold")await new Promise(resolve=>window.releaseWrite=resolve);
+      if(window.writeMode==="lost")return {error:Error("Fixture response lost")};
+      return {data:{success:true,assignment:{id:uid(990),company_id:body.company_id,team_id:body.team_id,
+        team_role:"member",company_role:"member",status:"active",user_id:body.user_id}}};
+    }
+    if(which!=="company-member-admin-directory")throw Error("Wrong directory contract.");
+    const directory=[...new Set(teams[scope].flatMap(team=>users[team]))].filter(id=>id!==uid(999)).map((id,i)=>({id,active:true,full_name:(scope===north?"North staff ":"South staff ")+(i+1),employee_code:"hidden-personnel-code"}));
+    directory.push({id:uid(999),active:true,full_name:"Unassigned employee",employee_code:"F999"});
+    directory.push({id:uid(998),active:false,full_name:"Suspended employee",employee_code:"F998"});
     return {data:{success:true,company_id:scope,employees:directory}};
   }}
 };
 window.teamHubCompanyContextProvider={enabled:true,getSnapshot:()=>snap};
 window.TEAMHUB_COMPANY_TEAM_STAFF_ENABLED=location.search!=="?off";
+window.TEAMHUB_COMPANY_TEAM_STAFF_ASSIGN_ENABLED=location.search==="?assign";
 ${entry}
 window.choose=label=>{
   scope=label==="North"?north:south;
@@ -71,6 +86,7 @@ try{
   await first.waitFor();
   assert.equal(await page.evaluate(()=>window.callCount),0);
   await first.locator("summary").click();
+  assert.equal(await first.getByText("Assign a staff member",{exact:true}).count(),0);
   await first.getByText("North staff 25",{exact:true}).waitFor();
   assert.equal(await first.getByRole("listitem").count(),25);
   assert.doesNotMatch(await first.textContent(),/Unassigned employee|hidden-personnel-code|North staff 26/);
@@ -93,5 +109,39 @@ try{
   await south.locator("summary").click();
   await south.getByText("South staff 1",{exact:true}).waitFor();
   assert.doesNotMatch(await page.locator("#companyTeamOverview").textContent(),/North staff/);
-  console.log("Chromium Settings team roster: default off; lazy names, exact team/company, 25+ members, retry, close and workspace switch cleanup.");
+  await page.goto(origin+"/?assign");
+  const openEditor=async card=>{
+    await card.locator("summary").filter({hasText:"Active staff names"}).click();
+    await card.getByText("Assign a staff member",{exact:true}).click();
+    const select=card.getByLabel("Employee",{exact:true});
+    await select.locator("option").filter({hasText:"Unassigned employee"}).waitFor({state:"attached"});
+    assert.equal(await select.locator("option").filter({hasText:"Suspended employee"}).count(),0);
+    await select.selectOption({label:"Unassigned employee · F999"});
+    return {select,save:card.getByRole("button",{name:"Assign to team",exact:true})};
+  };
+  let editor=await openEditor(second);
+  await editor.save.click();
+  await second.getByText("Staff member assigned.",{exact:true}).waitFor();
+  await second.locator("li").filter({hasText:/^Unassigned employee$/}).waitFor();
+  await editor.select.selectOption({label:"Unassigned employee · F999"});
+  await editor.save.click();
+  await second.getByText("This staff member is already assigned.",{exact:true}).waitFor();
+  assert.equal((await page.evaluate(()=>window.writes))[0].team_id,"00000000-0000-4000-8000-000000000012");
+  editor=await openEditor(first);
+  await page.evaluate(()=>window.writeMode="lost");
+  await editor.save.click();
+  await first.getByText(/Assignment was not confirmed/).waitFor();
+  assert.ok(await editor.save.isDisabled());
+  await first.getByText("Assign a staff member",{exact:true}).click();
+  await first.getByText("Assign a staff member",{exact:true}).click();
+  assert.ok(await editor.save.isDisabled());
+  await page.evaluate(()=>{window.choose("South");window.writeMode="hold";});
+  editor=await openEditor(south);
+  await editor.save.click();
+  await page.waitForFunction(()=>typeof window.releaseWrite==="function");
+  await page.evaluate(()=>{window.choose("North");window.releaseWrite();});
+  await first.waitFor();
+  assert.equal(await page.getByText("Staff member assigned.",{exact:true}).count(),0);
+  assert.equal((await page.evaluate(()=>window.writes)).length,4);
+  console.log("Chromium Settings team roster: default off; lazy names, exact team/company, 25+ members, retry, close and workspace switch cleanup; scoped staff assignment, duplicate, uncertain write, late receipt dropped.");
 }finally{await browser.close();}
