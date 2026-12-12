@@ -2307,6 +2307,10 @@ body[data-mode="manager"] main.container{margin-inline-start:var(--sidebar);min-
 .sb-user b{color:#fff;font-size:14px;display:block}.sb-user small{color:#8FB2C2;font-size:12px}
 
 #mgrTopbar{position:sticky;top:0;z-index:50;align-items:center;gap:12px;padding:14px 32px;background:rgba(241,245,248,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+#mgrTopbar [data-manager-workspace-picker]{position:relative;flex:0 0 auto;font-size:.8rem}
+#mgrTopbar [data-manager-workspace-picker] summary{cursor:pointer;white-space:nowrap;padding:.45em}
+#mgrTopbar [data-manager-workspace-picker] .company-manager-workspace-options{position:absolute;z-index:3;inset-inline-end:0;min-width:10rem;max-width:min(60vw,20rem);padding:.55rem;border:1px solid var(--line);border-radius:.5rem;background:var(--card,#fff);overflow-wrap:anywhere}
+#mgrTopbar [data-manager-workspace-picker] .company-manager-workspace-options button{display:block;max-width:100%;white-space:normal;margin-block:.3rem}
 #mgrTopbar h2{margin:0;font-size:20px;font-weight:800;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .icon-btn{position:relative;width:44px !important;height:44px;margin:0 !important;padding:0 !important;border:1px solid var(--line) !important;border-radius:14px !important;background:#fff !important;color:var(--ink) !important;display:grid;place-items:center;cursor:pointer}
 .icon-btn .dot{position:absolute;top:-5px;inset-inline-start:-5px;min-width:20px;height:20px;border-radius:10px;background:#E5484D;color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 4px}

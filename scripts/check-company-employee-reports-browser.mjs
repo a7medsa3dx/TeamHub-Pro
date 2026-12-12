@@ -99,6 +99,8 @@ const later=days=>new Date(Date.parse(cairoDay+"T12:00:00Z")+days*86400000).toIS
 const northLeave=later(1),southLeave=later(2),lateLeave=later(3);
 let loginBlocked=false,contextDenied=false,contextUnavailable=false,northRole="member",southTitle=null,staffScenario=false;
 const staffCalls=[];
+const outsideStaffCompany={id:"00000000-0000-4000-8000-000000000033",role:"member",name:"Employee only fixture"};
+let holdStaffSwitch=false,denyStaffSwitch=false,releaseStaffSwitch=()=>{};
 const unscopedStartup=[];
 let browser,holdNorth=false,releaseNorth=()=>{},onNorthHeld=()=>{};
 const directCalls=[],directRows=new Map();
@@ -346,7 +348,12 @@ try{
       if(auth!=="Bearer "+token)return reply(401,{code:"AUTH_REQUIRED"});
       if(contextUnavailable)return reply(503,{error:"Fixture temporarily unavailable"});
       if(contextDenied)return reply(403,{code:"ACCOUNT_INACTIVE",error:"Fixture account revoked"});
+      if (staffScenario&&holdStaffSwitch&&choice===companies[1].id){
+        holdStaffSwitch=false;await new Promise(resolve=>{releaseStaffSwitch=resolve;});
+      }
+      if (staffScenario&&denyStaffSwitch&&choice===companies[0].id)return reply(403,{code:"COMPANY_ACCESS_DENIED"});
       const available=leadScenario?companies.map(row=>({...row,role:leadRevoked?"member":"team_leader"})):
+        staffScenario?[{...companies[0],role:northRole},{...companies[1],role:"admin"},outsideStaffCompany]:
         inviteScenario&&!inviteAccepted?[companies[0]]:companies;
       if(choice===null&&available.length>1)return reply(409,{code:"COMPANY_SELECTION_REQUIRED",requires_company_selection:true,companies:available});
       const company=available.find(row=>row.id===choice)??(choice===null?available[0]:null);
@@ -1279,7 +1286,10 @@ try{
   contextDenied=contextUnavailable=false;
   northRole="admin";staffScenario=true;
   const managerContext=await browser.newContext({serviceWorkers:"block"});
-  await managerContext.addInitScript(()=>{window.TEAMHUB_COMPANY_STAFF_ROSTER_ENABLED=true;});
+  await managerContext.addInitScript(()=>{
+    window.TEAMHUB_COMPANY_STAFF_ROSTER_ENABLED=true;
+    window.TEAMHUB_COMPANY_MANAGER_WORKSPACE_PICKER_ENABLED=true;
+  });
   const managerPage=await managerContext.newPage();managerPage.setDefaultTimeout(8000);
   await managerPage.route("**/*",route=>{
     const url=route.request().url();
@@ -1302,7 +1312,22 @@ try{
   await roster.locator(":scope > summary").click();
   await roster.getByText(/Fixture North directory member/).waitFor();
   assert.equal(await roster.getByRole("button",{name:/^Edit /}).count(),0);
-  await managerPage.evaluate(id=>window.teamHubCompanyContextProvider.selectCompany(id),companies[1].id);
+  const switcher=managerPage.locator("[data-manager-workspace-picker]"),managerBody=managerPage.locator("#mgrContent");
+  await switcher.locator("summary").click();
+  await switcher.getByText(companies[0].name,{exact:true}).waitFor();
+  assert.equal(await switcher.getByRole("button",{name:outsideStaffCompany.name}).count(),0);
+  holdStaffSwitch=true;
+  await switcher.getByRole("button",{name:companies[1].name,exact:true}).click();
+  await switcher.getByRole("status").getByText("Verifying the selected workspace.").waitFor();
+  assert.equal(await managerBody.isHidden(),true);
+  assert.equal(await managerBody.evaluate(node=>node.inert),true);
+  assert.doesNotMatch(await switcher.textContent(),/Fixture North/);
+  releaseStaffSwitch();
+  await managerPage.waitForFunction(()=>window.teamHubCompanyContextProvider.getSnapshot().gate?.companyId==="00000000-0000-4000-8000-000000000022");
+  await managerBody.waitFor();
+  assert.equal(await managerBody.evaluate(node=>node.inert),false);
+  await managerNav.evaluate(button=>button.click());
+  await staff.waitFor();
   await managerPage.waitForFunction(()=>!document.querySelector("[data-company-staff-roster]").open);
   assert.doesNotMatch(await roster.textContent(),/Fixture North directory member/);
   await roster.locator(":scope > summary").click();
@@ -1314,12 +1339,21 @@ try{
   await staff.waitFor({state:"hidden"});
   await managerPage.waitForFunction(()=>!document.querySelector("[data-company-staff-roster]").open);
   assert.doesNotMatch(await roster.textContent(),/Fixture South directory member/);
+  denyStaffSwitch=true;
+  await switcher.locator("summary").click();
+  await switcher.getByRole("button",{name:companies[0].name,exact:true}).click();
+  await managerPage.locator("#loginForm").waitFor();
+  assert.equal(await switcher.isHidden(),true);
+  assert.equal(await managerPage.locator("#dashboardSection").isHidden(),true);
+  assert.equal(await managerBody.evaluate(node=>node.inert),false);
+  assert.equal((await managerPage.evaluate(()=>window.teamHubCompanyContextProvider.getSnapshot())).gate.allowed,false);
   await managerContext.close();staffScenario=false;
+  console.log("Manager workspace switch: real control, two eligible companies, employee-only choice excluded, old dashboard hidden while verification is pending, refusal closes the manager screen.");
   console.log("Manager staff navigation: real menu, gated roster, selected-company reads, empty after workspace change or leaving the page; legacy form stays closed.");
 
   console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503, and a scoped offsite shift from start to checkout"+(editReportFixture?", plus session-only count recovery, revision-conflict refresh and same-day edit":linkedReportFixture?", plus scoped linked report and refresh after unconfirmed":initialReportFixture?", plus a confirmed first daily report":"")+(directCustomerFixture?", plus direct registration, exact retry, conflict review and stale catalog isolation":"")+(assignmentReplyFixture?", plus assignment response, conflict refresh and stale company response isolation":"")+(employeeSalesFixture?", plus scoped employee sales, separate zero/missing/disabled states and old month isolation":"")+(inviteLinkFixture?", plus invite URL scrubbing, explicit acceptance, refreshed membership and expiry":"")+(firstInviteFixture?", plus isolated first-company Auth, MFA denial and no persisted session":"")+(notebookFixture?", plus read-only notebook scope and late-company response isolation":"")+(leadDashboardFixture?", plus isolated lead shell with two teams, company switch and role revocation":", plus team leader shell off by default")+(platformRegistryFixture?", plus separate platform registry authorization, MFA and revocation":", plus platform registry off by default")+". Account-bound device preferences and local employee sign-out/reload passed. All Auth/API responses are synthetic."+(leaveRequestFixture?" Leave-request refresh and isolation passed.":""));
 }finally{
-  releaseNorth();releaseAttendance();releaseLeave();releaseLeaveHistory();releaseDirect();releaseAssignmentReply();releaseSales();releaseNote();releaseLead();
+  releaseStaffSwitch();releaseNorth();releaseAttendance();releaseLeave();releaseLeaveHistory();releaseDirect();releaseAssignmentReply();releaseSales();releaseNote();releaseLead();
   await browser?.close();
   await Promise.all(servers.map(server=>new Promise(resolve=>server.close(resolve))));
   await rm(root,{force:true,recursive:true});

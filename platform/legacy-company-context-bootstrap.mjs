@@ -19,6 +19,7 @@ import { installEmployeePrivateRatings } from "./employee-private-ratings-view.m
 import { installEmployeeCompanyUpcomingLeaves } from "./employee-company-upcoming-leaves.mjs";
 import { installEmployeeCompanyLeaveRequests } from "./employee-company-leave-requests-view.mjs";
 import { installCompanyLeaveReview } from "./company-leave-review-view.mjs";
+import { installManagerWorkspacePicker } from "./company-manager-workspace-picker.mjs";
 import { installCompanyStaffRoster } from "./company-staff-roster-view.mjs";
 import { installCompanyManagerAttendance } from "./company-manager-attendance-view.mjs";
 import { installCompanyEmployeeAttendanceHistory } from "./company-employee-attendance-history.mjs";
@@ -73,6 +74,7 @@ export function bootLegacyCompanyContext({
   windowRef.teamHubCompanyContextProvider = provider;
   if (provider.enabled) {
     windowRef.teamHubCompanyDashboardEntry=installCompanyDashboardEntry({windowRef,provider,onAccessRevoked,onWorkspaceChanged});
+    installManagerWorkspacePicker({windowRef,provider});
     windowRef.teamHubTeamLeaderDashboard=installTeamLeaderDashboard({windowRef,provider,supabase});
   }
   installCompanyInviteLink({windowRef,provider,supabase,invite,firstInviteClientConfig});
