@@ -98,7 +98,9 @@ const cairoDay=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"nu
 const later=days=>new Date(Date.parse(cairoDay+"T12:00:00Z")+days*86400000).toISOString().slice(0,10);
 const northLeave=later(1),southLeave=later(2),lateLeave=later(3);
 let loginBlocked=false,contextDenied=false,contextUnavailable=false,northRole="member",southTitle=null,staffScenario=false;
-const staffCalls=[];
+const staffCalls=[],managerReportCalls=[];
+let holdManagerDetail=false,releaseManagerDetail=()=>{};
+const managerReportIds=["00000000-0000-4000-8000-000000000091","00000000-0000-4000-8000-000000000092"];
 const outsideStaffCompany={id:"00000000-0000-4000-8000-000000000033",role:"member",name:"Employee only fixture"};
 let holdStaffSwitch=false,denyStaffSwitch=false,releaseStaffSwitch=()=>{};
 const unscopedStartup=[];
@@ -423,6 +425,27 @@ try{
       const rows=(items)=>reply(200,(req.headers.accept??"").includes("vnd.pgrst.object")?items[0]??null:items);
       const scope=q.get("company_id")?.replace(/^eq\./,"");
       const company=companies.find(row=>row.id===scope);
+      if(staffScenario&&["daily_reports","company_report_linked_customers","employee_task_settings"].includes(table)){
+        const date=q.get("report_date")?.replace(/^eq\./,""),employeeFilter=q.get("employee_id")??"";
+        const reportId=managerReportIds[companies.indexOf(company)],reportFilter=q.get("id")??q.get("report_id");
+        managerReportCalls.push({table,scope,date,reportFilter});
+        if(!company||method!=="GET"||auth!=="Bearer "+token)return reply(403,{message:"Fixture manager report scope mismatch"});
+        if(table==="employee_task_settings")return rows([]);
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(date??"")||(reportFilter&&reportFilter!=="eq."+reportId))
+          return reply(403,{message:"Fixture manager report selection mismatch"});
+        if(table==="company_report_linked_customers")return rows([{company_id:scope,report_id:reportId,report_date:date,
+          customer_id:reportId,phone:null,whatsapp_username:company===companies[0]?"north_fixture":"south_fixture",notes:"Linked only"}]);
+        if(!employeeFilter.includes(company.id))return reply(403,{message:"Fixture manager report employee mismatch"});
+        const late=holdManagerDetail&&!!reportFilter;
+        if(late){holdManagerDetail=false;await new Promise(resolve=>{releaseManagerDetail=resolve;});}
+        return rows([{id:reportId,company_id:scope,employee_id:company.id,report_date:date,total_messages:6,
+          interested:3,no_reply:2,not_interested:1,with_them:0,campaign_title_snapshot:company.name+" daily campaign",
+          notes:late?"Late report detail":company.name+" daily note"}]);
+      }
+      if(staffScenario&&["attendance","employee_days_off"].includes(table)){
+        if(!company||auth!=="Bearer "+token||method!=="GET")return reply(403,{message:"Fixture manager home scope mismatch"});
+        return rows([]);
+      }
       if(table==="attendance"&&scope){
         attendanceReads.push({scope,employee:q.get("employee_id"),workDate:q.get("work_date"),method,auth});
         if(!company||auth!=="Bearer "+token||q.get("employee_id")!=="eq."+employee||method!=="GET")
@@ -1289,6 +1312,7 @@ try{
   await managerContext.addInitScript(()=>{
     window.TEAMHUB_COMPANY_STAFF_ROSTER_ENABLED=true;
     window.TEAMHUB_COMPANY_MANAGER_WORKSPACE_PICKER_ENABLED=true;
+    window.TEAMHUB_COMPANY_MANAGER_REPORTS_ENABLED=true;
   });
   const managerPage=await managerContext.newPage();managerPage.setDefaultTimeout(8000);
   await managerPage.route("**/*",route=>{
@@ -1312,6 +1336,22 @@ try{
   await roster.locator(":scope > summary").click();
   await roster.getByText(/Fixture North directory member/).waitFor();
   assert.equal(await roster.getByRole("button",{name:/^Edit /}).count(),0);
+  const reportNav=managerPage.locator('#mgrSidebar [data-nav="reports"]');
+  const managerReports=managerPage.locator("#reportsSection"),reportDetail=managerReports.locator("#rpCompanyDetail");
+  await reportNav.evaluate(button=>button.click());
+  await managerReports.getByText("Fixture North daily campaign",{exact:true}).waitFor();
+  await managerReports.getByRole("button",{name:"Open",exact:true}).click();
+  await reportDetail.getByText("Fixture North daily note",{exact:true}).waitFor();
+  await reportDetail.getByText("@north_fixture",{exact:true}).waitFor();
+  const downloaded=managerPage.waitForEvent("download");
+  await managerReports.getByRole("button",{name:"Export daily summary"}).click();
+  const data=await readFile(await (await downloaded).path(),"utf8");
+  assert.match(data,/Fixture North daily campaign/);
+  assert.doesNotMatch(data,/Fixture South|north_fixture|daily note/);
+  await reportDetail.getByRole("button",{name:"Close",exact:true}).click();
+  holdManagerDetail=true;
+  await managerReports.getByRole("button",{name:"Open",exact:true}).click();
+  await managerReports.getByText("Opening report…",{exact:true}).waitFor();
   const switcher=managerPage.locator("[data-manager-workspace-picker]"),managerBody=managerPage.locator("#mgrContent");
   await switcher.locator("summary").click();
   await switcher.getByText(companies[0].name,{exact:true}).waitFor();
@@ -1326,6 +1366,14 @@ try{
   await managerPage.waitForFunction(()=>window.teamHubCompanyContextProvider.getSnapshot().gate?.companyId==="00000000-0000-4000-8000-000000000022");
   await managerBody.waitFor();
   assert.equal(await managerBody.evaluate(node=>node.inert),false);
+  releaseManagerDetail();
+  await reportNav.evaluate(button=>button.click());
+  await managerReports.getByText("Fixture South daily campaign",{exact:true}).waitFor();
+  assert.doesNotMatch(await managerReports.textContent(),/Fixture North|Late report detail/);
+  await managerReports.getByRole("button",{name:"Open",exact:true}).click();
+  await reportDetail.getByText("Fixture South daily note",{exact:true}).waitFor();
+  await reportDetail.getByText("@south_fixture",{exact:true}).waitFor();
+  assert.ok(managerReportCalls.every(call=>companies.some(c=>c.id===call.scope)));
   await managerNav.evaluate(button=>button.click());
   await staff.waitFor();
   await managerPage.waitForFunction(()=>!document.querySelector("[data-company-staff-roster]").open);
@@ -1347,13 +1395,15 @@ try{
   assert.equal(await managerPage.locator("#dashboardSection").isHidden(),true);
   assert.equal(await managerBody.evaluate(node=>node.inert),false);
   assert.equal((await managerPage.evaluate(()=>window.teamHubCompanyContextProvider.getSnapshot())).gate.allowed,false);
+  assert.equal(await managerReports.textContent(),"");
   await managerContext.close();staffScenario=false;
+  console.log("Manager daily reports navigation: exact workspace, detail and linked customers, restricted CSV, stale detail discarded and clear on access denial.");
   console.log("Manager workspace switch: real control, two eligible companies, employee-only choice excluded, old dashboard hidden while verification is pending, refusal closes the manager screen.");
   console.log("Manager staff navigation: real menu, gated roster, selected-company reads, empty after workspace change or leaving the page; legacy form stays closed.");
 
   console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503, and a scoped offsite shift from start to checkout"+(editReportFixture?", plus session-only count recovery, revision-conflict refresh and same-day edit":linkedReportFixture?", plus scoped linked report and refresh after unconfirmed":initialReportFixture?", plus a confirmed first daily report":"")+(directCustomerFixture?", plus direct registration, exact retry, conflict review and stale catalog isolation":"")+(assignmentReplyFixture?", plus assignment response, conflict refresh and stale company response isolation":"")+(employeeSalesFixture?", plus scoped employee sales, separate zero/missing/disabled states and old month isolation":"")+(inviteLinkFixture?", plus invite URL scrubbing, explicit acceptance, refreshed membership and expiry":"")+(firstInviteFixture?", plus isolated first-company Auth, MFA denial and no persisted session":"")+(notebookFixture?", plus read-only notebook scope and late-company response isolation":"")+(leadDashboardFixture?", plus isolated lead shell with two teams, company switch and role revocation":", plus team leader shell off by default")+(platformRegistryFixture?", plus separate platform registry authorization, MFA and revocation":", plus platform registry off by default")+". Account-bound device preferences and local employee sign-out/reload passed. All Auth/API responses are synthetic."+(leaveRequestFixture?" Leave-request refresh and isolation passed.":""));
 }finally{
-  releaseStaffSwitch();releaseNorth();releaseAttendance();releaseLeave();releaseLeaveHistory();releaseDirect();releaseAssignmentReply();releaseSales();releaseNote();releaseLead();
+  releaseManagerDetail();releaseStaffSwitch();releaseNorth();releaseAttendance();releaseLeave();releaseLeaveHistory();releaseDirect();releaseAssignmentReply();releaseSales();releaseNote();releaseLead();
   await browser?.close();
   await Promise.all(servers.map(server=>new Promise(resolve=>server.close(resolve))));
   await rm(root,{force:true,recursive:true});

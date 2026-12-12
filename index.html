@@ -15392,11 +15392,20 @@ const BUILTIN = [
 const GROUP_NAMES = { clients: 'نظام العملاء', tools: 'الأدوات', custom: 'إداراتي المخصصة' };
 
 function proxy(btnId, key) { A.activeNav = key; const b = $(btnId); if (b) b.click(); }
-function openOwner(sec, key, render) { A.activeNav = key; window.showSection(sec); render(); }
+function openOwner(sec, key, render) {
+  if (key === "reports" && tenantShellEnabled() && !canOpenTenantManagerReports()) return;
+  A.activeNav = key; window.showSection(sec); render();
+}
+function canOpenTenantManagerReports() {
+  return tenantShellEnabled() && A.isOwner &&
+    window.TEAMHUB_COMPANY_MANAGER_REPORTS_ENABLED === true &&
+    window.teamHubCompanyDashboardEntry?.getRoute(A.authUser?.id)?.shell === "manager";
+}
 function navItems() {
   const staffReady = window.teamHubCompanyStaffRoster && window.TEAMHUB_COMPANY_STAFF_ROSTER_ENABLED === true;
   const enabledItems = tenantShellEnabled() ? BUILTIN.filter(item =>
-    ["home","daysoff"].includes(item.key) || (item.key === "employees" && staffReady)) : BUILTIN;
+    ["home","daysoff"].includes(item.key) || (item.key === "employees" && staffReady) ||
+    (item.key === "reports" && canOpenTenantManagerReports())) : BUILTIN;
   const items = enabledItems.map(b => Object.assign({ label: lab('nav.' + b.key) }, b));
   if (!tenantShellEnabled() && !companyCustomMode()) A.customSections.filter(s => s.active).forEach(s => items.push({ key: 'cs:' + s.id, label: s.title, icon: s.icon, grp: 'custom', color: s.color,
     go: () => { A.activeNav = 'cs:' + s.id; window.showSection('customSectionView'); Owner.renderCustom(s.id); } }));
@@ -15449,9 +15458,11 @@ window.showSection = function (id) {
   if (id === "companyStaffSection" &&
       (!tenantShellEnabled() || !window.teamHubCompanyStaffRoster || window.TEAMHUB_COMPANY_STAFF_ROSTER_ENABLED !== true ||
        window.teamHubCompanyDashboardEntry?.getRoute(A.authUser?.id)?.shell !== "manager")) return;
+  if (tenantShellEnabled() && id === "reportsSection" && !canOpenTenantManagerReports()) return;
   if (tenantShellEnabled() && MGR.includes(id) &&
-      (!A.isOwner || !["dashboardSection","employeeDaysOffSection","companyStaffSection"].includes(id) ||
+      (!A.isOwner || !["dashboardSection","employeeDaysOffSection","companyStaffSection","reportsSection"].includes(id) ||
        !["owner","admin"].includes(window.teamHubCompanyContextProvider?.getSnapshot().gate?.role))) return;
+  if (tenantShellEnabled() && id !== "reportsSection") $("reportsSection")?.replaceChildren();
   [...ALL_SECTIONS,"teamLeaderDashboardSection"].forEach(s => { const el = $(s); if (el) el.classList.add('hidden'); });
   const target = $(id); if (target) target.classList.remove('hidden');
   const mode = MGR.includes(id) ? 'manager' : id === 'employeeDashboardSection' ? 'employee' : 'auth';
@@ -15768,7 +15779,7 @@ const topLogout = $('mgrLogoutTop'); if (topLogout) topLogout.addEventListener('
 
 window.EL = { A, $, q, qa, esc, num, money, cairoToday, toEn, fmtDate, fmtTime, fmtDT, EGY, IC, ICON_NAMES, COLORS, icon, LABELS, lab, applyLabels,
   errMsg, toast, guard, safe, modal, csv, typeName, typeOptions, appChip, pageHead, sqlWarn, loadSettings, loadTypes, loadEmployees, loadEmployeeTaskSettings, employeeTaskValue, employeeTaskEnabled, sortStaff, empName, filterReportEmployees, excludedReportEmployeeIds, campaignStatsWithoutExcludedEmployee,
-  buildSidebar, paintActive, navItems, BUILTIN, afterLogin, languagePickerHtml, bindLanguagePicker, applyAppLocale };
+  buildSidebar, paintActive, navItems, canOpenTenantManagerReports, BUILTIN, afterLogin, languagePickerHtml, bindLanguagePicker, applyAppLocale };
 })();
 
 // =====================================================================
@@ -15777,7 +15788,7 @@ window.EL = { A, $, q, qa, esc, num, money, cairoToday, toEn, fmtDate, fmtTime, 
 (function () {
 'use strict';
 const { A, $, q, qa, esc, num, money, cairoToday, toEn, fmtDate, fmtTime, fmtDT, EGY, ICON_NAMES, COLORS, icon, lab, errMsg, toast, guard, safe, modal, csv,
-  typeName, typeOptions, appChip, pageHead, sqlWarn, loadTypes, loadEmployees, loadEmployeeTaskSettings, employeeTaskValue, employeeTaskEnabled, sortStaff, empName, filterReportEmployees, excludedReportEmployeeIds, campaignStatsWithoutExcludedEmployee, buildSidebar, paintActive, navItems, LABELS, applyLabels, BUILTIN, languagePickerHtml, bindLanguagePicker } = EL;
+  typeName, typeOptions, appChip, pageHead, sqlWarn, loadTypes, loadEmployees, loadEmployeeTaskSettings, employeeTaskValue, employeeTaskEnabled, sortStaff, empName, filterReportEmployees, excludedReportEmployeeIds, campaignStatsWithoutExcludedEmployee, buildSidebar, paintActive, navItems, canOpenTenantManagerReports, LABELS, applyLabels, BUILTIN, languagePickerHtml, bindLanguagePicker } = EL;
 const Owner = window.Owner = { cTab: 'inbox', mType: '', mSel: new Set(), mQuery: '', master: [], inbox: [], iSel: new Set() };
 
 const tabsHtml = (tabs, cur, attr) => '<div class="tabs" role="tablist">' + tabs.map(t => '<button type="button" class="tab-btn' + (t[0] === cur ? ' on' : '') + '" ' + attr + '="' + t[0] + '">' + esc(t[1]) + '</button>').join('') + '</div>';
@@ -16135,6 +16146,12 @@ function alertItem(a, compact) {
     (compact ? '' : '<div class="stack" style="gap:6px"><button class="mini" data-alert-go="' + m[3] + '">فتح</button>' + (a.is_read ? '' : '<button class="mini" data-read="' + a.id + '">تمت القراءة</button>') + '</div>') + '</div>';
 }
 async function openDailyReportsForEmployee(employeeId, reportId) {
+  if (tenantShellEnabled()) {
+    if (!canOpenTenantManagerReports()) return;
+    window.showSection('reportsSection');
+    await Owner.renderReports();
+    return;
+  }
   let targetId = reportId || '';
   if (!targetId && employeeId) {
     const latest = await safe(db.from('daily_reports').select('id').eq('employee_id', employeeId).order('report_date', { ascending: false }).order('created_at', { ascending: false }).limit(1).maybeSingle());
@@ -16454,6 +16471,8 @@ Owner.renderReports = async function (focusReportId) {
   }
   if (viewId !== ownerReportsLoadId) return;
   if (provider?.enabled === true || window.teamHubCompanyContextBootstrapEnabled === true) {
+    if (provider?.enabled !== true || !canOpenTenantManagerReports() ||
+        A.activeNav !== "reports" || sec.classList.contains("hidden")) return;
     return renderOwnerCompanyReports(sec,provider,viewId);
   }
   const camps = await safe(db.from('ad_campaigns').select('id,title,status,starts_on,ends_on').order('created_at', { ascending: false }));
@@ -16481,6 +16500,7 @@ Owner.renderReports = async function (focusReportId) {
 };
 
 async function loadReports() {
+  if (tenantShellEnabled()) return;
   let qy = db.from('daily_reports').select('*').order('report_date', { ascending: false }).order('created_at', { ascending: false }).limit(800);
   const camp = $('rpCamp').value, emp = $('rpEmp').value, f = $('rpFrom').value, t = $('rpTo').value;
   const excludedIds = excludedReportEmployeeIds();
@@ -16519,6 +16539,7 @@ async function loadReports() {
 }
 
 async function renderReportDetail(reportId) {
+  if (tenantShellEnabled()) return;
   const result = $('rpResult');
   result.innerHTML = '<div class="empty">جارٍ فتح التقرير...</div>';
   const reportResult = await safe(db.from('daily_reports').select('*').eq('id', reportId).maybeSingle());

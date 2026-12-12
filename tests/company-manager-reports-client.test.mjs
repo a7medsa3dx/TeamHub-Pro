@@ -56,12 +56,12 @@ test("selected company report navigation renders read-only summaries and drops e
   const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
   const block=html.slice(html.indexOf("let ownerReportsLoadId = 0;"),html.indexOf("async function loadReports()"));
   const input={isConnected:true,value:today}, results={textContent:"",innerHTML:""};
-  const sec={innerHTML:"",replaceChildren(){this.innerHTML="";input.isConnected=false;}};
+  const sec={classList:{contains:()=>false},innerHTML:"",replaceChildren(){this.innerHTML="";input.isConnected=false;}};
   const el={reportsSection:sec,rpCompanyDate:input,rpCompanyResults:results};
   const pending=[];
   const snapshot={company:{active:{id:companyId}}};
   const ctx={window:{addEventListener(){},teamHubCompanyContextProvider:{enabled:true,getSnapshot:()=>snapshot}},
-    A:{activeNav:"reports"},Owner:{},$:id=>el[id],db:{from(){throw Error("Legacy read");}},cairoToday:()=>today,
+    A:{activeNav:"reports"},canOpenTenantManagerReports:()=>true,Owner:{},$:id=>el[id],db:{from(){throw Error("Legacy read");}},cairoToday:()=>today,
     getAppLocale:()=>"en",esc:String,num:String,pageHead:(title)=>title,console:{warn(){}},
     loadEmployeeChoices(){},loadCompanyAdminEmployeeChoices(){},mockLoad:args=>new Promise(resolve=>pending.push({args,resolve}))};
   vm.runInNewContext(block.replace('import("./platform/company-manager-reports-client.mjs")',
@@ -119,12 +119,12 @@ test("detail UI opens only a listed report and clears notes when a different dat
   const block=html.slice(html.indexOf("let ownerReportsLoadId = 0;"),html.indexOf("async function loadReports()"));
   const input={isConnected:true,value:today}, list={textContent:"",innerHTML:""};
   const detail={innerHTML:"",hidden:true,replaceChildren(){this.innerHTML="";}};
-  const els={reportsSection:{},rpCompanyDate:input,rpCompanyResults:list,rpCompanyDetail:detail};
+  const els={reportsSection:{classList:{contains:()=>false}},rpCompanyDate:input,rpCompanyResults:list,rpCompanyDetail:detail};
   let resolveDetail;
   const requests=[];
   const snapshot={company:{active:{id:companyId}}};
   const ctx={window:{addEventListener(){},teamHubCompanyContextProvider:{enabled:true,getSnapshot:()=>snapshot}},
-    A:{activeNav:"reports"},Owner:{},$:id=>els[id],db:{from(){throw Error("Legacy read");}},cairoToday:()=>today,
+    A:{activeNav:"reports"},canOpenTenantManagerReports:()=>true,Owner:{},$:id=>els[id],db:{from(){throw Error("Legacy read");}},cairoToday:()=>today,
     getAppLocale:()=>"en",esc:String,num:String,pageHead:(title)=>title,console:{warn(){}},
     loadCompanyAdminEmployeeChoices(){},
     mockList:async()=>({rows:[{id:reportId,employee_id:employeeId,employeeName:"Staff"}],isCurrent:()=>true}),
@@ -195,4 +195,17 @@ test("daily report export quotes spreadsheet formulas and excludes notes, contac
   assert.deepEqual(rows[1],[day,"'\u200e  =1+1","'@Formula",12,"","","",3]);
   assert.doesNotMatch(JSON.stringify(rows),/Do not export|11111111/);
   assert.throws(()=>companyDailyReportExportRows([{report_date:"2026-12-09"}],day),/one selected date/);
+});
+
+test("manager report renderer issues no data reads when the opt-in or visible route is closed", async()=>{
+  const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+  const block=html.slice(html.indexOf("let ownerReportsLoadId = 0;"),html.indexOf("async function loadReports()"));
+  let enabled=false,hidden=false;
+  const section={classList:{contains:()=>hidden},set innerHTML(_){assert.fail("rendered closed report screen");}};
+  const ctx={window:{addEventListener(){},teamHubCompanyContextProvider:{enabled:true}},Owner:{},
+    A:{activeNav:"reports"},canOpenTenantManagerReports:()=>enabled,$:()=>section,db:{from(){assert.fail("queried closed report screen");}}};
+  vm.runInNewContext(block,ctx);
+  await ctx.Owner.renderReports("legacy-link");
+  enabled=true;hidden=true;
+  await ctx.Owner.renderReports("legacy-link");
 });
