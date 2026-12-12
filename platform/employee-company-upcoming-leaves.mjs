@@ -24,8 +24,8 @@ export function captureUpcomingLeaveScope(provider,employeeId){
     throw new Error("Verify employee and selected company before reading leave.");
   return Object.freeze({...scope,isCurrent:()=>scope.isCurrent()&&provider.getSnapshot().authStatus==="authenticated"});
 }
-export async function loadCompanyUpcomingLeaves({supabase,scope,day,beforeRead=()=>true}){
-  if(!isDate(day))throw new Error("Invalid leave date.");
+export async function loadCompanyUpcomingLeaves({supabase,scope,day,after=null,beforeRead=()=>true}){
+  if(!isDate(day)||(after!==null&&(!isDate(after)||after<day)))throw new Error("Invalid leave date.");
   const current=()=>beforeRead()&&scope.isCurrent();
   async function sessionMatches(){
     if(!current())return false;
@@ -36,10 +36,11 @@ export async function loadCompanyUpcomingLeaves({supabase,scope,day,beforeRead=(
     return true;
   }
   if(!await sessionMatches()||!current())return null;
-  const {data,error}=await supabase.from("employee_days_off")
+  let query=supabase.from("employee_days_off")
     .select("company_id,employee_id,leave_date,leave_type")
-    .eq("company_id",scope.companyId).eq("employee_id",scope.employeeId).gte("leave_date",day)
-    .order("leave_date",{ascending:true}).limit(LIMIT+1);
+    .eq("company_id",scope.companyId).eq("employee_id",scope.employeeId).gte("leave_date",day);
+  if(after!==null)query=query.gt("leave_date",after);
+  const {data,error}=await query.order("leave_date",{ascending:true}).limit(LIMIT+1);
   if(!await sessionMatches()||!current())return null;
   if(error)throw error;
   if(!Array.isArray(data)||data.length>LIMIT+1)throw new Error("Unexpected leave rows.");
@@ -47,7 +48,7 @@ export async function loadCompanyUpcomingLeaves({supabase,scope,day,beforeRead=(
   const dates=new Set();
   for(const row of data){
     if(row?.company_id!==scope.companyId||row.employee_id!==scope.employeeId||!isDate(row.leave_date)||
-      row.leave_date<previous||dates.has(row.leave_date))throw new Error("Leave row does not match current workspace.");
+      row.leave_date<previous||(after!==null&&row.leave_date<=after)||dates.has(row.leave_date))throw new Error("Leave row does not match current workspace.");
     dates.add(row.leave_date);previous=row.leave_date;
   }
   return {items:data.slice(0,LIMIT).map(row=>({date:row.leave_date,
@@ -59,51 +60,74 @@ export function installEmployeeCompanyUpcomingLeaves({windowRef=globalThis.windo
   const doc=windowRef?.document,section=doc?.getElementById("employeeDashboardSection");
   const tab=section?.querySelector('.emp-tab[data-tab="today"]'),host=doc?.getElementById("employeeLeavesList");
   if(!tab||!host||!doc.createElement)return null;
-  let revision=0,stopped=false;
+  let revision=0,stopped=false,scope=null,day=null,cursors=[null];
   const text=(ar,en)=>(windowRef.getAppLocale?.()??doc.documentElement?.lang)==="en"?en:ar;
-  const visible=()=>!section.classList.contains("hidden")&&tab.classList.contains("on")&&doc.body?.dataset?.preview!=="1";
-  async function render(){
-    if(stopped)return;
-    const ticket=++revision;
-    const employeeId=windowRef.APP?.profile?.id;
+  const visible=()=>!section.hidden&&!section.classList.contains("hidden")&&tab.classList.contains("on")&&doc.body?.dataset?.preview!=="1";
+  const el=(tag,label)=>{const node=doc.createElement(tag);node.textContent=label;return node;};
+
+  async function show(page){
+    const ticket=++revision,active=scope;
+    const current=()=>!stopped&&ticket===revision&&visible()&&scope===active&&
+      windowRef.APP?.profile?.id===active?.employeeId&&active?.isCurrent();
+    if(!current())return;
+    if(day!==cairoToday()){sync();return;}
     host.replaceChildren();
+    const status=el("p",text("جارٍ تحميل إجازاتك…","Loading your upcoming leave…"));
+    status.setAttribute("role","status");host.append(status);
+    const button=(ar,en,target)=>{
+      const node=el("button",text(ar,en));
+      node.type="button";node.className="btn sec";
+      node.onclick=()=>{if(current())void show(target);};
+      host.append(node);
+    };
+    try{
+      const result=await loadCompanyUpcomingLeaves({supabase,scope:active,day,after:cursors[page],beforeRead:current});
+      if(!current()||!result)return;
+      status.textContent=result.items.length
+        ?text("صفحة الإجازات "+(page+1),"Upcoming leave page "+(page+1))
+        :page===0?text("مفيش إجازات قادمة في الشركة دي.","No upcoming leave in this workspace.")
+          :text("مفيش إجازات تانية للعرض.","No more upcoming leave days.");
+      if(result.items.length){
+        const list=doc.createElement("ul");
+        for(const item of result.items){
+          list.append(el("li",item.date+" · "+text(...(leaveLabels[item.type]??["إجازة معتمدة","Approved leave"]))));
+        }
+        host.append(list);
+      }
+      cursors.length=page+1;
+      if(page>0)button("السابق","Previous",page-1);
+      if(result.hasMore){
+        cursors.push(result.items.at(-1).date);
+        button("التالي","Next",page+1);
+      }
+    }catch{
+      if(!current())return;
+      status.textContent=text("تعذر تحميل إجازات الشركة دي.","Could not load upcoming leave for this workspace.");
+      if(page>0)button("السابق","Previous",page-1);
+      button("جرّب تاني","Try again",page);
+    }
+  }
+  function sync(){
+    if(stopped)return;
+    ++revision;scope=null;cursors=[null];host.replaceChildren();
+    const employeeId=windowRef.APP?.profile?.id;
     if(!visible()||!employeeId||provider.getSnapshot()?.authStatus!=="authenticated")return;
-    let scope;
     try{scope=captureUpcomingLeaveScope(provider,employeeId);}catch{
       host.textContent=text("اختار الشركة عشان تشوف إجازاتك.","Select a workspace to see your upcoming leave.");
       return;
     }
-    const current=()=>!stopped&&ticket===revision&&visible()&&windowRef.APP?.profile?.id===employeeId&&scope.isCurrent();
-    host.textContent=text("جارٍ تحميل إجازاتك…","Loading your upcoming leave…");
-    try{
-      const result=await loadCompanyUpcomingLeaves({supabase,scope,day:cairoToday(),beforeRead:current});
-      if(!current()||!result)return;
-      host.replaceChildren();
-      if(!result.items.length){host.textContent=text("مفيش إجازات قادمة في الشركة دي.","No upcoming leave in this workspace.");return;}
-      const list=doc.createElement("ul");
-      for(const item of result.items){
-        const line=doc.createElement("li"),labels=leaveLabels[item.type]??["إجازة معتمدة","Approved leave"];
-        line.textContent=item.date+" · "+text(...labels);
-        list.append(line);
-      }
-      host.append(list);
-      if(result.hasMore){
-        const notice=doc.createElement("p");
-        notice.textContent=text("ظاهر أول ٢٥ يوم إجازة جايين.","Showing the next 25 approved leave days.");host.append(notice);
-      }
-    }catch{
-      if(current())host.textContent=text("تعذر تحميل إجازات الشركة دي.","Could not load upcoming leave for this workspace.");
-    }
+    day=cairoToday();
+    void show(0);
   }
-  const observer=typeof windowRef.MutationObserver==="function"?new windowRef.MutationObserver(render):null;
-  observer?.observe(section,{attributes:true,attributeFilter:["class"]});
+  const observer=typeof windowRef.MutationObserver==="function"?new windowRef.MutationObserver(sync):null;
+  observer?.observe(section,{attributes:true,attributeFilter:["hidden","class"]});
   observer?.observe(tab,{attributes:true,attributeFilter:["class"]});
   if(doc.body)observer?.observe(doc.body,{attributes:true,attributeFilter:["data-preview"]});
   if(doc.documentElement)observer?.observe(doc.documentElement,{attributes:true,attributeFilter:["lang"]});
-  windowRef.addEventListener("teamhub:company-context-change",render);
-  void render();
+  windowRef.addEventListener("teamhub:company-context-change",sync);
+  sync();
   return Object.freeze({destroy(){
     stopped=true;++revision;observer?.disconnect();host.replaceChildren();
-    windowRef.removeEventListener("teamhub:company-context-change",render);
+    windowRef.removeEventListener("teamhub:company-context-change",sync);
   }});
 }

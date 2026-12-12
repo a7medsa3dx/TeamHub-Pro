@@ -10,7 +10,7 @@ function fixture(rows=[row]){
     gate:{role:"member",allowed:true,decision:"open_dashboard",companyId:company}})};
   const calls=[];
   const query={};
-  for(const fn of ["select","eq","gte","order"])query[fn]=(...args)=>{calls.push([fn,...args]);return query;};
+  for(const fn of ["select","eq","gte","gt","order"])query[fn]=(...args)=>{calls.push([fn,...args]);return query;};
   query.limit=async n=>{calls.push(["limit",n]);return {data:await rows};};
   const supabase={auth:{async getSession(){return {data:{session:{user:{id:sessionId},access_token:"fixture"}}};}},
     from(name){calls.push(["from",name]);return query;}};
@@ -43,4 +43,16 @@ test("a changed workspace drops a late response and never falls back to a global
   f.switchCompany();release([row]);
   assert.equal(await pending,null);
   assert.equal(f.calls.filter(row=>row[0]==="from").length,1);
+});
+
+test("requesting more leave days excludes the previous page boundary and still verifies scope",async()=>{
+  const f=fixture([{...row,leave_date:"2026-12-14"}]);
+  assert.deepEqual(await loadCompanyUpcomingLeaves({...f,after:"2026-12-13"}),
+    {items:[{date:"2026-12-14",type:"annual_leave"}],hasMore:false});
+  assert.ok(f.calls.some(call=>call.join(":")==="gt:leave_date:2026-12-13"));
+  const repeated=fixture();
+  await assert.rejects(loadCompanyUpcomingLeaves({...repeated,after:"2026-12-12"}),/does not match/);
+  const invalid=fixture();
+  await assert.rejects(loadCompanyUpcomingLeaves({...invalid,after:"2026-12-10"}),/Invalid leave date/);
+  assert.equal(invalid.calls.length,0);
 });
