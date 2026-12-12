@@ -19,6 +19,7 @@ const checks=[
   ["Manager team creation (Chromium)","scripts/check-company-team-create-browser.mjs"],
   ["Manager team staff list (Chromium)","scripts/check-company-team-staff-browser.mjs"],
   ["Manager attendance (Chromium)","scripts/check-company-manager-attendance-browser.mjs"],
+  ["Employee attendance history (Chromium)","scripts/check-company-employee-attendance-history-browser.mjs"],
   ["Manager leave decisions (Chromium)","scripts/check-company-leave-review-browser.mjs"],
   ["Manager report CSV and changing access (Chromium)","scripts/check-company-manager-report-export-browser.mjs"],
   ["Manager report exemptions (Chromium)","scripts/check-company-report-exemption-browser.mjs"],

@@ -407,6 +407,17 @@ is pre-Staging evidence, not a release gate: full operational backfill and
 compatibility, signed-in Supabase Auth/Data API, deployed Edge Functions,
 Storage, Realtime and browser end-to-end checks remain outstanding.
 
+### Employee attendance history
+
+Keep `TEAMHUB_COMPANY_EMPLOYEE_ATTENDANCE_HISTORY_ENABLED` off outside
+isolated Staging. Verify the existing signed-in employee attendance
+SELECT permissions with two synthetic companies, including an active
+member who switches between them. Review adjacent Cairo months and two
+pages of a month: days are exclusive between pages, with in, out and
+break times formatted in Cairo. Confirm no location, coordinates, or
+other employee rows are fetched, and no prior rows survive a workspace,
+account, period or sign-in change.
+
 ### Manager attendance CSV
 
 Keep `TEAMHUB_COMPANY_ATTENDANCE_EXPORT_ENABLED` off outside isolated

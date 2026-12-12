@@ -21,6 +21,7 @@ import { installEmployeeCompanyLeaveRequests } from "./employee-company-leave-re
 import { installCompanyLeaveReview } from "./company-leave-review-view.mjs";
 import { installCompanyStaffRoster } from "./company-staff-roster-view.mjs";
 import { installCompanyManagerAttendance } from "./company-manager-attendance-view.mjs";
+import { installCompanyEmployeeAttendanceHistory } from "./company-employee-attendance-history.mjs";
 import { installCompanyOffsiteAttendance } from "./company-offsite-attendance-view.mjs";
 import { installTeamLeaderDashboard } from "./company-team-leader-dashboard.mjs";
 import { installCompanyDashboardEntry } from "./company-dashboard-entry.mjs";
@@ -90,6 +91,7 @@ export function bootLegacyCompanyContext({
   installCompanyLeaveReview({windowRef,provider,supabase});
   installCompanyStaffRoster({windowRef,provider,supabase});
   installCompanyManagerAttendance({windowRef,provider,supabase});
+  installCompanyEmployeeAttendanceHistory({windowRef,provider,supabase});
   installCompanyOffsiteAttendance({windowRef,provider,supabase});
   installCompanyPrivateRatingAuthor({windowRef,provider,supabase});
   installCompanyRatingBadgePermission({windowRef,provider,supabase});
