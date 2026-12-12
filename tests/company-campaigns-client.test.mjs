@@ -66,7 +66,7 @@ test("company manager navigation renders a distinct read-only view without globa
   assert.match(ui,/filter\.value===category/);
   assert.match(ui,/!current\(\) \|\| !data\?\.isCurrent\(\)/);
   assert.doesNotMatch(ui,/A\.campaign\s*=|campaignStatsWithoutExcludedEmployee|\.insert\(|\.update\(|\.delete\(/);
-  assert.match(html,/if \(companyCampaignMode\(\)\) return renderCompanyCampaigns\(sec, version\);[^]*?db\.from\('campaign_summary'\)/);
+  assert.match(html,/if \(companyCampaignMode\(\)\) \{[^]*?!canOpenTenantManagerCustomerView\("campaigns"\)[^]*?return renderCompanyCampaigns\(sec, version\);[^]*?db\.from\('campaign_summary'\)/);
 });
 
 test("campaign metrics requests only IDs on the visible page, preserves hidden and missing stats",async()=>{

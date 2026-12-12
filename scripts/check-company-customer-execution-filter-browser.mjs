@@ -17,6 +17,7 @@ let company=north,role="owner",active,delay=false;
 const publish=()=>{active={id:company};window.dispatchEvent(new CustomEvent("teamhub:company-context-change",{detail:provider.getSnapshot()}));};
 const provider={enabled:true,getSnapshot:()=>({enabled:true,userId:owner,company:{active},gate:{allowed:role==="owner",decision:role==="owner"?"open_dashboard":"denied",companyId:company,role}})};
 window.teamHubCompanyContextProvider=provider;
+const canOpenTenantManagerCustomerView=key=>key==="customers"&&role==="owner";
 window.calls=[];
 const db={from(table){
   const filter={};let fields;

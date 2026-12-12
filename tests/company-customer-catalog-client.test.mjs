@@ -52,7 +52,7 @@ test("manager customer entry and child legacy tabs cannot use global tables in c
   assert.match(ui,/section\.replaceChildren\(\)/);
   assert.match(ui,/Owner\.master=\[\]; Owner\.inbox=\[\]; Owner\.follow=\[\];/);
   assert.doesNotMatch(ui,/\.from\(|\.insert\(|masterModal|cuBody"/);
-  assert.match(html,/if \(companyCustomerMode\(\)\) return renderCompanyCustomerOverview\(sec,version\);[^]*?await Promise\.all\(\[loadTypes\(\), loadEmployees\(\)\]\)/);
+  assert.match(html,/if \(companyCustomerMode\(\)\) \{[^]*?!canOpenTenantManagerCustomerView\("customers"\)[^]*?return renderCompanyCustomerOverview\(sec,version\);[^]*?await Promise\.all\(\[loadTypes\(\), loadEmployees\(\)\]\)/);
   for(const fn of ["inboxTab","masterTab","followTab"])assert.ok(html.includes(`async function ${fn}() {\n  const legacyBody=legacyCustomerBody();\n  if (!legacyBody) return;`));
   assert.match(html,/table:'customer_sale_executions'\},\(\)=>\{if\(owner\(\)&&Owner\.cTab==='master'&&window\.teamHubCompanyContextBootstrapEnabled!==true&&window\.teamHubCompanyContextProvider\?\.enabled!==true\)masterTab\(\)/);
 });

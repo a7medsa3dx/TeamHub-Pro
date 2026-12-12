@@ -100,7 +100,7 @@ const northLeave=later(1),southLeave=later(2),lateLeave=later(3);
 let loginBlocked=false,contextDenied=false,contextUnavailable=false,northRole="member",southTitle=null,staffScenario=false;
 const staffCalls=[],managerReportCalls=[];
 let holdManagerDetail=false,releaseManagerDetail=()=>{};
-const monthlyManagerCalls=[];
+const monthlyManagerCalls=[],managerPortfolioCalls=[];
 let holdManagerMonth=false,releaseManagerMonth=()=>{},onManagerMonthHeld=()=>{};
 const monthFixture="2026-10",newerMonthFixture="2026-11";
 const managerReportIds=["00000000-0000-4000-8000-000000000091","00000000-0000-4000-8000-000000000092"];
@@ -444,6 +444,26 @@ try{
         return rows([{id:reportId,company_id:scope,employee_id:company.id,report_date:date,total_messages:6,
           interested:3,no_reply:2,not_interested:1,with_them:0,campaign_title_snapshot:company.name+" daily campaign",
           notes:late?"Late report detail":company.name+" daily note"}]);
+      }
+      if(staffScenario&&["company_customer_catalog_metrics","company_customer_execution_metrics","campaign_summary","company_campaign_report_metrics"].includes(table)){
+        const month=q.get("month_start")?.replace(/^eq\./,""),app=q.get("app_name")?.replace(/^eq\./,""),status=q.get("status")?.replace(/^eq\./,"")??(q.get("archived_at")==="not.is.null"?"archived":null);
+        if(!company||auth!=="Bearer "+token||method!=="GET")return reply(403,{message:"Fixture portfolio scope mismatch"});
+        managerPortfolioCalls.push({table,scope,month,app,status});
+        const campaignId=campaigns[companies.indexOf(company)];
+        if(table==="company_customer_catalog_metrics")return rows([{company_id:scope,application_type_id:"catalog-"+company.id,
+          app_name:company.name+" registrations",customers_count:2,application_rows_count:3,registered_amount:1100}]);
+        if(table==="company_customer_execution_metrics"){
+          if(!/^202[67]-\d{2}-01$/.test(month??""))return reply(403,{message:"Fixture settlement month mismatch"});
+          const app_name=company.name+" sales "+month.slice(0,7);
+          return rows(app&&app!==app_name?[]:[{company_id:scope,month_start:month,app_name,execution_count:3,executed_amount:430}]);
+        }
+        if(table==="campaign_summary"){
+          if(!["open","closed","archived"].includes(status))return rows([]);
+          return rows([{company_id:scope,campaign_id:campaignId,title:company.name+" "+status+" campaign",
+            status:status==="archived"?"closed":status,starts_on:"2026-11-01",ends_on:null,archived_at:status==="archived"?"2026-11-29T10:00:00Z":null}]);
+        }
+        if(!q.get("campaign_id")?.includes(campaignId))return reply(403,{message:"Fixture campaign ID mismatch"});
+        return rows([{company_id:scope,campaign_id:campaignId,reports_count:3,total_messages:11,interested:4,no_reply:3,not_interested:2,with_them:2}]);
       }
       if(staffScenario&&["monthly_company_sales_performance","monthly_employee_sales_performance"].includes(table)){
         const month=q.get("month_start")?.replace(/^eq\./,"");
@@ -1333,6 +1353,8 @@ try{
     window.TEAMHUB_COMPANY_MANAGER_WORKSPACE_PICKER_ENABLED=true;
     window.TEAMHUB_COMPANY_MANAGER_REPORTS_ENABLED=true;
     window.TEAMHUB_COMPANY_MANAGER_MONTHLY_REPORT_ENABLED=true;
+    window.TEAMHUB_COMPANY_MANAGER_CUSTOMERS_ENABLED=true;
+    window.TEAMHUB_COMPANY_MANAGER_CAMPAIGNS_ENABLED=true;
   });
   const managerPage=await managerContext.newPage();managerPage.setDefaultTimeout(8000);
   await managerPage.route("**/*",route=>{
@@ -1356,6 +1378,26 @@ try{
   await roster.locator(":scope > summary").click();
   await roster.getByText(/Fixture North directory member/).waitFor();
   assert.equal(await roster.getByRole("button",{name:/^Edit /}).count(),0);
+  const customerNav=managerPage.locator('#mgrSidebar [data-nav="customers"]'),customerSection=managerPage.locator("#customersSection");
+  await customerNav.evaluate(button=>button.click());
+  await customerSection.getByText("Fixture North registrations",{exact:true}).waitFor();
+  assert.equal(await customerSection.locator("#cuAdd,#cuBody").count(),0);
+  const execMonth=customerSection.locator("#companyCustomerExecutionMonth"),execApp=customerSection.locator("#companyCustomerExecutionApp");
+  await execMonth.evaluate(input=>{input.value="2026-11";input.dispatchEvent(new Event("change"));});
+  await customerSection.locator("#companyCustomerExecutionResult").getByText("Fixture North sales 2026-11",{exact:true}).waitFor();
+  const northOption=await execApp.getByRole("option",{name:"Fixture North sales 2026-11",exact:true}).getAttribute("value");
+  await execApp.selectOption(northOption);
+  await customerSection.locator("#companyCustomerExecutionResult").getByText("Fixture North sales 2026-11",{exact:true}).waitFor();
+  assert.ok(managerPortfolioCalls.some(call=>call.scope===companies[0].id&&call.month==="2026-11-01"&&call.app==="Fixture North sales 2026-11"));
+  const campaignNav=managerPage.locator('#mgrSidebar [data-nav="campaigns"]'),campaignSection=managerPage.locator("#campaignsSection");
+  await campaignNav.evaluate(button=>button.click());
+  await campaignSection.getByText("Fixture North open campaign",{exact:true}).waitFor();
+  await campaignSection.getByText(/Visible reports: 3/).waitFor();
+  assert.equal(await customerSection.textContent(),"");
+  await campaignSection.locator("#companyCampaignCategory").selectOption("closed");
+  await campaignSection.getByText("Fixture North closed campaign",{exact:true}).waitFor();
+  assert.doesNotMatch(await campaignSection.textContent(),/Fixture North open campaign/);
+  assert.equal(await campaignSection.getByRole("button",{name:/Archive|Delete|Restore|Create/,exact:true}).count(),0);
   const monthNav=managerPage.locator('#mgrSidebar [data-nav="monthly"]'),monthlySection=managerPage.locator("#monthlyReportSection");
   const monthInput=monthlySection.locator("#companyMonthlyMonth"),monthResults=monthlySection.locator("#companyMonthlyResult");
   await monthNav.evaluate(button=>button.click());
@@ -1414,6 +1456,14 @@ try{
   await reportDetail.getByText("Fixture South daily note",{exact:true}).waitFor();
   await reportDetail.getByText("@south_fixture",{exact:true}).waitFor();
   assert.ok(managerReportCalls.every(call=>companies.some(c=>c.id===call.scope)));
+  await customerNav.evaluate(button=>button.click());
+  await customerSection.getByText("Fixture South registrations",{exact:true}).waitFor();
+  assert.doesNotMatch(await customerSection.textContent(),/Fixture North/);
+  await campaignNav.evaluate(button=>button.click());
+  await campaignSection.getByText("Fixture South open campaign",{exact:true}).waitFor();
+  await campaignSection.getByText(/Visible reports: 3/).waitFor();
+  assert.doesNotMatch(await campaignSection.textContent(),/Fixture North/);
+  assert.ok(managerPortfolioCalls.every(call=>companies.some(company=>company.id===call.scope)));
   await monthNav.evaluate(button=>button.click());
   await monthResults.getByText(/Company sales: 270/).waitFor();
   await monthResults.getByText("Fixture South directory member",{exact:true}).first().waitFor();
@@ -1444,6 +1494,7 @@ try{
   assert.equal((await managerPage.evaluate(()=>window.teamHubCompanyContextProvider.getSnapshot())).gate.allowed,false);
   assert.equal(await managerReports.textContent(),"");
   await managerContext.close();staffScenario=false;
+  console.log("Manager customers and campaigns navigation: exact company, app/month filters, campaign status and metrics, no legacy actions.");
   console.log("Manager monthly reports navigation: exact companies, attendance dates and sales months; old results and legacy export stay closed.");
   console.log("Manager daily reports navigation: exact workspace, detail and linked customers, restricted CSV, stale detail discarded and clear on access denial.");
   console.log("Manager workspace switch: real control, two eligible companies, employee-only choice excluded, old dashboard hidden while verification is pending, refusal closes the manager screen.");
