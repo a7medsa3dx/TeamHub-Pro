@@ -13,6 +13,23 @@
 
 **Do not use the production project as a staging target.** A staging project/branch must be explicitly identified and verified before any migration or write operation.
 
+## Local candidate evidence (no deployment)
+
+First verify the current remote `main` and development commit SHAs. In a clean,
+non-shallow checkout of the exact development candidate, with the local
+browser and PGlite paths set as documented for the staff rollout runner:
+
+```sh
+node scripts/check-expansion-candidate-local.mjs BASE_SHA CANDIDATE_SHA > /tmp/teamhub-local-evidence.json
+```
+
+This runs inline, preview, all checked-in Node suites and the synthetic staff
+rollout suite. It refuses mismatched or dirty checkouts, missing/diverged
+baselines, and incomplete Git history. It creates no Git refs and does not
+contact a Supabase project. The baseline must be verified separately; the
+runner performs no fetch. Its JSON is only local evidence, never approval
+to merge or deploy, and does not verify the isolated staging gates below.
+
 ## 2. Staging prerequisites
 
 Before the first database migration:

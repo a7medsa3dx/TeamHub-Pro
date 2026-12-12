@@ -26,6 +26,8 @@ jobs:
         run: node scripts/validate-inline.mjs
       - name: Validate platform expansion preview
         run: node tests/validate-platform-preview.mjs
+      - name: Verify exact local candidate evidence gate
+        run: node --test tests/expansion-candidate-local.test.mjs
       - name: Verify Edge Function authentication contracts
         run: node --test tests/validate-edge-auth-contract.test.mjs
       - name: Verify recovered deployed Edge Function contracts
