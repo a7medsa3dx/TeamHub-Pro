@@ -22,3 +22,16 @@ company invitation, a job listing, or a membership; the receiving company must
 authorize its recruiter explicitly and no operational data is disclosed.
 Job listing and search are deferred. The employee Today projects card remains
 hidden until there is a real, actionable assignment from an authorized actor.
+
+### Verified personal identity (development only)
+
+The default-off `personal-identity` Edge handler separates personal verification
+from company lookup. It uses the signed-in session's own confirmed email
+identity and active profile status, without reading a company or membership
+table. It requires the matching MFA assurance level if a verified factor exists.
+It returns only the user's ID and confirmation state (never an email address,
+company, role, profile fields or tokens); this cannot authorize workspace
+access and does not create a profile. No browser route uses it by default.
+The opt-in client accepts only a current, matching session and narrow reply.
+Verify the actual Auth user fields, MFA state and profile contract in an
+isolated staging environment before any deployment or activation decision.
