@@ -16567,8 +16567,10 @@ async function renderCompanyReportControls(sec,provider,view) {
   const tr = (ar, english) => en ? english : ar;
   const today = cairoToday();
   const canExempt = () => window.TEAMHUB_COMPANY_REPORT_EXEMPTION_ENABLED === true;
+  const canDefer = () => window.TEAMHUB_COMPANY_REPORT_DEFERRAL_ENABLED === true;
   sec.innerHTML = pageHead(tr('تأجيل وإعفاء تقارير الإعلانات', 'Report deferrals and exemptions'),
-    (canExempt() ? tr('سجّل إعفاء لتاريخ محدد داخل الشركة المختارة.', 'Record an exemption for one date in the selected company.') :
+    (canDefer() ? tr('حدّد موعد جديد للتقرير بتوقيت القاهرة.', 'Set a new report deadline in Cairo time.') :
+      canExempt() ? tr('سجّل إعفاء لتاريخ محدد داخل الشركة المختارة.', 'Record an exemption for one date in the selected company.') :
       tr('عرض إجراءات الشركة المختارة. التعديل غير متاح في العرض ده لسه.', 'Review the selected company’s records. Editing is not available here yet.'))) +
     '<div class="card"><label for="companyControlDay">' + tr('تاريخ التقرير', 'Report date') +
     '</label><input type="date" id="companyControlDay" value="' + today + '" max="' + today + '"></div>' +
@@ -16608,16 +16610,19 @@ async function renderCompanyReportControls(sec,provider,view) {
     }
   };
   input.onchange = load;
-  if (canExempt() && provider?.enabled === true) {
+  if ((canExempt() || canDefer()) && provider?.enabled === true) {
     const host = $('companyExemptionForm');
     const visible = () => companyReportControlsView === view && host?.isConnected &&
       (A.activeNav === 'dailycontrols');
     try {
       const {mountCompanyReportExemption} = await import("./platform/company-report-exemption-view.mjs");
-      if (visible()) mountCompanyReportExemption({host,dateControl:input,today,provider,supabase:db,
-        current:visible,enabled:canExempt,refresh:load,tr});
+      if (visible()) {
+        for (const [action, enabled] of [['exempt', canExempt], ['defer', canDefer]]) {
+          mountCompanyReportExemption({host,dateControl:input,today,provider,supabase:db,current:visible,enabled,refresh:load,tr,action});
+        }
+      }
     } catch {
-      if (visible()) host.textContent = tr('تسجيل الإعفاء مش متاح دلوقتي.', 'Recording an exemption is unavailable right now.');
+      if (visible()) host.textContent = tr('التعديل مش متاح دلوقتي.', 'Report changes are unavailable right now.');
     }
   }
   await load();
