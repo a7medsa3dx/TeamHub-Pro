@@ -98,7 +98,7 @@ const cairoDay=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"nu
 const later=days=>new Date(Date.parse(cairoDay+"T12:00:00Z")+days*86400000).toISOString().slice(0,10);
 const northLeave=later(1),southLeave=later(2),lateLeave=later(3);
 let loginBlocked=false,contextDenied=false,contextUnavailable=false,northRole="member",southTitle=null,staffScenario=false;
-const staffCalls=[],managerReportCalls=[];
+const staffCalls=[],managerReportCalls=[],staffInviteCalls=[];
 let holdManagerDetail=false,releaseManagerDetail=()=>{};
 const monthlyManagerCalls=[],managerPortfolioCalls=[];
 let holdManagerMonth=false,releaseManagerMonth=()=>{},onManagerMonthHeld=()=>{};
@@ -325,6 +325,17 @@ try{
     if(url.pathname==="/functions/v1/company-invitations"){
       const chunks=[];for await(const chunk of req)chunks.push(chunk);
       const input=JSON.parse(Buffer.concat(chunks).toString());
+      if(staffScenario&&input.action==="create_staff_link"){
+        if(method!=="POST"||auth!=="Bearer "+token||input.actor_user_id!==employee||
+          input.company_id!==companies[0].id||input.role!=="member"||input.team_id!==null||
+          input.app_origin!==appOrigin||input.email!=="candidate@example.invalid")
+          return reply(403,{code:"FIXTURE_INVITATION_NOT_AVAILABLE"});
+        staffInviteCalls.push(input.company_id);
+        return reply(201,{success:true,actor_user_id:employee,invitation:{
+          id:companies[1].id,company_id:input.company_id,email:input.email,invited_role:"member",
+          team_id:null,status:"pending",expires_at:new Date(Date.now()+60000).toISOString(),
+        },invite_url:appOrigin+"/invite?token="+fixtureInvite});
+      }
       inviteRequests.push({valid:input.token===fixtureInvite,keys:Object.keys(input),action:input.action});
       if(!inviteScenario||!inviteLinkFixture||method!=="POST"||auth!=="Bearer "+token||input.action!=="accept")
         return reply(403,{code:"INVITATION_NOT_ALLOWED"});
@@ -1350,6 +1361,8 @@ try{
   const managerContext=await browser.newContext({serviceWorkers:"block"});
   await managerContext.addInitScript(()=>{
     window.TEAMHUB_COMPANY_STAFF_ROSTER_ENABLED=true;
+    window.TEAMHUB_COMPANY_STAFF_INVITATION_ENABLED=true;
+    window.TEAMHUB_COMPANY_INVITE_LINKS_ENABLED=true;
     window.TEAMHUB_COMPANY_MANAGER_WORKSPACE_PICKER_ENABLED=true;
     window.TEAMHUB_COMPANY_MANAGER_REPORTS_ENABLED=true;
     window.TEAMHUB_COMPANY_MANAGER_MONTHLY_REPORT_ENABLED=true;
@@ -1378,10 +1391,24 @@ try{
   await roster.locator(":scope > summary").click();
   await roster.getByText(/Fixture North directory member/).waitFor();
   assert.equal(await roster.getByRole("button",{name:/^Edit /}).count(),0);
+  const staffInvite=roster.locator("[data-company-staff-invitation]");
+  await staffInvite.locator("summary").click();
+  const staffInviteEmail=staffInvite.getByLabel("Employee email");
+  const staffInviteResult=staffInvite.getByLabel("Invitation link");
+  await staffInviteEmail.fill("candidate@example.invalid");
+  managerPage.once("dialog",async dialog=>{
+    assert.match(dialog.message(),/Fixture North\ncandidate@example.invalid/);
+    await dialog.accept();
+  });
+  await staffInvite.getByRole("button",{name:"Review and create link"}).click();
+  await staffInviteResult.waitFor();
+  assert.equal(await staffInviteResult.inputValue(),appOrigin+"/invite?token="+fixtureInvite);
+  assert.deepEqual(staffInviteCalls,[companies[0].id]);
   const customerNav=managerPage.locator('#mgrSidebar [data-nav="customers"]'),customerSection=managerPage.locator("#customersSection");
   await customerNav.evaluate(button=>button.click());
   await customerSection.getByText("Fixture North registrations",{exact:true}).waitFor();
   assert.equal(await customerSection.locator("#cuAdd,#cuBody").count(),0);
+  assert.equal(await staffInviteResult.inputValue(),"");
   const execMonth=customerSection.locator("#companyCustomerExecutionMonth"),execApp=customerSection.locator("#companyCustomerExecutionApp");
   await execMonth.evaluate(input=>{input.value="2026-11";input.dispatchEvent(new Event("change"));});
   await customerSection.locator("#companyCustomerExecutionResult").getByText("Fixture North sales 2026-11",{exact:true}).waitFor();

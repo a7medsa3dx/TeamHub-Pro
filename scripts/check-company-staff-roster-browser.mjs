@@ -25,10 +25,20 @@ set();
 const supabase={
   auth:{async getSession(){return {data:{session:userId?{user:{id:userId},access_token:"roster-fixture"}:null}};}},
   functions:{async invoke(name,options){
-    if(!["company-member-admin-directory","admin-update-company-member","admin-create-employee"].includes(name)||options.headers.Authorization!=="Bearer roster-fixture"||
+    if(!["company-member-admin-directory","admin-update-company-member","admin-create-employee","company-invitations"].includes(name)||options.headers.Authorization!=="Bearer roster-fixture"||
        options.body.company_id!==companyId)throw Error("Wrong company or session");
     const scope=companyId,label=company();
     window.calls.push({name,scope});
+    if(name==="company-invitations"){
+      const b=options.body;
+      if(b.action!=="create_staff_link"||b.actor_user_id!==actor||b.app_origin!==location.origin||
+          b.role!=="member"||b.team_id!==null)throw Error("Invalid fixture invitation request");
+      if(window.hold){window.hold=false;await new Promise(resolve=>window.release=resolve);}
+      if(window.inviteUnknown)return {error:new Error("Fixture response lost")};
+      return {data:{success:true,actor_user_id:actor,invitation:{id:uid(102),company_id:scope,
+        email:b.email,invited_role:"member",team_id:null,status:"pending",expires_at:new Date(Date.now()+60000).toISOString()},
+        invite_url:location.origin+"/invite?token="+"a".repeat(64)}};
+    }
     if(name==="admin-create-employee"){
       const {company_id,username,employee_code,full_name,password}=options.body;
       if(password!=="FixtureCreate123"||company_id!==companyId)throw Error("Wrong fixture credentials or company");
@@ -56,11 +66,12 @@ const supabase={
 if(location.search!=="?off")window.TEAMHUB_COMPANY_STAFF_ROSTER_ENABLED=true;
 if(location.search==="?edit")window.TEAMHUB_COMPANY_STAFF_EDITOR_ENABLED=true;
 if(location.search==="?create")window.TEAMHUB_COMPANY_STAFF_CREATE_ENABLED=true;
+if(location.search==="?invite"){window.TEAMHUB_COMPANY_STAFF_INVITATION_ENABLED=true;window.TEAMHUB_COMPANY_INVITE_LINKS_ENABLED=true;}
 const provider={enabled:true,getSnapshot:()=>snapshot};
 installCompanyStaffRoster({windowRef:window,provider,supabase});
 </script></body></html>`;
 const server=createServer(async(req,res)=>{
-  if(req.url==="/"||req.url==="/?off"||req.url==="/?edit"||req.url==="/?create")return res.writeHead(200,{"Content-Type":"text/html"}).end(html);
+  if(req.url==="/"||req.url==="/?off"||req.url==="/?edit"||req.url==="/?create"||req.url==="/?invite")return res.writeHead(200,{"Content-Type":"text/html"}).end(html);
   if(!/^\/platform\/[a-z-]+\.mjs$/.test(req.url))return res.writeHead(404).end();
   try{const data=await readFile(new URL(".."+req.url,import.meta.url));res.writeHead(200,{"Content-Type":"text/javascript"}).end(data);}
   catch{res.writeHead(404).end();}
@@ -166,6 +177,39 @@ try{
   await p.waitForFunction(()=>!document.querySelector("[data-company-staff-roster]").open);
   assert.equal(await create.getByLabel("Initial password").inputValue(),"");
   assert.doesNotMatch(await panel.textContent(),/Employee account created/);
+  const invite=panel.locator("[data-company-staff-invitation]");
+  assert.equal(await invite.count(),0);
+  await p.goto(origin+"/?invite");await open();
+  const openInvite=()=>invite.locator("summary").click();
+  const inviteEmail=invite.getByLabel("Employee email");
+  const submitInvite=invite.getByRole("button",{name:"Review and create link"});
+  const output=invite.getByLabel("Invitation link");
+  const countInvites=()=>p.evaluate(()=>window.calls.filter(c=>c.name==="company-invitations").length);
+  await openInvite();
+  await inviteEmail.fill("member@example.invalid");
+  p.once("dialog",d=>d.dismiss());await submitInvite.click();
+  assert.equal(await countInvites(),0);
+  p.once("dialog",async d=>{assert.match(d.message(),/Fixture North\nmember@example.invalid/);await d.accept();});
+  await submitInvite.click();await invite.getByText("Link ready to copy. No message was sent.").waitFor();
+  assert.equal(await output.inputValue(),origin+"/invite?token="+"a".repeat(64));
+  await p.evaluate(()=>window.choose("South"));await output.waitFor({state:"hidden"});
+  assert.equal(await output.inputValue(),"");
+  await open();await openInvite();
+  await inviteEmail.fill("lost@example.invalid");
+  await p.evaluate(()=>{window.inviteUnknown=true;});
+  p.once("dialog",d=>d.accept());await submitInvite.click();
+  await invite.getByText(/Link creation was not confirmed/).waitFor();
+  await openInvite();await openInvite();await inviteEmail.fill("lost@example.invalid");await submitInvite.click();
+  await invite.getByText(/Link creation was not confirmed/).waitFor();
+  assert.equal(await countInvites(),2);
+  await inviteEmail.fill("pending@example.invalid");
+  await p.evaluate(()=>{window.inviteUnknown=false;window.hold=true;delete window.release;});
+  p.once("dialog",d=>d.accept());await submitInvite.click();
+  await p.waitForFunction(()=>typeof window.release==="function");
+  await p.evaluate(()=>{window.member();window.release();});
+  await panel.waitFor({state:"hidden"});
+  assert.equal(await output.inputValue(),"");
+  console.log("Chromium invitation link: confirm and cancel, company switch clears result, uncertain response not repeated, role loss discards late result.");
   console.log("Chromium staff roster: default off, two workspaces, late response fenced, minimal fields, role/sign-out cleanup, explicit confirmation, pinned save, conflict recovery and scoped account creation, closed-form outcomes, and retry gated on roster refresh.");
 }finally{
   await browser?.close();await new Promise(resolve=>server.close(resolve));

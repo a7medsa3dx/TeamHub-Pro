@@ -113,14 +113,20 @@ function fixtureBackend(db: PGlite) {
         assert.equal(request.method, "POST");
         {
           const body = await request.json();
-          const { rows } = await db.query(`
-            insert into public.company_invitations
-              (company_id, invited_by_user_id, email, invited_role, team_id, token_hash, status, expires_at)
-            values ($1, $2, $3, $4, $5, $6, $7, $8)
-            returning id, company_id, email, invited_role, team_id, status, expires_at
-          `, [body.company_id, body.invited_by_user_id, body.email, body.invited_role, body.team_id,
-            body.token_hash, body.status, body.expires_at]);
-          return Response.json(rows[0], { status: 201 });
+          try {
+            const { rows } = await db.query(`
+              insert into public.company_invitations
+                (company_id, invited_by_user_id, email, invited_role, team_id, token_hash, status, expires_at)
+              values ($1, $2, $3, $4, $5, $6, $7, $8)
+              returning id, company_id, email, invited_role, team_id, status, expires_at
+            `, [body.company_id, body.invited_by_user_id, body.email, body.invited_role, body.team_id,
+              body.token_hash, body.status, body.expires_at]);
+            return Response.json(rows[0], { status: 201 });
+          } catch (error) {
+            assert.ok(error instanceof Error && "code" in error);
+            if (error.code !== "23505") throw error;
+            return Response.json({ code: error.code }, { status: 409 });
+          }
         }
       case "/rest/v1/rpc/accept_company_invitation": {
         const { p_token_hash, p_user_id, p_email } = await request.json();
@@ -145,10 +151,10 @@ function fixtureBackend(db: PGlite) {
   });
 }
 
-function post(handler: Handler, path: string, account: typeof invitee, body: unknown) {
+function post(handler: Handler, path: string, account: typeof invitee, body: unknown, origin?: string) {
   return handler(new Request(new URL(path, "http://127.0.0.1"), {
     method: "POST",
-    headers: { authorization: bearer(account), "content-type": "application/json" },
+    headers: { authorization: bearer(account), "content-type": "application/json", ...(origin ? {origin} : {}) },
     body: JSON.stringify(body),
   }));
 }
@@ -196,6 +202,10 @@ Deno.test("local invitation acceptance, replay and actual workspace selection mo
     const create = () => post(invitations, "/company-invitations", owner, {
       action: "create", company_id: south, email: invitee.email, role: "member",
     });
+    const createStaffLink = (companyId = south) => post(invitations, "/company-invitations", owner, {
+      action: "create_staff_link", company_id: companyId, actor_user_id: owner.id, app_origin: app,
+      email: invitee.email, role: "member", team_id: null,
+    }, app);
     const expectCode = async (response: Response, status: number, code: string) => {
       assert.equal(response.status, status);
       assert.equal((await response.json()).code, code);
@@ -244,7 +254,12 @@ Deno.test("local invitation acceptance, replay and actual workspace selection mo
     await expectCode(await openLink(expired.invite_url, invitee), 410, "INVITATION_UNAVAILABLE");
     assert.deepEqual(await memberships(invitee), northOnly);
 
-    const valid = await issue();
+    const issued = await createStaffLink();
+    assert.equal(issued.status, 201);
+    const valid = await issued.json() as { invite_url: string; invitation: { id: string; company_id: string }; actor_user_id: string };
+    assert.equal(valid.actor_user_id, owner.id);
+    assert.equal(valid.invitation.company_id, south);
+    await expectCode(await createStaffLink(), 409, "PENDING_INVITATION_EXISTS");
     const accepted = await openLink(valid.invite_url, invitee);
     assert.equal(accepted.status, 200);
     assert.deepEqual(await accepted.json(), {

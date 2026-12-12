@@ -29,7 +29,7 @@ test("invitation destinations cannot cross production, isolated preview and loca
 const source = readFileSync(new URL("../supabase/functions/company-invitations/index.ts", import.meta.url), "utf8");
 const body = stripTypeScriptTypes(source.slice(source.indexOf("const ALLOWED_ORIGINS")));
 const id = "00000000-0000-4000-8000-000000000010";
-function fixture(config) {
+function fixture(config, role = "owner") {
   const env = {
     SUPABASE_URL: stage, SUPABASE_ANON_KEY: "fixture-anon", SUPABASE_SERVICE_ROLE_KEY: "fixture-service",
     TENANT_INVITATIONS_ENABLED: "true", ...config,
@@ -60,15 +60,15 @@ function fixture(config) {
       return key==="fixture-anon" ? {auth:{async getUser(){return {data:{user:{id}},error:null};}}} : client;
     },
     async resolveTenantActor(_client, userId, companyId) {
-      return {ok:true,actor:{role:"owner",userId,companyId}};
+      return {ok:true,actor:{role,userId,companyId}};
     },
     canInviteCompanyMember(_actor, role){return role==="member";},
   });
   return {
     calls, get inserted(){return inserted;},
-    run:()=>handler(new Request("http://127.0.0.1/company-invitations",{
-      method:"POST",headers:{Authorization:"Bearer fixture",Origin:preview},
-      body:JSON.stringify({action:"create",company_id:id,email:"new-member@example.invalid",role:"member"}),
+    run:(input={}, origin=preview)=>handler(new Request("http://127.0.0.1/company-invitations",{
+      method:"POST",headers:{Authorization:"Bearer fixture",Origin:origin},
+      body:JSON.stringify({action:"create",company_id:id,email:"new-member@example.invalid",role:"member",...input}),
     })),
   };
 }
@@ -106,4 +106,33 @@ test("gated local Edge handler returns the isolated invite URL and stores only i
   assert.equal(check.inserted.company_id,id);
   assert.equal("token_hash" in invitation,false);
   assert.deepEqual(check.calls,["expire","insert"]);
+});
+
+test("employee link issuance verifies actor, role and current app origin before any writes", async () => {
+  const config = {TEAMHUB_STAGING_PREVIEW_ORIGIN:preview,TEAMHUB_STAGING_SUPABASE_ORIGIN:stage};
+  const input = {action:"create_staff_link", actor_user_id:id, app_origin:preview, team_id:null};
+  for (const [actor, overrides, origin, status] of [
+    ["manager", {}, preview, 403],
+    ["team_leader", {}, preview, 403],
+    ["owner", {actor_user_id:"00000000-0000-4000-8000-000000000020"}, preview, 403],
+    ["owner", {role:"admin"}, preview, 403],
+    ["owner", {team_id:id}, preview, 403],
+    ["admin", {app_origin:primary}, preview, 503],
+    ["admin", {}, primary, 503],
+  ]) {
+    const check=fixture(config,actor);
+    assert.equal((await check.run({...input,...overrides},origin)).status,status);
+    assert.deepEqual(check.calls,[]);
+  }
+  for (const actor of ["owner","admin"]) {
+    const check=fixture(config,actor);
+    const response=await check.run(input);
+    assert.equal(response.status,201);
+    const data=await response.json();
+    assert.equal(data.actor_user_id,id);
+    assert.equal(data.invitation.company_id,id);
+    assert.equal(check.inserted.invited_role,"member");
+    assert.equal(check.inserted.team_id,null);
+    assert.deepEqual(check.calls,["expire","insert"]);
+  }
 });

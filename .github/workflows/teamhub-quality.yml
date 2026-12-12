@@ -55,7 +55,7 @@ jobs:
       - name: Validate company invitations foundation draft
         run: node --test tests/company-invitations-foundation-draft.test.mjs
       - name: Validate company invitations lifecycle
-        run: node --test tests/company-invitations-lifecycle.test.mjs
+        run: node --test tests/company-invitations-lifecycle.test.mjs tests/company-invite-origin.test.mjs tests/company-staff-invitation.test.mjs
       - name: Validate additive workspace migration draft
         run: node --test tests/workspace-migration-draft.test.mjs
       - name: Validate company teams migration draft

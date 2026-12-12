@@ -117,7 +117,8 @@ Deno.serve(async (req) => {
     }
     const actor = resolution.actor;
 
-    if (action === "create") {
+    if (action === "create" || action === "create_staff_link") {
+      const staffLink = action === "create_staff_link";
       const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
       const invitedRole = body?.role;
       const teamId = body?.team_id == null ? null : body.team_id;
@@ -127,6 +128,10 @@ Deno.serve(async (req) => {
       }
       if (teamId !== null && (typeof teamId !== "string" || !UUID.test(teamId))) {
         return respond({ error: "A valid team is required." }, 400);
+      }
+      if (staffLink && (!["owner", "admin"].includes(actor.role) ||
+          body.actor_user_id !== actor.userId || invitedRole !== "member" || teamId !== null)) {
+        return respond({ code: "INVITATION_ROLE_FORBIDDEN", error: "A workspace owner or admin can create an employee link only." }, 403);
       }
       const actorTeamIds = actor.role === "team_leader"
         ? await resolveActiveCompanyTeamIds(admin, actor.companyId, actor.userId)
@@ -152,7 +157,7 @@ Deno.serve(async (req) => {
       }
 
       const appOrigin = companyInviteOrigin(url, Deno.env.get("TEAMHUB_APP_URL"), stagedOrigin);
-      if (!appOrigin) {
+      if (!appOrigin || (staffLink && (appOrigin !== body.app_origin || req.headers.get("Origin") !== appOrigin))) {
         return respond({ code: "INVITATION_APP_ORIGIN_UNAVAILABLE", error: "Invitation link destination is not configured for this environment." }, 503);
       }
 
@@ -192,7 +197,8 @@ Deno.serve(async (req) => {
 
       const inviteUrl = new URL("/invite", appOrigin);
       inviteUrl.searchParams.set("token", rawToken);
-      return respond({ success: true, invitation, invite_url: inviteUrl.toString() }, 201);
+      return respond({ success: true, invitation, invite_url: inviteUrl.toString(),
+        ...(staffLink ? { actor_user_id: actor.userId } : {}) }, 201);
     }
 
     if (action === "revoke") {

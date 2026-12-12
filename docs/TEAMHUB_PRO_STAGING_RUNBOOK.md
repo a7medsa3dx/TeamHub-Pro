@@ -128,6 +128,17 @@ The UI is default off behind `TEAMHUB_COMPANY_INVITE_LINKS_ENABLED`, separate
 from `TENANT_INVITATIONS_ENABLED`. Before rollout, verify the rewrite,
 referrer and no-store headers, and acceptance on isolated hosting.
 
+The manager staff roster can issue a member-only invitation link when both
+`TEAMHUB_COMPANY_STAFF_INVITATION_ENABLED` and `TEAMHUB_COMPANY_INVITE_LINKS_ENABLED`
+are enabled. The independent server gate still applies. The inviter must be
+the active owner or admin of the displayed workspace, confirm the recipient
+email and workspace, and share the resulting link manually. It never sends
+mail or creates an Auth account. The server must accept `create_staff_link`
+and be configured to emit links to the same app origin; older deployments
+will reject this action without a write. Check both issuance and acceptance
+with synthetic identities on an isolated deployment before rollout. Do not
+repeat an unconfirmed issue request: a pending invitation may already exist.
+
 ### Reviewed employee notebook, sale history, and post photos
 
 - The notebook's read-only Today card is gated by
