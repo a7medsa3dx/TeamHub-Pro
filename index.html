@@ -18382,9 +18382,11 @@ window.addEventListener('teamhub:company-context-change', event => {
 async function stCompanyTeams() {
   const host = $('stBody'); if (!host || !companyCustomMode()) return;
   const en = getAppLocale() === 'en', tr = (ar, english) => en ? english : ar;
+  const canCreate = () => window.TEAMHUB_COMPANY_TEAM_CREATE_ENABLED === true;
   host.innerHTML = '<section class="card"><h3>' + tr('فرق العمل النشطة', 'Active work teams') +
-    '</h3><p class="muted">' + tr('عرض فقط، من غير أسماء الأعضاء أو تعديل العضويات.', 'Read-only. Staff names and assignment changes are unavailable.') +
-    '</p><div id="companyTeamOverview" aria-live="polite"></div></section>';
+    '</h3><p class="muted">' + (canCreate() ? tr('أسماء الأعضاء وتعديل العضويات مش متاحين هنا.', 'Staff names and assignment changes are unavailable.') :
+      tr('عرض فقط، من غير أسماء الأعضاء أو تعديل العضويات.', 'Read-only. Staff names and assignment changes are unavailable.')) +
+    '</p><div data-company-team-create></div><div id="companyTeamOverview" aria-live="polite"></div></section>';
   const panel = q('#companyTeamOverview', host);
   const provider = window.teamHubCompanyContextProviderReady
     ? await window.teamHubCompanyContextProviderReady : window.teamHubCompanyContextProvider;
@@ -18410,9 +18412,22 @@ async function stCompanyTeams() {
       if (prev) prev.onclick = () => { if (result.isCurrent()) void load(page-1); };
       if (next) next.onclick = () => { if (result.isCurrent()) void load(page+1); };
     } catch {
-      if (current()) panel.textContent = tr('تعذر تحميل فرق الشركة.', 'Company teams could not load.');
+      if (current()) {
+        panel.innerHTML = '<p>' + tr('تعذر تحميل فرق الشركة.', 'Company teams could not load.') +
+          '</p><button class="btn sec" type="button" data-company-team-retry>' + tr('حاول تاني', 'Try again') + '</button>';
+        q('[data-company-team-retry]',panel).onclick = () => void load(page);
+      }
     }
   };
+  if (canCreate() && current()) {
+    const createHost = q('[data-company-team-create]',host);
+    try {
+      const {mountCompanyTeamCreate} = await import("./platform/company-team-create-view.mjs");
+      if (current()) mountCompanyTeamCreate({host:createHost,provider,supabase:db,current,tr,enabled:canCreate,refresh:() => load()});
+    } catch {
+      if (current()) createHost.textContent = tr('إنشاء الفرق مش متاح دلوقتي.', 'Team creation is unavailable right now.');
+    }
+  }
   await load();
 }
 
