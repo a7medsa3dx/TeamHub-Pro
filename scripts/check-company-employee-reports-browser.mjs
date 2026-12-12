@@ -379,7 +379,9 @@ try{
       if(!company)return reply(403,{code:"COMPANY_ACCESS_DENIED"});
       const role=leadScenario?company.role:(company.id===companies[0].id?northRole:staffScenario?"admin":"member");
       return reply(200,{success:true,actor:{user_id:employee,company_id:company.id,role,employee_code:company.employee_code},
-        company:{...company,role,job_title:company.id===companies[1].id?southTitle:company.job_title},company_settings:{},available_companies:available});
+        company:{...company,role,job_title:company.id===companies[1].id?southTitle:company.job_title},company_settings:staffScenario?(company.id===companies[0].id?
+        {work_start:"09:15:00",work_end:"18:45:00",timezone:"Africa/Cairo",grace_minutes:0,break_minutes:45,address:"Private North address"}:
+        {work_start:"11:30:00",work_end:"20:00:00",timezone:"Europe/Paris",grace_minutes:15,break_minutes:0,address:"Private South address"}):{},available_companies:available});
     }
     if(staffScenario&&["/functions/v1/company-member-leave-settings","/functions/v1/company-leave-request-review"].includes(url.pathname)){
       const parts=[];for await(const chunk of req)parts.push(chunk);
@@ -1352,6 +1354,7 @@ try{
   leadScenario=leadRevoked=contextDenied=contextUnavailable=loginBlocked=inviteScenario=false;
   northRole="member";
   const clean=await browser.newContext({serviceWorkers:"block"});
+  await clean.addInitScript(()=>{window.TEAMHUB_COMPANY_WORK_SCHEDULE_ENABLED=true;});
   await clean.route("**/*",route=>{
     const url=route.request().url();
     if(url==="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2")return route.fulfill({body:sdk,contentType:"text/javascript"});
@@ -1365,6 +1368,11 @@ try{
   await employeePage.locator("#loginButton").click();
   await employeePage.locator("[data-company-dashboard-entry]").getByRole("button",{name:companies[0].name,exact:true}).click();
   await employeeShell.waitFor();
+  assert.equal(await employeePage.locator('[data-nav="workschedule"]').count(),0);
+  await employeePage.evaluate(()=>window.showSection("companyWorkScheduleSection"));
+  const employeeDeniedSchedule=employeePage.locator("#companyWorkScheduleSection");
+  assert.equal(await employeeDeniedSchedule.isHidden(),true);
+  assert.equal(await employeeDeniedSchedule.textContent(),"");
   await employeePage.locator('[data-etab="account"]').click();
   const deviceLocale=employeePage.locator("#employeeDeviceLocale"),deviceTheme=employeePage.locator("#employeeDeviceTheme");
   const beforeDeviceWrites=fixtureMetadataWrites.length;
@@ -1415,6 +1423,7 @@ try{
   const managerContext=await browser.newContext({serviceWorkers:"block"});
   await managerContext.addInitScript(()=>{
     window.TEAMHUB_COMPANY_STAFF_ROSTER_ENABLED=true;
+    window.TEAMHUB_COMPANY_WORK_SCHEDULE_ENABLED=true;
     window.TEAMHUB_COMPANY_LEAVE_REVIEW_ENABLED=true;
     window.TEAMHUB_COMPANY_LEAVE_APPROVAL_ENABLED=true;
     window.TEAMHUB_COMPANY_STAFF_INVITATION_ENABLED=true;
@@ -1567,6 +1576,14 @@ try{
   await managerReports.getByRole("button",{name:"Open",exact:true}).click();
   await managerReports.getByText("Opening report…",{exact:true}).waitFor();
   const switcher=managerPage.locator("[data-manager-workspace-picker]"),managerBody=managerPage.locator("#mgrContent");
+  const scheduleNav=managerPage.locator('#mgrSidebar [data-nav="workschedule"]');
+  const workSchedule=managerPage.locator("#companyWorkScheduleSection");
+  await scheduleNav.evaluate(button=>button.click());
+  await workSchedule.getByRole("heading",{name:"Work schedule"}).waitFor();
+  await workSchedule.getByText("Fixture North",{exact:true}).waitFor();
+  assert.deepEqual(await workSchedule.locator("dd").allTextContents(),["09:15","18:45","Africa/Cairo","0","45"]);
+  assert.doesNotMatch(await workSchedule.textContent(),/Private North address|Fixture South/);
+  assert.equal(await workSchedule.locator("input,button,form").count(),0);
   await switcher.locator("summary").click();
   await switcher.getByText(companies[0].name,{exact:true}).waitFor();
   assert.equal(await switcher.getByRole("button",{name:outsideStaffCompany.name}).count(),0);
@@ -1576,10 +1593,15 @@ try{
   assert.equal(await managerBody.isHidden(),true);
   assert.equal(await managerBody.evaluate(node=>node.inert),true);
   assert.doesNotMatch(await switcher.textContent(),/Fixture North/);
+  assert.equal(await workSchedule.textContent(),"");
   releaseStaffSwitch();
   await managerPage.waitForFunction(()=>window.teamHubCompanyContextProvider.getSnapshot().gate?.companyId==="00000000-0000-4000-8000-000000000022");
   await managerBody.waitFor();
   assert.equal(await managerBody.evaluate(node=>node.inert),false);
+  await scheduleNav.evaluate(button=>button.click());
+  await workSchedule.getByText("Fixture South",{exact:true}).waitFor();
+  assert.deepEqual(await workSchedule.locator("dd").allTextContents(),["11:30","20:00","Europe/Paris","15","0"]);
+  assert.doesNotMatch(await workSchedule.textContent(),/Private South address|Fixture North/);
   releaseManagerDetail();
   await reportNav.evaluate(button=>button.click());
   await managerReports.getByText("Fixture South daily campaign",{exact:true}).waitFor();
@@ -1621,6 +1643,8 @@ try{
   await staff.waitFor({state:"hidden"});
   await managerPage.waitForFunction(()=>!document.querySelector("[data-company-staff-roster]").open);
   assert.doesNotMatch(await roster.textContent(),/Fixture South directory member/);
+  await scheduleNav.evaluate(button=>button.click());
+  await workSchedule.getByText("Fixture South",{exact:true}).waitFor();
   denyStaffSwitch=true;
   await switcher.locator("summary").click();
   await switcher.getByRole("button",{name:companies[0].name,exact:true}).click();
@@ -1630,6 +1654,9 @@ try{
   assert.equal(await managerBody.evaluate(node=>node.inert),false);
   assert.equal((await managerPage.evaluate(()=>window.teamHubCompanyContextProvider.getSnapshot())).gate.allowed,false);
   assert.equal(await managerReports.textContent(),"");
+  assert.equal(await workSchedule.textContent(),"");
+  assert.equal(await workSchedule.isHidden(),true);
+  console.log("Manager work schedule: read-only defaults, zero values, two companies, employee and revoked workspace denied, hidden pending verification.");
   await managerContext.close();staffScenario=false;
   console.log("Manager customers and campaigns navigation: exact company, app/month filters, campaign status and metrics, no legacy actions.");
   console.log("Manager monthly reports navigation: exact companies, attendance dates and sales months; old results and legacy export stay closed.");

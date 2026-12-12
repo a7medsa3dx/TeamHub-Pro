@@ -4731,6 +4731,7 @@ html[data-el-theme="dark"] #employeeNotebookCard .el-nb-daily-status.is-active{b
 <section id="campaignsSection" class="hidden"></section>
 <section id="appTypesSection" class="hidden"></section>
 <section id="monthlyReportSection" class="hidden"></section>
+<section id="companyWorkScheduleSection" class="hidden"></section>
 <section id="alertsSection" class="hidden"></section>
 <section id="settingsSection" class="hidden"></section>
 <section id="customSectionView" class="hidden"></section>
@@ -12376,7 +12377,7 @@ const EN_LABELS = {
   'nav.dailycontrols':'Report Deferrals & Exemptions','nav.sales':'Sales & Targets','nav.reports':'Daily Reports',
   'nav.customers':'Customers','nav.campaigns':'Ad Campaigns','nav.apptypes':'Application Types',
   'nav.monthly':'Monthly Report','nav.smart':'Smart Messages','nav.contracts':'Contracts & Commissions',
-  'nav.alerts':'Notifications','nav.settings':'Settings',
+  'nav.alerts':'Notifications','nav.settings':'Settings','nav.workschedule':'Work schedule',
   'emp.today':'Today','emp.sales':'Sales','emp.report':'Report','emp.customers':'Customers','emp.chat':'Messages','emp.account':'My Account',
   'cat.interested':'Interested','cat.noreply':'No Reply','cat.notinterested':'Not Interested','cat.withthem':'With Them',
   'brand.name':'TEAMHUB','brand.sub':'Company Dashboard'
@@ -15225,6 +15226,7 @@ function applyAppLocale(locale, persist=true){
     if(value) el.textContent = value;
   });
   if(typeof buildSidebar === 'function' && A.isOwner && $('mgrSidebar')) buildSidebar();
+  if (typeof renderCompanyWorkSchedule === 'function' && !$('companyWorkScheduleSection')?.classList.contains('hidden')) void renderCompanyWorkSchedule();
   if(localeObserver){ localeObserver.disconnect(); localeObserver=null; }
   translateLocaleElement(document.body,next);
   if(next==='en') watchLocaleContent();
@@ -15252,7 +15254,7 @@ const LABELS = {
   'nav.home': 'الرئيسية', 'nav.employees': 'الموظفون', 'nav.attendance': 'الحضور والانصراف', 'nav.daysoff': 'الإجازات',
   'nav.dailycontrols': 'تأجيل وإعفاء التقارير',
   'nav.sales': 'المبيعات والأهداف', 'nav.reports': 'التقارير اليومية', 'nav.customers': 'لوحة العملاء', 'nav.campaigns': 'الحملات الإعلانية',
-  'nav.apptypes': 'أنواع الأبلكيشن', 'nav.monthly': 'التقرير الشهري', 'nav.smart': 'الرسائل الذكية', 'nav.contracts': 'العقود والعمولات', 'nav.alerts': 'التنبيهات', 'nav.settings': 'الإعدادات',
+  'nav.apptypes': 'أنواع الأبلكيشن', 'nav.monthly': 'التقرير الشهري', 'nav.smart': 'الرسائل الذكية', 'nav.contracts': 'العقود والعمولات', 'nav.alerts': 'التنبيهات', 'nav.settings': 'الإعدادات', 'nav.workschedule': 'مواعيد الشغل',
   'emp.today': 'اليوم', 'emp.sales': 'المبيعات', 'emp.report': 'التقرير', 'emp.customers': 'العملاء', 'emp.chat': 'الرسائل', 'emp.account': 'حسابي',
   'cat.interested': 'مهتم', 'cat.noreply': 'لم يرد', 'cat.notinterested': 'غير مهتم', 'cat.withthem': 'معاهم',
   'brand.name': 'TEAMHUB', 'brand.sub': 'لوحة إدارة الشركة'
@@ -15454,15 +15456,16 @@ async function campaignStatsWithoutExcludedEmployee(campaigns) {
 // ---------------- التنقل ----------------
 const MGR = ['dashboardSection', 'employeesSection', 'companyStaffSection', 'salesManagementSection', 'employeeDaysOffSection', 'accountSettingsSection',
   'employmentTermsSection', 'smartMessagesSection', 'passwordChangeSection', 'reportsSection', 'dailyReportControlsSection', 'customersSection', 'campaignsSection',
-  'appTypesSection', 'alertsSection', 'settingsSection', 'monthlyReportSection', 'customSectionView'];
+  'appTypesSection', 'alertsSection', 'settingsSection', 'monthlyReportSection', 'companyWorkScheduleSection', 'customSectionView'];
 const ALL_SECTIONS = ['loginSection', 'recoverySection', 'employeeDashboardSection'].concat(MGR);
 const SEC2NAV = { dashboardSection: 'home', employeesSection: 'employees', companyStaffSection: 'employees', salesManagementSection: 'sales', employeeDaysOffSection: 'daysoff',
   employmentTermsSection: 'contracts', smartMessagesSection: 'smart', accountSettingsSection: 'account', passwordChangeSection: 'account',
-  reportsSection: 'reports', dailyReportControlsSection: 'dailycontrols', customersSection: 'customers', campaignsSection: 'campaigns', appTypesSection: 'apptypes', alertsSection: 'alerts', settingsSection: 'settings', monthlyReportSection: 'monthly' };
+  reportsSection: 'reports', dailyReportControlsSection: 'dailycontrols', customersSection: 'customers', campaignsSection: 'campaigns', appTypesSection: 'apptypes', alertsSection: 'alerts', settingsSection: 'settings', monthlyReportSection: 'monthly', companyWorkScheduleSection: 'workschedule' };
 
 const BUILTIN = [
   { key: 'home', icon: 'grid', grp: 'main', go: () => { A.activeNav = 'home'; window.showSection('dashboardSection'); Owner.renderHome(); } },
   { key: 'employees', icon: 'users', grp: 'main', go: () => proxy('manageEmployeesButton', 'employees') },
+  { key: 'workschedule', icon: 'calendar', grp: 'main', go: () => window.showSection('companyWorkScheduleSection') },
   { key: 'daysoff', icon: 'calendar', grp: 'main', go: () => proxy('openEmployeeDaysOffButton', 'daysoff') },
   { key: 'sales', icon: 'trend', grp: 'main', go: () => proxy('manageSalesButton', 'sales') },
   { key: 'reports', icon: 'doc', grp: 'clients', go: () => openOwner('reportsSection', 'reports', () => Owner.renderReports()) },
@@ -15500,13 +15503,69 @@ function canOpenTenantManagerCustomerView(key) {
     key === "campaigns" ? window.TEAMHUB_COMPANY_MANAGER_CAMPAIGNS_ENABLED : false;
   return enabled === true && canOpenTenantManagerReportRoute();
 }
+function canOpenCompanyWorkSchedule() {
+  return window.TEAMHUB_COMPANY_WORK_SCHEDULE_ENABLED === true && canOpenTenantManagerReportRoute();
+}
+let companyScheduleView = 0;
+function clearCompanyWorkSchedule() {
+  ++companyScheduleView;
+  $("companyWorkScheduleSection")?.replaceChildren();
+}
+async function renderCompanyWorkSchedule() {
+  clearCompanyWorkSchedule();
+  const section = $("companyWorkScheduleSection"), view = companyScheduleView;
+  const provider = window.teamHubCompanyContextProvider, userId = A.authUser?.id;
+  const active = provider?.getSnapshot()?.company?.active;
+  const current = () => view === companyScheduleView && canOpenCompanyWorkSchedule() &&
+    !section.classList.contains("hidden") && A.authUser?.id === userId &&
+    provider?.getSnapshot()?.company?.active === active;
+  if (!current()) return;
+  const copy = (ar, en) => getAppLocale() === "en" ? en : ar;
+  try {
+    const { readCompanyWorkSchedule } = await import("./platform/company-work-schedule.mjs");
+    if (!current()) return;
+    const schedule = readCompanyWorkSchedule(provider, userId);
+    if (!schedule) return;
+    const card = document.createElement("article");
+    card.className = "card";
+    const add = (parent, tag, value) => {
+      const node = document.createElement(tag);
+      node.textContent = value;
+      parent.append(node);
+      return node;
+    };
+    add(card, "h2", copy("مواعيد الشغل", "Work schedule"));
+    add(card, "p", schedule.company);
+    add(card, "p", copy("دي مواعيد الشركة الافتراضية. المواعيد الفردية ممكن تختلف.",
+      "These are the company defaults. Individual shifts can differ."));
+    const list = add(card, "dl", "");
+    for (const [ar, en, value] of [
+      ["بداية الشغل", "Work starts", schedule.start], ["نهاية الشغل", "Work ends", schedule.end],
+      ["المنطقة الزمنية", "Time zone", schedule.zone], ["فترة السماح بالدقايق", "Grace period (minutes)", schedule.grace],
+      ["الاستراحة بالدقايق", "Break (minutes)", schedule.rest]
+    ]) {
+      add(list, "dt", copy(ar, en));
+      add(list, "dd", value ?? copy("غير متاح", "Not available"));
+    }
+    if (current()) section.replaceChildren(card);
+  } catch {
+    if (current()) section.textContent = copy("تعذر عرض مواعيد الشركة.", "Company work schedule could not be loaded.");
+  }
+}
+window.addEventListener("teamhub:company-context-change", () => {
+  const section = $("companyWorkScheduleSection");
+  clearCompanyWorkSchedule();
+  if (section && !section.classList.contains("hidden") && canOpenCompanyWorkSchedule()) void renderCompanyWorkSchedule();
+});
+
 function navItems() {
   const staffReady = window.teamHubCompanyStaffRoster && window.TEAMHUB_COMPANY_STAFF_ROSTER_ENABLED === true;
   const enabledItems = tenantShellEnabled() ? BUILTIN.filter(item =>
     ["home","daysoff"].includes(item.key) || (item.key === "employees" && staffReady) ||
+    (item.key === "workschedule" && canOpenCompanyWorkSchedule()) ||
     (item.key === "reports" && canOpenTenantManagerReports()) ||
     (item.key === "monthly" && canOpenTenantManagerMonthlyReport()) ||
-    (["customers","campaigns"].includes(item.key) && canOpenTenantManagerCustomerView(item.key))) : BUILTIN;
+    (["customers","campaigns"].includes(item.key) && canOpenTenantManagerCustomerView(item.key))) : BUILTIN.filter(item => item.key !== "workschedule");
   const items = enabledItems.map(b => Object.assign({ label: lab('nav.' + b.key) }, b));
   if (!tenantShellEnabled() && !companyCustomMode()) A.customSections.filter(s => s.active).forEach(s => items.push({ key: 'cs:' + s.id, label: s.title, icon: s.icon, grp: 'custom', color: s.color,
     go: () => { A.activeNav = 'cs:' + s.id; window.showSection('customSectionView'); Owner.renderCustom(s.id); } }));
@@ -15553,6 +15612,7 @@ function paintActive() {
 const origShowSection = window.showSection;
 window.showSection = function (id) {
   const tenantRole = window.teamHubCompanyContextProvider?.getSnapshot().gate?.role;
+  if (id === "companyWorkScheduleSection" && !canOpenCompanyWorkSchedule()) return;
   if (tenantShellEnabled() && id === "employeeDashboardSection" && tenantRole === "team_leader") return;
   if (id === "teamLeaderDashboardSection" &&
       (!tenantShellEnabled() || tenantRole !== "team_leader" || !window.teamHubTeamLeaderDashboard)) return;
@@ -15565,7 +15625,7 @@ window.showSection = function (id) {
        (id === "customersSection" && !canOpenTenantManagerCustomerView("customers")) ||
        (id === "campaignsSection" && !canOpenTenantManagerCustomerView("campaigns")))) return;
   if (tenantShellEnabled() && MGR.includes(id) &&
-      (!A.isOwner || !["dashboardSection","employeeDaysOffSection","companyStaffSection","reportsSection","monthlyReportSection","customersSection","campaignsSection"].includes(id) ||
+      (!A.isOwner || !["dashboardSection","employeeDaysOffSection","companyStaffSection","reportsSection","monthlyReportSection","customersSection","campaignsSection","companyWorkScheduleSection"].includes(id) ||
        !["owner","admin"].includes(window.teamHubCompanyContextProvider?.getSnapshot().gate?.role))) return;
   if (tenantShellEnabled()) {
     if (id !== "employeeDaysOffSection" && activeDayOffSection()) resetCompanyDayOffView();
@@ -15574,6 +15634,7 @@ window.showSection = function (id) {
     if (id !== "customersSection") $("customersSection")?.replaceChildren();
     if (id !== "campaignsSection") $("campaignsSection")?.replaceChildren();
   }
+  if (id !== "companyWorkScheduleSection") clearCompanyWorkSchedule();
   [...ALL_SECTIONS,"teamLeaderDashboardSection"].forEach(s => { const el = $(s); if (el) el.classList.add('hidden'); });
   const target = $(id); if (target) target.classList.remove('hidden');
   const mode = MGR.includes(id) ? 'manager' : id === 'employeeDashboardSection' ? 'employee' : 'auth';
@@ -15589,6 +15650,7 @@ window.showSection = function (id) {
     paintActive();
     window.scrollTo(0, 0);
   }
+  if (id === "companyWorkScheduleSection") void renderCompanyWorkSchedule();
   if (mode === 'employee') { Emp.onShow(); }
 };
 
@@ -19814,6 +19876,7 @@ Emp.loadAssignments = async function () {
         if (key === 'home' || key === 'attendance') await O.renderHome();
         else if (key === 'reports') await O.renderReports();
         else if (key === 'monthly') await O.renderMonthlyReport();
+        else if (key === 'workschedule') await renderCompanyWorkSchedule();
         else if (key === 'customers') await O.renderCustomers();
         else if (key === 'campaigns') await O.renderCampaigns();
         else if (key === 'alerts') await O.renderAlerts();
