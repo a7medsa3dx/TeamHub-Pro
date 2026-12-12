@@ -18383,8 +18383,10 @@ async function stCompanyTeams() {
   const host = $('stBody'); if (!host || !companyCustomMode()) return;
   const en = getAppLocale() === 'en', tr = (ar, english) => en ? english : ar;
   const canCreate = () => window.TEAMHUB_COMPANY_TEAM_CREATE_ENABLED === true;
+  const canReadStaff = () => window.TEAMHUB_COMPANY_TEAM_STAFF_ENABLED === true;
   host.innerHTML = '<section class="card"><h3>' + tr('فرق العمل النشطة', 'Active work teams') +
-    '</h3><p class="muted">' + (canCreate() ? tr('أسماء الأعضاء وتعديل العضويات مش متاحين هنا.', 'Staff names and assignment changes are unavailable.') :
+    '</h3><p class="muted">' + (canReadStaff() ? tr('أسماء الموظفين للعرض بس. تعديل العضويات مش متاح هنا.', 'Staff names are read-only. Assignment changes are unavailable.') :
+      canCreate() ? tr('أسماء الأعضاء وتعديل العضويات مش متاحين هنا.', 'Staff names and assignment changes are unavailable.') :
       tr('عرض فقط، من غير أسماء الأعضاء أو تعديل العضويات.', 'Read-only. Staff names and assignment changes are unavailable.')) +
     '</p><div data-company-team-create></div><div id="companyTeamOverview" aria-live="polite"></div></section>';
   const panel = q('#companyTeamOverview', host);
@@ -18404,10 +18406,33 @@ async function stCompanyTeams() {
         '<article class="card"><h4>' + esc(team.name) + '</h4>' +
         (team.description ? '<p>' + esc(team.description) + '</p>' : '') +
         '<p class="muted">' + tr('الأعضاء النشطون: ', 'Active members: ') + esc(String(team.member_count)) + ' · ' +
-        (team.has_leader ? tr('له قائد نشط', 'Active leader assigned') : tr('بدون قائد نشط', 'No active leader')) + '</p></article>').join('') +
+        (team.has_leader ? tr('له قائد نشط', 'Active leader assigned') : tr('بدون قائد نشط', 'No active leader')) + '</p>' +
+        (canReadStaff() ? '<details data-team-staff><summary>' + tr('أسماء الموظفين النشطين', 'Active staff names') +
+          '</summary><div data-team-staff-result aria-live="polite"></div></details>' : '') + '</article>').join('') +
         '</div>' : '<p class="empty">' + tr('لا توجد فرق نشطة في الصفحة دي.', 'No active teams on this page.') + '</p>') +
         '<div class="row">' + (page ? '<button class="btn sec" type="button" data-company-team-prev>' + tr('السابق', 'Previous') + '</button>' : '') +
         (result.hasNext ? '<button class="btn sec" type="button" data-company-team-next>' + tr('التالي', 'Next') + '</button>' : '') + '</div>';
+      if (canReadStaff()) {
+        const sections = Array.from(panel.querySelectorAll('[data-team-staff]'));
+        for (const [i, details] of sections.entries()) {
+          details.addEventListener('toggle', async function openStaff() {
+            if (!details.open || !canReadStaff() || !current() || !result.isCurrent()) return;
+            details.removeEventListener('toggle',openStaff);
+            try {
+              const {bindCompanyTeamStaff} = await import("./platform/company-team-staff-list.mjs");
+              const visible = () => canReadStaff() && current() && result.isCurrent() && details.isConnected;
+              if (!visible()) return;
+              bindCompanyTeamStaff({details,provider,supabase:db,team:result.rows[i],current:visible,tr});
+              if (details.open) details.ontoggle();
+            } catch {
+              if (current() && result.isCurrent() && details.isConnected) {
+                q('[data-team-staff-result]',details).textContent = tr('تعذّر تحميل أسماء الفريق.', 'Could not load team names.');
+                details.addEventListener('toggle',openStaff);
+              }
+            }
+          });
+        }
+      }
       const prev = q('[data-company-team-prev]',panel), next = q('[data-company-team-next]',panel);
       if (prev) prev.onclick = () => { if (result.isCurrent()) void load(page-1); };
       if (next) next.onclick = () => { if (result.isCurrent()) void load(page+1); };

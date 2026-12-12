@@ -16,6 +16,8 @@ const checks=[
   ["Preview isolation (Chromium)","scripts/check-staging-preview-browser.mjs"],
   ["Employee login, attendance, leave and reports (Chromium)","scripts/check-company-employee-reports-browser.mjs"],
   ["Manager employee accounts (Chromium)","scripts/check-company-staff-roster-browser.mjs"],
+  ["Manager team creation (Chromium)","scripts/check-company-team-create-browser.mjs"],
+  ["Manager team staff list (Chromium)","scripts/check-company-team-staff-browser.mjs"],
   ["Manager attendance (Chromium)","scripts/check-company-manager-attendance-browser.mjs"],
   ["Manager leave decisions (Chromium)","scripts/check-company-leave-review-browser.mjs"],
   ["Manager report CSV and changing access (Chromium)","scripts/check-company-manager-report-export-browser.mjs"],
