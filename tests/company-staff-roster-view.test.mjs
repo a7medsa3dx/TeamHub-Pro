@@ -15,5 +15,5 @@ test("staff panel mounts through actual tenant bootstrap but is disabled unless 
   const provider={enabled:true,getSnapshot(){throw Error("closed by default");}};
   assert.equal(installCompanyStaffRoster({windowRef:{},provider}),null);
   const bootstrap=readFileSync(new URL("../platform/legacy-company-context-bootstrap.mjs",import.meta.url),"utf8");
-  assert.match(bootstrap,/installCompanyStaffRoster\(\{windowRef,provider,supabase\}\)/);
+  assert.match(bootstrap,/if \(provider\.enabled\) windowRef\.teamHubCompanyStaffRoster = installCompanyStaffRoster\(\{\s*windowRef,provider,supabase,sectionId:"companyStaffSection"\s*\}\)/);
 });

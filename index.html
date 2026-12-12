@@ -3459,6 +3459,10 @@ html[data-el-theme="dark"] #employeeNotebookCard .el-nb-daily-status.is-active{b
 
 </section>
 
+<section id="companyStaffSection" class="hidden">
+  <button id="backFromCompanyStaffButton" class="btn sec" type="button">لوحة المدير</button>
+</section>
+
 <!-- إدارة إجازات الموظفين -->
 <section id="employeeDaysOffSection" class="hidden">
 
@@ -5599,6 +5603,7 @@ function showSection(section) {
     "recoverySection",
     "dashboardSection",
     "employeesSection",
+    "companyStaffSection",
     "salesManagementSection",
     "employeeDashboardSection",
     "teamLeaderDashboardSection",
@@ -9303,7 +9308,12 @@ $("employeeLogoutButton").addEventListener("click", async () => {
 });
 
 $("manageEmployeesButton").addEventListener("click", () => {
-  showSection("employeesSection");
+  showSection(tenantShellEnabled() ? "companyStaffSection" : "employeesSection");
+});
+$("backFromCompanyStaffButton").addEventListener("click", () => {
+  if ($("companyStaffSection").classList.contains("hidden")) return;
+  showSection("dashboardSection");
+  if (!$("dashboardSection").classList.contains("hidden")) void window.Owner.renderHome();
 });
 
 $("backToDashboardButton").addEventListener("click", () => {
@@ -15352,11 +15362,11 @@ async function campaignStatsWithoutExcludedEmployee(campaigns) {
 }
 
 // ---------------- التنقل ----------------
-const MGR = ['dashboardSection', 'employeesSection', 'salesManagementSection', 'employeeDaysOffSection', 'accountSettingsSection',
+const MGR = ['dashboardSection', 'employeesSection', 'companyStaffSection', 'salesManagementSection', 'employeeDaysOffSection', 'accountSettingsSection',
   'employmentTermsSection', 'smartMessagesSection', 'passwordChangeSection', 'reportsSection', 'dailyReportControlsSection', 'customersSection', 'campaignsSection',
   'appTypesSection', 'alertsSection', 'settingsSection', 'monthlyReportSection', 'customSectionView'];
 const ALL_SECTIONS = ['loginSection', 'recoverySection', 'employeeDashboardSection'].concat(MGR);
-const SEC2NAV = { dashboardSection: 'home', employeesSection: 'employees', salesManagementSection: 'sales', employeeDaysOffSection: 'daysoff',
+const SEC2NAV = { dashboardSection: 'home', employeesSection: 'employees', companyStaffSection: 'employees', salesManagementSection: 'sales', employeeDaysOffSection: 'daysoff',
   employmentTermsSection: 'contracts', smartMessagesSection: 'smart', accountSettingsSection: 'account', passwordChangeSection: 'account',
   reportsSection: 'reports', dailyReportControlsSection: 'dailycontrols', customersSection: 'customers', campaignsSection: 'campaigns', appTypesSection: 'apptypes', alertsSection: 'alerts', settingsSection: 'settings', monthlyReportSection: 'monthly' };
 
@@ -15380,7 +15390,9 @@ const GROUP_NAMES = { clients: 'نظام العملاء', tools: 'الأدوات
 function proxy(btnId, key) { A.activeNav = key; const b = $(btnId); if (b) b.click(); }
 function openOwner(sec, key, render) { A.activeNav = key; window.showSection(sec); render(); }
 function navItems() {
-  const enabledItems = tenantShellEnabled() ? BUILTIN.filter(item => ["home","daysoff"].includes(item.key)) : BUILTIN;
+  const staffReady = window.teamHubCompanyStaffRoster && window.TEAMHUB_COMPANY_STAFF_ROSTER_ENABLED === true;
+  const enabledItems = tenantShellEnabled() ? BUILTIN.filter(item =>
+    ["home","daysoff"].includes(item.key) || (item.key === "employees" && staffReady)) : BUILTIN;
   const items = enabledItems.map(b => Object.assign({ label: lab('nav.' + b.key) }, b));
   if (!tenantShellEnabled() && !companyCustomMode()) A.customSections.filter(s => s.active).forEach(s => items.push({ key: 'cs:' + s.id, label: s.title, icon: s.icon, grp: 'custom', color: s.color,
     go: () => { A.activeNav = 'cs:' + s.id; window.showSection('customSectionView'); Owner.renderCustom(s.id); } }));
@@ -15430,8 +15442,11 @@ window.showSection = function (id) {
   if (tenantShellEnabled() && id === "employeeDashboardSection" && tenantRole === "team_leader") return;
   if (id === "teamLeaderDashboardSection" &&
       (!tenantShellEnabled() || tenantRole !== "team_leader" || !window.teamHubTeamLeaderDashboard)) return;
+  if (id === "companyStaffSection" &&
+      (!tenantShellEnabled() || !window.teamHubCompanyStaffRoster || window.TEAMHUB_COMPANY_STAFF_ROSTER_ENABLED !== true ||
+       window.teamHubCompanyDashboardEntry?.getRoute(A.authUser?.id)?.shell !== "manager")) return;
   if (tenantShellEnabled() && MGR.includes(id) &&
-      (!A.isOwner || !["dashboardSection","employeeDaysOffSection"].includes(id) ||
+      (!A.isOwner || !["dashboardSection","employeeDaysOffSection","companyStaffSection"].includes(id) ||
        !["owner","admin"].includes(window.teamHubCompanyContextProvider?.getSnapshot().gate?.role))) return;
   [...ALL_SECTIONS,"teamLeaderDashboardSection"].forEach(s => { const el = $(s); if (el) el.classList.add('hidden'); });
   const target = $(id); if (target) target.classList.remove('hidden');
@@ -15442,6 +15457,8 @@ window.showSection = function (id) {
   
   if (mode === 'manager') {
     const k = SEC2NAV[id];
+    if (id === "companyStaffSection") $("backFromCompanyStaffButton").textContent =
+      getAppLocale() === "en" ? "Manager dashboard" : "لوحة المدير";
     if (k && !(id === 'dashboardSection' && A.activeNav === 'attendance') && !(id === 'customSectionView')) A.activeNav = k;
     paintActive();
     window.scrollTo(0, 0);
@@ -18675,7 +18692,7 @@ Owner.fillSaleEmployees = async function () {
 };
 document.addEventListener('DOMContentLoaded', () => {});
 const ms = $('manageSalesButton'); if (ms) ms.addEventListener('click', () => Owner.fillSaleEmployees());
-const me = $('manageEmployeesButton'); if (me) me.addEventListener('click', () => Owner.initEmployeesEdit());
+const me = $('manageEmployeesButton'); if (me) me.addEventListener('click', () => { if (!tenantShellEnabled()) Owner.initEmployeesEdit(); });
 })();
 
 // =====================================================================

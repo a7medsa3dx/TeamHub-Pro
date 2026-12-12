@@ -89,7 +89,9 @@ export function bootLegacyCompanyContext({
   installEmployeeCompanyUpcomingLeaves({windowRef,provider,supabase});
   installEmployeeCompanyLeaveRequests({windowRef,provider,supabase});
   installCompanyLeaveReview({windowRef,provider,supabase});
-  installCompanyStaffRoster({windowRef,provider,supabase});
+  if (provider.enabled) windowRef.teamHubCompanyStaffRoster = installCompanyStaffRoster({
+    windowRef,provider,supabase,sectionId:"companyStaffSection"
+  });
   installCompanyManagerAttendance({windowRef,provider,supabase});
   installCompanyEmployeeAttendanceHistory({windowRef,provider,supabase});
   installCompanyOffsiteAttendance({windowRef,provider,supabase});

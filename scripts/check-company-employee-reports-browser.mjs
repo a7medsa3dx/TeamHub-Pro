@@ -97,7 +97,8 @@ let holdLeave=false,releaseLeave=()=>{},onLeaveHeld=()=>{};
 const cairoDay=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const later=days=>new Date(Date.parse(cairoDay+"T12:00:00Z")+days*86400000).toISOString().slice(0,10);
 const northLeave=later(1),southLeave=later(2),lateLeave=later(3);
-let loginBlocked=false,contextDenied=false,contextUnavailable=false,northRole="member",southTitle=null;
+let loginBlocked=false,contextDenied=false,contextUnavailable=false,northRole="member",southTitle=null,staffScenario=false;
+const staffCalls=[];
 const unscopedStartup=[];
 let browser,holdNorth=false,releaseNorth=()=>{},onNorthHeld=()=>{};
 const directCalls=[],directRows=new Map();
@@ -350,9 +351,19 @@ try{
       if(choice===null&&available.length>1)return reply(409,{code:"COMPANY_SELECTION_REQUIRED",requires_company_selection:true,companies:available});
       const company=available.find(row=>row.id===choice)??(choice===null?available[0]:null);
       if(!company)return reply(403,{code:"COMPANY_ACCESS_DENIED"});
-      const role=leadScenario?company.role:(company.id===companies[0].id?northRole:"member");
+      const role=leadScenario?company.role:(company.id===companies[0].id?northRole:staffScenario?"admin":"member");
       return reply(200,{success:true,actor:{user_id:employee,company_id:company.id,role,employee_code:company.employee_code},
         company:{...company,role,job_title:company.id===companies[1].id?southTitle:company.job_title},company_settings:{},available_companies:available});
+    }
+    if (url.pathname==="/functions/v1/company-member-admin-directory" && staffScenario) {
+      const parts=[];for await(const chunk of req)parts.push(chunk);
+      const body=JSON.parse(Buffer.concat(parts).toString()),company=companies.find(c=>c.id===body.company_id);
+      if(auth!=="Bearer "+token||!company)return reply(403,{code:"FIXTURE_ROSTER_NOT_AVAILABLE"});
+      staffCalls.push(body.company_id);
+      return reply(200,{success:true,company_id:company.id,employees:[{
+        id:company.id,full_name:company.name+" directory member",active:true,job_title:"Support",
+        employee_code:company.employee_code,revision:"2026-12-11T10:00:00Z"
+      }]});
     }
     if(url.pathname==="/functions/v1/company-employee-assignment-response"){
       const parts=[];for await(const chunk of req)parts.push(chunk);
@@ -1263,6 +1274,48 @@ try{
   await employeePage.waitForFunction(()=>window.teamHubCompanyContextProvider?.getSnapshot()?.authStatus==="unauthenticated");
   assert.equal(await employeeShell.isHidden(),true);
   await clean.close();
+
+  // Exercise the actual manager menu, not just a standalone roster fixture.
+  contextDenied=contextUnavailable=false;
+  northRole="admin";staffScenario=true;
+  const managerContext=await browser.newContext({serviceWorkers:"block"});
+  await managerContext.addInitScript(()=>{window.TEAMHUB_COMPANY_STAFF_ROSTER_ENABLED=true;});
+  const managerPage=await managerContext.newPage();managerPage.setDefaultTimeout(8000);
+  await managerPage.route("**/*",route=>{
+    const url=route.request().url();
+    if(url==="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2")return route.fulfill({body:sdk,contentType:"text/javascript"});
+    return [appOrigin,backendOrigin].includes(new URL(url).origin)?route.continue():route.abort();
+  });
+  await managerPage.goto(appOrigin,{waitUntil:"domcontentloaded"});
+  await managerPage.locator("#username").fill("fixture");
+  await managerPage.locator("#password").fill("FixtureOnly123");
+  await managerPage.locator("#loginButton").click();
+  await managerPage.locator("[data-company-dashboard-entry]").getByRole("button",{name:companies[0].name,exact:true}).click();
+  const managerNav=managerPage.locator('#mgrSidebar [data-nav="employees"]');
+  const staff=managerPage.locator("#companyStaffSection"), roster=staff.locator("[data-company-staff-roster]");
+  await managerNav.waitFor({state:"attached"});
+  // The drawer may be closed on the fixture viewport; invoke the rendered menu action.
+  await managerNav.evaluate(button=>button.click());
+  await staff.waitFor();
+  assert.equal(await managerPage.locator("#employeesSection").isHidden(),true);
+  assert.equal(await managerPage.locator("#empEditCard").isHidden(),true);
+  await roster.locator(":scope > summary").click();
+  await roster.getByText(/Fixture North directory member/).waitFor();
+  assert.equal(await roster.getByRole("button",{name:/^Edit /}).count(),0);
+  await managerPage.evaluate(id=>window.teamHubCompanyContextProvider.selectCompany(id),companies[1].id);
+  await managerPage.waitForFunction(()=>!document.querySelector("[data-company-staff-roster]").open);
+  assert.doesNotMatch(await roster.textContent(),/Fixture North directory member/);
+  await roster.locator(":scope > summary").click();
+  await roster.getByText(/Fixture South directory member/).waitFor();
+  assert.deepEqual([...new Set(staffCalls)],companies.map(company=>company.id));
+  assert.equal(staffCalls.at(-1),companies[1].id);
+  await staff.locator("#backFromCompanyStaffButton").click();
+  await managerPage.locator("#dashboardSection").waitFor();
+  await staff.waitFor({state:"hidden"});
+  await managerPage.waitForFunction(()=>!document.querySelector("[data-company-staff-roster]").open);
+  assert.doesNotMatch(await roster.textContent(),/Fixture South directory member/);
+  await managerContext.close();staffScenario=false;
+  console.log("Manager staff navigation: real menu, gated roster, selected-company reads, empty after workspace change or leaving the page; legacy form stays closed.");
 
   console.log("Chromium employee report smoke: real login form/SDK, HTTP 409 and visible workspace buttons, two-company report/customer/private ratings reads, attendance UI success, mismatched confirmation and stale response isolation, upcoming leave per company, rejected login, pre-dashboard workspace choice and deduplicated focus-time revocation after a 503, and a scoped offsite shift from start to checkout"+(editReportFixture?", plus session-only count recovery, revision-conflict refresh and same-day edit":linkedReportFixture?", plus scoped linked report and refresh after unconfirmed":initialReportFixture?", plus a confirmed first daily report":"")+(directCustomerFixture?", plus direct registration, exact retry, conflict review and stale catalog isolation":"")+(assignmentReplyFixture?", plus assignment response, conflict refresh and stale company response isolation":"")+(employeeSalesFixture?", plus scoped employee sales, separate zero/missing/disabled states and old month isolation":"")+(inviteLinkFixture?", plus invite URL scrubbing, explicit acceptance, refreshed membership and expiry":"")+(firstInviteFixture?", plus isolated first-company Auth, MFA denial and no persisted session":"")+(notebookFixture?", plus read-only notebook scope and late-company response isolation":"")+(leadDashboardFixture?", plus isolated lead shell with two teams, company switch and role revocation":", plus team leader shell off by default")+(platformRegistryFixture?", plus separate platform registry authorization, MFA and revocation":", plus platform registry off by default")+". Account-bound device preferences and local employee sign-out/reload passed. All Auth/API responses are synthetic."+(leaveRequestFixture?" Leave-request refresh and isolation passed.":""));
 }finally{

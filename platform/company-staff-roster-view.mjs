@@ -21,12 +21,12 @@ export function projectStaffRoster(rows){
 }
 
 /** Explicitly enabled manager surface; edits require an independent opt-in. */
-export function installCompanyStaffRoster({windowRef=globalThis.window,provider,supabase,
+export function installCompanyStaffRoster({windowRef=globalThis.window,provider,supabase,sectionId="dashboardSection",
   enabled=windowRef?.TEAMHUB_COMPANY_STAFF_ROSTER_ENABLED===true,
   editEnabled=windowRef?.TEAMHUB_COMPANY_STAFF_EDITOR_ENABLED===true,
   createEnabled=windowRef?.TEAMHUB_COMPANY_STAFF_CREATE_ENABLED===true}={}){
   if(enabled!==true||provider?.enabled!==true||!supabase?.auth?.getSession||!supabase?.functions?.invoke)return null;
-  const doc=windowRef.document,section=doc?.getElementById("dashboardSection");
+  const doc=windowRef.document,section=doc?.getElementById(sectionId);
   if(!section?.append)return null;
   const tr=(ar,en)=>(windowRef.getAppLocale?.()??doc.documentElement.lang)==="en"?en:ar;
   const build=(tag)=>doc.createElement(tag);
