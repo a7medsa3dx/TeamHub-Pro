@@ -407,6 +407,16 @@ is pre-Staging evidence, not a release gate: full operational backfill and
 compatibility, signed-in Supabase Auth/Data API, deployed Edge Functions,
 Storage, Realtime and browser end-to-end checks remain outstanding.
 
+### Manager attendance CSV
+
+Keep `TEAMHUB_COMPANY_ATTENDANCE_EXPORT_ENABLED` off outside isolated
+Staging. With the manager attendance report enabled, verify that a
+fresh export includes all pages for just the selected company and day,
+Cairo times, and previously recorded attendance for now-suspended
+employees. Verify a permission change, workspace switch or date
+change before the fresh read finishes produces no file. The export
+uses only the existing attendance/leave projection and manager roster.
+
 ### Report-control staging checks
 
 For isolated Staging only, review `20261211_company_report_control_mutations.sql.draft`

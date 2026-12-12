@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {projectManagerCompanyAttendance,installCompanyManagerAttendance} from "../platform/company-manager-attendance-view.mjs";
+import {projectManagerCompanyAttendance,installCompanyManagerAttendance,buildCompanyAttendanceCsv} from "../platform/company-manager-attendance-view.mjs";
 const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
 const at="2026-12-11T10:30:00Z";
 test("attendance summary preserves recorded attendance after company suspension without inflating missing staff",()=>{
@@ -19,4 +19,13 @@ test("attendance summary preserves recorded attendance after company suspension 
 test("ambiguous report rows are rejected and manager report is off by default",()=>{
  assert.throws(()=>projectManagerCompanyAttendance({employees:[],records:[{employee_id:id(1)},{employee_id:id(1)}],daysOff:[]}));
  assert.equal(installCompanyManagerAttendance({windowRef:{},provider:{enabled:true}}),null);
+});
+
+test("attendance CSV only emits fixed columns, quotes names, and handles Cairo summer time",()=>{
+ const csv=buildCompanyAttendanceCsv({day:"2027-07-03",company:"  @company",labels:{present:"Present"},yes:"Yes",no:"No",
+  headers:["Workspace","Date","Employee","Status","In","Out","Late","Suspended"],
+  rows:[{name:'"Case, Person"\nrole',state:"present",arrival:"2027-07-03T08:15:00Z",late:0,suspended:false,privateId:"hidden"}]});
+ assert.match(csv,/"'  @company","2027-07-03","""Case, Person"" role","Present","2027-07-03 11:15","","0","No"/);
+ assert.doesNotMatch(csv,/hidden/);
+ assert.throws(()=>buildCompanyAttendanceCsv({day:"2027-02-30"}),/Invalid/);
 });

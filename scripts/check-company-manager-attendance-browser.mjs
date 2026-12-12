@@ -7,7 +7,7 @@ const html=`<!DOCTYPE html><html lang="en"><body><section id="dashboardSection">
 import {installCompanyManagerAttendance} from "/platform/company-manager-attendance-view.mjs";
 const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0"),owner=id(1),north=id(10),south=id(20);
 let company=north,role="owner",active,authUser=owner;
-window.calls=[];window.hold=false;window.mismatch=false;
+window.calls=[];window.hold=false;window.mismatch=false;window.rosterDenied=false;
 const label=()=>company===north?"Fixture North":"Fixture South";
 const publish=()=>{active={actor:{role,user_id:authUser,company_id:company},company:{id:company,name:label()}};
   window.dispatchEvent(new Event("teamhub:company-context-change"));};
@@ -19,10 +19,12 @@ const provider={enabled:true,getSnapshot:()=>({authStatus:authUser?"authenticate
 const supabase={auth:{async getSession(){return {data:{session:authUser?{user:{id:authUser}}:null}};}},
  functions:{async invoke(name,{body}){
    if(name!=="company-member-admin-directory"||body.company_id!==company)throw Error("Unexpected roster");
+   if(window.rosterDenied)return {error:Error("Roster access denied")};
    return {data:{success:true,company_id:company,employees:[
      {id:company===north?id(11):id(21),full_name:label()+" Staff",active:true},
      ...(company===north?[{id:id(12),full_name:"Fixture North Past Worker",active:false},
-       {id:id(13),full_name:"Fixture North Suspended Without Record",active:false}]:[]),
+       {id:id(13),full_name:"Fixture North Suspended Without Record",active:false},
+       {id:id(14),full_name:"=Fixture, Staff",active:true}]:[]),
    ]}};
  }},
  from(table){
@@ -41,10 +43,11 @@ const supabase={auth:{async getSession(){return {data:{session:authUser?{user:{i
    return query;
  }};
 if(location.search!=="?off")window.TEAMHUB_COMPANY_MANAGER_ATTENDANCE_ENABLED=true;
+window.TEAMHUB_COMPANY_ATTENDANCE_EXPORT_ENABLED=location.search==="?export";
 installCompanyManagerAttendance({provider,supabase});
 </script></body></html>`;
 const server=createServer(async(req,res)=>{
-  if(req.url==="/"||req.url==="/?off")return res.writeHead(200,{"Content-Type":"text/html"}).end(html);
+  if(["/","/?off","/?export"].includes(req.url))return res.writeHead(200,{"Content-Type":"text/html"}).end(html);
   if(!/^\/platform\/[a-z-]+\.mjs$/.test(req.url))return res.writeHead(404).end();
   try{res.writeHead(200,{"Content-Type":"text/javascript"}).end(await readFile(new URL(".."+req.url,import.meta.url)));}
   catch{res.end();}
@@ -55,6 +58,7 @@ let browser;
 try{
  browser=await chromium.launch({executablePath:process.env.TEAMHUB_CHROMIUM,args:["--no-sandbox","--disable-dev-shm-usage"]});
  const p=await browser.newPage();p.setDefaultTimeout(8000);
+ await p.clock.setFixedTime(new Date("2026-12-12T11:00:00Z"));
  await p.route("**/*",r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
  const panel=p.locator("[data-company-manager-attendance]"),open=()=>panel.locator("summary").click();
  await p.goto(origin+"/?off");assert.equal(await panel.count(),0);
@@ -62,6 +66,35 @@ try{
  await open();await panel.getByText(/Fixture North Staff · Present.*7 min late/).waitFor();
  await panel.getByText(/Fixture North Past Worker · Checked out.*Currently suspended in workspace/).waitFor();
  assert.doesNotMatch(await panel.textContent(),/Suspended Without Record/);
+ const csvButton=panel.getByRole("button",{name:"Download attendance CSV"});
+ assert.equal(await csvButton.count(),0);
+ await p.goto(origin+"/?export");
+ await open();await panel.getByText(/Fixture North Staff · Present/).waitFor();
+ await csvButton.waitFor();
+ const readCount=await p.evaluate(()=>calls.length);
+ const file=p.waitForEvent("download");
+ await csvButton.click();const exported=await file;
+ assert.match(exported.suggestedFilename(),/^attendance-\d{4}-\d{2}-\d{2}\.csv$/);
+ const raw=await readFile(await exported.path(),"utf8");
+ assert.match(raw,/^\uFEFF"Workspace","Date","Employee","Status","In \(Cairo\)"/);
+ assert.match(raw,/"Fixture North Staff","Present","[^"]*10:00","","7","No"/);
+ assert.match(raw,/"Fixture North Past Worker","Checked out"/);
+ assert.match(raw,/"'=Fixture, Staff","No record"/);
+ assert.doesNotMatch(raw,/Fixture South|Suspended Without Record/);
+ assert.equal(await p.evaluate(()=>calls.length),readCount+2);
+ let count=0;p.on("download",()=>count++);
+ await p.evaluate(()=>{window.rosterDenied=true;});
+ await csvButton.click();
+ await panel.getByText("Could not verify attendance for export.",{exact:true}).waitFor();
+ assert.equal(count,0);
+ await p.evaluate(()=>{window.rosterDenied=false;window.hold=true;});
+ await csvButton.click();
+ await p.waitForFunction(()=>typeof window.release==="function");
+ await p.evaluate(()=>{window.chooseSouth();window.release();window.release=undefined;});
+ await p.waitForFunction(()=>!document.querySelector("[data-company-manager-attendance]").open);
+ assert.equal(count,0);
+ await p.goto(origin+"/");
+ await open();await panel.getByText(/Fixture North Staff · Present/).waitFor();
  await panel.getByLabel("Attendance date").fill("2026-01-05");
  assert.doesNotMatch(await panel.textContent(),/Fixture North Staff/);
  await p.evaluate(()=>{window.hold=true;});
@@ -77,5 +110,5 @@ try{
  assert.doesNotMatch(await panel.textContent(),/Fixture South Staff/);
  await p.evaluate(()=>window.employee());await panel.waitFor({state:"hidden"});
  assert.ok(await p.evaluate(()=>calls.some(row=>row.day==="2026-01-05")));
- console.log("Chromium manager attendance: default off, date filter, two companies, suspended staff history retained, stale and mismatched rows rejected, role change closed.");
+ console.log("Chromium manager attendance: default off, date filter, two companies, suspended staff history retained, stale and mismatched rows rejected, role change closed; opt-in CSV checks fresh permissions and is canceled on workspace switch.");
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
