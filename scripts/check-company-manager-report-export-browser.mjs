@@ -24,6 +24,7 @@ const publish=()=>{active={actor:{user_id:actor,role,company_id:company},company
   window.dispatchEvent(new CustomEvent("teamhub:company-context-change",{detail:provider.getSnapshot()}));};
 const provider={enabled:true,getSnapshot:()=>({enabled:true,userId:actor,company:{active},gate:{allowed:true,decision:"open_dashboard",role,companyId:company}})};
 window.teamHubCompanyContextProvider=provider;
+const canOpenTenantManagerReports=()=>["owner","admin"].includes(role);
 const loadCompanyAdminEmployeeChoices=async()=>[{id:employee,full_name:company===north?"Fixture North":"Fixture South"}];
 window.reads=[];
 const db={from(table){
