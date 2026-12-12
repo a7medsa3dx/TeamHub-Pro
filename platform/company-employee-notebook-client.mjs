@@ -2,7 +2,7 @@ import {captureCompanyAttendanceScope} from "./company-attendance-client.mjs";
 import {applyFrontendResourcePolicy} from "./company-query-scope.mjs";
 
 const RESOURCE = "employee_daily_notes";
-const LIMIT = 100;
+export const EMPLOYEE_NOTEBOOK_LIMIT = 100;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const COMMON_FIELDS = "company_id,employee_id,id,kind,title,body,created_at,updated_at";
 const NOTE_FIELDS = COMMON_FIELDS + ",share_all,share_scope,is_shared";
@@ -55,10 +55,10 @@ async function loadNotebook({supabase, provider, employeeId}, kind, fields) {
       .eq("kind", kind)
       .order("updated_at", {ascending:false, nullsFirst:false})
       .order("id", {ascending:false})
-      .limit(LIMIT);
+      .limit(EMPLOYEE_NOTEBOOK_LIMIT);
     if (!scope.isCurrent()) return null;
     if (error) throw error;
-    if (!Array.isArray(data) || data.length > LIMIT) throw new Error("Invalid employee notebook response.");
+    if (!Array.isArray(data) || data.length > EMPLOYEE_NOTEBOOK_LIMIT) throw new Error("Invalid employee notebook response.");
     const seen = new Set();
     return {
       companyId:scope.companyId,

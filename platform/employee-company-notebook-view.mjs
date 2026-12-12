@@ -1,4 +1,4 @@
-import {loadCompanyEmployeeNotes, loadCompanyEmployeeTasks} from "./company-employee-notebook-client.mjs";
+import {EMPLOYEE_NOTEBOOK_LIMIT, loadCompanyEmployeeNotes, loadCompanyEmployeeTasks} from "./company-employee-notebook-client.mjs";
 
 const CONTEXT_EVENT = "teamhub:company-context-change";
 
@@ -57,6 +57,55 @@ export function mountEmployeeCompanyNotebook({
       status.setAttribute("role", "status");
       let retry = null;
       let loading = false;
+      const filterLabel = task ? add(group, "label", text("حالة المهمة ", "Task status ")) : null;
+      const filter = filterLabel ? add(filterLabel, "select") : null;
+      if (filter) {
+        for (const [key, name] of [
+          ["all", text("كل المهام", "All tasks")],
+          ["open", text("المهام المفتوحة", "Open tasks")],
+          ["completed", text("المهام المكتملة", "Completed tasks")],
+        ]) add(filter, "option", name).value = key;
+        filter.value = "all";
+        filterLabel.hidden = true;
+      }
+      const entries = add(group, "ul");
+      let taskResult = null;
+
+      function showRows(result) {
+        if (!current() || !result?.isCurrent()) return;
+        const items = result.rows;
+        const state = filter?.value;
+        const shown = !task || state === "all" ? items :
+          items.filter(row => row.completed === (state === "completed"));
+        entries.replaceChildren();
+        if (filterLabel) filterLabel.hidden = !items.length;
+        const limitHint = task && items.length === EMPLOYEE_NOTEBOOK_LIMIT
+          ? text(" القائمة بتعرض آخر ١٠٠ مهمة حسب آخر تحديث.", " Showing the 100 most recently updated tasks.")
+          : "";
+        status.textContent = (!items.length ? empty : !shown.length
+          ? text("مفيش مهام بالحالة دي في القائمة.", "No tasks with this status in the current list.")
+          : task ? text(`المعروض: ${shown.length} من ${items.length}.`, `Showing ${shown.length} of ${items.length} tasks.`) : "") + limitHint;
+        for (const row of shown) {
+          const item = add(entries, "li");
+          if (row.title) add(item, "h4", row.title).setAttribute("dir", "auto");
+          const body = add(item, "p", row.body);
+          body.setAttribute("dir", "auto");
+          body.style.whiteSpace = "pre-wrap";
+          add(item, "small", row.visibility === "company"
+            ? text("مرئية داخل الشركة فقط", "Visible within this company")
+            : text("خاصة", "Private"));
+          if (task) {
+            add(item, "p", row.completed ? text("مكتملة", "Completed") : text("غير مكتملة", "Incomplete"));
+            if (row.dueAt) {
+              const due = add(item, "p", text("الموعد ", "Due "));
+              add(due, "time", dates.format(new Date(row.dueAt))).dateTime = row.dueAt;
+            }
+          }
+        }
+      }
+      filter?.addEventListener("change", () => {
+        if (taskResult && ["all", "open", "completed"].includes(filter.value)) showRows(taskResult);
+      });
 
       async function refresh() {
         if (loading || !current()) return;
@@ -68,30 +117,8 @@ export function mountEmployeeCompanyNotebook({
           if (!current()) return;
           if (!result?.isCurrent() || result.companyId !== gate.companyId) throw new Error("Notebook context changed.");
           if (retry) { retry.remove(); retry = null; }
-          if (!result.rows.length) {
-            status.textContent = empty;
-            return;
-          }
-          const entries = doc.createElement("ul");
-          for (const row of result.rows) {
-            const item = add(entries, "li");
-            if (row.title) add(item, "h4", row.title).setAttribute("dir", "auto");
-            const body = add(item, "p", row.body);
-            body.setAttribute("dir", "auto");
-            body.style.whiteSpace = "pre-wrap";
-            add(item, "small", row.visibility === "company"
-              ? text("مرئية داخل الشركة فقط", "Visible within this company")
-              : text("خاصة", "Private"));
-            if (task) {
-              add(item, "p", row.completed ? text("مكتملة", "Completed") : text("غير مكتملة", "Incomplete"));
-              if (row.dueAt) {
-                const due = add(item, "p", text("الموعد ", "Due "));
-                add(due, "time", dates.format(new Date(row.dueAt))).dateTime = row.dueAt;
-              }
-            }
-          }
-          status.remove();
-          group.append(entries);
+          if (task) taskResult = result;
+          showRows(result);
         } catch {
           if (!current()) return;
           status.textContent = error;

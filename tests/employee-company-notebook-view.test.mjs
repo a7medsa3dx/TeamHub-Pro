@@ -157,3 +157,29 @@ test("failed notes can be retried without reloading tasks or carrying controls a
   assert.doesNotMatch(h.root.textContent,/North shared note/);
   mounted.destroy();
 });
+
+test("task status narrows only the verified list, leaves notes alone and resets on company switch", async () => {
+  const h = fixture();
+  const mounted = mountEmployeeCompanyNotebook({...h.options, enabled:true});
+  await settle();
+  const [filter] = h.root.nodes("select");
+  assert.ok(filter);
+  const select = value => {filter.value=value;filter.dispatchEvent(new Event("change"));};
+  select("open");
+  assert.match(h.root.textContent,/No tasks with this status in the current list/);
+  assert.doesNotMatch(h.root.textContent,/North task/);
+  assert.match(h.root.textContent,/North shared note/);
+  select("completed");
+  assert.match(h.root.textContent,/Showing 1 of 1 tasks/);
+  assert.match(h.root.textContent,/North task/);
+  assert.equal(h.calls.length,2);
+  h.choose(south);
+  h.fire();
+  await settle();
+  assert.equal(h.root.nodes("select")[0].value,"all");
+  select("all");
+  assert.match(h.root.textContent,/South task/);
+  assert.doesNotMatch(h.root.textContent,/North/);
+  assert.equal(h.calls.length,4);
+  mounted.destroy();
+});

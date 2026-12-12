@@ -551,9 +551,11 @@ try{
           holdNote=false;title="Old North notebook response";
           await new Promise(resolve=>{releaseNote=resolve;onNoteHeld();});
         }
-        return rows([{id:company.id,company_id:scope,employee_id:employee,kind,title,body:"Synthetic "+kind,
+        const record={id:company.id,company_id:scope,employee_id:employee,kind,title,body:"Synthetic "+kind,
           created_at:"2026-12-11T12:00:00Z",updated_at:null,
-          ...(kind==="note"?{share_all:true,share_scope:"all",is_shared:false}:{due_at:null,is_completed:false})}]);
+          ...(kind==="note"?{share_all:true,share_scope:"all",is_shared:false}:{due_at:null,is_completed:false})};
+        return rows(kind==="note"?[record]:[record,{...record,id:scope.replace(/.$/,"e"),
+          title:company.name+" completed task",is_completed:true}]);
       }
       if(table==="employee_customers"||table==="customer_assignments"){
         customerCalls.push({table,method,scope,employee:q.get("employee_id")});
@@ -820,13 +822,24 @@ try{
     holdNote=true;const held=new Promise(resolve=>{onNoteHeld=resolve;});
     await notebook.locator("summary").click();
     await Promise.race([held,new Promise((_,reject)=>setTimeout(()=>reject(new Error("Notebook fixture not held")),5000))]);
+    const tasksFilter=notebook.getByLabel("Task status");
     await notebook.getByText("Fixture North task",{exact:true}).waitFor();
+    await notebook.getByText("Fixture North completed task",{exact:true}).waitFor();
+    const beforeFilterReads=notebookReads.length;
+    await tasksFilter.selectOption("open");
+    await notebook.getByText("Showing 1 of 2 tasks.").waitFor();
+    assert.equal(await notebook.getByText("Fixture North completed task",{exact:true}).count(),0);
+    await tasksFilter.selectOption("completed");
+    await notebook.getByText("Fixture North completed task",{exact:true}).waitFor();
+    assert.equal(await notebook.getByText("Fixture North task",{exact:true}).count(),0);
+    assert.equal(notebookReads.length,beforeFilterReads);
     await page.locator('[data-etab="customers"]').click();
     await customerSelector.getByRole("button",{name:companies[1].name,exact:true}).click();
     await customers.getByText(/Fixture South customer/).waitFor();
     await today.click();await notebook.locator("summary").click();
     await notebook.getByText("Fixture South note",{exact:true}).waitFor();
     await notebook.getByText("Fixture South task",{exact:true}).waitFor();
+    assert.equal(await tasksFilter.inputValue(),"all");
     await notebook.getByText("Visible within this company",{exact:true}).waitFor();
     const old=page.waitForResponse(r=>r.url().includes("employee_daily_notes")&&new URL(r.url()).searchParams.get("company_id")==="eq."+companies[0].id&&
       new URL(r.url()).searchParams.get("kind")==="eq.note");
